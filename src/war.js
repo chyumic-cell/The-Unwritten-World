@@ -131,7 +131,7 @@ function battle(s    ,prov       ,A       ,B       ,r           ){const w=s.worl
  for(const a of W2){a.morale=clamp(a.morale+6,0,100);a.drill=Math.min(100,(a.drill??10)+4);}
  for(const a of [...A,...B])if(a.cmd>0&&r()<(L2.includes(a)?.1:.03)){const c=sim.people[a.cmd-1];if(c&&c.d===null){c.d=sim.day;addEvent(sim,sim.day,'death',prov,[c.id],`${c.n} ${c.f}, commanding ${a.name}, fell in battle at ${pr.name}.`);for(let k=0;k<w.provinces.length;k++)if(sim.leaders[w.provinces[k].id]?.id===c.id)elect(w,sim,k,false,'succession on death');if(c.sp>=0){const sp=sim.people[c.sp-1];if(sp&&sp.sp===c.id)sp.sp=-1;}a.cmd=-1;}}
  for(const a of [...A,...B])if(a.str<10){W.fallen+=a.str;a.str=0;}
- for(const a of broken)if(a.str>0){addEvent(sim,sim.day,'army',a.at,[],`${a.name} broke and scattered to their homes.`);disband(s,a.id,true);}
+ for(const a of broken)if(a.str>0){addEvent(sim,sim.day,'army',a.at,[],`${a.name} broke and scattered to their homes.`);if(g.player&&!g.player.over&&a.owner===playerRoot(w,g))notify(g,sim,'battle',a.at,`${a.name} broke. The soldiers who were left ran home, and that army is gone.`);disband(s,a.id,true);}
  W.armies=W.armies.filter((a     )=>a.str>0);
  const wr=warOf(g,A[0].owner,B[0].owner);if(wr){wr.score+=(aWins===(wr.a===A[0].owner)?1:-1)*(8+Math.round(10*ratio));}
  const WN=W2[0].name,LN=L2[0].name;W.battles.push({day:sim.day,prov,winner:W2[0].owner,loser:L2[0].owner,dead});
