@@ -1,0 +1,108 @@
+// Phase 2 living world: deterministic, headless (no DOM). See SIMULATION_RULES.md.
+// Calendar: 12 months of 30 days, 360-day years. Each monthly step draws from its own seeded stream,
+// so a saved game resumes exactly as an uninterrupted run would.
+import {addAncestry,relatives,blood,claimWorth,closeKin} from './kin.ts';
+import {rng,hash,W,clamp} from './core.ts';
+export const MONTH=30,YEAR=360;
+export const SKILLS=['Diplomacy','Administration','Military','Intelligence','Economics','Scholarship','Charisma','Courage','Organization','Judgment'];
+export const TRAITS=['Ambitious','Compassionate','Loyal','Ruthless','Reformist','Devout','Pragmatic','Bold','Cautious','Generous'];
+const ONSET=['b','d','g','k','l','m','n','r','s','t','v','z','th','sh','br','dr','kr','tr','st','fl','h','j','f','p','c','y'],VOWEL=['a','e','i','o','u','ai','ea','ou','ia','ae'],CODA=['','','n','r','l','s','th','m','k','nd','rn','x','d','sh'],END=['ar','wyn','ik','on','ell','as','or','en','ith','al'];
+const banks=new Map<string,{given:string[];family:string[]}>();
+// 200 given and 200 family names per tradition from culture-specific phonology; deterministic for (seed, culture).
+export function nameBank(seed:string,culture:number){const key=seed+'/'+culture;let bank=banks.get(key);if(bank)return bank;
+ const r=rng(seed+'/names/'+culture),pick=(a:string[],n:number)=>{const c=[...a],out:string[]=[];while(out.length<n&&c.length)out.push(c.splice(Math.floor(r()*c.length),1)[0]);return out;};
+ const on=pick(ONSET,11),vo=pick(VOWEL,6),co=pick(CODA,7),en=pick(END,3),syl=()=>on[Math.floor(r()*on.length)]+vo[Math.floor(r()*vo.length)],make=(family:boolean)=>{const n=2+(r()<.45?1:0);let s='';for(let i=0;i<n;i++)s+=syl();s+=family?en[Math.floor(r()*en.length)]:co[Math.floor(r()*co.length)];return s[0].toUpperCase()+s.slice(1);};
+ const gen=(family:boolean)=>{const set=new Set<string>();let guard=0;while(set.size<200&&guard++<20000)set.add(make(family));return [...set];};
+ bank={given:gen(false),family:gen(true)};banks.set(key,bank);return bank;}
+const adjMemo=new WeakMap<any,number[][]>();
+export function adjacency(w:any):number[][]{const cached=adjMemo.get(w.edges);if(cached)return cached;const adj:number[][]=w.provinces.map(()=>[]);for(const e of w.edges){adj[e.a].push(e.b);adj[e.b].push(e.a);}adjMemo.set(w.edges,adj);return adj;}
+export const age=(sim:any,p:any)=>((p.d??sim.day)-p.b)/YEAR;
+const dominantCulture=(p:any)=>{const s=p.shares[0]||[];let k=0;for(let i=1;i<s.length;i++)if(s[i]>s[k])k=i;return k;};
+export function capacity(p:any){return Math.round(p.initialPopulation*1.8*(p.pull??1));}
+export function initSim(w:any,notables=15){
+ const seed=w.settings.seed,r=rng(seed+'/sim/init'),sim:any={version:1,day:0,nextId:1,people:[],events:[],leaders:{},notables,
+  ledger:{births:w.provinces.map(()=>0),deaths:w.provinces.map(()=>0),moveIn:w.provinces.map(()=>0),moveOut:w.provinces.map(()=>0)},stats:{},initial:w.provinces.map((p:any)=>p.population)};
+ for(const p of w.provinces)p.initialPopulation=p.population;
+ sim.charters={};for(const p of w.provinces){const q=rng(seed+'/charter/'+p.id),a=q(),b=q();sim.charters[p.id]={lead:a<.4?'council':a<.7?'chief':'dynasty',succ:b<.45?'eldest':b<.8?'ability':'election',defense:q()<.5?'militia':q()<.7?'levy':'guard'};}
+ const make=(prov:number,sex:number,born:number,fa=-1,mo=-1,fam?:string,her?:number[])=>{const p=w.provinces[prov],cult=dominantCulture(p),bank=nameBank(seed,her?her[sex?0:1]:cult);
+  const person:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:fam??nameBank(seed,cult).family[Math.floor(r()*200)],s:sex,b:born,d:null,p:prov,c:her??[cult,cult],fa,mo,sp:-1,ch:[],sk:SKILLS.map(()=>1+Math.floor(r()*r()*10+r()*5)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:born};person.sk=person.sk.map((n:number)=>Math.min(10,n));sim.people.push(person);return person;};
+ for(let prov=0;prov<w.provinces.length;prov++){let count=0;
+  while(count<notables){const fa=make(prov,1,-Math.floor((24+r()*34)*YEAR)),mo=make(prov,0,fa.b+Math.floor((r()*10-6)*YEAR),-1,-1,undefined,[fa.c[0],dominantCulture(w.provinces[prov])]);
+   mo.f=fa.f;fa.sp=mo.id;mo.sp=fa.id;count+=2;const kids=Math.floor(r()*4);for(let k=0;k<kids&&count<notables;k++){const born=mo.b+Math.floor((19+r()*(Math.min(40,-mo.b/YEAR-1)-19+.1))*YEAR);if(born>=-YEAR*.5||born<Math.max(mo.b,fa.b)+18*YEAR)break;const c=make(prov,r()<.5?1:0,born,fa.id,mo.id,fa.f,[fa.c[0],mo.c[1]]);fa.ch.push(c.id);mo.ch.push(c.id);mo.lb=Math.max(mo.lb,born);count++;}}}
+ for(let i=0;i<w.provinces.length;i++)elect(w,sim,i,true,'founding');
+ addAncestry(w,sim,k=>nameBank(seed,k),adjacency(w));
+ return sim;
+}
+export const score=(p:any)=>p.sk[1]*2+p.sk[6]+p.sk[9]+p.sk[8]*.5;
+export function addEvent(sim:any,day:number,kind:string,province:number,people:number[],text:string){sim.events.push({day,kind,province,people,text});sim.stats[kind]=(sim.stats[kind]||0)+1;if(sim.events.length>3000)sim.events.splice(0,sim.events.length-3000);}
+export const LEADERSHIP:Record<string,string>={council:'Elected council',chief:'Chief elected for life',dynasty:'Hereditary line'};
+export const SUCCESSION:Record<string,string>={eldest:'Eldest kin first',ability:'Ablest kinsperson',election:'Chosen by the notables'};
+export const DEFENSE:Record<string,string>={militia:'Citizen militia',levy:'Seasonal levy',guard:'Paid guard'};
+// Kin of a dead ruler, in the order the charter allows. Nobody is ever invented: no kin means an empty seat.
+// Kin anywhere may inherit, unless they already rule somewhere else; an heir who lives away comes home to rule.
+export const rulesElsewhere=(sim:any,q:any)=>Object.values<any>(sim.leaders).some(l=>l?.id===q.id);
+export function heirs(sim:any,old:any,rule:string,prov:number){const adult=(q:any)=>q&&q.d===null&&!q.x&&age(sim,q)>=16&&(q.p===prov||!rulesElsewhere(sim,q)),byId=(id:number)=>sim.people[id-1],kids=old.ch.map(byId).filter(adult),sibs=old.fa>=0?byId(old.fa).ch.map(byId).filter((q:any)=>adult(q)&&q.id!==old.id):[],spouse=old.sp>=0?[byId(old.sp)].filter(adult):[],have=new Set([old.id,...kids,...sibs,...spouse].map((q:any)=>q.id??q)),wider=relatives(sim,old).filter(x=>adult(x.q)&&!have.has(x.q.id)&&blood(sim,old,x.q)).map(x=>x.q).sort((a:any,b:any)=>claimWorth(sim,b,old)-claimWorth(sim,a,old)||a.b-b.b||a.id-b.id);
+ if(rule==='ability')return [...[...kids,...sibs,...spouse].sort((a:any,b:any)=>score(b)-score(a)||a.id-b.id),...wider];
+ const eldest=(l:any[])=>l.sort((a:any,b:any)=>a.b-b.b||a.id-b.id);return [...eldest(kids),...eldest(sibs),...spouse,...wider];}
+export function elect(w:any,sim:any,prov:number,silent=false,reason='election'){
+ const id=w.provinces[prov].id,ch=sim.charters?.[id],cur=sim.leaders[id]?.id??null,old=cur!==null?sim.people[cur-1]:null;let winner:any=null,how=reason;
+ const pool=sim.people.filter((p:any)=>p.d===null&&!p.x&&p.p===prov&&age(sim,p)>=25&&age(sim,p)<=75).sort((a:any,b:any)=>score(b)-score(a)||a.id-b.id);
+ if(ch?.lead==='dynasty'&&reason!=='founding'){if(old&&(old.d!==null||old.x||old.p!==prov)){winner=heirs(sim,old,ch.succ,prov)[0]??null;how=`${SUCCESSION[ch.succ].toLowerCase()}, as the charter requires`;}else if(old)winner=old;}
+ else winner=pool[0]??null;
+ if(winner&&winner.p!==prov){winner.p=prov;}
+ sim.leaders[id]=winner?{id:winner.id,since:sim.day}:null;
+ if(!silent&&(winner||cur!==null))addEvent(sim,sim.day,winner?'election':'leaderless',prov,winner?[winner.id]:[],winner?`${winner.n} ${winner.f} now leads ${w.provinces[prov].name} (${how}).`:`${w.provinces[prov].name} has no lawful successor; the seat stays empty.`);
+ return cur!==(winner?.id??null);
+}
+export function foundCharter(w:any,sim:any,prov:number,charter:any){sim.charters[w.provinces[prov].id]={...charter};elect(w,sim,prov,true,'founding');const l=sim.people[sim.leaders[w.provinces[prov].id]?.id-1];if(l)addEvent(sim,sim.day,'charter',prov,[l.id],`${w.provinces[prov].name} wrote its founding charter: ${LEADERSHIP[charter.lead]}${charter.lead==='council'?'':' ('+SUCCESSION[charter.succ].toLowerCase()+')'}, defended by ${DEFENSE[charter.defense].toLowerCase()}. ${l.n} ${l.f} leads.`);}
+const gauss=(r:()=>number)=>(r()+r()+r()-1.5)*2;
+export function stepMonth(w:any,sim:any){
+ const seed=w.settings.seed,month=Math.floor(sim.day/MONTH),r=rng(seed+'/sim/month/'+month),day=sim.day,adj=adjacency(w),L=sim.ledger;
+ const named=w.provinces.map(()=>({births:0,deaths:0}));const shock=w.provinces.map(()=>0);
+ // 1. Shocks arise from conditions (crowding) plus a small independent chance.
+ for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p),roll=r();if(roll<.0012){shock[i]=.04+r()*.04;addEvent(sim,day,'epidemic',i,[],`Fever spread through ${p.name}; about ${Math.round(shock[i]*100)}% of residents died.`);}else if(x>1.3&&roll<.0012+.004){shock[i]=.03;addEvent(sim,day,'famine',i,[],`The harvest failed in crowded ${p.name}; the hungry months took residents.`);}}
+ for(let i=0;i<w.provinces.length;i++)if(sim.hunger?.[i])shock[i]+=sim.hunger[i];
+ // 2. Named people: death, birth, marriage.
+ const alive=sim.people.filter((p:any)=>p.d===null),pools=new Map<number,any[]>(),living=w.provinces.map(()=>0);for(const p of alive)living[p.p]++;
+ for(const p of alive){const a=age(sim,p),q=a<1?.12:a<5?.02:a<15?.004:.005+.00004*Math.exp(.1*a),extra=shock[p.p]?.04:0,m=1-Math.pow(1-q,1/12)+extra;
+  if(r()<m){p.d=day;named[p.p].deaths++;living[p.p]--;const cause=a>65?'old age':shock[p.p]?'the sickness':r()<.5?'fever':r()<.5?'an accident':'a wasting illness';
+   addEvent(sim,day,'death',p.p,[p.id],`${p.n} ${p.f} died in ${w.provinces[p.p].name} aged ${Math.floor(a)} of ${cause}.`);if(p.sp>=0){const s=sim.people[p.sp-1];if(s&&s.d===null)s.sp=-1;}
+   for(let k=0;k<w.provinces.length;k++)if(sim.leaders[w.provinces[k].id]?.id===p.id)elect(w,sim,k,false,'succession on death');}}
+ for(const p of alive){if(p.d!==null)continue;const a=age(sim,p);
+  if(p.s===0&&p.sp>=0&&a>=18&&a<=41&&day-p.lb>540&&p.ch.length<9&&r()<.03){const father=sim.people[p.sp-1];if(father&&father.d===null){p.lb=day;named[p.p].births++;
+   // Every birth is part of the general population; only some children are promoted to named people.
+   if(living[p.p]<sim.notables*2.6){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>Math.min(10,1+Math.floor(r()*r()*10+r()*5))),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
+    sim.people.push(child);living[p.p]++;father.ch.push(child.id);p.ch.push(child.id);addEvent(sim,day,'birth',p.p,[child.id,father.id,p.id],`${p.n} ${p.f} bore ${child.n} ${child.f} in ${pr.name}.`);}}}
+  if(p.sp<0&&a>=18&&a<=55)(pools.get(p.p)??pools.set(p.p,[]).get(p.p)!).push(p);}
+ for(const [prov,list] of pools){for(const p of list){if(p.sp>=0||p.d!==null||r()>.04)continue;
+  const near=[prov,...adj[prov]],cands=near.flatMap(k=>pools.get(k)??[]).filter((q:any)=>q.sp<0&&q.d===null&&q.s!==p.s&&Math.abs(q.b-p.b)<=12*YEAR&&q.id!==p.id&&!closeKin(sim,p,q)&&q.id!==p.fa&&q.id!==p.mo&&p.id!==q.fa&&p.id!==q.mo);
+  if(!cands.length)continue;const q=cands[Math.floor(r()*cands.length)];p.sp=q.id;q.sp=p.id;const rules=(x:any)=>rulesElsewhere(sim,x),wife0=p.s===0?p:q,husband0=p.s===0?q:p,swap=rules(wife0)&&!rules(husband0),wife=swap?husband0:wife0,husband=swap?wife0:husband0;const from=wife.p;wife.p=husband.p;if(from!==husband.p&&sim.leaders[w.provinces[from].id]?.id===wife.id)elect(w,sim,from,false,'leader moved away');
+  addEvent(sim,day,'marriage',husband.p,[husband.id,wife.id],`${husband.n} ${husband.f} married ${wife.n} ${wife.f}${husband.c[0]!==wife.c[0]?', joining two traditions':''} in ${w.provinces[husband.p].name}.`);}}
+ // 3. General population: births and deaths from rates, with larger families where there is land to spare; named events are counted inside these totals, never added on top.
+ for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p),be=p.population*(.038+.016*clamp((.7-x)/.7,0,1))/12,de=p.population*(.024+.02*Math.max(0,x-.7))/12;
+  let B=Math.max(named[i].births,Math.round(be+gauss(r)*Math.sqrt(be))),D=Math.max(named[i].deaths,Math.round(de+gauss(r)*Math.sqrt(de))+Math.round(p.population*shock[i]));
+  D=Math.max(0,Math.min(D,p.population+B-living[i]));
+  p.population+=B-D;L.births[i]+=B;L.deaths[i]+=D;}
+}
+// Quarterly: crowded provinces send residents to the least crowded neighbour. Counts move; no one is created or lost.
+export function stepQuarter(w:any,sim:any){const adj=adjacency(w),r=rng(w.settings.seed+'/sim/quarter/'+Math.floor(sim.day/90)),L=sim.ledger;
+ for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p);if(x<=1.0)continue;
+  const dest=adj[i].map(j=>({j,x:w.provinces[j].population/capacity(w.provinces[j])})).filter(d=>d.x<.9).sort((a,b)=>a.x-b.x)[0];if(!dest)continue;
+  const n=Math.min(Math.floor((p.population-capacity(p))*.06)+(r()<.5?1:0),Math.floor(p.population*.03));if(n<=0)continue;
+  p.population-=n;w.provinces[dest.j].population+=n;L.moveOut[i]+=n;L.moveIn[dest.j]+=n;
+  const movers=sim.people.filter((q:any)=>q.d===null&&q.p===i&&q.sp<0&&q.fa>=0&&sim.leaders[p.id]?.id!==q.id&&r()<n/p.population*8);for(const m of movers.slice(0,2)){m.p=dest.j;}
+  addEvent(sim,sim.day,'migration',i,[],`${n} residents left crowded ${p.name} for ${w.provinces[dest.j].name}.`);}}
+// Every 8 years each assembly reviews its leader.
+export function stepYear(w:any,sim:any){for(let i=0;i<w.provinces.length;i++){const id=w.provinces[i].id,ch=sim.charters?.[id],cur=sim.leaders[id];if(cur?.placed)continue;if(!cur){if(ch?.lead!=='dynasty')elect(w,sim,i,false,'vacancy');continue;}if(ch?.lead==='council'&&sim.day-cur.since>=8*YEAR)elect(w,sim,i,false,'term review');}}
+export function advance(w:any,sim:any,days:number){for(let d=0;d<days;d++){sim.day++;if(sim.day%MONTH===0){stepMonth(w,sim);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0)stepYear(w,sim);}}}
+export function dateParts(day:number){return {year:1+Math.floor(day/YEAR),month:1+Math.floor(day%YEAR/MONTH),day:1+day%MONTH};}
+export const dateText=(day:number)=>{const d=dateParts(day);return `Year ${d.year} · Month ${d.month} · Day ${d.day}`;};
+export function simSummary(w:any,sim:any){const alive=sim.people.filter((p:any)=>p.d===null).length,pop=w.provinces.reduce((s:number,p:any)=>s+p.population,0),L=sim.ledger,sum=(a:number[])=>a.reduce((s,n)=>s+n,0);return {day:sim.day,population:pop,namedLiving:alive,namedDead:sim.people.length-alive,births:sum(L.births),deaths:sum(L.deaths),migrations:sum(L.moveIn),events:sim.stats};}
+export function simHash(w:any,sim:any){return hash(JSON.stringify([sim.day,sim.nextId,w.provinces.map((p:any)=>p.population),sim.people.length,sim.people.slice(-60),sim.events.slice(-60),sim.leaders]));}
+export function validateSim(w:any,sim:any){const errors:string[]=[],byId=(id:number)=>sim.people[id-1];
+ sim.people.forEach((p:any,i:number)=>{if(p.id!==i+1)errors.push('id order '+p.id);if(p.sp>=0){const s=byId(p.sp);if(p.d===null&&(!s||s.sp!==p.id||s.d!==null))errors.push('spouse link '+p.id);}for(const c of p.ch){const k=byId(c);if(!k||(k.fa!==p.id&&k.mo!==p.id))errors.push('child link '+p.id);}if(p.d!==null&&p.d<p.b)errors.push('died before birth '+p.id);});
+ for(const [id,l] of Object.entries<any>(sim.leaders))if(l&&(byId(l.id)?.d!==null))errors.push('dead leader '+id);
+ const named=w.provinces.map(()=>0);for(const p of sim.people)if(p.d===null)named[p.p]++;w.provinces.forEach((p:any,i:number)=>{if(named[i]>p.population)errors.push('more named residents than people in '+p.id);});
+ const L=sim.ledger;w.provinces.forEach((p:any,i:number)=>{if(sim.initial[i]+L.births[i]-L.deaths[i]+L.moveIn[i]-L.moveOut[i]!==p.population)errors.push('ledger mismatch '+p.id);});
+ return errors;}
+void W;

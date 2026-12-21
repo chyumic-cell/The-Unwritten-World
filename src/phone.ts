@@ -1,0 +1,10 @@
+// Phones and other small screens: the map stays in view, five buttons sit along the bottom, and one panel at a time slides
+// up over the lower part of the map. Everything in the game is the same; only where it sits changes.
+export function initPhone(c:{showInspector:(v?:boolean)=>void;resized:()=>void}){const $=(id:string)=>document.getElementById(id)!,small=matchMedia('(max-width:760px),(max-height:520px)'),phone=()=>document.body.classList.contains('phone'),panels=['inspector','realm','chronicle','mapOptions'],toggle:Record<string,string>={inspector:'inspectorToggle',realm:'realmToggle',chronicle:'chronicleToggle',mapOptions:'optionsToggle'};
+ const close=(id:string)=>{if(id==='inspector')c.showInspector(false);else{$(id).hidden=true;$(toggle[id]).setAttribute('aria-expanded','false');}},me=(v:boolean)=>{document.body.classList.toggle('showMe',v);$('meToggle').setAttribute('aria-expanded',String(v));};
+ const lights=()=>{for(const id of panels)$(toggle[id]).classList.toggle('active',phone()&&!$(id).hidden);$('meToggle').classList.toggle('active',document.body.classList.contains('showMe'));document.body.classList.toggle('sheet',phone()&&(panels.some(id=>!$(id).hidden)||document.body.classList.contains('showMe')));};
+ // whichever panel opened last is the one that stays
+ const watch=new MutationObserver(list=>{if(phone())for(const m of list){const el=m.target as HTMLElement;if(m.oldValue!==null&&!el.hidden){me(false);for(const id of panels)if(id!==el.id&&!$(id).hidden)close(id);}}lights();});for(const id of panels)watch.observe($(id),{attributes:true,attributeFilter:['hidden'],attributeOldValue:true});
+ $('meToggle').onclick=()=>{const v=!document.body.classList.contains('showMe');if(v)for(const id of panels)if(!$(id).hidden)close(id);me(v);lights();};
+ // a tap on the map or a button that jumps elsewhere should never leave two sheets open
+ const fit=()=>{const was=phone();document.body.classList.toggle('phone',small.matches);if(small.matches&&!was){for(const id of panels)if(!$(id).hidden)close(id);}if(!small.matches)me(false);lights();c.resized();};small.addEventListener('change',fit);fit();}

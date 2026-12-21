@@ -1,0 +1,21 @@
+// The guide bar: one line at the top that always says what can be done next, with a button that does it.
+// It only points at things that exist in the game; it never plays for the player.
+import {danger} from './capital.ts';
+import {realm,playerRoot,openDecisions,capitalOf} from './game.ts';
+import {councilView,officers} from './council.ts';
+import {household,unready} from './people.ts';
+import {ensureWar} from './war.ts';
+export type Step={text:string;button:string;go:string;hot?:boolean};
+export function nextSteps(s:any,speed:number):Step[]{const g=s.sim.game,w=s.world,out:Step[]=[];if(!g.player||g.player.over)return out;officers(g);const rt=playerRoot(w,g)!,mine=realm(w,rt),W=ensureWar(g),wars=W.wars.filter((x:any)=>x.open&&(x.a===rt||x.b===rt));
+ const asks=openDecisions(g).filter((d:any)=>mine.includes(d.prov));if(asks.length)out.push({text:asks.length===1?'Someone is waiting for your answer.':`${asks.length} people are waiting for your answer.`,button:'Answer',go:'tab:decisions',hot:true});
+ if(wars.length&&!W.armies.some((a:any)=>a.owner===rt))out.push({text:'You are at war and have no army.',button:'Raise an army',go:'tab:war',hot:true});
+ else if(wars.length){const f=wars[0].a===rt?wars[0].b:wars[0].a;out.push({text:`You are at war with ${w.provinces[capitalOf(w,g,f)].name}.`,button:'Armies and peace',go:'tab:war'});}
+ const kin=household(s).filter(k=>['You, the ruler','Your child'].includes(k.rel)&&!unready(s,k.q));if(kin.length)out.push({text:kin[0].rel.startsWith('You,')?'You are not married.':`Your child ${kin[0].q.n} is grown and unmarried.`,button:'Find a spouse',go:'tab:family'});
+ const D=mine.length>1?danger(s,rt):'none';if(D!=='none')out.unshift({text:D==='near'?'An enemy army is next to your capital.':'Your capital is in danger of falling.',button:'Move the court',go:'tab:government',hot:true});
+ const c=councilView(s),empty=c.find((v:any)=>!v.seat),idle=c.filter((v:any)=>v.seat&&v.used<v.teams);
+ if(empty)out.push({text:`Nobody leads your ${empty.def.ministry}.`,button:'Pick a minister',go:'tab:council'});
+ if(idle.length)out.push({text:`Your ${idle[0].def.ministry} has ${idle[0].teams-idle[0].used} team${idle[0].teams-idle[0].used===1?'':'s'} with nothing to do.`,button:'Give orders',go:'tab:council'});
+ const angry=mine.filter((i:number)=>g.stab[i]<35);if(angry.length)out.push({text:`People are angry in ${w.provinces[angry[0]].name}${angry.length>1?` and ${angry.length-1} more`:''}.`,button:'Taxes and spending',go:'tab:government'});
+ if(!speed)out.push({text:'Time is standing still.',button:'Let time run ▶',go:'run'});
+ else out.push({text:'Nothing is urgent. Look for land, friends or trade around you.',button:'See your neighbours',go:'tab:diplomacy'});
+ return out;}

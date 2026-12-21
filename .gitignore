@@ -1,0 +1,24 @@
+node_modules/
+dist/
+*.log
+*.save.json
+# working material, not part of the game
+reports/
+captures/
+references/
+tools/tune*.cjs
+tools/patch*.cjs
+tools/face-*
+tools/dbg*.mjs
+tools/fix-*.cjs
+tools/statecraft*.cjs
+tools/ui-factions.cjs
+tools/new-events*.txt
+tools/make-preview.py
+# private design notes
+GAME_DESIGN.md
+AGENTS.md
+DEVELOPMENT_ROADMAP.md
+CHECKLIST_STATUS.md
+AI_DESIGN.md
+BALANCE.md

@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {ground} from '../src/ground.ts';import {sample} from '../src/core.ts';import {sharedArcs,loopsAround} from '../src/borders.ts';
+const w=generate({seed:'hawk',count:100}),[W,H]=w.grid,h=ground(w),up=(x,y)=>sample(h,x,y),arcs=sharedArcs(w.zones,W,H,up);
+test('stretches that meet share exactly the same end point',()=>{const at=new Map();for(const r of arcs)for(const [v,p] of [[r.from,r.points[0]],[r.to,r.points.at(-1)]]){const o=at.get(v);if(o&&r.from!==r.to)assert.deepEqual(p,o);else if(r.from!==r.to)at.set(v,p);}});
+test('the outline of any set of districts is closed and made of border lines',()=>{const pts=new Set(arcs.flatMap(r=>r.points.map(p=>p.join())));for(const set of [[44],[44,51,53,54,55,58],[0,1,2]]){const loops=loopsAround(arcs,z=>set.includes(z));assert.ok(loops.length);for(const l of loops){assert.ok(Math.hypot(l[0][0]-l.at(-1)[0],l[0][1]-l.at(-1)[1])<1e-6);for(const p of l)assert.ok(pts.has(p.join()));}}});
+test('coast stretches lie on the painted shoreline',()=>{let n=0,far=0;for(const r of arcs)if(r.a<0)for(const p of r.points){n++;if(Math.abs(up(p[0],p[1]))>.006)far++;}assert.ok(far/n<.05,`${far} of ${n} points are off the shore`);});

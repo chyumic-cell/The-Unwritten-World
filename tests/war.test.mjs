@@ -1,0 +1,46 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
+import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf} from '../src/game.ts';
+import {raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
+import {drawEvent,DECK_SIZE,faithName} from '../src/events.ts';
+import {validate} from '../src/politics.ts';
+import {adjacency} from '../src/sim.ts';
+const make=(seed='w1',count=100)=>{const s={world:generate({seed,count})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);return s;};
+const clean=s=>[...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)];
+// find two adjacent provinces whose realms are different
+const pair=s=>{const adj=adjacency(s.world);for(let i=0;i<adj.length;i++){for(const j of adj[i])if(sovereign(s.world,i)!==sovereign(s.world,j))return [i,j];}};
+test('AI-only world: wars, battles, sieges and peace happen; ledgers and army headcounts stay exact',()=>{const s=make('war-ai');advanceGame(s,360*40);const st=s.sim.stats,W=s.sim.game.war;
+ assert.deepEqual(clean(s),[]);validate(s.world);assert(W.wars.length>=10,'wars '+W.wars.length);assert((st.battle||0)>=5,'battles');assert((st.siege||0)>=5,'sieges');assert((st.peace||0)>=5,'peace');
+ assert.equal(W.raised,W.returned+W.fallen+W.armies.reduce((t,a)=>t+a.str,0));});
+test('raising an army takes real residents and coin; limits and refusals are explained',()=>{const s=make('raise');const [a]=pair(s),p=s.world.provinces[a],g=s.sim.game;const pop=p.population,coin=g.treasury[a],cap=maxRaise(s.world,g,s.sim,a);
+ assert.throws(()=>raiseArmy(s,a,5),/at least 20/);assert.throws(()=>raiseArmy(s,a,cap+500),/at most/);
+ g.treasury[a]=0;assert.throws(()=>raiseArmy(s,a,Math.min(cap,30)),/costs/);g.treasury[a]=coin+5000;
+ const army=raiseArmy(s,a,Math.min(cap,60));assert.equal(p.population,pop-army.str);assert.equal(g.treasury[a],coin+5000-Math.round(army.str*.5));assert.deepEqual(clean(s),[]);
+ disband(s,army.id);assert.equal(p.population,pop);assert.deepEqual(clean(s),[]);});
+test('a full war: declare, march, battle, siege, occupation, peace moves provinces by political command',()=>{
+ const s=make('war-full'),g=s.sim.game;const [a,b]=pair(s);const ra=sovereign(s.world,a),rb=sovereign(s.world,b);
+ assert.throws(()=>declareWar(s,ra,ra,'border'),/itself/);const far=s.world.provinces.findIndex((_,i)=>!neighboursOfRealm(s.world,ra).includes(sovereign(s.world,i))&&sovereign(s.world,i)!==ra);assert.throws(()=>declareWar(s,ra,sovereign(s.world,far),'border'),/neighbouring/);
+ const wr=declareWar(s,ra,rb,'border');assert.throws(()=>declareWar(s,ra,rb,'border'),/Already/);
+ // make both sides rich and big so the test does not depend on seed luck
+ for(const i of [a,b]){g.treasury[i]+=100000;s.world.provinces[i].population=Math.max(s.world.provinces[i].population,3000);s.sim.ledger.moveIn[i]=s.world.provinces[i].population-s.sim.initial[i]-s.sim.ledger.births[i]+s.sim.ledger.deaths[i]+s.sim.ledger.moveOut[i];}
+ const A=raiseArmy(s,a,Math.min(500,maxRaise(s.world,g,s.sim,a)));const route=pathTo(s.world,a,b);assert.deepEqual(route,[b]);const ord=orderMove(s,A.id,b);assert(ord.days>=1);assert.equal(ord.days,etaDays(s.world,a,[b]));
+ const B=raiseArmy(s,b,Math.min(120,maxRaise(s.world,g,s.sim,b)));
+ let battled=false;for(let d=0;d<120&&!battled;d++){advanceGame(s,1);battled=(s.sim.stats.battle||0)>0;}assert(battled,'armies fought when they met');
+ for(let d=0;d<720&&(g.war.armies.length>0)&&wr.open;d++)advanceGame(s,1);
+ assert.deepEqual(clean(s),[]);const text=wr.open?makePeace(s,wr.id):'ended';assert.equal(typeof text,'string');assert.equal(wr.open,false);validate(s.world);assert.deepEqual(clean(s),[]);});
+test('a player attacked by an AI realm gets a real decision with costs, and "buy peace" ends the war',()=>{
+ const s=make('war-player'),g=s.sim.game;startCampaign(s,5,{lead:'council',succ:'election',defense:'levy'});const me=sovereign(s.world,5);
+ const foe=neighboursOfRealm(s.world,me)[0];advanceGame(s,1);declareWar(s,foe,me,'ambition');
+ const d=openDecisions(g).find(x=>x.evId==='warOnYou');assert(d,'a war decision appears');assert(d.options.every(o=>o.detail.length>12),'options explain themselves');
+ const coin=g.treasury[5];resolve(s,d.id,'tribute');assert.equal(warOf(g,me,foe),undefined);assert(g.treasury[5]<coin);assert.deepEqual(clean(s),[]);});
+test('the player has something to decide most months; many different events appear; every option resolves cleanly',()=>{
+ const s=make('deck'),g=s.sim.game;startCampaign(s,12,{lead:'dynasty',succ:'ability',defense:'levy'});const seen=new Set();let total=0;
+ for(let y=0;y<20&&!g.player.over;y++)for(let m=0;m<12;m++){advanceGame(s,30);for(const d of openDecisions(g)){if(sovereign(s.world,d.prov)!==sovereign(s.world,g.player.prov))continue;total++;seen.add(d.evId||d.kind);const peaceful=d.options.filter(o=>o.fx?.act!=='war'),o=(peaceful.length?peaceful:d.options)[(total*7)%(peaceful.length||d.options.length)];assert(o.detail&&o.label);resolve(s,d.id,o.key);}}
+ assert(DECK_SIZE>=25,'deck '+DECK_SIZE);assert(seen.size>=14,'variety '+[...seen]);const yrs=Math.max(1,s.sim.day/360);assert(total>=5*yrs,'decisions '+total+' in '+yrs.toFixed(1)+' years');assert.deepEqual(clean(s),[]);});
+test('faiths are founded through events, spread to neighbours, and stay in range',()=>{
+ const s=make('faith');advanceGame(s,360*40);const g=s.sim.game;assert(g.faiths.length>=1,'a faith was founded');
+ assert(g.faith.some(f=>f>=0));assert(g.devout.every(d=>d>=0&&d<=1));const i=g.faith.findIndex(f=>f>=0);assert.match(faithName(g,i),/ism|ite$/);assert(g.faiths.every(f=>f.tenets.length===2));});
+test('war and events are deterministic and resume exactly from JSON',()=>{
+ const a=make('wd'),b=make('wd');advanceGame(a,360*12);advanceGame(b,360*5);const saved={world:b.world,sim:JSON.parse(JSON.stringify(b.sim))};advanceGame(saved,360*7);
+ assert.equal(JSON.stringify(saved.sim.game),JSON.stringify(a.sim.game));assert.equal(JSON.stringify(saved.sim.people.length),JSON.stringify(a.sim.people.length));});
+void [realm,capitalOf,ensureWar,drawEvent];

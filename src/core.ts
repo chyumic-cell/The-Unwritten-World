@@ -1,0 +1,25 @@
+export const VERSION='world-1.3';
+export const COUNTS=[100,200,300,500,750,1000];
+export const COUNT_NAMES:Record<number,string>={100:'Few · 100 provinces',200:'200 provinces',300:'300 provinces',500:'500 provinces',750:'Many · 750 provinces',1000:'Teeming · 1,000 provinces'};
+export let W=360,H=240,FW=91,FH=61;
+// The grid grows with the province count, so a crowded world is physically larger (10 km per cell) rather than more cluttered.
+const GRID_SCALE:Record<number,number>={100:1,200:1.3,300:1.5,500:1.8,750:2.1,1000:2.35};
+// A planet of small islands is drawn on a bigger globe, so its people have as much room as anybody.
+const ROOM:Record<string,number>={'Water world':1.4,'Island chains':1.4,Hothouse:1.18,Archipelago:1.12};
+export function gridFor(count:number,pattern=''){const s=Math.min(2.9,(GRID_SCALE[count]||1)*(ROOM[pattern]||1));return [Math.round(360*s/4)*4,Math.round(240*s/4)*4] as [number,number];}
+export function setGrid(w:number,h:number){W=w;H=h;FW=Math.ceil(w/4)+1;FH=Math.ceil(h/4)+1;}
+export const clamp=(n:number,a=0,b=1)=>Math.max(a,Math.min(b,n));
+export const lerp=(a:number,b:number,t:number)=>a+(b-a)*t;
+export function hash(s:string){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
+export function rng(seed:string){let a=hash(seed);return ()=>{a+=0x6D2B79F5;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};}
+export function noise(seed:string){const r=rng(seed),t=Float32Array.from({length:65536},r);return (x:number,y:number)=>{let i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const at=(a:number,b:number)=>t[(a&255)+(b&255)*256];return lerp(lerp(at(i,j),at(i+1,j),u),lerp(at(i,j+1),at(i+1,j+1),u),v)*2-1;};}
+export function sample(a:ArrayLike<number>,x:number,y:number,w=W,h=H){x=clamp(x,0,w-1.001);y=clamp(y,0,h-1.001);const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;return lerp(lerp(a[j*w+i],a[j*w+i+1],u),lerp(a[(j+1)*w+i],a[(j+1)*w+i+1],u),v);}
+export const palette=['#54a797','#d29b61','#9389ba','#be7077','#6c9fc1','#c3b26b','#88a469','#b97fa0','#7db6b9','#b27f62','#669d81','#b0a384','#8298c3','#aa7a91','#a196c5','#c1a27f','#6c9e96','#b99b74','#96ab83','#829bad'];
+export function rgb(hex:string){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));}
+export function nationalColor(index:number){const hue=(index*137.50776405)%360,s=.32,l=.54;const f=(n:number)=>{const k=(n+hue/30)%12;return 255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)));};return [f(0),f(8),f(4)];}
+export const names=['Avara','Beren','Ceyra','Daven','Esral','Faerin','Gareth','Hesha','Istren','Joval','Kaeri','Lethan','Meren','Nerai','Oshal','Pavel','Querin','Ruvan','Seyla','Taren'];
+export const dims=['Culture','Language','Ethnicity','Religion'];
+export type Settings={seed:string;count:number;size:number;pattern:string;ocean:number;fragmentation:number;isolation:number;mountains:number;climate:number;resources:number;islands:number;variation:number;variety:number;warmth:number;age:string;demo:boolean};
+export const defaults:Settings={seed:'unwritten-832',count:100,size:10,pattern:'Mixed continents',ocean:.5,fragmentation:.5,isolation:.5,mountains:.55,climate:.5,resources:.5,islands:.5,variation:.6,variety:.7,warmth:.5,age:'mature',demo:false};
+export class Heap {items:any[]=[];push(v:any){let i=this.items.length;this.items.push(v);while(i){const p=(i-1)>>1;if(this.items[p][0]<=v[0])break;this.items[i]=this.items[p];i=p;}this.items[i]=v;}pop(){const top=this.items[0],v=this.items.pop();if(this.items.length){let i=0;while(i*2+1<this.items.length){let c=i*2+1;if(c+1<this.items.length&&this.items[c+1][0]<this.items[c][0])c++;if(this.items[c][0]>=v[0])break;this.items[i]=this.items[c];i=c;}this.items[i]=v;}return top;}get length(){return this.items.length;}}
+export function neighbors(i:number){const x=i%W,y=Math.floor(i/W);return [x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1].filter(v=>v>=0);}

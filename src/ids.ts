@@ -1,0 +1,36 @@
+// A realm's political id changes when it unites with another. Everything that remembers a realm by id (opinions,
+// truces, wars, armies, treaties, trade, the coalition) must follow it, or a conqueror's past is wiped clean each time
+// it annexes someone. `rekeyRealm` renames `from` to `to`; `absorbRealm` folds a realm that no longer exists into its
+// new owner: its soldiers serve on, its wars end, and the opinions others held of it are forgotten.
+const swap=(m:any,a:string,b:string)=>{if(m&&m[a]!==undefined){if(m[b]===undefined)m[b]=m[a];delete m[a];}};
+export function rekeyRealm(g:any,from:string,to:string){if(from===to)return;
+ if(g.opin)for(const k of Object.keys(g.opin)){const [x,y]=k.split('>');if(x!==from&&y!==from)continue;const v=g.opin[k];delete g.opin[k];const nx=x===from?to:x,ny=y===from?to:y;if(nx!==ny)g.opin[nx+'>'+ny]=v;}
+ for(const m of [g.giftAt,g.treaties,g.ultAt,g.submitAsk,g.aiRuler,g.crackAt,g.rivals,g.coalition?.out,g.coalition?.sworn,g.coalition?.bought,g.soldAt,g.coalition?.gifts,g.ties,g.visits,g.askedAt,g.pullAt,g.grip,g.gripAt,g.decree,g.decreeAt,g.gates,g.officeAt,g.goodsAskAt])swap(m,from,to);
+ if(g.evHist)for(const k of Object.keys(g.evHist))if(k.startsWith(from+':')){g.evHist[to+k.slice(from.length)]=g.evHist[k];delete g.evHist[k];}
+ if(g.coalition)g.coalition.members=[...new Set(g.coalition.members.map((m:string)=>m===from?to:m))];
+ if(g.colonies)for(const k of Object.keys(g.colonies))if(k.startsWith(from+'@')){g.colonies[to+k.slice(from.length)]=g.colonies[k];delete g.colonies[k];}
+ for(const d of g.decisions||[])if(d.status==='open'&&d.colony?.startsWith(from+'@'))d.colony=to+d.colony.slice(from.length);
+ for(const x of Object.values(g.subject||{}) as any[])if(x.of===from)x.of=to;
+ for(const x of g.spies||[])if(x.owner===from)x.owner=to;for(const q of g.seen||[])if(q&&q.o===from)q.o=to;
+ for(const x of g.wards||[]){if(x.lord===from)x.lord=to;if(x.ward===from)x.ward=to;}
+ for(const x of g.aside||[]){if(x.rt===from)x.rt=to;if(x.foe===from)x.foe=to;}
+ for(const t of g.tribute||[])if(t.to===from)t.to=to;
+ for(const x of g.guards||[]){if(x.a===from)x.a=to;if(x.b===from)x.b=to;}
+ for(const p of g.pacts||[])for(const f of ['host','joiner','enemy'])if(p[f]===from)p[f]=to;
+ for(const f of g.factions||[])if(f.target===from)f.target=to;
+ for(const d of g.decisions||[])if(d.status==='open')for(const f of ['from','other','enemy','target','by'])if(d[f]===from)d[f]=to;
+ for(const c of g.chains||[]){if(c.root===from)c.root=to;if(c.other===from)c.other=to;}
+ const W=g.war;if(W){for(const x of W.wars){if(x.a===from)x.a=to;if(x.b===from)x.b=to;}for(const a of W.armies)if(a.owner===from)a.owner=to;for(const p of Object.keys(W.occ))if(W.occ[p]===from)W.occ[p]=to;}
+ if(g.goods){for(const d of g.goods.deals){if(d.from===from)d.from=to;if(d.to===from)d.to=to;}g.goods.deals=g.goods.deals.filter((d:any)=>d.from!==d.to);}
+ const T=g.trade;if(T){for(const d of T.deals){if(d.a===from)d.a=to;if(d.b===from)d.b=to;}
+  for(const x of T.sanctions){if(x.by===from)x.by=to;if(x.target===from)x.target=to;for(const f of ['followers','refusers'])x[f]=[...new Set(x[f].map((q:string)=>q===from?to:q))];}}}
+export function absorbRealm(g:any,gone:string,into:string,day:number){
+ if(g.opin)for(const k of Object.keys(g.opin)){const [x,y]=k.split('>');if(x===gone||y===gone)delete g.opin[k];}
+ const W=g.war;if(W){for(const x of W.wars)if(x.open&&(x.a===gone||x.b===gone)){x.open=false;x.end=day;}
+  for(const a of W.armies)if(a.owner===gone){a.owner=into;a.path=[];a.siege=0;}for(const p of Object.keys(W.occ))if(W.occ[p]===gone)delete W.occ[p];}
+ if(g.spies)g.spies=g.spies.filter((x:any)=>x.owner!==gone);
+ if(g.wards)g.wards=g.wards.filter((x:any)=>x.lord!==gone&&x.ward!==gone);
+ if(g.guards)g.guards=g.guards.filter((x:any)=>x.a!==gone&&x.b!==gone);if(g.rivals)delete g.rivals[gone];
+ if(g.coalition)g.coalition.members=g.coalition.members.filter((m:string)=>m!==gone);
+ if(g.goods)g.goods.deals=g.goods.deals.filter((d:any)=>d.from!==gone&&d.to!==gone);
+ const T=g.trade;if(T){T.deals=T.deals.filter((d:any)=>d.a!==gone&&d.b!==gone);T.sanctions=T.sanctions.filter((x:any)=>x.by!==gone&&x.target!==gone);for(const x of T.sanctions)for(const f of ['followers','refusers'])x[f]=x[f].filter((q:string)=>q!==gone);}}

@@ -1,0 +1,211 @@
+import {armRecruits,gearPower,gearPace,aiMotor} from './goods.js';
+import {conquered,subjectOf,garrison} from './offices.js';
+// War: armies are real residents taken from a province's population, paid from its treasury, moved along the province
+// graph, fought, besieged and demobilised. Wars are declared between neighbouring sovereign realms, scored by battles
+// and occupation, and ended by peace terms that move provinces through the validated politics command. Headless and
+// deterministic; the player and the AI use the same functions.
+import {wear,vigour,wornOf,risen} from './worn.js';
+import {hasClaim,bloodClaim} from './council.js';
+import {blur} from './sight.js';
+import {rng,clamp} from './core.js';
+import {adjacency,addEvent,age,elect,MONTH,YEAR} from './sim.js';
+import {owners,root,command} from './politics.js';
+import {routes,isSea,landOf} from './sea.js';
+import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms} from './game.js';
+const UPKEEP=.12,RAISE=.5,SPEED=3.2;       // coin per soldier per month; coin per soldier to raise; map cells per day
+                                                                                                                                                                                                                                                          
+export const ensureWar=(g    )=>{if(!g.war)g.war={armies:[],wars:[],battles:[],occ:{},nextArmy:1,nextWar:1,raised:0,returned:0,fallen:0,sieges:{}};return g.war;};
+const dist=(w    ,a       ,b       )=>Math.hypot(w.provinces[a].x-w.provinces[b].x,w.provinces[a].y-w.provinces[b].y);
+const cap=(w    ,p       )=>Math.round(w.provinces[p].population*.2);
+export const maxRaise=(w    ,g    ,sim    ,p       )=>{const ch=sim.charters[w.provinces[p].id],k={militia:.1,levy:.15,guard:.2}[ch.defense             ]||.1,own=sovereign(w,p);return Math.max(0,Math.floor(w.provinces[p].population*k*(subjectOf(w,g,p)?.5:1)*vigour(g,p))-ensureWar(g).armies.filter((a     )=>a.home===p&&a.owner===own).reduce((t       ,a     )=>t+a.str,0));};
+export const armiesFrom=(g    ,p       )=>ensureWar(g).armies.filter((a     )=>a.home===p).reduce((t       ,a     )=>t+a.str,0);
+export const atWar=(g    ,a       ,b       )=>ensureWar(g).wars.some((x    )=>x.open&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
+export const warOf=(g    ,a       ,b       )=>ensureWar(g).wars.find((x    )=>x.open&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
+const commanderFor=(sim    ,w    ,prov       )=>{const id=w.provinces[prov].id,l=sim.leaders[id];const kin=sim.people.filter((q    )=>q.d===null&&!q.x&&q.p===prov&&q.s===1&&age(sim,q)>=18&&age(sim,q)<=60).sort((a    ,b    )=>b.sk[2]-a.sk[2]||a.id-b.id);return kin[0]?.id??l?.id??-1;};
+// ---- raising, ordering, disbanding ---------------------------------------------------------------------------
+export function raiseArmy(s    ,prov       ,size       ,name        ){const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g);size=Math.floor(size);
+ if(!(size>=20))throw Error('An army needs at least 20 soldiers');if(size>maxRaise(w,g,sim,prov))throw Error(`${w.provinces[prov].name} can raise at most ${maxRaise(w,g,sim,prov)} more soldiers under its charter`);
+ const cost=Math.round(size*RAISE),rt0=sovereign(w,prov),payers=[prov,capitalOf(w,g,rt0),...realm(w,rt0)].filter((x       ,k       ,l         )=>l.indexOf(x)===k),have=payers.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);
+ if(have<cost)throw Error(`Raising ${size} soldiers costs ${cost} coin; your realm holds ${Math.floor(have)}`);
+ {let due=cost;for(const i of payers){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}}w.provinces[prov].population-=size;sim.ledger.moveOut[prov]+=size;W.raised+=size;
+ const a     ={id:W.nextArmy++,owner:sovereign(w,prov),home:prov,at:prov,str:size,morale:70,cmd:commanderFor(sim,w,prov),path:[],left:0,siege:0,name:name||`${w.provinces[prov].name} Host`,kind:'army',fought:0};W.armies.push(a);armRecruits(s,a);
+ addEvent(sim,sim.day,'army',prov,a.cmd>0?[a.cmd]:[],`${w.provinces[prov].name} raised ${size} soldiers.`);return a;}
+export function disband(s    ,id       ,quiet=false){const g=s.sim.game,W=ensureWar(g),i=W.armies.findIndex((a     )=>a.id===id);if(i<0)throw Error('No such army');const a=W.armies[i];
+ const back=a.home;s.world.provinces[back].population+=a.str;s.sim.ledger.moveIn[back]+=a.str;W.returned+=a.str;W.armies.splice(i,1);if(!quiet)addEvent(s.sim,s.sim.day,'army',back,[],`${a.name} was disbanded and ${a.str} soldiers went home to ${s.world.provinces[back].name}.`);}
+// Men who leave an army alive, as deserters or wounded, are residents of their home district again.
+function goHome(s    ,a     ,n       ){if(n<=0)return;const W=s.sim.game.war;s.world.provinces[a.home].population+=n;s.sim.ledger.moveIn[a.home]+=n;W.returned+=n;a.str-=n;}
+// Days for one step. A sea crossing takes twice as long, plus a fortnight to find ships and load them.
+export const legDays=(w    ,a       ,b       )=>{const d=Math.max(1,Math.ceil(dist(w,a,b)/SPEED));return isSea(w,a,b)?d*2+15:d;};
+export function pathTo(w    ,from       ,to       ,avoid                    =()=>false){const adj=routes(w),n=adj.length,cost=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Uint8Array(n);cost[from]=0;
+ for(;;){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&cost[i]<Infinity&&(u<0||cost[i]<cost[u]))u=i;if(u<0)return null;if(u===to)break;done[u]=1;for(const v of adj[u]){if(done[v]||v!==to&&avoid(v))continue;const c=cost[u]+legDays(w,u,v);if(c<cost[v]){cost[v]=c;prev[v]=u;}}}
+ const out         =[];for(let u=to;u!==from;u=prev[u])out.push(u);return out.reverse();}
+const legFor=(w    ,a    ,to       ,from=a.at)=>isSea(w,from,to)?legDays(w,from,to):Math.max(1,Math.round(legDays(w,from,to)*gearPace(a)));
+export const etaDays=(w    ,from       ,path         ,a    ={})=>{let d=0,p=from;for(const n of path){d+=legFor(w,a,n,p);p=n;}return d;};
+export function orderMove(s    ,id       ,to       ){const w=s.world,g=s.sim.game,a=ensureWar(g).armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
+ if(g.player&&sovereign(w,a.at)!==undefined&&a.owner!==playerRoot(w,g)&&g.player)throw Error('That is not your army');
+ const p=a.path.length?a.path[0]:a.at;void p;const path=pathTo(w,a.at,to);if(!path)throw Error('No route by land or sea');a.path=path;a.left=path.length?legFor(w,a,path[0]):0;a.siege=0;return {path,days:etaDays(w,a.at,path,a)};}
+// ---- declaring war, peace ---------------------------------------------------------------------------------------
+export const CAUSES                      ={border:'a border grievance',raid:'raids that were never answered',insult:'an insult to the ruling house',ambition:'plain ambition',defend:'the defence of an ally',weakened:'its weakness after long wars',revenge:'the land it signed away',fear:'fear of being attacked first',freedom:'the freedom of a colony',supremacy:'who will rule the world',agreed:'an agreed division of its lands',claim:'a claim to its land',blood:'a claim by blood to its throne'};
+export function neighboursOfRealm(w    ,rootId       ){const near=owners(w).near,known=near.get(rootId);if(known)return known.slice();const adj=routes(w),out=new Set        ();for(const i of realm(w,rootId))for(const j of adj[i]){const r=sovereign(w,j);if(r!==rootId)out.add(r);}const l=[...out];near.set(rootId,l);return l.slice();}
+// A great war is one between two empires, each with a tenth of the world: it is fought to a decision, not for a border village.
+export const isGreat=(w    ,rt       )=>{const n=realm(w,rt).length;return n>=8&&n>=w.provinces.length*.1;};
+export function declareWar(s    ,aRoot       ,bRoot       ,why       ,viaAlly=false){const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g);
+ if(aRoot===bRoot)throw Error('A realm cannot fight itself');if(atWar(g,aRoot,bRoot))throw Error('Already at war');if(!viaAlly&&!neighboursOfRealm(w,aRoot).includes(bRoot))throw Error('Only a neighbouring realm can be fought');
+ {const last=W.wars.filter((x    )=>!x.open&&x.end!==undefined&&(x.a===aRoot&&x.b===bRoot||x.a===bRoot&&x.b===aRoot)).sort((x    ,y    )=>y.end-x.end)[0];if(last&&sim.day-last.end<YEAR*5)throw Error(`A truce with ${w.provinces[capitalOf(w,g,bRoot)].name} holds until year ${1+Math.floor((last.end+YEAR*5)/YEAR)}.`);}
+ if(g.player&&!g.player.over&&aRoot===playerRoot(w,g)){g.treaties??={};if((g.treaties[bRoot]||0)>sim.day){delete g.treaties[bRoot];g.player.infamy=(g.player.infamy||0)+25;for(const o of neighboursOfRealm(w,aRoot))addOpinion(g,o,aRoot,-15);notify(g,sim,'treaty',capitalOf(w,g,aRoot),'You broke your treaty of friendship. Every neighbouring court thinks less of your word.');}}
+ if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why==='claim'&&!hasClaim(s,bRoot))throw Error('You have no claim to any of their land.');outrage(s,bRoot,why==='agreed'||why==='claim');}
+ const wr={id:W.nextWar++,a:aRoot,b:bRoot,start:sim.day,why,score:0,open:true,warscore:0,battlesA:0,battlesB:0,great:isGreat(w,aRoot)&&isGreat(w,bRoot)};W.wars.push(wr);
+ const ca=capitalOf(w,g,aRoot),cb=capitalOf(w,g,bRoot);addEvent(sim,sim.day,'war',ca,[],`${w.provinces[ca].name} declared war on ${w.provinces[cb].name} over ${CAUSES[why]||why}.`);
+ for(const r of [aRoot,bRoot]){const c=capitalOf(w,g,r);if(g.player&&!g.player.over&&r===playerRoot(w,g))notify(g,sim,'war',c,`${w.provinces[ca].name} is at war with ${w.provinces[cb].name} over ${CAUSES[why]||why}.`);}
+ if(g.player&&!g.player.over&&bRoot===playerRoot(w,g))warOnPlayerLater(s,aRoot,CAUSES[why]||why);
+ const serial=W.wars.filter((x    )=>x.a===aRoot&&x.id!==wr.id&&sim.day-x.start<YEAR*10).length;for(const r of [aRoot,bRoot])for(const i of realm(w,r))g.stab[i]=clamp(g.stab[i]+(r===aRoot?-3-2*serial:2),0,100);if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){callGuards(s,bRoot);if(why!=='agreed')g.player.infamy=(g.player.infamy||0)+(why==='claim'?1:4);}if(!viaAlly||lordOf(g,bRoot)===aRoot)callLord(s,aRoot,bRoot);return wr;}
+const peaceCost=(w    ,wr    )=>0;void peaceCost;
+import {warOnPlayer,addOpinion,opinion} from './events.js';
+import {callGuards} from './rivals.js';
+import {callLord,lordOf} from './deals.js';
+import {outrage,defiance} from './factions.js';
+const warOnPlayerLater=(s    ,a       ,why       )=>warOnPlayer(s,a,why);
+// Old empires are brittle: how much of a giant must be held, with its capital, before the whole of it falls.
+// `lateAge` runs from 0 in year 200 to 1 in year 400: the time of the last great contests.
+export const lateAge=(day       )=>clamp((day/YEAR-200)/200,0,1);
+// `endAge` runs from 0 in year 400 to 1 in year 600: empires quarrel more readily and keep more of what their armies hold.
+export const endAge=(day       )=>clamp((day/YEAR-400)/200,0,1);
+const fallShare=(day       )=>.5-.22*lateAge(day);
+// Peace: the winner takes the provinces it holds; provinces that cannot be moved lawfully are paid for in coin instead.
+export function makePeace(s    ,warId       ,why='peace'){const W=ensureWar(s.sim.game),wr=W.wars.find((x    )=>x.id===warId);if(!wr||!wr.open)throw Error('No such war');
+ let w=s.world;const sim=s.sim,g=sim.game;wr.open=false;wr.end=sim.day;const lost=[...realm(w,wr.a),...realm(w,wr.b)].map((i       )=>({i,was:sovereign(w,i)}));let winner=wr.score>0?wr.a:wr.score<0?wr.b:null;const loser=winner===wr.a?wr.b:wr.a;let text='';
+ if(winner){const adjW=routes(w),mineW=new Set(realm(w,winner)),capL=capitalOf(w,g,loser);let held=Object.entries(W.occ).filter(([p,r])=>r===winner&&sovereign(w,Number(p))===loser).map(([p])=>Number(p));
+  // one war wins at most two provinces; the rest are handed back. Whole realms are swallowed only when they are that small.
+  held.sort((a,b)=>(adjW[b].some((j       )=>mineW.has(j))?1:0)-(adjW[a].some((j       )=>mineW.has(j))?1:0)||(a===capL?1:0)-(b===capL?1:0));// a province is annexed whole when its realm is small beside the winner
+  const size=realm(w,loser).length,crush=why!=='ceded'&&Math.abs(wr.score)>=60&&(size<=Math.max(3,Math.floor(realm(w,winner).length/6))&&held.includes(capL)||!!wr.great&&held.includes(capL)&&held.length>=size*fallShare(sim.day));if(crush){const wc=capitalOf(w,g,winner),nl=realm(w,loser).length;const byPlayer=g.player&&!g.player.over&&winner===playerRoot(w,g);try{s.world=w=joinRealmsQuiet(s,wc,capL);winner=sovereign(w,wc);if(byPlayer)g.player.infamy=(g.player.infamy||0)+Math.round(6*nl*(wr.joint?.5:1));}catch{}text=`${w.provinces[wc].name} crushed its enemy and annexed the whole realm (${nl} province${nl===1?'':'s'}).`;for(const o of neighboursOfRealm(w,winner))addOpinion(g,winner,o,-10*nl);held=[];}
+  else if(realm(w,loser).length>2)held=held.filter(p=>p!==capL).slice(0,why==='ceded'?held.length:Math.max(2,Math.ceil(size*((wr.great?.5:.25)+.35*endAge(sim.day)))));let taken=0,paid=0;
+  for(const p of held){const keep=realm(w,loser).length;
+   if(keep<=1){try{const wc=capitalOf(w,g,winner);s.world=w=joinRealmsQuiet(s,wc,Number(p));winner=sovereign(w,wc);taken=held.length;}catch{}break;}
+   try{const nw=command(w,{tidy:true,type:'transfer',id:w.provinces[p].id,target:winner});s.world=w=nw;taken++;g.stab[p]=clamp(g.stab[p]-20,0,100);}catch{const c=Math.min(g.treasury[p],Math.round(w.provinces[p].population*.3));g.treasury[p]-=c;g.treasury[capitalOf(w,g,winner)]+=c;paid+=c;}}
+  if(taken&&g.player&&!g.player.over&&winner===playerRoot(w,g))g.player.infamy=(g.player.infamy||0)+Math.round(6*taken*(wr.joint?.5:1));
+  // losing a great war shakes the whole empire
+  if(wr.great&&!crush&&Math.abs(wr.score)>=60)for(const i of realm(w,loser))g.stab[i]=clamp(g.stab[i]-10,0,100);
+  if(taken){for(const o of neighboursOfRealm(w,winner))if(o!==loser)addOpinion(g,winner,o,-10*taken);}
+  if(!crush&&!taken&&!paid&&why!=='stuck'&&why!=='ceded'){const lp=realm(w,loser);let due=Math.round(lp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0)*.2);const wc=capitalOf(w,g,winner);for(const i of lp){const t=Math.min(due,Math.max(0,Math.round(g.treasury[i]*.2)));g.treasury[i]-=t;g.treasury[wc]+=t;paid+=t;}}
+  if(!crush)text=why==='ceded'&&!taken?`${w.provinces[capitalOf(w,g,wr.a)].name} and ${w.provinces[capitalOf(w,g,wr.b)].name} made peace on agreed terms.`:why==='ceded'?`${w.provinces[capitalOf(w,g,loser)].name} gave up ${taken} province${taken===1?'':'s'} to ${w.provinces[capitalOf(w,g,winner)].name} to end the war while it still had an army.`:why==='stuck'&&!taken?`${w.provinces[capitalOf(w,g,wr.a)].name} could not take ${w.provinces[capitalOf(w,g,wr.b)].name}'s land and pulled its armies back. Both are worn down by the war.`:`${w.provinces[capitalOf(w,g,winner)].name} won the war: ${taken?`${taken} province${taken===1?'':'s'} changed hands`:'no province changed hands'}${paid?`${taken?' and':', but'} ${paid} coin was paid in reparations`:''}.`;}
+ else{text='The war ended in a stalemate and both sides went home.';if(sim.day-wr.start<90)for(const i of realm(w,wr.a))g.stab[i]=clamp(g.stab[i]-5,0,100);}
+ for(const [p,r] of Object.entries(W.occ))if(r===wr.a||r===wr.b)if(!W.wars.some((x    )=>x.open&&(x.a===r||x.b===r)))delete W.occ[p];
+ for(const a of [...W.armies])if(!atWarAny(g,a.owner)&&a.at!==a.home&&sovereign(w,a.at)!==a.owner){a.path=pathTo(w,a.at,a.home)||[];a.left=1;}
+ if(winner&&loser)conquered(s,lost.filter(x=>x.was===loser&&sovereign(w,x.i)===winner).map(x=>x.i),winner);
+ addEvent(sim,sim.day,'peace',capitalOf(w,g,winner||wr.a),[],text);
+ for(const r of [wr.a,wr.b])if(g.player&&!g.player.over&&r===playerRoot(w,g))notify(g,sim,'peace',capitalOf(w,g,r),text);return text;}
+const recentWar=(g    ,a       ,b       ,day       )=>ensureWar(g).wars.some((x    )=>!x.open&&x.end!==undefined&&day-x.end<YEAR*4&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
+const atWarAny=(g    ,r       )=>ensureWar(g).wars.some((x    )=>x.open&&(x.a===r||x.b===r));
+function joinRealmsQuiet(s    ,host       ,joiner       ){const before=s.world;joinRealms(s,joiner,host,'conquest');return s.world===before?before:s.world;}
+// ---- the daily tick -----------------------------------------------------------------------------------------------
+export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!W.wars.some((x    )=>x.open)))return;
+ const w=s.world,sim=s.sim,g=sim.game,r=rng(w.settings.seed+'/war/'+sim.day);
+ // movement
+ for(const a of W.armies){if(!a.path.length){a.left=0;continue;}if(--a.left>0)continue;const next=a.path.shift() ;const hostileHere=W.armies.some((b     )=>b.at===next&&atWar(g,a.owner,b.owner));if(isSea(w,a.at,next))a.morale=Math.max(20,a.morale-15);a.at=next;a.siege=0; // soldiers land seasick and scattered
+  if(a.path.length)a.left=legFor(w,a,a.path[0]);else a.left=0;void hostileHere;}
+ // battles: hostile armies sharing a province fight until one yields
+ const byProv=new Map               ();for(const a of W.armies){if(!byProv.has(a.at))byProv.set(a.at,[]);byProv.get(a.at) .push(a);}
+ for(const [prov,list] of byProv){if(list.length<2)continue;const owners=[...new Set(list.map(a=>a.owner))];let fought=false;
+  for(let x=0;x<owners.length&&!fought;x++)for(let y=x+1;y<owners.length&&!fought;y++){if(!atWar(g,owners[x],owners[y]))continue;
+   const A=list.filter(a=>a.owner===owners[x]),B=list.filter(a=>a.owner===owners[y]);if(!A.length||!B.length)continue;fought=true;battle(s,prov,A,B,r);}}
+ // sieges and occupation
+ for(const a of W.armies){const own=sovereign(w,a.at);if(own===a.owner||!atWar(g,a.owner,own)||a.path.length)continue;if(W.armies.some((b     )=>b.at===a.at&&atWar(g,b.owner,a.owner)))continue;
+  const pr=w.provinces[a.at];if(W.occ[a.at]===a.owner)continue;a.siege+=Math.min(.12,a.str/Math.max(1,pr.population*2+2500))/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);
+  if(a.siege>=8){W.occ[a.at]=a.owner;a.siege=0;wear(g,a.at,10);const wr=warOf(g,a.owner,own);if(wr){wr.gain=sim.day;wr.score+=(wr.a===a.owner?1:-1)*(capitalOf(w,g,own)===a.at?40:18);}
+   g.stab[a.at]=clamp(g.stab[a.at]-15,0,100);addEvent(sim,sim.day,'siege',a.at,a.cmd>0?[a.cmd]:[],`${a.name} took ${pr.name} after a siege.`);
+   for(const rr of [a.owner,own])if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'siege',a.at,`${a.name} took ${pr.name} after a siege.`);}}
+ // an occupied province whose occupier has left and lost the war is freed
+ for(const [p,o] of Object.entries(W.occ)){const here=W.armies.some((b     )=>b.at===Number(p)&&b.owner===o);if(!here&&!atWar(g,o          ,sovereign(w,Number(p))))delete W.occ[p];}
+ W.battles=W.battles.filter((b    )=>sim.day-b.day<MONTH);
+ if(sim.day%MONTH===0)upkeep(s);}
+function battle(s    ,prov       ,A       ,B       ,r           ){const w=s.world,sim=s.sim,g=sim.game,W=g.war,pr=w.provinces[prov],ownerSide=sovereign(w,prov);
+ const power=(L       ,defending        )=>L.reduce((t,a)=>{const c=a.cmd>0?sim.people[a.cmd-1]:null,skill=c?c.sk[2]:4;return t+a.str*(.55+.45*a.morale/100)*(1+(skill-5)*.04)*(.85+(a.drill??10)/300)*gearPower(a);},0)*(risen(s,L[0].owner)?1.2:1)*(defending?1.18:1)*(.85+.3*r());
+ const you=g.player&&!g.player.over?playerRoot(w,g):null,grit=(L       ,foe       )=>you&&L[0].owner!==you&&foe.some(a=>a.owner===you)?defiance(s).all:1;const defA=ownerSide===A[0].owner,pa=power(A,defA)*grit(A,B),pb=power(B,!defA&&ownerSide===B[0].owner)*grit(B,A),aWins=pa>=pb,W2=aWins?A:B,L2=aWins?B:A,ratio=Math.min(pa,pb)/Math.max(pa,pb,1);
+ const loseFrac=clamp(.2+.25*ratio,.15,.5),winFrac=clamp(.05+.14*ratio,.04,.2);let dead=0;
+ const hit=(L       ,f       )=>{for(const a of L){const d=Math.max(1,Math.round(a.str*f*(.8+.4*r()))),hurt=Math.floor(d*.4);a.str-=d-hurt;wear(g,a.home,Math.min(12,(d-hurt)/Math.max(50,w.provinces[a.home].population)*220));dead+=d-hurt;W.fallen+=d-hurt;goHome(s,a,hurt);a.fought++;}};
+ hit(L2,loseFrac);hit(W2,winFrac);
+ const broken       =[];for(const a of L2){a.morale=clamp(a.morale-25,5,100);const home=a.owner===sovereign(w,a.home)?a.home:capitalOf(w,g,a.owner);let p=pathTo(w,a.at,home);
+  // beaten at home: fall back to a friendly neighbour with no enemy in it, or break and scatter
+  if(!p||!p.length){const back=routes(w)[a.at].find((j       )=>sovereign(w,j)===a.owner&&!W.armies.some((b     )=>b.at===j&&atWar(g,b.owner,a.owner)));p=back!==undefined?[back]:null;}
+  if(p&&p.length){a.path=p;a.left=1;}else broken.push(a);}
+ for(const a of W2){a.morale=clamp(a.morale+6,0,100);a.drill=Math.min(100,(a.drill??10)+4);}
+ for(const a of [...A,...B])if(a.cmd>0&&r()<(L2.includes(a)?.1:.03)){const c=sim.people[a.cmd-1];if(c&&c.d===null){c.d=sim.day;addEvent(sim,sim.day,'death',prov,[c.id],`${c.n} ${c.f}, commanding ${a.name}, fell in battle at ${pr.name}.`);for(let k=0;k<w.provinces.length;k++)if(sim.leaders[w.provinces[k].id]?.id===c.id)elect(w,sim,k,false,'succession on death');if(c.sp>=0){const sp=sim.people[c.sp-1];if(sp&&sp.sp===c.id)sp.sp=-1;}a.cmd=-1;}}
+ for(const a of [...A,...B])if(a.str<10){W.fallen+=a.str;a.str=0;}
+ for(const a of broken)if(a.str>0){addEvent(sim,sim.day,'army',a.at,[],`${a.name} broke and scattered to their homes.`);disband(s,a.id,true);}
+ W.armies=W.armies.filter((a     )=>a.str>0);
+ const wr=warOf(g,A[0].owner,B[0].owner);if(wr){wr.score+=(aWins===(wr.a===A[0].owner)?1:-1)*(8+Math.round(10*ratio));}
+ const WN=W2[0].name,LN=L2[0].name;W.battles.push({day:sim.day,prov,winner:W2[0].owner,loser:L2[0].owner,dead});
+ const text=`${WN} defeated ${LN} at ${pr.name}; ${dead} soldiers fell.`;addEvent(sim,sim.day,'battle',prov,[],text);
+ for(const rr of new Set([A[0].owner,B[0].owner]))if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'battle',prov,text);}
+function upkeep(s    ){const w=s.world,sim=s.sim,g=sim.game,W=g.war;
+ for(const a of [...W.armies]){if(a.training){a.drill=Math.min(100,(a.drill??10)+8);}else if((a.drill??10)>10)a.drill=Math.max(10,(a.drill??10)-1);const land=landOf(w),afar=land[a.at]!==land[a.home],foothold=afar&&realm(w,a.owner).some((i       )=>land[i]===land[a.at]&&W.occ[i]===undefined);
+  if(afar){const ill=Math.floor(a.str*(foothold?.012:.03));if(ill>0){a.str-=ill;W.fallen+=ill;}}
+  const cost=Math.round(a.str*UPKEEP*(a.training?1.5:1)*(afar?foothold?1.3:1.8:1)),h=sovereign(w,a.home)===a.owner?a.home:capitalOf(w,g,a.owner);
+  if(g.treasury[h]>=cost){g.treasury[h]-=cost;}else{a.morale=clamp(a.morale-12,0,100);goHome(s,a,Math.round(a.str*.06));if(a.morale<=0||a.str<10){addEvent(sim,sim.day,'army',a.home,[],`${a.name} dissolved, unpaid. The men went home.`);goHome(s,a,a.str);}}}
+ W.armies=W.armies.filter((a     )=>a.str>0);
+ // war weariness and the end of wars
+ for(const wr of W.wars){if(!wr.open)continue;const months=(sim.day-wr.start)/MONTH;
+  for(const r of [wr.a,wr.b])for(const i of realm(w,r)){g.stab[i]=clamp(g.stab[i]-.4,0,100);wear(g,i,W.occ[i]!==undefined?1.6:.55);}
+  const playerIn=g.player&&!g.player.over&&[wr.a,wr.b].includes(playerRoot(w,g));
+  const loserNow=wr.score>=0?wr.b:wr.a,winNow=wr.score>=0?wr.a:wr.b,ls=realm(w,loserNow),fallen=wr.great&&Math.abs(wr.score)>=60&&W.occ[capitalOf(w,g,loserNow)]===winNow&&ls.filter((i       )=>W.occ[i]===winNow).length>=ls.length*fallShare(sim.day),span=wr.great?clamp(ls.length/20,1,3)*(1-.5*endAge(sim.day)):1; // it takes longer to march through a larger empire
+  const force=wr.great?fallen||months>=60*span:Math.abs(wr.score)>=70||months>=30;if(playerIn&&!force)continue;
+  // a war in which nobody has taken anything for years is given up: the armies pull back, and only the cost remains
+  const stuck=!playerIn&&(sim.day-(wr.gain??wr.start))/MONTH>=(wr.great?36:18);if(stuck&&!force){makePeace(s,wr.id,'stuck');continue;}
+  const tired=wr.great?months>=42*span:Math.abs(wr.score)>=40||months>=14;if(tired||force)makePeace(s,wr.id);}}
+// ---- AI ---------------------------------------------------------------------------------------------------------------
+export function aiWar(s    ,month       ){const closed=(()=>{const g0=s.sim.game,p0=g0.player&&!g0.player.over?playerRoot(s.world,g0):null;return !!p0&&realm(s.world,p0).length>=s.world.provinces.length*.3;})();const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g),r=rng(w.settings.seed+'/war/ai/'+month),adj=adjacency(w);void adj;
+ const roots=[...new Set(w.provinces.map((_    ,i       )=>sovereign(w,i)))]            ;
+ const strength=(rt       )=>realm(w,rt).reduce((t       ,i       )=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)*(risen(s,rt)?1.3:1);
+ const tiredness=new Map               (),worn=(rt       )=>{let v=tiredness.get(rt);if(v===undefined)tiredness.set(rt,v=wornOf(s,rt));return v;};
+ // spent by war, and next to someone who is not: the moment every conqueror waits for
+ const prey=(a       ,b       )=>worn(b)>=30&&worn(b)>worn(a)+12;
+ // land signed away is not forgotten: a court that has recovered comes back for it
+ const wants=(a       ,b       )=>{const v=g.revenge?.[capitalOf(w,g,a)];return !!v&&v.until>sim.day&&sovereign(w,v.to)===b&&worn(a)<20;};
+ const guess=(a       ,b       )=>strength(b)*blur(s,a,b); // what a believes about b
+ for(const rt of roots){const isPlayer=g.player&&!g.player.over&&rt===playerRoot(w,g),capP=capitalOf(w,g,rt),ld=sim.people[(sim.leaders[w.provinces[capP].id]?.id??0)-1];
+  // defend: raise a host when an enemy army is next door or the realm is at war
+  const mine=W.armies.filter((a     )=>a.owner===rt),war=atWarAny(g,rt);
+  // a realm at war raises from every province it holds, paid from the whole realm's treasury: big realms field big hosts
+  if(!isPlayer&&war&&month%2===0){const rp=realm(w,rt),purse=()=>rp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);for(const prov of rp.filter((i       )=>maxRaise(w,g,sim,i)>=40&&!mine.some((a     )=>a.home===i)).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population).slice(0,W.wars.some((x    )=>x.open&&x.great&&(x.a===rt||x.b===rt))?Math.max(14,Math.ceil(rp.length/3)):4)){const n=Math.min(maxRaise(w,g,sim,prov),Math.floor(purse()*.35/RAISE));if(n>=40)try{raiseArmy(s,prov,n);}catch{}}}
+  if(!isPlayer&&war)aiMotor(s,rt,W.armies.filter((a     )=>a.owner===rt));
+  // the player may hand a war to a general, who marches by the same rules as every other realm's commanders
+  if(!isPlayer||g.player.general&&war)for(const a of mine){if(a.path.length||a.siege>0)continue;const foes=war?roots.filter(o=>atWar(g,rt,o)):[];if(isPlayer&&!foes.length)continue;if(!foes.length){if(subjectOf(w,g,a.at)&&sovereign(w,a.at)===rt&&g.stab[a.at]<60)continue;const post=realm(w,rt).find((i       )=>subjectOf(w,g,i)&&g.stab[i]<45&&garrison(w,g,i)<.5&&!mine.some((b     )=>b!==a&&(b.at===i||b.path.at(-1)===i)));if(post!==undefined){const p=pathTo(w,a.at,post);if(p?.length){a.path=p;a.left=1;continue;}}if(a.at!==a.home&&sovereign(w,a.home)===rt){const p=pathTo(w,a.at,a.home);if(p)a.path=p,a.left=1;}else if(!g.rivals?.[rt]?.arming&&r()<.3)disband(s,a.id,true);continue;}
+   // march on the nearest enemy province, preferring one that is weakly held
+   // generalship: go in strength or not at all. If a bigger enemy host stands in the way, fall back and gather first.
+   {const here=mine.filter((b     )=>b.at===a.at&&!b.path.length).reduce((t       ,b     )=>t+b.str,0),all=mine.reduce((t       ,b     )=>t+b.str,0),land=new Set(realm(w,rt)),hosts=new Map               ();for(const b of W.armies)if(foes.includes(b.owner))hosts.set(b.at,(hosts.get(b.at)||0)+b.str);
+    const [at,big]=[...hosts].filter(([p])=>land.has(p)||land.has(a.at)&&routes(w)[a.at].includes(p)).sort((x,y)=>y[1]-x[1])[0]||[-1,0];
+    if(at>=0){if(here>=big*.95){const p=pathTo(w,a.at,at);if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
+     const camp=W.occ[capP]===undefined&&at!==capP?capP:mine.slice().sort((x     ,y     )=>y.str-x.str||x.id-y.id)[0].at;if(a.at!==camp){const p=pathTo(w,a.at,camp,(i       )=>i===at);if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
+     if(all<big*.95||here<all*.8)continue;}}
+   // spread out: a town that already has enough besiegers does not need another army
+   const load=(i       )=>mine.reduce((t       ,b     )=>t+(b.id!==a.id&&(b.path.length?b.path[b.path.length-1]:b.at)===i?b.str:0),0);
+   let best=-1,bd=1e9;for(const o of foes)for(const i of realm(w,o)){if(W.occ[i]===rt||load(i)>=w.provinces[i].population*.2+250)continue;const d=dist(w,a.at,i)-(W.armies.some((b     )=>b.at===i)?20:0);if(d<bd){bd=d;best=i;}}
+   if(best>=0){let p=pathTo(w,a.at,best);
+    // an invasion over water gathers at the port and sails together; one ship at a time is one defeat at a time
+    if(p&&p.length){let port=a.at,sails=false;for(const q of p){if(isSea(w,port,q)){sails=true;break;}port=q;}
+     if(sails&&sovereign(w,port)===rt){const home=mine.filter((b     )=>landOf(w)[b.at]===landOf(w)[port]),ready=home.filter((b     )=>b.at===port&&!b.path.length).reduce((t       ,b     )=>t+b.str,0);if(port!==a.at)p=pathTo(w,a.at,port);else if(ready<home.reduce((t       ,b     )=>t+b.str,0)*.7)continue;}}
+    if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}}}
+  // declare: ambitious, stronger rulers pick on weaker neighbours; rarely, and never while already at war
+  const pr=g.player&&!g.player.over?playerRoot(w,g):null;
+  // a conqueror's neighbours who have come to hate it join in against it, even while it is busy elsewhere
+  if(!isPlayer&&pr&&sim.day>=YEAR*8&&neighboursOfRealm(w,rt).includes(pr)&&opinion(g,rt,pr)<=-40&&!atWar(g,rt,pr)&&!recentWar(g,rt,pr,sim.day)&&strength(rt)>guess(rt,pr)*.25&&r()<.06){try{declareWar(s,rt,pr,'ambition');addOpinion(g,rt,pr,10);}catch{}continue;}
+  // conquerors snowball: ambitious, bold and ruthless rulers fight often, and a realm that won lately keeps going; cautious realms rarely start wars
+  const won=W.wars.some((x    )=>!x.open&&x.end!==undefined&&sim.day-x.end<YEAR*15&&(x.a===rt&&x.score>0||x.b===rt&&x.score<0)),zeal=(ld?(ld.tr.includes(0)?.006:0)+(ld.tr.includes(7)?.004:0)+(ld.tr.includes(3)?.004:0)-(ld.tr.includes(8)?.003:0)-(ld.tr.includes(1)?.002:0):0);
+  const overseas=(a       ,b       )=>{const L=landOf(w),there=new Set(realm(w,b).map((i       )=>L[i]));return !realm(w,a).some((i       )=>there.has(L[i]));};
+  const alone=realm(w,rt).length>=10&&(()=>{const L=landOf(w),h=L[capP];return !neighboursOfRealm(w,rt).some(o=>realm(w,o).some((i       )=>L[i]===h));})();
+  const contender=realm(w,rt).length>=w.provinces.length*(.25-.15*endAge(sim.day));const expansionist=(won||alone||contender)&&realm(w,rt).length>=4,great=realm(w,rt).length>=10,hunt=worn(rt)<30&&neighboursOfRealm(w,rt).some(o=>prey(rt,o)),back=!!g.revenge?.[capP]&&neighboursOfRealm(w,rt).some(o=>wants(rt,o));
+  if(isPlayer||war||r()>Math.max(.0004,(.001+zeal)*(won?2.5:1)+(expansionist?.035:0)+(great&&won?.015:0)+(contender?.05+.08*lateAge(sim.day):0)+(hunt?.04:0)+(back?.025:0)))continue;const foes=neighboursOfRealm(w,rt).filter(o=>!(closed&&(g.coalition.members.includes(o)&&g.coalition.members.includes(rt)))&&lordOf(g,o)!==rt&&lordOf(g,rt)!==o&&!(lordOf(g,o)&&strength(lordOf(g,o) )>strength(rt)*.8)&&!(o===pr&&(sim.day<YEAR*8||strength(rt)<guess(rt,o)*(prey(rt,o)?1.25:1.6)))&&(expansionist||prey(rt,o)||!atWarAny(g,o))&&!recentWar(g,rt,o,sim.day)&&strength(rt)>guess(rt,o)*(great&&realm(w,o).length>=8?1.02:prey(rt,o)||wants(rt,o)?1.05:zeal>=.006||expansionist?1.15:1.5)*(overseas(rt,o)?(alone?1.05:1.45-.4*lateAge(sim.day)-.05*endAge(sim.day)):1)*(contender?1-.2*lateAge(sim.day):1)).sort((a,b)=>(prey(rt,b)?1:0)-(prey(rt,a)?1:0)||(bloodClaim(s,b,rt)?.proven?1:0)-(bloodClaim(s,a,rt)?.proven?1:0)||guess(rt,a)-guess(rt,b));if(!foes.length)continue;
+  const why=wants(rt,foes[0])?'revenge':prey(rt,foes[0])?'weakened':contender&&realm(w,foes[0]).length>=w.provinces.length*(.15-.07*endAge(sim.day))?'supremacy':bloodClaim(s,foes[0],rt)?.proven?'blood':['border','raid','insult','ambition'][Math.floor(r()*4)];try{declareWar(s,rt,foes[0],why);}catch{}}}
+// A realm that is attacked can ask the player's realm for nothing; wars involving the player surface as notices and decisions elsewhere.
+export function warSummary(s    ){const w=s.world,g=s.sim.game,W=ensureWar(g),pl=g.player&&!g.player.over?playerRoot(w,g):null;
+ return W.wars.filter((x    )=>x.open&&(!pl||x.a===pl||x.b===pl)).map((x    )=>({...x,aName:w.provinces[capitalOf(w,g,x.a)].name,bName:w.provinces[capitalOf(w,g,x.b)].name}));}
+export const armyView=(s    ,a     )=>{const w=s.world,sim=s.sim,c=a.cmd>0?sim.people[a.cmd-1]:null;return {...a,ownerName:w.provinces[capitalOf(w,sim.game,a.owner)].name,where:w.provinces[a.at].name,cmdName:c?`${c.n} ${c.f}`:'no commander',cmdSkill:c?c.sk[2]:null,eta:a.path.length?etaDays(w,a.at,a.path):0,dest:a.path.length?w.provinces[a.path[a.path.length-1]].name:null};};
+export function validateWar(w    ,sim    ){const W=sim.game.war,e         =[];if(!W)return e;let sum=0;for(const a of W.armies){if(!(a.str>0))e.push('empty army '+a.id);sum+=a.str;if(!w.provinces[a.home]||!w.provinces[a.at])e.push('army place '+a.id);}
+ if(W.raised!==W.returned+W.fallen+sum)e.push(`army conservation: raised ${W.raised} != returned ${W.returned} + fallen ${W.fallen} + serving ${sum}`);return e;}
+void [root,YEAR,peaceCost];
+// ---- whole-realm orders for the player: one decision, not one per province ------------------------------------------
+export function hostAt(g    ,a     ){return ensureWar(g).armies.filter((b     )=>b.owner===a.owner&&b.at===a.at);}
+export function musterHost(s    ,to       ,share       ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g) ;if(!(share>0&&share<=1))throw Error('Choose a share between 1% and 100%');if(sovereign(w,to)!==rt)throw Error('Muster in one of your own provinces');let n=0,k=0,why='';
+ for(const p of realm(w,rt)){const size=Math.floor(maxRaise(w,g,s.sim,p)*share);if(size<20)continue;try{const a=raiseArmy(s,p,size);n+=size;k++;if(p!==to)orderMove(s,a.id,to);}catch(e    ){why=e.message;}}
+ if(!k)throw Error(why||'No province can raise 20 more soldiers right now.');return {soldiers:n,armies:k,short:why};}
+export function sendHome(s    ){const g=s.sim.game,w=s.world,rt=playerRoot(w,g) ;if(atWarAny(g,rt))throw Error('You are still at war.');let n=0;for(const a of [...ensureWar(g).armies])if(a.owner===rt){n+=a.str;disband(s,a.id,true);}if(!n)throw Error('You have no armies.');return n;}
