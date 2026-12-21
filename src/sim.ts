@@ -23,7 +23,7 @@ export function initSim(w:any,notables=15){
  const seed=w.settings.seed,r=rng(seed+'/sim/init'),sim:any={version:1,day:0,nextId:1,people:[],events:[],leaders:{},notables,
   ledger:{births:w.provinces.map(()=>0),deaths:w.provinces.map(()=>0),moveIn:w.provinces.map(()=>0),moveOut:w.provinces.map(()=>0)},stats:{},initial:w.provinces.map((p:any)=>p.population)};
  for(const p of w.provinces)p.initialPopulation=p.population;
- sim.charters={};for(const p of w.provinces){const q=rng(seed+'/charter/'+p.id),a=q(),b=q();sim.charters[p.id]={lead:a<.4?'council':a<.7?'chief':'dynasty',succ:b<.45?'eldest':b<.8?'ability':'election',defense:q()<.5?'militia':q()<.7?'levy':'guard'};}
+ sim.charters={};for(const p of w.provinces){const q=rng(seed+'/charter/'+p.id),b=(q(),q());sim.charters[p.id]={lead:'dynasty',succ:b<.45?'eldest':b<.8?'ability':'election',defense:q()<.5?'militia':q()<.7?'levy':'guard'};}
  const make=(prov:number,sex:number,born:number,fa=-1,mo=-1,fam?:string,her?:number[])=>{const p=w.provinces[prov],cult=dominantCulture(p),bank=nameBank(seed,her?her[sex?0:1]:cult);
   const person:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:fam??nameBank(seed,cult).family[Math.floor(r()*200)],s:sex,b:born,d:null,p:prov,c:her??[cult,cult],fa,mo,sp:-1,ch:[],sk:SKILLS.map(()=>1+Math.floor(r()*r()*10+r()*5)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:born};person.sk=person.sk.map((n:number)=>Math.min(10,n));sim.people.push(person);return person;};
  for(let prov=0;prov<w.provinces.length;prov++){let count=0;
@@ -35,7 +35,7 @@ export function initSim(w:any,notables=15){
 }
 export const score=(p:any)=>p.sk[1]*2+p.sk[6]+p.sk[9]+p.sk[8]*.5;
 export function addEvent(sim:any,day:number,kind:string,province:number,people:number[],text:string){sim.events.push({day,kind,province,people,text});sim.stats[kind]=(sim.stats[kind]||0)+1;if(sim.events.length>3000)sim.events.splice(0,sim.events.length-3000);}
-export const LEADERSHIP:Record<string,string>={council:'Elected council',chief:'Chief elected for life',dynasty:'Hereditary line'};
+export const LEADERSHIP:Record<string,string>={dynasty:'Hereditary line',council:'Elected council',chief:'Chief elected for life'};
 export const SUCCESSION:Record<string,string>={eldest:'Eldest kin first',ability:'Ablest kinsperson',election:'Chosen by the notables'};
 export const DEFENSE:Record<string,string>={militia:'Citizen militia',levy:'Seasonal levy',guard:'Paid guard'};
 // Kin of a dead ruler, in the order the charter allows. Nobody is ever invented: no kin means an empty seat.
@@ -93,7 +93,7 @@ export function stepQuarter(w:any,sim:any){const adj=adjacency(w),r=rng(w.settin
   const movers=sim.people.filter((q:any)=>q.d===null&&q.p===i&&q.sp<0&&q.fa>=0&&sim.leaders[p.id]?.id!==q.id&&r()<n/p.population*8);for(const m of movers.slice(0,2)){m.p=dest.j;}
   addEvent(sim,sim.day,'migration',i,[],`${n} residents left crowded ${p.name} for ${w.provinces[dest.j].name}.`);}}
 // Every 8 years each assembly reviews its leader.
-export function stepYear(w:any,sim:any){for(let i=0;i<w.provinces.length;i++){const id=w.provinces[i].id,ch=sim.charters?.[id],cur=sim.leaders[id];if(cur?.placed)continue;if(!cur){if(ch?.lead!=='dynasty')elect(w,sim,i,false,'vacancy');continue;}if(ch?.lead==='council'&&sim.day-cur.since>=8*YEAR)elect(w,sim,i,false,'term review');}}
+export function stepYear(w:any,sim:any){for(let i=0;i<w.provinces.length;i++){const id=w.provinces[i].id,ch=sim.charters?.[id],cur=sim.leaders[id];if(cur?.placed)continue;if(!cur){if(ch?.lead!=='dynasty')elect(w,sim,i,false,'vacancy');else if(sim.game?.player?.prov!==i){ch.lead='chief';ch.succ='election';elect(w,sim,i,false,'the ruling family died out, so the people chose a chief');}continue;}if(ch?.lead==='council'&&sim.day-cur.since>=8*YEAR)elect(w,sim,i,false,'term review');}}
 export function advance(w:any,sim:any,days:number){for(let d=0;d<days;d++){sim.day++;if(sim.day%MONTH===0){stepMonth(w,sim);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0)stepYear(w,sim);}}}
 export function dateParts(day:number){return {year:1+Math.floor(day/YEAR),month:1+Math.floor(day%YEAR/MONTH),day:1+day%MONTH};}
 export const dateText=(day:number)=>{const d=dateParts(day);return `Year ${d.year} · Month ${d.month} · Day ${d.day}`;};

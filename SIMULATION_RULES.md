@@ -198,5 +198,6 @@ Below 760 pixels wide, or 520 high, the same panels become sheets over the lower
 ## Changing how you rule (src/reform.ts)
 My realm, Government, "Change how you rule". The ruler stays in place.
 - Who leads: to an elected council costs 4 stability in the capital and 2 elsewhere, to a chief 6 and 3, to a ruling family 10 and 6. The old families resent the first two, the common people the third. A council's first election is eight years later.
+- Every town starts under a ruling family, and the founding charter offers that first. Where a family dies out, the town chooses a chief for life within a year. The player is the exception: with no heir, the campaign ends.
 - Who inherits, within a ruling family: 3 and 1. Both need 30% stability in the capital and can be changed once in five years.
 - Defence can change at any time: a levy costs 0.02 coin per resident to set up, a paid guard 0.05.
