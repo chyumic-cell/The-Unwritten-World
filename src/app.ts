@@ -1,5 +1,5 @@
 import {initPhone} from './phone.ts';
-import {nextSteps} from './guide.ts';
+import {nextSteps,putAway} from './guide.ts';
 import {LADDER,styleFor} from './borders.ts';
 import {applyTheme} from './theme.ts';
 import {playerSight,pickStart,levelOf} from './sight.ts';
@@ -167,9 +167,9 @@ addEventListener('keydown',(e:KeyboardEvent)=>{if(e.code==='Space'&&!(e.target a
 let guideSig='';
 function guide(){const el=$('guide'),g=state.sim.game,p=current();document.body.classList.toggle('playing',!!g.player);let h='';if(g.player?.over||state.world.settings.demo){el.hidden=true;return;}el.hidden=false;
  if(!g.player){const free=!$('chooseHome').disabled;h=`<div class="guideStart"><b>Welcome. Which town will you rule?</b><small>1. Click any town on the map. 2. Press the gold button.</small><div class="row"><button class="gold" data-guide="rule" ${free?'':'disabled'}>${free?`Rule ${esc(p.name)}`:'Pick a town you can see'}</button><button data-guide="other">Show me another place</button><button data-guide="world">Make a different world</button></div></div>`;}
- else{const l=nextSteps(state,speed),line=(x:any)=>`<div class="guideLine${x.hot?' hot':''}"><span>${esc(x.text)}</span><button class="gold" data-guide="${x.go}">${esc(x.button)}</button></div>`;h=l.slice(0,3).map(line).join('');}
+ else{const l=nextSteps(state,speed),line=(x:any)=>`<div class="guideLine${x.hot?' hot':''}"><span>${esc(x.text)}</span><button class="gold" data-guide="${x.go}">${esc(x.button)}</button>${x.key?`<button class="lineOff" data-off="${esc(x.key)}" data-years="${x.years}" aria-label="Hide this line" title="${x.years?'Hide this for a year':'Hide this for good'}">×</button>`:''}</div>`;h=l.slice(0,3).map(line).join('');el.hidden=!h;}
  if(h===guideSig)return;guideSig=h;el.innerHTML=h;}
-$('guide').onclick=(e:any)=>{const b=e.target.closest('[data-guide]');if(!b)return;const k=b.dataset.guide;if(k==='rule')realmUi.openCharter();else if(k==='other')$('elsewhere').onclick();else if(k==='world')$('generateOpen').click();else if(k==='run')setSpeed(1);else if(k.startsWith('tab:'))realmUi.openTab(k.slice(4));guide();};
+$('guide').onclick=(e:any)=>{const off=e.target.closest('[data-off]');if(off){const years=Number(off.dataset.years);putAway(state.sim.game,off.dataset.off,state.sim.day,years);status(years?'Hidden for a year.':'Hidden. You can still find it under My realm.');autosave();guide();return;}const b=e.target.closest('[data-guide]');if(!b)return;const k=b.dataset.guide;if(k==='rule')realmUi.openCharter();else if(k==='other')$('elsewhere').onclick();else if(k==='world')$('generateOpen').click();else if(k==='run')setSpeed(1);else if(k.startsWith('tab:'))realmUi.openTab(k.slice(4));guide();};
 function clockUi(force=false){const sim=state.sim;$('dateText').textContent=dateText(sim.day).toUpperCase();$('worldKind').textContent=speed?(state.sim.game.player?(state.sim.game.player.over?'Campaign ended · observing':'Campaign under way'):'Observing a world finding its feet'):sim.day?'Paused':state.world.settings.demo?'Developer demonstration':state.sim.game.player?'Your campaign':'Pick a town to begin';chronicle();guide();if(force||!$('inspector').hidden)inspect();}
 function chronicle(){if($('chronicle').hidden)return;const sim=state.sim,only=$('chronScope').checked,idx=state.world.provinces.findIndex((p:any)=>p.id===state.selected);
  const v=playerSight(state),list=sim.events.filter((e:any)=>(!v||v.lv[e.province]>0&&!v.stale[e.province])&&(!only||e.province===idx)).slice(-70).reverse();$('chronicleHint').textContent=sim.events.length?`${sim.events.length.toLocaleString()} records kept · ${Object.entries(sim.stats).map(([k,v])=>k+' '+v).join(' · ')}`:'Nothing has happened yet. Press play: history begins now.';
