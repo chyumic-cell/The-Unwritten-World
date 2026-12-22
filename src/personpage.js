@@ -20,8 +20,8 @@ export function personFacts(s    ,id       ){const sim=s.sim,w=s.world,g=sim.gam
  for(const r of R){if(r.person.id===q.id)continue;const kin=q.fa===r.person.id||q.mo===r.person.id;if(kin)role.push(`Child of ${r.person.n} ${r.person.f}, ruler of ${r.realm}`);}
  const out=successionOutlook(s);if(out&&out.ruler&&out.heirs.some((h    )=>h.id===q.id)){const k=out.heirs.findIndex((h    )=>h.id===q.id);role.push(`${k===0?'Heir':'In the line of succession (number '+(k+1)+')'} to ${w.provinces[g.player.prov].name}`);}
  // claims: only through real blood or marriage to a living ruler, as the game itself weighs them
- for(const r of R){if(r.person.id===q.id)continue;const worth=Math.round(claimWorth(sim,q,r.person));if(worth<30)continue;const bl=blood(sim,q,r.person),word=kinWord(sim,r.person,q);
-  claims.push(`${bl?`By blood: ${word||'kin'} of ${r.person.n} ${r.person.f}`:`By marriage: consort of ${r.person.n} ${r.person.f}`}, ruler of ${r.realm}. Strength of claim ${worth} out of 100.`);}
+ for(const r of R){if(r.person.id===q.id)continue;const worth=Math.round(claimWorth(sim,q,r.person));if(worth<10)continue;const bl=blood(sim,q,r.person),word=kinWord(sim,r.person,q),sp=q.sp>=0?sim.people[q.sp-1]:null;
+  claims.push(`${bl?`By blood: ${word||'kin'} of ${r.person.n} ${r.person.f}`:q.sp===r.person.id?`By marriage: consort of ${r.person.n} ${r.person.f}`:`By marriage: wed to ${sp.n} ${sp.f}, ${kinWord(sim,r.person,sp)||'kin'} of ${r.person.n} ${r.person.f}`}, ruler of ${r.realm}. Strength of claim ${worth} out of 100.`);}
  const sp=q.sp>=0?sim.people[q.sp-1]:null,bt=betrothalOf(g,q.id);
  if(sp){const ev=sim.events.find((e    )=>e.kind==='marriage'&&e.people.includes(q.id)&&e.people.includes(sp.id));marriage.push(`Married to ${sp.n} ${sp.f}${ev&&/arranged/.test(ev.text)?' (an arranged marriage)':ev&&/promised/.test(ev.text)?' (agreed when they were betrothed)':''}.`);}
  else if(bt){const o=sim.people[(bt.a===q.id?bt.b:bt.a)-1];marriage.push(`Betrothed to ${o.n} ${o.f} (${bt.houseA} and ${bt.houseB}). They will wed when both are 18.`);}

@@ -2,7 +2,7 @@
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
 import {capitalMonth,resolveFlight} from './capital.js';
-import {kinWord} from './kin.js';import {betrothalsMonth} from './betrothal.js';
+import {kinWord} from './kin.js';import {betrothalsMonth} from './betrothal.js';import {growthMonth} from './growth.js';
 import {refugeesMonth,resolveRefugees} from './refugees.js';
 import {townsMonth} from './towns.js';import {townsYear,updateBuildings} from './cities.js';
 import {goodsMonth,resolveGoods,luxuryCalm,validateGoods} from './goods.js';
@@ -60,11 +60,11 @@ function economy(w    ,sim    ,g    ,month       ){
  for(let i=0;i<n;i++){const p=w.provinces[i],L=g.last[i],ld=lead(sim,w,i),ch=sim.charters[p.id];
   const open=g.treasury[i];let coin=open;
   // Food: harvest, then consumption, then rot. Shortage is the fraction of residents left unfed.
-  const harvest=Math.round(p.initialPopulation*1.6*season*clamp(.9+.12*(r()+r()+r()-1.5)*2,.6,1.2)*(1+Math.min(.25,g.works[i]))*(1+(skill(ld,4)-5)*.01)*Math.max(.8,p.pull??1)),need=p.population;
+  const harvest=Math.round(p.initialPopulation*1.6*season*clamp(.9+.12*(r()+r()+r()-1.5)*2,.6,1.2)*(1+Math.min(.25,g.works[i]))*(1+.2*(g.growth?.farmland?.[i]||0))*(1+(skill(ld,4)-5)*.01)*Math.max(.8,p.pull??1)),need=p.population;
   const foodOpen=g.food[i];let food=foodOpen+harvest;const eaten=Math.min(food,need);food-=eaten;
   const unfed=need-eaten,cap=need*12,rotted=Math.floor(Math.min(food,cap)*.01+Math.max(0,food-cap)*.08);food-=rotted; // grain beyond a year of need spoils quickly
   // Tax receipts, guard upkeep (paid only from money actually held), granary and public-works spending.
-  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin);
+  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+.3*(g.growth?.industry?.[i]||0)));
   coin+=receipts;
   const guards=Math.min(coin,Math.round(p.population*GUARD_COST[ch.defense]));coin-=guards;
   const a=g.alloc[i],gSpend=food>need*12?0:Math.min(coin,Math.round(receipts*a.granary)),bought=gSpend*GRAIN_PER_COIN;coin-=gSpend;food+=bought;
@@ -272,7 +272,7 @@ export function advanceGame(s    ,days       ){
   if(sim.day%MONTH===MONTH-1){economy(s.world,sim,g,Math.floor(sim.day/MONTH));}
   sim.day++;warDay(s);spiesDay(s);
   if(sim.day%MONTH===0){const w=s.world;stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);if(g.player?.over)return;}
+   betrothalsMonth(s);growthMonth(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);if(g.player?.over)return;}
   else if(sim.day%7===0)expireAndAuto(s);}
 }
 

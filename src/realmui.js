@@ -15,7 +15,7 @@ import {factionView,RIVAL,dominion,coalitionView} from './factions.js';
 import {initWarUi,opinionWord} from './warui.js';
 import {opinion,faithName} from './events.js';
 import {adjacency as adjacencyCache} from './sim.js';
-import {initPeopleUi} from './peopleui.js';import {household,unready} from './people.js';
+import {growthView,setGrowthPolicy,LEVELS,qolWord} from './growth.js';import {initPeopleUi} from './peopleui.js';import {household,unready} from './people.js';
 import {hoardLeak,startCampaign,resolve,openDecisions,setRealmTax,setRealmAlloc,successionOutlook,proposeUnion,unionAppraisal,realm,playerRoot,sovereign,capitalOf,GUARD_COST,DEFENSE_POWER} from './game.js';
 
                                                                                                                                                                                                                                                                                             
@@ -69,6 +69,13 @@ export function initRealmUi(c    ){
   for(const d of mine){const days=d.deadline-s.sim.day;h+=`<div class="card dec"><small>${esc(dateText(d.day))} · ${(d.cat||d.kind).toUpperCase()} · ${days>0?days+' days left':'now'}</small><p>${esc(d.text)}</p>${d.options.map((o    )=>`<button class="opt" data-dec="${d.id}" data-key="${o.key}"><b>${esc(o.label)}</b><span>${esc(o.detail)}</span></button>`).join('')}<small class="muted">If you do nothing: “${esc(d.options[d.options.length-1].label)}”.</small><br><a href="#" data-goto="${d.prov}">Show on map</a></div>`;}
   if(done.length)h+='<h4>Recent outcomes</h4>'+done.map((d    )=>`<p class="muted"><small>${esc(dateText(d.resolved))}</small><br>${esc(d.result)}</p>`).join('');const told=g.notices.slice(-15).reverse();if(told.length)h+=`<h4>Latest messages</h4>${told.map((n    )=>`<p class="told"><small>${esc(dateText(n.day))}</small><br>${esc(n.text)} <a href="#" data-goto="${n.prov}">Show on map</a></p>`).join('')}`;
   return h;}
+ function growthHtml(){const v=growthView(S());if(!v)return '';const sgn=(n       )=>n>0?'+'+n:String(n),opt=(k       )=>LEVELS.map((l,n)=>`<option value="${n}" ${(v.policy       )[k]===n?'selected':''}>${l}</option>`).join('');
+  const why=[...v.cap.parts].sort((a    ,b    )=>Math.abs(b.v)-Math.abs(a.v)).map((q    )=>`<tr><td>${q.v>=0?'Pulling people in':'Pushing people out'}: ${esc(q.label)}</td><td style="color:${q.v>=0?'#8fd18f':'#e08a7a'}">${sgn(q.v)}</td></tr>`).join('');
+  return `<h4>Growth and quality of life</h4><div class="card"><b>Quality of life: ${v.avg}/100 · ${qolWord(v.avg)}</b> <small class="muted">cost of living ${v.col} (100 is ordinary)</small><br><small>${v.flow>=0?'People are arriving: about '+n0(v.flow)+' more than leave.':'People are leaving: about '+n0(-v.flow)+' more than arrive.'} War anywhere on your land weighs heavily: people flee fighting, and do not settle in it.</small></div>
+  <label>Farming subsidy <select id="gFarm">${opt('farm')}</select></label><label>Industry subsidy <select id="gInd">${opt('industry')}</select></label><label>Settler incentives <select id="gSet">${opt('settlers')}</select></label>
+  <small class="muted">Monthly cost: ${n0(v.cost)} coin${v.lapsed?' (some places could not pay and went without this month)':''}. Farms are at ${v.farmland}% and industry at ${v.industry}% of their best: they build slowly over years, and fade if you stop. Better farms feed more people; industry brings jobs and raises tax receipts. Lower taxes and cheaper bread lower the cost of living.</small>
+  <table class="ledger"><tr><td colspan="2"><b>Why people come or go in ${esc(S().world.provinces[v.cap.i].name)}</b> (${v.cap.score}/100)</td></tr>${why}</table>
+  ${v.rivals.length?`<table class="ledger"><tr><td colspan="3"><b>How you compare with neighbours</b></td></tr>${v.rivals.map((r    )=>`<tr><td>${esc(r.name)}${r.war?' (at war)':''}</td><td>${r.score}/100</td><td>cost ${r.col}</td></tr>`).join('')}</table>`:''}`;}
  function governmentHtml(){const s=S(),w=s.world,g=G(),pl=g.player,st=realmStats() ,cap=pl.prov,ch=s.sim.charters[w.provinces[cap].id],L=g.last[cap];
   const rl=st.rl.map((i       )=>`<tr><td><a href="#" data-goto="${i}">${esc(w.provinces[i].name)}${i===cap?' ♛':''}</a></td><td>${n0(w.provinces[i].population)}</td><td>${Math.round(g.stab[i])}%</td><td>${(g.food[i]/Math.max(1,w.provinces[i].population)).toFixed(1)} mo</td><td>${n0(g.treasury[i])}</td><td title="${bondTip(i)}">${Math.round(bondOf(w,g,i,s.sim.day).bond*100)}%</td></tr>`).join('');
   const t=Math.round(g.tax[cap]*100),a=g.alloc[cap];
@@ -77,6 +84,7 @@ export function initRealmUi(c    ){
   <label>Tax rate <b id="taxVal">${t}%</b><input id="taxRange" type="range" min="0" max="40" value="${t}"></label><small class="muted">Receipts per month = residents × rate × 0.2 coin. Above 15% costs stability; below it earns some.</small>
   <label>Grain purchases <b id="grVal">${Math.round(a.granary*100)}%</b><input id="grRange" type="range" min="0" max="100" value="${Math.round(a.granary*100)}"></label>
   <label>Public works <b id="wkVal">${Math.round(a.works*100)}%</b><input id="wkRange" type="range" min="0" max="100" value="${Math.round(a.works*100)}"></label><small class="muted">Shares of receipts. Grain: 4 grain per coin. Works raise harvests up to +25% over decades.</small>
+  ${growthHtml()}
   <h4>Last month in ${esc(w.provinces[cap].name)}</h4><table class="ledger"><tr><td>Opening treasury</td><td>${n0(L.open)}</td></tr><tr><td>+ Tax receipts</td><td>${n0(L.income)}</td></tr><tr><td>+ Remittances from members</td><td>${n0(L.remitIn)}</td></tr><tr><td>− ${esc(DEFENSE[ch.defense])} upkeep</td><td>${n0(L.guards)}</td></tr><tr><td>− Grain purchases</td><td>${n0(L.granary)}</td></tr><tr><td>− Public works</td><td>${n0(L.works)}</td></tr><tr><td><b>Closing treasury</b></td><td><b>${n0(L.close)}</b></td></tr></table>
   <table class="ledger"><tr><td>Grain opening</td><td>${n0(L.foodOpen)}</td></tr><tr><td>+ Harvest</td><td>${n0(L.harvest)}</td></tr><tr><td>+ Bought</td><td>${n0(L.bought)}</td></tr><tr><td>− Eaten</td><td>${n0(L.eaten)}</td></tr><tr><td>− Spoiled</td><td>${n0(L.rotted)}</td></tr><tr><td><b>Grain closing</b></td><td><b>${n0(L.foodClose)}</b></td></tr><tr><td>Residents unfed</td><td>${n0(L.unfed)}</td></tr></table>
   ${(()=>{const k=hoardLeak(s,playerRoot(w,g) );return `<small class="muted">Your realm holds ${n0(k.have)} coin. Beyond ${n0(k.keep)} (two years of income) idle coin leaks away${k.leak?`: you lost about ${n0(k.leak)} this month`:''}.</small>`;})()}
@@ -162,6 +170,7 @@ export function initRealmUi(c    ){
   const num=(id       )=>Number($(id)?.value)/100;
   const apply=()=>{try{setRealmTax(S(),num('taxRange'));const gr=num('grRange'),wk=Math.min(num('wkRange'),1-num('grRange'));$('wkRange').value=Math.round(wk*100);setRealmAlloc(S(),{granary:gr,works:wk});$('taxVal').textContent=Math.round(num('taxRange')*100)+'%';$('grVal').textContent=Math.round(gr*100)+'%';$('wkVal').textContent=Math.round(wk*100)+'%';c.autosave();}catch(e    ){c.status(e.message,true);}};
   ['taxRange','grRange','wkRange'].forEach(id=>{const el=$(id);if(el)el.oninput=apply;});
+  [['gFarm','farm'],['gInd','industry'],['gSet','settlers']].forEach(([id,k])=>{const el=$(id);if(el)el.onchange=()=>{try{setGrowthPolicy(S(),{[k]:Number((el       ).value)});c.autosave();paint();}catch(e    ){c.status(e.message,true);}};});
 }
  function update(){c.markers();statsUi();paint();unionButton();popDecision();meCard();}
  // New open decisions pause the game and pop up as a floating card: the map stays visible around it.

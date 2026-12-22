@@ -68,7 +68,7 @@ export function stepMonth(w    ,sim    ){
    // Every birth is part of the general population; only some children are promoted to named people.
    if(living[p.p]<sim.notables*2.6){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child    ={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>Math.min(10,1+Math.floor(r()*r()*10+r()*5))),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
     sim.people.push(child);living[p.p]++;father.ch.push(child.id);p.ch.push(child.id);addEvent(sim,day,'birth',p.p,[child.id,father.id,p.id],`${p.n} ${p.f} bore ${child.n} ${child.f} in ${pr.name}.`);}}}
-  if(p.sp<0&&a>=18&&a<=55)(pools.get(p.p)??pools.set(p.p,[]).get(p.p) ).push(p);}
+  if(p.sp<0&&a>=18&&a<=55&&!(sim.game?.betrothals??[]).some((t    )=>t.a===p.id||t.b===p.id))(pools.get(p.p)??pools.set(p.p,[]).get(p.p) ).push(p);}
  for(const [prov,list] of pools){for(const p of list){if(p.sp>=0||p.d!==null||r()>.04)continue;
   const near=[prov,...adj[prov]],cands=near.flatMap(k=>pools.get(k)??[]).filter((q    )=>q.sp<0&&q.d===null&&q.s!==p.s&&Math.abs(q.b-p.b)<=12*YEAR&&q.id!==p.id&&!closeKin(sim,p,q)&&q.id!==p.fa&&q.id!==p.mo&&p.id!==q.fa&&p.id!==q.mo);
   if(!cands.length)continue;const q=cands[Math.floor(r()*cands.length)];p.sp=q.id;q.sp=p.id;const rules=(x    )=>rulesElsewhere(sim,x),wife0=p.s===0?p:q,husband0=p.s===0?q:p,swap=rules(wife0)&&!rules(husband0),wife=swap?husband0:wife0,husband=swap?wife0:husband0;const from=wife.p;wife.p=husband.p;if(from!==husband.p&&sim.leaders[w.provinces[from].id]?.id===wife.id)elect(w,sim,from,false,'leader moved away');
