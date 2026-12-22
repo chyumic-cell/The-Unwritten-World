@@ -264,3 +264,4 @@ body:not(.phone) #guide{max-width:calc(100vw - 356px)}
 .askbox{max-height:92vh;overflow:auto}.askbox select,.askbox input{margin:2px 0;max-width:100%}
 
 .talkhead{display:flex;gap:12px;align-items:center;margin:4px 0 6px}.talkhead h3{margin:0}.talkhead .face{width:64px;height:64px;flex:none}.talkrow{display:grid;grid-template-columns:minmax(0,46%) 1fr;gap:8px;align-items:center;margin:5px 0}.talkrow button{min-height:36px;text-align:left;padding:7px 10px;font-size:13px}.talkrow small{line-height:1.3}.goodtext{color:#8fd18f}.badtext{color:#e08a7a}.phone .talkrow{grid-template-columns:1fr}
+.fold{margin:8px 0;border-top:1px solid rgba(255,255,255,.12);padding-top:6px}.fold summary{cursor:pointer;padding:6px 0}.fold summary b{font-size:14px}
