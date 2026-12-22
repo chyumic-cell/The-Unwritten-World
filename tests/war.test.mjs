@@ -39,7 +39,7 @@ test('the player has something to decide most months; many different events appe
  assert(DECK_SIZE>=25,'deck '+DECK_SIZE);assert(seen.size>=14,'variety '+[...seen]);const yrs=Math.max(1,s.sim.day/360);assert(total>=5*yrs,'decisions '+total+' in '+yrs.toFixed(1)+' years');assert.deepEqual(clean(s),[]);});
 test('faiths are founded through events, spread to neighbours, and stay in range',()=>{
  const s=make('faith');advanceGame(s,360*40);const g=s.sim.game;assert(g.faiths.length>=1,'a faith was founded');
- assert(g.faith.some(f=>f>=0));assert(g.devout.every(d=>d>=0&&d<=1));const i=g.faith.findIndex(f=>f>=0);assert.match(faithName(g,i),/ism|ite$/);assert(g.faiths.every(f=>f.tenets.length===2));});
+ assert(g.faith.some(f=>f>=0));assert(g.devout.every(d=>d>=0&&d<=1));const i=g.faith.findIndex(f=>f>=0);assert.match(faithName(g,i),/^[A-Z][\p{L}'\- ·]{2,}$/u);assert.equal(new Set(g.faiths.map(f=>f.name)).size,g.faiths.length,'faith names are unique');assert(g.faiths.every(f=>f.tenets.length===2));});
 test('war and events are deterministic and resume exactly from JSON',()=>{
  const a=make('wd'),b=make('wd');advanceGame(a,360*12);advanceGame(b,360*5);const saved={world:b.world,sim:JSON.parse(JSON.stringify(b.sim))};advanceGame(saved,360*7);
  assert.equal(JSON.stringify(saved.sim.game),JSON.stringify(a.sim.game));assert.equal(JSON.stringify(saved.sim.people.length),JSON.stringify(a.sim.people.length));});
