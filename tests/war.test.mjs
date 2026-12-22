@@ -86,3 +86,6 @@ test('armies cannot cross land of a realm they are not at war with unless its bo
 test('passage can be asked for, and is granted only by a court that thinks well of you; a treaty opens the borders too',()=>{const s=make('pass2'),w=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
  const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0],there=realm(w,b)[0];addOpinion(g,b,a,-50);assert.throws(()=>askPassage(s,b),/do not think well/);addOpinion(g,b,a,80);askPassage(s,b);assert.equal(mayPass(s,a,there),true);
  const army=raiseArmy(s,realm(w,a)[0],50);orderMove(s,army.id,there);});
+test('if your own capital falls to a siege you lose: the campaign ends',()=>{const s=make('lose1'),w0=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const a=playerRoot(w0,g),b=neighboursOfRealm(w0,a)[0];declareWar(s,b,a,'border');const cap=capitalOf(w0,g,a),army=raiseArmy(s,realm(w0,b)[0],Math.min(300,maxRaise(w0,g,s.sim,realm(w0,b)[0])));army.at=cap;army.path=[];army.siege=7.99;advanceGame(s,3);advanceGame(s,40);
+ assert.equal(g.player.over,true,'the campaign is over');assert.match(g.player.reason,/absorbed|fell|lost/i);});
