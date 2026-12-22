@@ -3,7 +3,7 @@ import {namingBank} from './naming.ts';
 // Calendar: 12 months of 30 days, 360-day years. Each monthly step draws from its own seeded stream,
 // so a saved game resumes exactly as an uninterrupted run would.
 import {addAncestry,relatives,blood,claimWorth,closeKin} from './kin.ts';
-import {rng,hash,W,clamp} from './core.ts';
+import {rng,hash,W,clamp,rollSkill} from './core.ts';
 export const MONTH=30,YEAR=360;
 export const SKILLS=['Diplomacy','Administration','Military','Intelligence','Economics','Scholarship','Charisma','Courage','Organization','Judgment'];
 export const TRAITS=['Ambitious','Compassionate','Loyal','Ruthless','Reformist','Devout','Pragmatic','Bold','Cautious','Generous'];
@@ -20,7 +20,7 @@ export function initSim(w:any,notables=15){
  for(const p of w.provinces)p.initialPopulation=p.population;
  sim.charters={};for(const p of w.provinces){const q=rng(seed+'/charter/'+p.id),b=(q(),q());sim.charters[p.id]={lead:'dynasty',succ:b<.45?'eldest':b<.8?'ability':'election',defense:q()<.5?'militia':q()<.7?'levy':'guard'};}
  const make=(prov:number,sex:number,born:number,fa=-1,mo=-1,fam?:string,her?:number[])=>{const p=w.provinces[prov],cult=dominantCulture(p),bank=nameBank(seed,her?her[sex?0:1]:cult);
-  const person:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:fam??nameBank(seed,cult).family[Math.floor(r()*200)],s:sex,b:born,d:null,p:prov,c:her??[cult,cult],fa,mo,sp:-1,ch:[],sk:SKILLS.map(()=>1+Math.floor(r()*r()*10+r()*5)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:born};person.sk=person.sk.map((n:number)=>Math.min(10,n));sim.people.push(person);return person;};
+  const person:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:fam??nameBank(seed,cult).family[Math.floor(r()*200)],s:sex,b:born,d:null,p:prov,c:her??[cult,cult],fa,mo,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:born};sim.people.push(person);return person;};
  for(let prov=0;prov<w.provinces.length;prov++){let count=0;
   while(count<notables){const fa=make(prov,1,-Math.floor((24+r()*34)*YEAR)),mo=make(prov,0,fa.b+Math.floor((r()*10-6)*YEAR),-1,-1,undefined,[fa.c[0],dominantCulture(w.provinces[prov])]);
    mo.f=fa.f;fa.sp=mo.id;mo.sp=fa.id;count+=2;const kids=Math.floor(r()*4);for(let k=0;k<kids&&count<notables;k++){const born=mo.b+Math.floor((19+r()*(Math.min(40,-mo.b/YEAR-1)-19+.1))*YEAR);if(born>=-YEAR*.5||born<Math.max(mo.b,fa.b)+18*YEAR)break;const c=make(prov,r()<.5?1:0,born,fa.id,mo.id,fa.f,[fa.c[0],mo.c[1]]);fa.ch.push(c.id);mo.ch.push(c.id);mo.lb=Math.max(mo.lb,born);count++;}}}
@@ -66,7 +66,7 @@ export function stepMonth(w:any,sim:any){
  for(const p of alive){if(p.d!==null)continue;const a=age(sim,p);
   if(p.s===0&&p.sp>=0&&a>=18&&a<=41&&day-p.lb>540&&p.ch.length<9&&r()<.03){const father=sim.people[p.sp-1];if(father&&father.d===null){p.lb=day;named[p.p].births++;
    // Every birth is part of the general population; only some children are promoted to named people.
-   if(living[p.p]<sim.notables*2.6){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>Math.min(10,1+Math.floor(r()*r()*10+r()*5))),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
+   if(living[p.p]<sim.notables*2.6){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
     sim.people.push(child);living[p.p]++;father.ch.push(child.id);p.ch.push(child.id);addEvent(sim,day,'birth',p.p,[child.id,father.id,p.id],`${p.n} ${p.f} bore ${child.n} ${child.f} in ${pr.name}.`);}}}
   if(p.sp<0&&a>=18&&a<=55&&!(sim.game?.betrothals??[]).some((t:any)=>t.a===p.id||t.b===p.id))(pools.get(p.p)??pools.set(p.p,[]).get(p.p)!).push(p);}
  for(const [prov,list] of pools){for(const p of list){if(p.sp>=0||p.d!==null||r()>.04)continue;

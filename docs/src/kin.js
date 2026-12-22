@@ -1,6 +1,6 @@
 // Blood: the family everyone was born into before history began, how any two people are related, and what a claim by
 // blood is worth. People keep real records: every parent, grandparent, aunt and cousin named here exists in the world.
-import {rng} from './core.js';
+import {rng,rollSkill} from './core.js';
 const YEAR=360;
 const by=(sim    ,id       )=>id>0?sim.people[id-1]:null;
 // ---- Before Year 1. Adds the parents and grandparents of everyone alive, so brothers, sisters and cousins are real, in
@@ -18,7 +18,7 @@ export function addAncestry(w    ,sim    ,names                                 
   const fits=(f    ,q    )=>f.kids.length<5&&Math.max(f.hi,q.b)-Math.min(f.lo,q.b)<=15*YEAR&&!f.kids.some(k=>k.id===q.sp||Math.abs(k.b-q.b)<300)&&(!q.s||!f.kids.some(k=>k.s&&k.f!==q.f&&k.ch.length+q.ch.length>8)),join=(f    ,q    )=>{f.kids.push(q);f.lo=Math.min(f.lo,q.b);f.hi=Math.max(f.hi,q.b);of.set(q,f);},fresh=(q    )=>{const f={kids:[q],prov:q.p,lo:q.b,hi:q.b};fams.push(f);at[q.p].push(f);of.set(q,f);};
   for(const [a,b] of royal){if(of.has(b)||a===b)continue;if(!of.has(a))fresh(a);const f=of.get(a) ;if(fits(f,b))join(f,b);}
   for(const q of folk){if(of.has(q))continue;const roll=r(),near=roll<same?at[q.p]:roll<same+away?at[adj[q.p][pick(adj[q.p].length||1)]??q.p]:[],l=near.filter(f=>fits(f,q));if(l.length)join(l[pick(l.length)],q);else fresh(q);}
-  const make=(s       ,b       ,prov       ,c         ,f        )=>{const bank=names(c[s?0:1]),d=b+Math.floor((44+r()*40)*YEAR),q    ={id:sim.nextId++,n:bank.given[pick(200)],f:f??bank.family[pick(200)],s,b,d,p:prov,c,fa:-1,mo:-1,sp:-1,ch:[],sk:Array.from({length:10},()=>Math.min(10,1+Math.floor(r()*r()*10+r()*5))),tr:[pick(10),pick(10)],lb:b};sim.people.push(q);made.push(q);return q;};
+  const make=(s       ,b       ,prov       ,c         ,f        )=>{const bank=names(c[s?0:1]),d=b+Math.floor((44+r()*40)*YEAR),q    ={id:sim.nextId++,n:bank.given[pick(200)],f:f??bank.family[pick(200)],s,b,d,p:prov,c,fa:-1,mo:-1,sp:-1,ch:[],sk:Array.from({length:10},()=>rollSkill(r)),tr:[pick(10),pick(10)],lb:b};sim.people.push(q);made.push(q);return q;};
   for(const f of fams){const son=f.kids.find(k=>k.s),mb=Math.floor(f.lo-(18+r()*9)*YEAR),fb=Math.floor(mb-(r()*9-2)*YEAR),k=f.kids[0],fa=make(1,fb,f.prov,[k.c[0],k.c[0]],son?.f),mo=make(0,mb,f.prov,[k.c[1],k.c[1]],fa.f);fa.sp=mo.id;mo.sp=fa.id;for(const c of f.kids)adopt(c,fa,mo);
    // they died before Year 1, and not before their youngest was born
    for(const q of [fa,mo])q.d=Math.max(f.hi+YEAR,Math.min(-Math.floor(r()*4*YEAR)-1,q.d));if(fa.d>=0)fa.d=-1;if(mo.d>=0)mo.d=-1;}

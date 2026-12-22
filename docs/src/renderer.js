@@ -79,6 +79,17 @@ const kind0=(o    )=>o.kind[0]==='h',B_STEPS=[4,5,6,7,8,10,12,14,17,20,24,29,35,
 const snapB=(p       )=>B_STEPS.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:a);
 const snap=(p       )=>SPRITE_STEPS.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:a);
 
+// A fight, drawn for the look of it: two little lines of fighters lunge at each other, blades flash, dust rolls up, and now and then someone goes down.
+function drawClash(c                         ,x       ,y       ,u       ,t       ,seed       ){const h=(k       )=>{const q=Math.sin(k*127.1+seed*311.7)*43758.5453;return q-Math.floor(q);};
+ c.save();c.shadowColor='rgba(20,8,4,.95)';c.shadowBlur=3;
+ for(let i=0;i<7;i++){const ph=(t*.55+h(i))%1,r=u*(.25+ph*.75),px=x+(h(i+9)-.5)*u*1.6,py=y-u*.1-ph*u*.9;c.fillStyle=`rgba(120,96,70,${.42*(1-ph)})`;c.beginPath();c.ellipse(px,py,r,r*.62,0,0,7);c.fill();}
+ for(const side of [-1,1]){for(let i=0;i<4;i++){const lunge=Math.max(0,Math.sin(t*7+i*1.7+(side>0?1.3:0)))*u*.3,fx=x+side*(u*.45+i*u*.12-lunge),fy=y+(i-1.5)*u*.17+Math.sin(t*5+i)*.8,down=h(Math.floor(t*.7)+i*5+(side>0?2:0))<.07;
+   c.strokeStyle=side<0?'#fff1b8':'#ff8d6b';c.fillStyle=c.strokeStyle;c.lineWidth=Math.max(2,u*.09);
+   if(down){c.beginPath();c.moveTo(fx-side*u*.12,fy+u*.1);c.lineTo(fx+side*u*.1,fy+u*.12);c.stroke();continue;}
+   c.beginPath();c.arc(fx,fy-u*.22,u*.08,0,7);c.fill();c.beginPath();c.moveTo(fx,fy-u*.17);c.lineTo(fx,fy+u*.05);c.moveTo(fx,fy-u*.1);c.lineTo(fx-side*u*(.14+lunge/u),fy-u*(.16+lunge/u*.6));c.stroke();
+   c.strokeStyle='#ffffff';c.lineWidth=Math.max(1.6,u*.06);c.beginPath();c.moveTo(fx-side*u*(.14+lunge/u),fy-u*(.16+lunge/u*.6));c.lineTo(fx-side*u*(.3+lunge/u),fy-u*(.3+lunge/u));c.stroke();}}
+ const k=Math.floor(t*6);for(let i=0;i<3;i++){const on=((t*6)%1)<.35,sx=x+(h(k*3+i)-.5)*u*.5,sy=y-u*(.12+h(k*3+i+4)*.3);if(!on)continue;c.strokeStyle='#fff8d0';c.lineWidth=1.3;c.beginPath();for(let a=0;a<4;a++){const an=a*Math.PI/2+h(k+i)*2,r=u*.1;c.moveTo(sx,sy);c.lineTo(sx+Math.cos(an)*r,sy+Math.sin(an)*r);}c.stroke();}
+ c.restore();}
 export class Renderer{
  canvas                  ;ctx                         ;state    ;buf=document.createElement('canvas');mini=document.createElement('canvas');pick           =new Int32Array(1);
  shiftX=0;route    =null;selArmy            =null;live=false;marching=false;hostAt=new Map                 ();timing    ={};sceneTiming    ={};scale=1;ox=0;oy=0;angle=1;up=1;tilt=35;frames         =[];renderMs=0;models    ={};colorWorld    =null;colorKey='';colors=new Float32Array(W*H*3);landColors=new Float32Array(W*H*3);borderPaths                      ={};pings                                            =[];markers      =[];markerBoxes                                     =[];
@@ -307,7 +318,7 @@ export class Renderer{
  // Armies as soldiers on the ground beside their town, or walking the road to the next one. A few figures stand for the
  // host, drawn in its people's way of war, with the true number under them. Positions ease, so a march is a walk.
  drawHosts(c                         ,width       ,height       ,copies         ,sizeK       ,R       ,sparse        ,boxes      ){const w=this.state.world,now=performance.now()/1000,per=new Map               (),u=clamp(28*sizeK,22,36)*(sparse?.7:1),k3=3*this.scale,seen=new Set        ();let moving=false;
-  const hosts=this.markers.filter((m    )=>m.kind==='army').sort((a    ,b    )=>(a.to!==undefined?1:0)-(b.to!==undefined?1:0));
+  const clash=new Map                                                 ();const hosts=this.markers.filter((m    )=>m.kind==='army').sort((a    ,b    )=>(a.to!==undefined?1:0)-(b.to!==undefined?1:0));
   for(const m of hosts){const k=m.to===undefined?(per.get(m.prov)||0):0;if(m.to===undefined)per.set(m.prov,k+1);seen.add(m.armyId);
    const A=siteOf(w,w.provinces[m.prov]);let wx=A.x,wy=A.y,dir=m.dir??1;
    if(m.to!==undefined){const B=siteOf(w,w.provinces[m.to]);wx=lerp(A.x,B.x,m.prog);wy=lerp(A.y,B.y,m.prog);dir=B.x>=A.x?1:-1;}
@@ -316,13 +327,14 @@ export class Renderer{
    else{at[0]+=(wx-at[0])*.18;at[1]+=(wy-at[1])*.18;at[2]=dir;}
    const afloat=!!m.sea||m.to!==undefined&&sample(ground(w),at[0],at[1])<=0;
    const going=m.to!==undefined&&this.live||Math.hypot(at[0]-wx,at[1]-wy)>.02;if(going)moving=true;
-   const [sx,sy]=this.screen(at[0],at[1]),L=WAYS[m.way]?.look||WAYS[0].look,n=figuresFor(m.str||0);
+   const [sx,sy]=this.screen(at[0],at[1]),L=WAYS[m.way]?.look||WAYS[0].look,n=figuresFor(m.str||0);if(m.fighting){const q=clash.get(m.prov)||{x:0,y:0,n:0,seed:m.prov};q.x+=sx;q.y+=sy;q.n++;clash.set(m.prov,q);moving=true;}
    for(const kc of copies){const x=sx+kc*W*3*this.scale,y=sy;if(x<-80||y<-60||x>width+80||y>height+60)continue;
     if(m.armyId===this.selArmy){c.save();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.ellipse(x,y+2,u*1.3,u*.45,0,0,7);c.stroke();c.restore();}
     if(styleOfView(this.state.view).flat){const half=drawUnitMark(c,x,y,u,m.way,{style:styleOfView(this.state.view).id,color:m.color,count:Number(m.str??m.count)||0,moving:going,dir,t:now,afloat,selected:m.armyId===this.selArmy});boxes.push({x,y:y-u*.35,r:u*1.05,hw:half+u*.4,m});continue;}
     const half=drawHost(c,x,y,u,L,m.color,{n:sparse?Math.min(3,n):n,moving:going,t:now,dir,motor:m.motor,sea:afloat,seed:m.armyId,tilt:this.tilt});
     c.save();c.font=`700 ${Math.round(11*sizeK)}px Georgia`;c.textAlign='center';c.textBaseline='middle';const t=typeof m.count==='number'?m.count.toLocaleString():String(m.count),tw=c.measureText(t).width+10,ty=y+u*.38;c.fillStyle='rgba(8,20,26,.94)';c.strokeStyle=m.color;c.lineWidth=1.8;c.beginPath();c.roundRect(x-tw/2,ty,tw,14*sizeK,6);c.fill();c.stroke();c.fillStyle='#fff';c.fillText(t,x,ty+7*sizeK);c.restore();
     boxes.push({x,y:y-u*.4,r:u*.75,hw:Math.max(half,tw/2),m});}}
+  for(const q of clash.values()){const x=q.x/q.n,y=q.y/q.n+u*.1;for(const kc of copies){const xx=x+kc*W*3*this.scale;if(xx<-80||y<-60||xx>width+80||y>height+60)continue;drawClash(c,xx,y,u,now,q.seed);}}
   for(const id of [...this.hostAt.keys()])if(!seen.has(id))this.hostAt.delete(id);this.marching=moving;}
  // One symbol as a small picture, for the key and the panels.
  icons=new Map               ();

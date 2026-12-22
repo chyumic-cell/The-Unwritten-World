@@ -20,7 +20,7 @@ test('a betrothal ends in the promised wedding once both come of age',()=>{
 import {judge,proposeMatch,partners} from '../src/matchmaking.ts';
 import {playerRoot,sovereign,realm} from '../src/game.ts';
 test('any two unmarried people of opposite sex can be offered; the far side decides',()=>{
- const s={world:generate({seed:'match1',count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const s={world:generate({seed:'match4',count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
  const sim=s.sim,g=sim.game,w=s.world,pr=playerRoot(w,g),mine=new Set(realm(w,pr));g.treasury[g.player.prov]+=5000;
  const free=q=>q.d===null&&!q.x&&q.sp<0&&age(sim,q)>=18&&age(sim,q)<=40;
  const m=sim.people.find(q=>free(q)&&mine.has(q.p)&&q.s===1),f=sim.people.find(q=>free(q)&&mine.has(q.p)&&q.s===0&&Math.abs(q.b-m.b)<12*360&&q.fa!==m.fa&&q.id!==m.fa&&q.id!==m.mo&&m.id!==q.fa&&m.id!==q.mo);

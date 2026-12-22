@@ -60,7 +60,10 @@ const callBack=(g:any,x:Seat,n?:number)=>{g.spies=ensureSpies(g).filter((q:any)=
 // A minister goes. In a large realm that only makes the offices under them stronger.
 function leave(s:any,key:string){const g=s.sim.game,x=officers(g)[key];if(!x)return;callBack(g,x);const d=desk(g,key);d.left=x.works.filter(q=>q.job!=='network'&&!q.end);d.fund=x.fund;d.next=x.next;if(realm(s.world,me(s)).length>=8)addGrip(g,key,8);delete g.officers[key];}
 // ---- teams ---------------------------------------------------------------------------------------------------------
-export function teamsOf(s:any,key:string){const x=officers(s.sim.game)[key];if(!x)return 0;const n=realm(s.world,me(s)).length;return 1+Math.floor((person(s,x.id)?.sk[SEATS[key].skill]??0)/4)+(n>=5?1:0)+(n>=15?1:0)+(n>=40?1:0)+x.fund;}
+// How fast a minister gets things done. A middling one (5 of 10) is the baseline; the best are several times quicker, the worst crawl.
+export const tempo=(k:number)=>Math.max(.2,.35+k*.13);
+export const pace=(k:number)=>Math.min(2,Math.max(.3,1.7-k*.14));
+export function teamsOf(s:any,key:string){const x=officers(s.sim.game)[key];if(!x)return 0;const n=realm(s.world,me(s)).length;return 1+Math.floor((person(s,x.id)?.sk[SEATS[key].skill]??0)/3.5)+(n>=5?1:0)+(n>=15?1:0)+(n>=40?1:0)+x.fund;}
 export const thin=(teams:number)=>1/Math.sqrt(Math.max(1,teams));
 export const fundCost=(s:any)=>12+realm(s.world,me(s)).length*2;
 export function setFund(s:any,key:string,n:number){const x=officers(s.sim.game)[key];if(!x)throw Error('That ministry has no minister.');if(n<0||n>FUND_MAX)throw Error(`A ministry can have at most ${FUND_MAX} extra teams.`);
@@ -87,7 +90,7 @@ export function targetRefusal(s:any,seat:string,job:string,at:number){const j=SE
  if(j.target==='own')return o===rt?null:'Choose a province of your own.';if(o===rt)return 'Choose land that is not yours.';if(job==='network')return null;if(!met(s,o)||levelOf(s,at)<1)return 'You have never met that court. Send a spy to find out who lives there.';
  if(job==='claim'&&(claims(s.sim.game)[at]||0)>s.sim.day)return 'You already have a claim there.';return null;}
 export function assign(s:any,seat:string,job:string,at=-1){const g=s.sim.game,w=s.world,no=orderRefusal(s,seat,job,at);if(no)throw Error(no);const x=officers(g)[seat]!,j=SEATS[seat].jobs[job],here=j.target==='none'?-1:at,n=x.next,q=job==='network'?spyOffer(s,me(s),at):null;
- if(job==='network'&&!q?.path.length)throw Error('There is no way to get there.');const old=here>=0?x.works.find(z=>z.at===here):undefined;const wait=setupDays(g,seat)+(old&&!(old.ready!>s.sim.day)?packDays(g,seat):0);if(old){callBack(g,x,old.n);x.works=x.works.filter(z=>z!==old);}x.next++;
+ if(job==='network'&&!q?.path.length)throw Error('There is no way to get there.');const old=here>=0?x.works.find(z=>z.at===here):undefined;const wait=Math.round((setupDays(g,seat)+(old&&!(old.ready!>s.sim.day)?packDays(g,seat):0))*pace(person(s,x.id)?.sk[SEATS[seat].skill]??4));if(old){callBack(g,x,old.n);x.works=x.works.filter(z=>z!==old);}x.next++;
  if(q)ensureSpies(g).push({id:g.nextSpy++,owner:me(s),at:capitalOf(w,g,me(s)),path:q.path,left:wait+Math.max(1,Math.round(q.days/q.path.length)),target:at,since:s.sim.day,who:x.id,work:n} as any);
  x.works.push({n,job,at:here,since:s.sim.day,done:0,ready:s.sim.day+wait});return `${SEATS[seat].ministry}: ${j.label.toLowerCase()}${here>=0?' ('+(levelOf(s,at)?w.provinces[at].name:'unexplored land')+')':''}. ${wait?`It will be ${months(wait)} before the work begins. `:''}${teamsOf(s,seat)-x.works.length} of ${teamsOf(s,seat)} teams free.`;}
 export function councilView(s:any){const g=s.sim.game;return Object.entries(SEATS).map(([key,def])=>{const x=officers(g)[key],q=x?person(s,x.id):null;return {key,def,seat:x,q,skill:q?q.sk[def.skill]:0,loyal:q?loyalty(s,q,x):0,teams:teamsOf(s,key),used:x?.works.length||0,grip:gripOf(g,key)};});}
@@ -130,25 +133,25 @@ export function councilMonth(s:any){const g=s.sim.game,sim=s.sim,w=s.world;
   // extra teams are paid for by the month
   if(x.fund){const due=x.fund*fundCost(s);if(purse(s,pr)<due){x.fund--;say(`There was no coin for all the teams of the ${def.ministry}. One was sent home.`);}else pay(s,pr,due);}
   for(const q of x.works.slice(teamsOf(s,key))){callBack(g,x,q.n);x.works=x.works.filter(z=>z!==q);say(`The ${def.ministry} has fewer teams now, and stopped “${def.jobs[q.job].label.toLowerCase()}”${q.at>=0?' in '+w.provinces[q.at].name:''}.`,q.at>=0?q.at:cap);}
-  const share=thin(x.works.length)*skilled(g,key);for(const W of x.works.slice()){const t=W.at,o=t>=0?sovereign(w,t):null,e=k*share,stop=()=>{x.works=x.works.filter(z=>z!==W);callBack(g,x,W.n);},done=(text:string,caught=false)=>{stop();if(W.own)reckon(s,key,W,caught);else say(text,t>=0?t:cap);};
-   if(W.end){if(sim.day>=W.end)stop();continue;}if((W.ready||0)>sim.day)continue;if(W.own&&W.job==='claim'?sim.day>=W.until!:W.own&&sim.day>=W.until!){done('');continue;}
+  const gains:string[]=[],base=thin(x.works.length)*skilled(g,key)*tempo(k);for(const W of x.works.slice()){const share=base*(r()<clamp((k-8)*.03,0,.3)?2:1),t=W.at,o=t>=0?sovereign(w,t):null,e=k*share,stop=()=>{x.works=x.works.filter(z=>z!==W);callBack(g,x,W.n);},done=(text:string,caught=false)=>{stop();if(W.own)reckon(s,key,W,caught);else say(text,t>=0?t:cap);};
+   if(W.end){if(sim.day>=W.end)stop();continue;}if((W.ready||0)>sim.day)continue;if(!W.own&&r()<clamp(.22-k*.03,0,.22))continue;if(W.own&&W.job==='claim'?sim.day>=W.until!:W.own&&sim.day>=W.until!){done('');continue;}
    // what is hidden comes out sooner or later
    if(W.secret&&r()<.05){W.secret=false;say(`It has come out that the ${def.ministry} is busy with something you never ordered: “${def.jobs[W.job].label.toLowerCase()}”${t>=0?' in '+w.provinces[t].name:''}.`,t>=0?t:cap);}
   if(def.jobs[W.job].target!=='none'&&W.job!=='network'&&(def.jobs[W.job].target==='own')!==(o===pr)){if(W.own)stop();else done(`${full(q)} has nothing left to do in ${w.provinces[t].name}.`);continue;}
-  if(W.job==='befriend'){if(opinion(g,o!,pr)>=60)done(`${nm(s,o!)} counts you a friend. ${full(q)} is free for other work.`);else addOpinion(g,o!,pr,e*.35);}
-  else if(W.job==='claim'){const kin=bloodClaim(s,o!)?.worth||0;W.done+=(3+k*1.1)*share*(1+kin/40);if(W.done>=100){if(!W.own)claims(g)[t]=sim.day+YEAR*25;done(`${full(q)} has papers proving that ${w.provinces[t].name} is rightfully yours. The claim holds for 25 years.`);}else if(r()<.02/(1+kin/40)){addOpinion(g,o!,pr,-10);say(`${nm(s,o!)} heard that ${full(q)} is asking about old deeds to ${w.provinces[t].name} (−10).`,t);}}
+  if(W.job==='befriend'){if(opinion(g,o!,pr)>=60)done(`${nm(s,o!)} counts you a friend. ${full(q)} is free for other work.`);else{addOpinion(g,o!,pr,e*.35);gains.push(`${nm(s,o!)} likes you ${(e*.35).toFixed(1)} better`);}}
+  else if(W.job==='claim'){const kin=bloodClaim(s,o!)?.worth||0;W.done+=(3+k*1.1)*share*(1+kin/40);if(W.done<100)gains.push(`the papers on ${w.provinces[t].name} are ${Math.round(W.done)}% ready`);if(W.done>=100){if(!W.own)claims(g)[t]=sim.day+YEAR*25;done(`${full(q)} has papers proving that ${w.provinces[t].name} is rightfully yours. The claim holds for 25 years.`);}else if(r()<.02/(1+kin/40)){addOpinion(g,o!,pr,-10);say(`${nm(s,o!)} heard that ${full(q)} is asking about old deeds to ${w.provinces[t].name} (−10).`,t);}}
   else if(W.job==='border'){addOpinion(g,o!,pr,-1);for(const a of ensureWar(g).armies)if(a.owner===pr)a.drill=Math.min(100,(a.drill??10)+.5);}
   else if(W.job==='files'){for(const f of g.factions||[])f.discontent=Math.min(99,f.discontent+.3);}
-  else if(W.job==='calm')g.player.infamy=Math.max(0,(g.player.infamy||0)-e*.12);
-  else if(W.job==='drill'){for(const a of ensureWar(g).armies)if(a.owner===pr)a.drill=Math.min(100,(a.drill??10)+(1+k*.4)*share);}
-  else if(W.job==='order')g.stab[t]=clamp(g.stab[t]+e*.45,0,100);
-  else if(W.job==='taxes'){g.treasury[cap]+=Math.round((g.last[t]?.income||0)*(.1+k*.05)*share);g.stab[t]=clamp(g.stab[t]-1,0,100);}
-  else if(W.job==='works')g.works[t]=Math.min(.25,g.works[t]+(.0005+k*.0004)*share);
-  else if(W.job==='guard'){for(const f of g.factions||[])f.discontent=Math.max(0,f.discontent-e*.15);}
+  else if(W.job==='calm'){const was=g.player.infamy||0;g.player.infamy=Math.max(0,was-e*.12);if(was>0)gains.push(`infamy down ${(was-g.player.infamy).toFixed(1)}`);}
+  else if(W.job==='drill'){let n=0;for(const a of ensureWar(g).armies)if(a.owner===pr){a.drill=Math.min(100,(a.drill??10)+(1+k*.4)*share);n++;}if(n)gains.push(`${n} arm${n===1?'y':'ies'} drilled +${((1+k*.4)*share).toFixed(1)}`);}
+  else if(W.job==='order'){const was=g.stab[t];g.stab[t]=clamp(was+e*.45,0,100);gains.push(`${w.provinces[t].name} calmer by ${(g.stab[t]-was).toFixed(1)}`);}
+  else if(W.job==='taxes'){const extra=Math.round((g.last[t]?.income||0)*(.1+k*.05)*share);g.treasury[cap]+=extra;g.stab[t]=clamp(g.stab[t]-1,0,100);gains.push(`${extra.toLocaleString('en-US')} extra coin from ${w.provinces[t].name}`);}
+  else if(W.job==='works'){const was=g.works[t];g.works[t]=Math.min(.25,was+(.0005+k*.0004)*share);gains.push(`${w.provinces[t].name} works +${((g.works[t]-was)*100).toFixed(2)}%`);}
+  else if(W.job==='guard'){for(const f of g.factions||[])f.discontent=Math.max(0,f.discontent-e*.15);gains.push('factions quieter, spies watched for');}
   else if(W.job==='sow'){for(const i of realm(w,o!))g.stab[i]=clamp(g.stab[i]-(.4+k*.2)*share,0,100);if(r()<clamp(.07-k*.005,.015,.07)){if(!W.own){addOpinion(g,o!,pr,-25);g.player.infamy=(g.player.infamy||0)+5;}done(`${nm(s,o!)} caught the people ${full(q)} was paying to stir up trouble. They will not forget it (−25).`,true);}}
   else if(W.job==='network'){if(!ensureSpies(g).some((z:any)=>z.who===x.id&&z.work===W.n))stop();else if(o===pr)done(`${w.provinces[t].name} is yours now. The agent who watched it is free for other work.`);}
-  else if(W.job==='bind'){const b=g.bond?.[t];if(b)b.since-=Math.round(e*7);}
-  else if(W.job==='preach'){const f=g.faith?.[cap]??-1;if(f<0||g.faith[t]===f)done(f<0?'Your capital has no faith to spread.':`${w.provinces[t].name} now shares the faith of your capital.`);else if(r()<e*.012){g.faith[t]=f;g.devout[t]=.3;}}}}
+  else if(W.job==='bind'){const b=g.bond?.[t];if(b){b.since-=Math.round(e*7);gains.push(`${w.provinces[t].name} settles in ${Math.round(e*7)} days sooner`);}}
+  else if(W.job==='preach'){const f=g.faith?.[cap]??-1;if(f<0||g.faith[t]===f)done(f<0?'Your capital has no faith to spread.':`${w.provinces[t].name} now shares the faith of your capital.`);else{gains.push(`faith spreading in ${w.provinces[t].name}`);if(r()<e*.012){g.faith[t]=f;g.devout[t]=.3;}}}}if(gains.length)say(`${def.ministry}, ${full(q)}: ${gains.slice(0,3).join('; ')}${gains.length>3?'; and more':''}.`);}
  const left=snubbed(s,pr);for(const i of left)g.stab[i]=clamp(g.stab[i]-.8,0,100);
  // houses joined by marriage stay warm while both are alive
  for(const [o,[a,b]] of Object.entries<any>(g.ties||{}))if(!alive(person(s,a))||!alive(person(s,b))||person(s,a).sp!==b)delete g.ties[o];else if(sim.day%YEAR===0)addOpinion(g,o,pr,8);

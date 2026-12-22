@@ -23,3 +23,11 @@ export type Settings={seed:string;count:number;size:number;pattern:string;ocean:
 export const defaults:Settings={seed:'unwritten-832',count:100,size:10,pattern:'Mixed continents',ocean:.5,fragmentation:.5,isolation:.5,mountains:.55,climate:.5,resources:.5,islands:.5,variation:.6,variety:.7,warmth:.5,age:'mature',demo:false};
 export class Heap {items:any[]=[];push(v:any){let i=this.items.length;this.items.push(v);while(i){const p=(i-1)>>1;if(this.items[p][0]<=v[0])break;this.items[i]=this.items[p];i=p;}this.items[i]=v;}pop(){const top=this.items[0],v=this.items.pop();if(this.items.length){let i=0;while(i*2+1<this.items.length){let c=i*2+1;if(c+1<this.items.length&&this.items[c+1][0]<this.items[c][0])c++;if(this.items[c][0]>=v[0])break;this.items[i]=this.items[c];i=c;}this.items[i]=v;}return top;}get length(){return this.items.length;}}
 export function neighbors(i:number){const x=i%W,y=Math.floor(i/W);return [x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1].filter(v=>v>=0);}
+
+// A talent on a bell curve, 0 to beyond 10 (shown as 1 to 100+): most people sit near 50. With a spread of 20 points,
+// about 1 in 4 reaches 64, 1 in 10 reaches 76, 1 in 20 reaches 83 and 1 in 100 reaches 97. The worst are as rare as the best, and nothing caps it.
+export const rollSkill=(r:()=>number)=>{const z=Math.sqrt(-2*Math.log(Math.max(1e-9,r())))*Math.cos(2*Math.PI*r());return Math.max(.1,5+z*2);};
+export const pts=(v:number)=>Math.max(1,Math.round(v*10));
+// How rare a score is, in words. Thresholds come from the bell curve above.
+export const rarity=(v:number)=>{const p=pts(v);return p>=96?'top 1%, a unicorn':p>=83?'top 5%':p>=76?'top 10%':p>=63?'top 25%':p<=3?'bottom 1%':p<=17?'bottom 5%':p<=24?'bottom 10%':p<=37?'bottom 25%':'middling';};
+export const rareTag=(v:number)=>{const r=rarity(v);return r==='middling'?'':r.replace(', a unicorn',' ★');};
