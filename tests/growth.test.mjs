@@ -9,3 +9,9 @@ test('subsidies build farms and industry over time and cost coin; levels are val
 test('war on your land drags quality of life down and people are conserved',()=>{const s=make('gro2'),w=s.world,g=s.sim.game,a=playerRoot(w,g),i=g.player.prov;const before=qolOf(s,i).score;const b=neighboursOfRealm(w,a)[0];declareWar(s,a,b,'border');
  const after=qolOf(s,i);assert.ok(after.score<before,'being at war lowers the score');assert.ok(after.parts.some(p=>p.label==='War and danger'&&p.v<0));
  const total=()=>w.provinces.reduce((t,p)=>t+p.population,0);const t0=total();advanceGame(s,360);void t0;assert.deepEqual(validateGame(w,s.sim),[]);});
+import {PROGRAMMES,unitCost,qolOf as qol2,setGrowthPolicy as setPol,growthView as gv} from '../src/growth.ts';
+test('the big programmes cost a fortune and lift quality of life a long way',()=>{const s=(()=>{const x={world:generate({seed:'grand1',count:100})};x.sim=initSim(x.world,15);x.sim.game=initGame(x.world,x.sim);startCampaign(x,0,{lead:'dynasty',succ:'eldest',defense:'levy'});return x;})();
+ assert.ok(PROGRAMMES.length>=8);const cap=s.sim.game.player.prov,base=qol2(s,cap).score;
+ setPol(s,{grand:3});const top=qol2(s,cap).score;assert.ok(top-base>=20,`grand programme adds ${top-base}`);
+ const v=gv(s),pop=s.world.provinces[cap].population;assert.ok(v.cost>=pop*.09,'it costs about ten coin per hundred residents a month');
+ setPol(s,{grand:0,housing:3,health:3,schools:3,markets:3});assert.ok(qol2(s,cap).score-base>=15);assert.ok(unitCost(gv(s).policy)>.04);});

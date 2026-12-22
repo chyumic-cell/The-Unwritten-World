@@ -145,7 +145,9 @@ export function drawEvent(s:any,i:number,month:number,r:()=>number){const g=s.si
  g.evHist??={};const hk=(id:string)=>c.root+':'+id,seen=(id:string)=>(g.evHist[hk(id)]||[]).filter((m:number)=>m>month-60).length;
  const live=DECK.map(e=>({e,wt:(g.cool2[e.id+':'+i]||0)>month?0:Math.max(0,e.w(c))*Math.pow(.45,seen(e.id))})).filter(x=>x.wt>0);if(!live.length)return null;
  let t=live.reduce((a,x)=>a+x.wt,0)*r();for(const x of live){t-=x.wt;if(t<=0){const made=x.e.make(c);if(!made)return null;g.cool2[x.e.id+':'+i]=month+18;g.evHist[hk(x.e.id)]=[...(g.evHist[hk(x.e.id)]||[]).filter((m:number)=>m>month-60),month];
-  made.options=made.options.map(o=>({...o,detail:o.detail+effectLine(o.fx)}));return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
+  made.options=noFreeLunch(made.options).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
+// Doing nothing is a choice too: a neutral answer that changes nothing costs some calm, so there is never a free safe option.
+export function noFreeLunch(opts:EOpt[]):EOpt[]{return opts.map(o=>{const f=o.fx;if((o.tone==='neutral'||o.tone==='cautious')&&!f.coin&&!f.stab&&!f.pop&&!f.food&&!f.works&&!f.op&&!f.act&&!f.next&&!f.risk)return {...o,fx:{...f,stab:-2},detail:o.detail+' Being seen to do nothing costs you.'};return o;});}
 function effectLine(fx:Fx){const bits:string[]=[];if(fx.stab)bits.push(`${fx.stab>0?'+':''}${fx.stab} stability`);if(fx.op)bits.push(`${fx.op>0?'+':''}${fx.op} relations`);if(fx.next)bits.push(`more will come of this in about ${fx.next.months} month${fx.next.months===1?'':'s'}`);if(fx.risk)bits.push(`${Math.round(fx.risk.p*100)}% chance: ${fx.risk.text.replace(/\.$/,'').toLowerCase()}`);return bits.length?` [${bits.join('; ')}]`:'';}
 export function applyEvent(s:any,d:any,keyName:string){const w=s.world,sim=s.sim,g=sim.game,i=d.place??d.prov,opt=d.options.find((o:EOpt)=>o.key===keyName);if(!opt)throw Error('Not an option');
  const r=rng(w.settings.seed+'/event/'+d.id),x:any={root:sovereign(w,i),other:d.other,person:d.person?sim.people[d.person-1]:null,person2:d.person2?sim.people[d.person2-1]:null};
@@ -162,7 +164,7 @@ export function eventsMonth(s:any,month:number){const w=s.world,sim=s.sim,g=sim.
   if(cap!==i)continue;
   const members=realm(w,rt);
   // follow-ups that earlier choices set in motion come first
-  const due=(g.chains||[]).filter((q:any)=>q.due<=month&&sovereign(w,q.place)===rt);for(const q of due){g.chains=g.chains.filter((z:any)=>z!==q);const def=DECK.find(e=>e.id===q.id);if(!def)continue;const c=ctxFor(s,q.place,r,month);c.chain=q;const made=def.make(c);if(!made)continue;made.options=made.options.map(o=>({...o,detail:o.detail+effectLine(o.fx)}));
+  const due=(g.chains||[]).filter((q:any)=>q.due<=month&&sovereign(w,q.place)===rt);for(const q of due){g.chains=g.chains.filter((z:any)=>z!==q);const def=DECK.find(e=>e.id===q.id);if(!def)continue;const c=ctxFor(s,q.place,r,month);c.chain=q;const made=def.make(c);if(!made)continue;made.options=noFreeLunch(made.options).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));
    const dd:any={id:g.nextDecision++,kind:'event',cat:def.cat,evId:def.id,prov:i,place:q.place,day:sim.day,deadline:sim.day+MONTH*2,text:(q.place!==i?`[${w.provinces[q.place].name}] `:'')+made.text,options:made.options,status:'open',...(made.extra||{})};g.decisions.push(dd);if(!mine){const k=aiPick({...made,id:def.id,cat:def.cat},c);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}
   for(let draw=0;draw<(mine?2:1);draw++){const chance=mine?(draw===0?(sim.day-(g.player.since||0)<3600?.6:.3):Math.min(.12,.02+members.length*.003)):.1;
   if(r()>chance)continue;if(mine&&g.decisions.filter((d:any)=>d.status==='open'&&d.cat).length>=4)continue;

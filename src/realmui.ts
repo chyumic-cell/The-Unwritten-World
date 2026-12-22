@@ -15,7 +15,7 @@ import {factionView,RIVAL,dominion,coalitionView} from './factions.ts';
 import {initWarUi,opinionWord} from './warui.ts';
 import {opinion,faithName} from './events.ts';
 import {adjacency as adjacencyCache} from './sim.ts';
-import {openDealScreen} from './dealui.ts';import {growthView,setGrowthPolicy,LEVELS,qolWord} from './growth.ts';import {initPeopleUi} from './peopleui.ts';import {household,unready} from './people.ts';
+import {openDealScreen} from './dealui.ts';import {PROGRAMMES,growthView,setGrowthPolicy,LEVELS,qolWord} from './growth.ts';import {initPeopleUi} from './peopleui.ts';import {household,unready} from './people.ts';
 import {hoardLeak,startCampaign,resolve,openDecisions,setRealmTax,setRealmAlloc,successionOutlook,proposeUnion,unionAppraisal,realm,playerRoot,sovereign,capitalOf,GUARD_COST,DEFENSE_POWER} from './game.ts';
 
 export type Ctx={markers:()=>void;ping:(prov:number,kind:string)=>void;palette:string[];$:(id:string)=>any;esc:(s:any)=>string;state:()=>any;refresh:()=>void;setSpeed:(n:number)=>void;status:(t:string,bad?:boolean)=>void;autosave:()=>void;selection:(id:string)=>void;current:()=>any};
@@ -73,7 +73,8 @@ export function initRealmUi(c:Ctx){
  function growthHtml(){const v=growthView(S());if(!v)return '';const sgn=(n:number)=>n>0?'+'+n:String(n),opt=(k:string)=>LEVELS.map((l,n)=>`<option value="${n}" ${(v.policy as any)[k]===n?'selected':''}>${l}</option>`).join('');
   const why=[...v.cap.parts].sort((a:any,b:any)=>Math.abs(b.v)-Math.abs(a.v)).map((q:any)=>`<tr><td>${q.v>=0?'Pulling people in':'Pushing people out'}: ${esc(q.label)}</td><td style="color:${q.v>=0?'#8fd18f':'#e08a7a'}">${sgn(q.v)}</td></tr>`).join('');
   return `<h4>Growth and quality of life</h4><div class="card"><b>Quality of life: ${v.avg}/100 · ${qolWord(v.avg)}</b> <small class="muted">cost of living ${v.col} (100 is ordinary)</small><br><small>${v.flow>=0?'People are arriving: about '+n0(v.flow)+' more than leave.':'People are leaving: about '+n0(-v.flow)+' more than arrive.'} War anywhere on your land weighs heavily: people flee fighting, and do not settle in it.</small></div>
-  <label>Farming subsidy <select id="gFarm">${opt('farm')}</select></label><label>Industry subsidy <select id="gInd">${opt('industry')}</select></label><label>Settler incentives <select id="gSet">${opt('settlers')}</select></label>
+  ${PROGRAMMES.map(q=>`<label title="${esc(q.note)}">${q.label} <select data-prog="${q.key}">${q.levels.map((l:string,n:number)=>`<option value="${n}" ${(v.policy as any)[q.key]===n?'selected':''}>${l}${q.cost[n]?' ('+Math.round(q.cost[n]*1000)/10+' per 100 a month)':''}</option>`).join('')}</select></label>`).join('')}
+  <small class="muted">${PROGRAMMES.map(q=>esc(q.label)+': '+esc(q.note)).join(' ')}</small>
   <small class="muted">Monthly cost: ${n0(v.cost)} coin${v.lapsed?' (some places could not pay and went without this month)':''}. Farms are at ${v.farmland}% and industry at ${v.industry}% of their best: they build slowly over years, and fade if you stop. Better farms feed more people; industry brings jobs and raises tax receipts. Lower taxes and cheaper bread lower the cost of living.</small>
   <table class="ledger"><tr><td colspan="2"><b>Why people come or go in ${esc(S().world.provinces[v.cap.i].name)}</b> (${v.cap.score}/100)</td></tr>${why}</table>
   ${v.rivals.length?`<table class="ledger"><tr><td colspan="3"><b>How you compare with neighbours</b></td></tr>${v.rivals.map((r:any)=>`<tr><td>${esc(r.name)}${r.war?' (at war)':''}</td><td>${r.score}/100</td><td>cost ${r.col}</td></tr>`).join('')}</table>`:''}`;}
@@ -171,7 +172,7 @@ export function initRealmUi(c:Ctx){
   const num=(id:string)=>Number($(id)?.value)/100;
   const apply=()=>{try{setRealmTax(S(),num('taxRange'));const gr=num('grRange'),wk=Math.min(num('wkRange'),1-num('grRange'));$('wkRange').value=Math.round(wk*100);setRealmAlloc(S(),{granary:gr,works:wk});$('taxVal').textContent=Math.round(num('taxRange')*100)+'%';$('grVal').textContent=Math.round(gr*100)+'%';$('wkVal').textContent=Math.round(wk*100)+'%';c.autosave();}catch(e:any){c.status(e.message,true);}};
   ['taxRange','grRange','wkRange'].forEach(id=>{const el=$(id);if(el)el.oninput=apply;});
-  [['gFarm','farm'],['gInd','industry'],['gSet','settlers']].forEach(([id,k])=>{const el=$(id);if(el)el.onchange=()=>{try{setGrowthPolicy(S(),{[k]:Number((el as any).value)});c.autosave();paint();}catch(e:any){c.status(e.message,true);}};});
+  document.querySelectorAll('[data-prog]').forEach((el:any)=>el.onchange=()=>{try{setGrowthPolicy(S(),{[el.dataset.prog]:Number(el.value)});c.autosave();paint();}catch(e:any){c.status(e.message,true);}});
 }
  function update(){c.markers();statsUi();paint();unionButton();popDecision();meCard();}
  // New open decisions pause the game and pop up as a floating card: the map stays visible around it.

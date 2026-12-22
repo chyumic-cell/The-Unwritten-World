@@ -5,7 +5,7 @@
 // Effects are written short: c coin, f grain, p people (all fractions of the place's population), s stability, w works.
 import type {Fx,EOpt} from './events.ts';
 export type Opt=[label:string,detail:string,fx:string,tone:string,follow:string,risk?:[number,string,string]];
-export type Kit={id:string;cat:string;w:number;when?:string;t:string;A:string[];B:string[];C:string[];D:string[];o:[Opt,Opt,Opt];f:[string,string,string]};
+export type Kit={sides?:boolean;id:string;cat:string;w:number;when?:string;t:string;A:string[];B:string[];C:string[];D:string[];o:[Opt,Opt,Opt];f:[string,string,string]};
 const LEADS=['','At dawn, ','After a quiet week, ','On market day, ','As the season turned, ','Late one night, ','During the festival, ','Just before the rains, '];
 export const LEAD_N=LEADS.length;
 const LATER=['Some weeks on, ','A season later, ','By the next full moon, ','Not long after, ','Before the year was out, ','When the dust had settled, ','As word travelled, ','Once the talk had died down, '];
@@ -17,12 +17,12 @@ export function fill(kit:Kit,v:number,c:any,salt=0){const a=slot(kit.A,v),b=slot
  return (t:string)=>t.replace(/\{a\}/g,a).replace(/\{b\}/g,b).replace(/\{c\}/g,cc).replace(/\{d\}/g,d).replace(/\{p\}/g,c.p.name).replace(/\{n\}/g,'a neighbouring court').replace(/^./,m=>m.toUpperCase());}
 export const leadOf=(kit:Kit,v:number)=>LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N];
 const risk=(r:Opt[5],pop:number)=>r?{risk:{p:r[0],fx:fxOf(r[1],pop),text:r[2]}}:{};
-const TONEFX:Record<string,string>={kind:'c-.03 s3',harsh:'c.02 s-2',neutral:'',cautious:'c-.01 s1 w.01',bold:'c.01 s-1'};
-const FDETAIL=['Costs a little coin; people remember it.','Hard, and it works. Some resent it.','Costs nothing and settles nothing.'];
+const TONEFX:Record<string,string>={kind:'c-.03 s3',harsh:'c.02 s-2',neutral:'s-3',cautious:'c-.01 s1 w.01',bold:'c.01 s-1'};
+const FDETAIL=['Costs a little coin; people remember it.','Hard, and it works. Some resent it.','Costs nothing now, but everyone notices you did nothing. Stability falls.'];
 // Builds the decision for a kit: a fresh event, or the follow-up if the chain says so.
 export function makeStory(kit:Kit,c:any,chain:any,pickVariant:(n:number)=>number){const pop=c.pop;
  if(chain?.data&&chain.data.k===kit.id){const {v,o}=chain.data,F=fill(kit,v,c,1+o*2),op=kit.o[o];
   const ft=F(op[4]+' {d}'),fo=LATER[(v+o)%LATER.length];return {text:fo+ft.charAt(0).toLowerCase()+ft.slice(1)+' '+TAIL[(v*7+o*3)%TAIL.length],options:kit.f.map((lab,k)=>({key:['kind','harsh','let'][k],label:lab,detail:FDETAIL[k],fx:fxOf(TONEFX[['kind','harsh','neutral'][k]],pop),tone:['kind','harsh','neutral'][k]} as EOpt))};}
  const v=pickVariant(variantsOf(kit)),F=fill(kit,v,c);
- return {text:(()=>{const L=leadOf(kit,v),t=F(kit.t);return L?L+t.charAt(0).toLowerCase()+t.slice(1):t;})(),story:{k:kit.id,v},options:kit.o.map((op,o)=>({key:'o'+o,label:op[0],detail:op[1],fx:{...fxOf(op[2],pop),...risk(op[5],pop),next:{id:'s:'+kit.id,months:2+((v+o*3)%7),data:{k:kit.id,v,o}}},tone:op[3]} as EOpt))};}
+ return {text:(()=>{const L=leadOf(kit,v),t=F(kit.t);return L?L+t.charAt(0).toLowerCase()+t.slice(1):t;})(),story:{k:kit.id,v},options:kit.o.map((op,o)=>({key:'o'+o,label:op[0],detail:op[1]+(kit.sides&&(op[3]==='cautious'||op[3]==='neutral')?' Neither side will thank you.':''),fx:{...fxOf(op[2]+(kit.sides&&(op[3]==='cautious'||op[3]==='neutral')?' s-3':''),pop),...risk(op[5],pop),next:{id:'s:'+kit.id,months:2+((v+o*3)%7),data:{k:kit.id,v,o}}},tone:op[3]} as EOpt))};}
 export const VARIANTS=(k:Kit)=>variantsOf(k);

@@ -1,7 +1,7 @@
                                       
 // Nobles, family, faith and the army
 export const KITS2      =[
-{id:'noblefeud',cat:'Court',w:.3,t:'Two noble houses of {p}, the {a} and the {b}, are quarrelling over {c}.',
+{sides:true,id:'noblefeud',cat:'Court',w:.3,t:'Two noble houses of {p}, the {a} and the {b}, are quarrelling over {c}.',
  A:['Redmanes','Stonehands','Greywells','Ashfords','Marlowes','Brightwaters','Hollowoods','Ironvales'],
  B:['Thornbys','Silverbrooks','Kestrels','Dunmores','Lorings','Oakhearts','Blackmeres','Fairwinds'],
  C:['a boundary stone','an unpaid dowry','a stolen hound','a mill on the stream','an insult at a wedding','the right to carry the banner','a disputed well','an old betrothal'],
