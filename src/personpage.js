@@ -1,3 +1,4 @@
+import {pts,rarity,rareTag} from './core.js';
 // A person's page: who they are, whom they are married or betrothed to, whether they rule, are a ruler's child, or can
 // truly claim a throne by blood. Everything here is read from the world as it is; no claim is ever made up.
 import {age,dateText,SKILLS,TRAITS} from './sim.js';
@@ -35,7 +36,7 @@ export function personHtml(s    ,id       ){const f=personFacts(s,id);if(!f)retu
  <h4>Marriage</h4><ul>${list(marriage)}</ul>${other?`<small>Partner: ${link(s,other.id)}</small>`:''}
  <h4>Claim to a throne</h4>${claims.length?`<ul>${list(claims)}</ul>`:role.some(r=>/^Ruler of/.test(r))?'<p class="muted"><small>Holds a throne already.</small></p>':'<p class="muted"><small>No claim to any throne: no blood tie close enough to a living ruler.</small></p>'}
  <h4>Family</h4><small>Father: ${q.fa>=0?link(s,q.fa):'unrecorded'}<br>Mother: ${q.mo>=0?link(s,q.mo):'unrecorded'}<br>Children: ${q.ch.length?q.ch.map((c       )=>link(s,c)).join(', '):'none'}</small>
- <h4>Gifts</h4><div class="skills">${SKILLS.map((k       ,i       )=>`<span title="${k} ${q.sk[i]}/10"><i style="width:${q.sk[i]*10}%"></i><em>${k}</em></span>`).join('')}</div><small>Traits: ${[...new Set(q.tr.map((t       )=>TRAITS[t]))].join(', ')||'none'}</small></div>`;}
+ <h4>Gifts</h4><div class="skills">${SKILLS.map((k       ,i       )=>`<span title="${k} ${pts(q.sk[i])} of 100, ${rarity(q.sk[i])}"><i style="width:${Math.min(100,q.sk[i]*10)}%"></i><em>${k} ${pts(q.sk[i])}${rareTag(q.sk[i])?' · '+rareTag(q.sk[i]):''}</em></span>`).join('')}</div><small>Traits: ${[...new Set(q.tr.map((t       )=>TRAITS[t]))].join(', ')||'none'}</small></div>`;}
 
 // The claims a person would carry if they married this partner: today's claims plus any that come through the marriage. Nothing is changed.
 export function claimsIfWed(s    ,xId       ,yId       ){const sim=s.sim,x=sim.people[xId-1],y=sim.people[yId-1];if(!x||!y)return {now:[]            ,after:[]            };const now=personFacts(s,xId) .claims,ox=x.sp,oy=y.sp;x.sp=y.id;y.sp=x.id;let after         =[];try{after=personFacts(s,xId) .claims;}finally{x.sp=ox;y.sp=oy;}return {now,after};}

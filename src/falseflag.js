@@ -1,0 +1,28 @@
+// False flag: pay your spymaster to stage an outrage that looks like another court's work. If it holds, the victim turns on the court you framed and a war on
+// the patsy costs you no infamy for a year. If it is found out, the victim turns on you, the framed court never forgives the attempt, and you may be at war.
+import {realm,playerRoot,capitalOf,notify} from './game.js';
+import {neighboursOfRealm,ensureWar,atWar} from './war.js';
+import {opinion,addOpinion,warOnPlayer} from './events.js';
+import {officers,person} from './council.js';
+import {yearlyIncome} from './trade.js';
+import {met} from './sight.js';
+import {rng,clamp} from './core.js';
+import {YEAR} from './sim.js';
+export const flagCost=(s    )=>{const pr=playerRoot(s.world,s.sim.game) ;return Math.round(120+yearlyIncome(s,pr)*.15);};
+const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+export function flagView(s    ,victim       ,framed       ){const w=s.world,g=s.sim.game,pr=playerRoot(w,g) ,no=(why       )=>({ok:false,why,risk:0});
+ if(!g.player||g.player.over)return no('No campaign.');if(victim===framed||victim===pr||framed===pr)return no('Choose two other courts.');
+ const x=officers(g).spymaster;if(!x)return no('You need a Spymaster to stage one.');
+ if(!met(s,victim)||!met(s,framed))return no('You have not met both courts.');
+ if(!neighboursOfRealm(w,victim).includes(framed))return no(`${nm(s,framed)} does not border ${nm(s,victim)}. No one would believe it.`);
+ if(atWar(g,victim,framed))return no('They are already at war with each other.');
+ if((g.falseFlags||[]).some((f    )=>f.victim===victim&&f.framed===framed&&f.until>s.sim.day))return no('You have already framed them for that court.');
+ const k=person(s,x.id)?.sk[3]??4,risk=clamp(.45-(k-5)*.05+(opinion(g,victim,pr)>40?-.05:0),.06,.8);
+ return {ok:true,why:`Costs ${flagCost(s)} coin. About ${Math.round(risk*100)}% chance of being found out, because of your Spymaster's skill.`,risk};}
+export function stageFlag(s    ,victim       ,framed       ){const v=flagView(s,victim,framed);if(!v.ok)throw Error(v.why);const w=s.world,g=s.sim.game,pr=playerRoot(w,g) ,cost=flagCost(s);
+ const have=realm(w,pr).reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);if(have<cost)throw Error(`That costs ${cost} coin.`);let due=cost;for(const i of [capitalOf(w,g,pr),...realm(w,pr)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}
+ const r=rng(w.settings.seed+'/flag/'+s.sim.day+victim+framed);g.falseFlags??=[];
+ if(r()<v.risk){addOpinion(g,victim,pr,-45);addOpinion(g,framed,pr,-15);g.player.infamy=(g.player.infamy||0)+15;const msg=`Your agents were caught staging an outrage in ${nm(s,victim)} meant to be blamed on ${nm(s,framed)}. ${nm(s,victim)} (−45) and ${nm(s,framed)} (−15) will not forget it, and your name is blackened (+15 infamy).`;notify(g,s.sim,'diplomacy',g.player.prov,msg);
+  if(r()<.4&&!ensureWar(g).wars.some((x    )=>x.open&&(x.a===victim||x.b===victim))){try{warOnPlayer(s,victim,'framed');}catch{}}return msg;}
+ addOpinion(g,victim,framed,-35);g.falseFlags.push({victim,framed,until:s.sim.day+YEAR});const msg=`The outrage in ${nm(s,victim)} is blamed on ${nm(s,framed)}. ${nm(s,victim)} now thinks far worse of them (−35). If you strike ${nm(s,framed)} within a year, other courts will not hold it against you.`;notify(g,s.sim,'diplomacy',g.player.prov,msg);return msg;}
+export const framedByYou=(g    ,rt       ,day       )=>(g.falseFlags||[]).some((f    )=>f.framed===rt&&f.until>day);
