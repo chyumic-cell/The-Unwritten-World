@@ -268,3 +268,6 @@ body:not(.phone) #guide{max-width:calc(100vw - 356px)}
 .dealbox{width:min(760px,96vw)}.dealgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:10px 0}.dealcol{background:rgba(255,255,255,.04);border-radius:8px;padding:8px 10px}.dealcol h4{margin:0 0 6px}.dealboth{display:grid;gap:4px;margin:6px 0}.dealbox .verdict{margin:10px 0 0;min-height:2.4em}.phone .dealgrid{grid-template-columns:1fr}
 .dealcol input[type=range]{width:100%}
 .talkbar{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.talkbar button{padding:6px 10px}
+.dealmarry{margin:8px 0}.dealmarry select{max-width:100%}
+.dealcol h5{margin:10px 0 3px;font-size:12px;text-transform:uppercase;opacity:.7;letter-spacing:.05em}
+.dealbox .askbody{max-height:68vh;overflow:auto}
