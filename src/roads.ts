@@ -4,7 +4,7 @@
 import {sovereign,capitalOf} from './game.ts';
 import {atWar,ensureWar,pathTo} from './war.ts';
 import {hasDeal,blocked,dealValue,ensureTrade} from './trade.ts';
-import {opinion} from './events.ts';
+import {opinion} from './events.ts';import {ensureGoods,contractWorth} from './goods.ts';
 
 export const ROAD_NAMES=['no road','field track','dirt road','gravel road','small paved road','main road','highway','big highway'];
 export const TOP=ROAD_NAMES.length-1;
@@ -43,8 +43,11 @@ export function ensureRoads(s:any):Roads{const g=s.sim.game,w=s.world;let R=g.ro
 const tradeRoutes=new WeakMap<any,Map<string,number[]>>();
 export function roadsMonth(s:any){const w=s.world,g=s.sim.game,R=ensureRoads(s),marched=new Map<string,number>();
  let TR=tradeRoutes.get(g);if(!TR)tradeRoutes.set(g,TR=new Map());const year=Math.floor(s.sim.day/360);
- for(const d of ensureTrade(g).deals){if(blocked(g,d.a,d.b))continue;const ca=capitalOf(w,g,d.a),cb=capitalOf(w,g,d.b),k=ca+'>'+cb+'@'+year+'/'+w.revision+'/'+R.ver;let p=TR.get(k);if(!p){p=pathTo(w,ca,cb,(i:number)=>{const r=sovereign(w,i);return r!==d.a&&r!==d.b&&!(friendly(g,d.a,r)&&friendly(g,d.b,r));})||[];TR.set(k,p);}
-  const goods=dealValue(s,d.a,d.b)/8;let at=ca;for(const n of p){marched.set(key(at,n),(marched.get(key(at,n))||0)+goods);at=n;}}
+ const route=(x:string,y:string)=>{const ca=capitalOf(w,g,x),cb=capitalOf(w,g,y),k=ca+'>'+cb+'@'+year+'/'+w.revision+'/'+R.ver;let p=TR.get(k);if(!p){p=pathTo(w,ca,cb,(i:number)=>{const r=sovereign(w,i);return r!==x&&r!==y&&!(friendly(g,x,r)&&friendly(g,y,r));})||[];TR.set(k,p);}return {p,ca};};
+ const haul=(x:string,y:string,goods:number)=>{const {p,ca}=route(x,y);let at=ca;for(const n of p){marched.set(key(at,n),(marched.get(key(at,n))||0)+goods);at=n;}};
+ for(const d of ensureTrade(g).deals){if(blocked(g,d.a,d.b))continue;haul(d.a,d.b,dealValue(s,d.a,d.b)/8);}
+ // what the contracts carry, goods for coin or goods for goods, travels the same way: the bigger the shipment, the busier the road
+ for(const d of ensureGoods(g,w).deals){if(blocked(g,d.from,d.to))continue;haul(d.from,d.to,contractWorth(s,d)/8);}
  for(const [k,n] of Object.entries(R.passages||{}))marched.set(k,(marched.get(k)||0)+n);R.passages={};
  let changed=false;
  for(const e of w.edges){const k=key(e.a,e.b),old=R.wear[k]||0;const tr=traffic(s,e.a,e.b),closed=tr===0&&sovereign(w,e.a)!==sovereign(w,e.b),v=old*(closed?.9:FADE)+tr+(marched.get(k)||0);

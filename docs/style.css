@@ -261,3 +261,4 @@ body:not(.phone) #guide{max-width:calc(100vw - 356px)}
 
 .chip .ico{width:17px;height:17px;vertical-align:-4px;margin-right:4px;flex:none}.chip small{color:#d8cdb6}.phone .stats .chip{gap:0;align-items:center}
 .way{display:flex;gap:8px;align-items:flex-start;margin:6px 0;padding:6px;border:1px solid #c8a95f40;border-radius:8px;background:#0e0c0a80}.way img{width:96px;height:51px;flex:none;border-radius:6px;background:#c9b98a33}.way small{line-height:1.3}.goodtext{color:#9fdc8a}
+.askbox{max-height:92vh;overflow:auto}.askbox select,.askbox input{margin:2px 0;max-width:100%}
