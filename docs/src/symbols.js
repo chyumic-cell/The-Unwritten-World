@@ -3,9 +3,10 @@
 import {playerSight} from './sight.js';
 import {realm,playerRoot,sovereign,capitalOf} from './game.js';
 import {adjacency} from './sim.js';
-import {nationalColor} from './core.js';
+import {nationalColor,clamp} from './core.js';
+import {legOf} from './war.js';import {isSea} from './sea.js';import {wayIndex} from './ways.js';
 import {SEATS,placed,teamsOf} from './council.js';
-                                                                                                                                                    
+                                                                                                                                                                                                                                
 // What each symbol means, in the words of the key beside the map.
 export const MEANING                      ={seat:'Seat of a ruler',army:'Army and its soldiers',decision:'Needs your answer',raid:'Raiders',battle:'Battle fought',siege:'Held by an enemy army',unrest:'People are angry',hunger:'Food is short',spy:'Paid spy',...Object.fromEntries(Object.entries(SEATS).map(([k,d])=>[k,d.ministry]))};
 export function markersFor(s    )         {
@@ -25,7 +26,7 @@ export function markersFor(s    )         {
  for(const d of g.decisions){if(d.status!=='open')continue;if(g.player&&!mine.has(d.prov))continue;out.push({prov:d.prov,kind:d.kind==='raid'?'raid':'decision',title:d.kind==='raid'?'Raiders':'Decision waiting',sign:pl?(d.kind==='raid'?'Raiders':'Needs your answer'):undefined,detail:d.text,color:d.kind==='raid'?'#e07a5f':'#f2c14e'});}
  const W=g.war;if(W){const hexOf=(rt       )=>'#'+nationalColor(w.nodes[rt].color).map((v       )=>Math.round(v).toString(16).padStart(2,'0')).join('');
   for(const a of W.armies){const own=!!pl&&a.owner===playerRoot(w,g);if(!own&&!sees(a.at))continue;const cn=w.provinces[capitalOf(w,g,a.owner)].name,exact=own||!g.player;
-   out.push({prov:a.at,kind:'army',armyId:a.id,mine:own,title:a.name,detail:`${exact?a.str:'About '+Math.round(a.str/10)*10} soldiers of ${cn}${a.path.length?', marching':a.siege>0?', besieging':''}.`,color:hexOf(a.owner),count:exact?a.str:'~'+Math.round(a.str/10)*10});}
+   out.push({prov:a.at,kind:'army',armyId:a.id,mine:own,title:a.name,detail:`${exact?a.str:'About '+Math.round(a.str/10)*10} soldiers of ${cn}${a.path.length?', marching':a.siege>0?', besieging':''}.`,color:hexOf(a.owner),count:exact?a.str:'~'+Math.round(a.str/10)*10,way:a.way??wayIndex(w,g,a.owner),str:a.str,motor:!!a.motor&&!a.dry,...(a.path.length?(()=>{const prog=clamp(1-a.left/Math.max(1,legOf(w,a)));return {to:a.path[0],prog,sea:isSea(w,a.at,a.path[0])&&prog>.1&&prog<.95};})():{})});}
   for(const b of W.battles)if(sees(b.prov))out.push({prov:b.prov,kind:'battle',title:'Battle',detail:`A battle was fought at ${w.provinces[b.prov].name}; ${b.dead} soldiers fell.`,color:'#e0505a'});
   for(const [p,o] of Object.entries(W.occ)){if(sees(Number(p)))out.push({prov:Number(p),kind:'siege',title:'Occupied',sign:mine.has(Number(p))?'Enemy holds it':undefined,detail:`${w.provinces[Number(p)].name} is held by the army of ${w.provinces[capitalOf(w,g,o          )].name}.`,color:hexOf(o          )});}}
  return out;}

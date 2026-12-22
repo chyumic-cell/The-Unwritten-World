@@ -190,7 +190,8 @@ function peopleHtml(p    ){const sim=state.sim,w=state.world,leader=sim.leaders[
   <p><small>Father: ${q.fa>=0?personLine(q.fa):'unrecorded'}<br>Mother: ${q.mo>=0?personLine(q.mo):'unrecorded'}<br>Spouse: ${q.sp>=0?personLine(q.sp):'none'}<br>Children: ${q.ch.length?q.ch.map(personLine).join(', '):'none'}</small></p></div>`;}}
  html+=`<div class="people">${living.slice(0,40).map((q    )=>`<a href="#" data-person="${q.id}">${esc(q.n+' '+q.f)}<small>${Math.floor(age(sim,q))}${q.sp>=0?' · wed':''}${leader?.id===q.id?' · leader':''}</small></a>`).join('')}</div>`;return html;}
 $('peoplePanel').onclick=(e    )=>{const a=e.target.closest('[data-person]');if(!a)return;e.preventDefault();viewedPerson=Number(a.dataset.person);const q=state.sim.people[viewedPerson-1];if(q&&q.p!==state.world.provinces.findIndex((p    )=>p.id===state.selected)){selection(state.world.provinces[q.p].id);}else inspect();};
-function frame(now       ){const dt=Math.min(.25,(now-lastFrame)/1000);lastFrame=now;
+let lastMarch=0;
+function frame(now       ){const dt=Math.min(.25,(now-lastFrame)/1000);lastFrame=now;renderer.live=!!speed;if(renderer.marching&&now-lastMarch>70&&now-uiAt>40){lastMarch=now;renderer.draw();}
  if(skipTo){skipFrame(dt);if(now-uiAt>300||!skipTo){uiAt=now;syncMarkers();clockUi();renderer.draw();}}
  if(speed){carry+=dt*SPEEDS[speed];const days=Math.min(45,Math.floor(carry));if(days>0){carry-=days;advanceGame(state,days);if(carry>45)carry=0;realmUi.afterTick();if(now-uiAt>300){uiAt=now;syncMarkers();clockUi();renderer.draw();}if(['Population','Contentment'].includes(state.view.mode)&&Math.floor(state.sim.day/360)!==shownYear){shownYear=Math.floor(state.sim.day/360);scheduleRebuild(20);}if(now-saveAt>20000){saveAt=now;autosave();}}}
  if(renderer.pinging&&!speed)renderer.draw();else if(renderer.pinging&&now-lastPing>50){lastPing=now;renderer.draw();}requestAnimationFrame(frame);}

@@ -7,6 +7,7 @@ import {localShares,similarity,referencePopulation} from './world.ts';
 import {root,chain,borderTier} from './politics.ts';import {realm,playerRoot} from './game.ts';
 import {siteOf,cityBuildings} from './cities.ts';import {SEATS,placed} from './council.ts';import {deposits,COLOURS} from './goods.ts';
 import {ground} from './ground.ts';
+import {WAYS} from './ways.ts';import {drawHost,figuresFor} from './troops.ts';
 import {styleOfView,ramp,tone,landTints,shoreLift,borderDepth,edgeWeight,paintFlat,drawMarks,drawGrid,drawNames} from './styles.ts';
 import {building,settlement,trees,ruin,broadleaf,conifer,rasterModel} from './models.ts';
 
@@ -78,7 +79,7 @@ const snap=(p:number)=>SPRITE_STEPS.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:
 
 export class Renderer{
  canvas:HTMLCanvasElement;ctx:CanvasRenderingContext2D;state:any;buf=document.createElement('canvas');mini=document.createElement('canvas');pick:Int32Array=new Int32Array(1);
- shiftX=0;route:any=null;selArmy:number|null=null;timing:any={};sceneTiming:any={};scale=1;ox=0;oy=0;angle=1;up=1;tilt=35;frames:number[]=[];renderMs=0;models:any={};colorWorld:any=null;colorKey='';colors=new Float32Array(W*H*3);landColors=new Float32Array(W*H*3);borderPaths:Record<string,Path2D>={};pings:{x:number;y:number;t0:number;kind:string}[]=[];markers:any[]=[];markerBoxes:{x:number;y:number;r:number;m:any}[]=[];
+ shiftX=0;route:any=null;selArmy:number|null=null;live=false;marching=false;hostAt=new Map<number,number[]>();timing:any={};sceneTiming:any={};scale=1;ox=0;oy=0;angle=1;up=1;tilt=35;frames:number[]=[];renderMs=0;models:any={};colorWorld:any=null;colorKey='';colors=new Float32Array(W*H*3);landColors=new Float32Array(W*H*3);borderPaths:Record<string,Path2D>={};pings:{x:number;y:number;t0:number;kind:string}[]=[];markers:any[]=[];markerBoxes:{x:number;y:number;r:number;m:any}[]=[];
  rendered={ox:0,oy:0,scale:1,res:1,bw:1,bh:1,mx:0,my:0};hmaxCache=new WeakMap<object,number>();treeCache=new WeakMap<object,any>();roadCache=new WeakMap<object,any>();landCellsCache=new WeakMap<object,number>();sprites=new Map<string,any>();geo=new Map<string,any>();geoKey='';
  constructor(canvas:HTMLCanvasElement,state:any){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;this.state=state;this.mini.width=340;this.mini.height=224;}
  sight:Sight|null=null;fogKey='';fogCells:Uint8Array|null=null;
@@ -278,7 +279,7 @@ export class Renderer{
   {c.save();c.strokeStyle='rgba(226,238,240,.42)';c.lineWidth=1.6;c.setLineDash([3,7]);c.lineCap='round';for(const l of seaLanes(w)){if(this.sight&&(!this.sight.lv[l.a]||!this.sight.lv[l.b]))continue;const A=w.provinces[l.a],B=w.provinces[l.b];for(const kc of copies){const o=kc*W*3*this.scale,[x0,y0]=this.screen(A.x,A.y),[x1,y1]=this.screen(B.x,B.y),bend=Math.hypot(x1-x0,y1-y0)*.12;c.beginPath();c.moveTo(x0+o,y0);c.quadraticCurveTo((x0+x1)/2+o,(y0+y1)/2-bend,x1+o,y1);c.stroke();}}c.restore();}
   if(this.route){c.save();for(const kc of copies){const pts=[this.route.from,...this.route.path].map((i:number)=>{const p=siteOf(w,w.provinces[i]),[x0,y0]=this.screen(p.x,p.y);return [x0+kc*W*3*this.scale,y0];});c.strokeStyle='rgba(8,20,26,.8)';c.lineWidth=6;c.lineCap='round';c.lineJoin='round';c.beginPath();pts.forEach((q:number[],k:number)=>k?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.stroke();c.strokeStyle='#f2c14e';c.lineWidth=3;c.setLineDash([9,6]);c.stroke();c.setLineDash([]);const e=pts[pts.length-1];c.fillStyle='#f2c14e';c.beginPath();c.arc(e[0],e[1],6,0,7);c.fill();}c.restore();}
   const ORDER=['seat','army','battle','siege','raid','decision','unrest','hunger','envoy','marshal','steward','spymaster','scholar','spy'],MIN=new Set(Object.keys(SEATS)),wide=this.state.view.mode==='Ministries',words=cell>=6.5||wide;
-  const by=new Map<number,any[]>();for(const m of this.markers){if(wide&&!MIN.has(m.kind)&&m.kind!=='seat'&&m.kind!=='spy')continue;if(sparse&&!m.sign&&!['seat','army','battle'].includes(m.kind))continue;if(!by.has(m.prov))by.set(m.prov,[]);by.get(m.prov)!.push(m);}
+  const by=new Map<number,any[]>();for(const m of this.markers){if(m.kind==='army')continue;if(wide&&!MIN.has(m.kind)&&m.kind!=='seat'&&m.kind!=='spy')continue;if(sparse&&!m.sign&&!['seat','army','battle'].includes(m.kind))continue;if(!by.has(m.prov))by.set(m.prov,[]);by.get(m.prov)!.push(m);}
   const disc=(m:any,x:number,y:number,r:number)=>{c.save();c.fillStyle='#14202a';c.strokeStyle=m.color;c.lineWidth=2;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.stroke();c.translate(x,y);c.scale(r/11,r/11);this.glyph(c,m.kind,m.color);c.restore();};
   for(const [i,all] of by)for(const kc of copies){const p=siteOf(w,w.provinces[i]),[x0,y0]=this.screen(p.x,p.y),x=x0+kc*W*3*this.scale;if(x<-40||y0<-60||x>width+40||y0>height+40)continue;
    all.sort((a:any,b:any)=>ORDER.indexOf(a.kind)-ORDER.indexOf(b.kind));
@@ -294,7 +295,25 @@ export class Renderer{
     boxes.push({x:bx,y:by2,r:R+(m.kind==='army'?5:0),m});});
    const h=clamp(19*sizeK,16,23),fs=clamp(12*sizeK,11,14);let y=base-(shown.length?R+(shown.some((m:any)=>m.kind==='army')?R*.7:0)+h*.5+3:0);
    for(const m of signs.slice(0,5)){c.save();c.font=`600 ${fs}px system-ui,sans-serif`;const tw=c.measureText(m.sign).width,wd=tw+h+13,l=x-wd/2;c.fillStyle='rgba(20,30,38,.93)';c.strokeStyle=m.color;c.lineWidth=1.6;c.beginPath();c.roundRect(l,y-h/2,wd,h,h/2);c.fill();c.stroke();c.fillStyle='#fff';c.textAlign='left';c.textBaseline='middle';c.fillText(m.sign,l+h+5,y+.5);c.restore();disc(m,l+h/2,y,h/2+1);boxes.push({x,y,r:h/2,hw:wd/2,m});y-=h+3;}}
-  this.markerBoxes=boxes;}
+  this.drawHosts(c,width,height,copies,sizeK,R,sparse,boxes);this.markerBoxes=boxes;}
+ // Armies as soldiers on the ground beside their town, or walking the road to the next one. A few figures stand for the
+ // host, drawn in its people's way of war, with the true number under them. Positions ease, so a march is a walk.
+ drawHosts(c:CanvasRenderingContext2D,width:number,height:number,copies:number[],sizeK:number,R:number,sparse:boolean,boxes:any[]){const w=this.state.world,now=performance.now()/1000,per=new Map<number,number>(),u=clamp(28*sizeK,22,36)*(sparse?.7:1),k3=3*this.scale,seen=new Set<number>();let moving=false;
+  const hosts=this.markers.filter((m:any)=>m.kind==='army').sort((a:any,b:any)=>(a.to!==undefined?1:0)-(b.to!==undefined?1:0));
+  for(const m of hosts){const k=m.to===undefined?(per.get(m.prov)||0):0;if(m.to===undefined)per.set(m.prov,k+1);seen.add(m.armyId);
+   const A=siteOf(w,w.provinces[m.prov]);let wx=A.x,wy=A.y,dir=m.dir??1;
+   if(m.to!==undefined){const B=siteOf(w,w.provinces[m.to]);wx=lerp(A.x,B.x,m.prog);wy=lerp(A.y,B.y,m.prog);dir=B.x>=A.x?1:-1;}
+   wx+=(R*1.2+k*u*2.6)/k3;wy+=u*1.1/k3;
+   let at=this.hostAt.get(m.armyId);if(!at||Math.hypot(at[0]-wx,at[1]-wy)>25){at=[wx,wy,dir];this.hostAt.set(m.armyId,at);}
+   else{at[0]+=(wx-at[0])*.18;at[1]+=(wy-at[1])*.18;at[2]=dir;}
+   const going=m.to!==undefined&&this.live||Math.hypot(at[0]-wx,at[1]-wy)>.02;if(going)moving=true;
+   const [sx,sy]=this.screen(at[0],at[1]),L=WAYS[m.way]?.look||WAYS[0].look,n=figuresFor(m.str||0);
+   for(const kc of copies){const x=sx+kc*W*3*this.scale,y=sy;if(x<-80||y<-60||x>width+80||y>height+60)continue;
+    if(m.armyId===this.selArmy){c.save();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.ellipse(x,y+2,u*1.3,u*.45,0,0,7);c.stroke();c.restore();}
+    const half=drawHost(c,x,y,u,L,m.color,{n:sparse?Math.min(3,n):n,moving:going,t:now,dir,motor:m.motor,sea:m.sea,seed:m.armyId});
+    c.save();c.font=`700 ${Math.round(11*sizeK)}px Georgia`;c.textAlign='center';c.textBaseline='middle';const t=typeof m.count==='number'?m.count.toLocaleString():String(m.count),tw=c.measureText(t).width+10,ty=y+u*.38;c.fillStyle='rgba(8,20,26,.94)';c.strokeStyle=m.color;c.lineWidth=1.8;c.beginPath();c.roundRect(x-tw/2,ty,tw,14*sizeK,6);c.fill();c.stroke();c.fillStyle='#fff';c.fillText(t,x,ty+7*sizeK);c.restore();
+    boxes.push({x,y:y-u*.4,r:u*.75,hw:Math.max(half,tw/2),m});}}
+  for(const id of [...this.hostAt.keys()])if(!seen.has(id))this.hostAt.delete(id);this.marching=moving;}
  // One symbol as a small picture, for the key and the panels.
  icons=new Map<string,string>();
  icon(kind:string,color:string){const k=kind+color;let u=this.icons.get(k);if(u)return u;const q=document.createElement('canvas');q.width=q.height=68;const c=q.getContext('2d')!;c.scale(68/24,68/24);c.translate(12,12);c.fillStyle='#14202a';c.strokeStyle=color;c.lineWidth=1.8;c.beginPath();c.arc(0,0,10.8,0,7);c.fill();c.stroke();c.scale(.95,.95);this.glyph(c,kind,color);u=q.toDataURL();this.icons.set(k,u);return u;}
