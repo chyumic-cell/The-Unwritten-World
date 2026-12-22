@@ -5,6 +5,7 @@ import {conquered,subjectOf,garrison} from './offices.js';
 // and occupation, and ended by peace terms that move provinces through the validated politics command. Headless and
 // deterministic; the player and the AI use the same functions.
 import {wear,vigour,wornOf,risen} from './worn.js';
+import {wayOf,fightK,paceK,armyWay,wayIndex,biomeAt} from './ways.js';
 import {hasClaim,bloodClaim} from './council.js';
 import {blur} from './sight.js';
 import {rng,clamp} from './core.js';
@@ -13,11 +14,11 @@ import {owners,root,command} from './politics.js';
 import {routes,isSea,landOf} from './sea.js';
 import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms} from './game.js';
 const UPKEEP=.12,RAISE=.5,SPEED=3.2;       // coin per soldier per month; coin per soldier to raise; map cells per day
-                                                                                                                                                                                                                                                          
+                                                                                                                                                                                                                                                                      
 export const ensureWar=(g    )=>{if(!g.war)g.war={armies:[],wars:[],battles:[],occ:{},nextArmy:1,nextWar:1,raised:0,returned:0,fallen:0,sieges:{}};return g.war;};
 const dist=(w    ,a       ,b       )=>Math.hypot(w.provinces[a].x-w.provinces[b].x,w.provinces[a].y-w.provinces[b].y);
 const cap=(w    ,p       )=>Math.round(w.provinces[p].population*.2);
-export const maxRaise=(w    ,g    ,sim    ,p       )=>{const ch=sim.charters[w.provinces[p].id],k={militia:.1,levy:.15,guard:.2}[ch.defense             ]||.1,own=sovereign(w,p);return Math.max(0,Math.floor(w.provinces[p].population*k*(subjectOf(w,g,p)?.5:1)*vigour(g,p))-ensureWar(g).armies.filter((a     )=>a.home===p&&a.owner===own).reduce((t       ,a     )=>t+a.str,0));};
+export const maxRaise=(w    ,g    ,sim    ,p       )=>{const ch=sim.charters[w.provinces[p].id],k={militia:.1,levy:.15,guard:.2}[ch.defense             ]||.1,own=sovereign(w,p);return Math.max(0,Math.floor(w.provinces[p].population*k*(subjectOf(w,g,p)?.5:1)*vigour(g,p)*wayOf(w,g,own).raise)-ensureWar(g).armies.filter((a     )=>a.home===p&&a.owner===own).reduce((t       ,a     )=>t+a.str,0));};
 export const armiesFrom=(g    ,p       )=>ensureWar(g).armies.filter((a     )=>a.home===p).reduce((t       ,a     )=>t+a.str,0);
 export const atWar=(g    ,a       ,b       )=>ensureWar(g).wars.some((x    )=>x.open&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
 export const warOf=(g    ,a       ,b       )=>ensureWar(g).wars.find((x    )=>x.open&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
@@ -28,7 +29,7 @@ export function raiseArmy(s    ,prov       ,size       ,name        ){const w=s.
  const cost=Math.round(size*RAISE),rt0=sovereign(w,prov),payers=[prov,capitalOf(w,g,rt0),...realm(w,rt0)].filter((x       ,k       ,l         )=>l.indexOf(x)===k),have=payers.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);
  if(have<cost)throw Error(`Raising ${size} soldiers costs ${cost} coin; your realm holds ${Math.floor(have)}`);
  {let due=cost;for(const i of payers){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}}w.provinces[prov].population-=size;sim.ledger.moveOut[prov]+=size;W.raised+=size;
- const a     ={id:W.nextArmy++,owner:sovereign(w,prov),home:prov,at:prov,str:size,morale:70,cmd:commanderFor(sim,w,prov),path:[],left:0,siege:0,name:name||`${w.provinces[prov].name} Host`,kind:'army',fought:0};W.armies.push(a);armRecruits(s,a);
+ const a     ={id:W.nextArmy++,owner:sovereign(w,prov),home:prov,at:prov,str:size,morale:70,cmd:commanderFor(sim,w,prov),path:[],left:0,siege:0,name:name||`${w.provinces[prov].name} Host`,kind:'army',fought:0,way:wayIndex(w,g,sovereign(w,prov))};W.armies.push(a);armRecruits(s,a);
  addEvent(sim,sim.day,'army',prov,a.cmd>0?[a.cmd]:[],`${w.provinces[prov].name} raised ${size} soldiers.`);return a;}
 export function disband(s    ,id       ,quiet=false){const g=s.sim.game,W=ensureWar(g),i=W.armies.findIndex((a     )=>a.id===id);if(i<0)throw Error('No such army');const a=W.armies[i];
  const back=a.home;s.world.provinces[back].population+=a.str;s.sim.ledger.moveIn[back]+=a.str;W.returned+=a.str;W.armies.splice(i,1);if(!quiet)addEvent(s.sim,s.sim.day,'army',back,[],`${a.name} was disbanded and ${a.str} soldiers went home to ${s.world.provinces[back].name}.`);}
@@ -39,7 +40,8 @@ export const legDays=(w    ,a       ,b       )=>{const d=Math.max(1,Math.ceil(di
 export function pathTo(w    ,from       ,to       ,avoid                    =()=>false){const adj=routes(w),n=adj.length,cost=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Uint8Array(n);cost[from]=0;
  for(;;){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&cost[i]<Infinity&&(u<0||cost[i]<cost[u]))u=i;if(u<0)return null;if(u===to)break;done[u]=1;for(const v of adj[u]){if(done[v]||v!==to&&avoid(v))continue;const c=cost[u]+legDays(w,u,v);if(c<cost[v]){cost[v]=c;prev[v]=u;}}}
  const out         =[];for(let u=to;u!==from;u=prev[u])out.push(u);return out.reverse();}
-const legFor=(w    ,a    ,to       ,from=a.at)=>isSea(w,from,to)?legDays(w,from,to):Math.max(1,Math.round(legDays(w,from,to)*gearPace(a)));
+const legFor=(w    ,a    ,to       ,from=a.at)=>isSea(w,from,to)?Math.max(1,Math.round(legDays(w,from,to)*armyWay(a).sea)):Math.max(1,Math.round(legDays(w,from,to)*paceK(a)));
+export const legOf=(w    ,a    )=>a.path.length?legFor(w,a,a.path[0]):0;
 export const etaDays=(w    ,from       ,path         ,a    ={})=>{let d=0,p=from;for(const n of path){d+=legFor(w,a,n,p);p=n;}return d;};
 export function orderMove(s    ,id       ,to       ){const w=s.world,g=s.sim.game,a=ensureWar(g).armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
  if(g.player&&sovereign(w,a.at)!==undefined&&a.owner!==playerRoot(w,g)&&g.player)throw Error('That is not your army');
@@ -100,8 +102,9 @@ function joinRealmsQuiet(s    ,host       ,joiner       ){const before=s.world;j
 // ---- the daily tick -----------------------------------------------------------------------------------------------
 export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!W.wars.some((x    )=>x.open)))return;
  const w=s.world,sim=s.sim,g=sim.game,r=rng(w.settings.seed+'/war/'+sim.day);
+ for(const a of W.armies)a.way??=wayIndex(w,g,a.owner);
  // movement
- for(const a of W.armies){if(!a.path.length){a.left=0;continue;}if(--a.left>0)continue;const next=a.path.shift() ;const hostileHere=W.armies.some((b     )=>b.at===next&&atWar(g,a.owner,b.owner));if(isSea(w,a.at,next))a.morale=Math.max(20,a.morale-15);a.at=next;a.siege=0; // soldiers land seasick and scattered
+ for(const a of W.armies){if(!a.path.length){a.left=0;continue;}if(--a.left>0)continue;const next=a.path.shift() ;const hostileHere=W.armies.some((b     )=>b.at===next&&atWar(g,a.owner,b.owner));if(isSea(w,a.at,next))a.morale=Math.max(20,a.morale-15*armyWay(a).sea);a.at=next;a.siege=0; // soldiers land seasick and scattered
   if(a.path.length)a.left=legFor(w,a,a.path[0]);else a.left=0;void hostileHere;}
  // battles: hostile armies sharing a province fight until one yields
  const byProv=new Map               ();for(const a of W.armies){if(!byProv.has(a.at))byProv.set(a.at,[]);byProv.get(a.at) .push(a);}
@@ -110,7 +113,7 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
    const A=list.filter(a=>a.owner===owners[x]),B=list.filter(a=>a.owner===owners[y]);if(!A.length||!B.length)continue;fought=true;battle(s,prov,A,B,r);}}
  // sieges and occupation
  for(const a of W.armies){const own=sovereign(w,a.at);if(own===a.owner||!atWar(g,a.owner,own)||a.path.length)continue;if(W.armies.some((b     )=>b.at===a.at&&atWar(g,b.owner,a.owner)))continue;
-  const pr=w.provinces[a.at];if(W.occ[a.at]===a.owner)continue;a.siege+=Math.min(.12,a.str/Math.max(1,pr.population*2+2500))/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);
+  const pr=w.provinces[a.at];if(W.occ[a.at]===a.owner)continue;a.siege+=Math.min(.12,a.str/Math.max(1,pr.population*2+2500))*armyWay(a).siege/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);
   if(a.siege>=8){W.occ[a.at]=a.owner;a.siege=0;wear(g,a.at,10);const wr=warOf(g,a.owner,own);if(wr){wr.gain=sim.day;wr.score+=(wr.a===a.owner?1:-1)*(capitalOf(w,g,own)===a.at?40:18);}
    g.stab[a.at]=clamp(g.stab[a.at]-15,0,100);addEvent(sim,sim.day,'siege',a.at,a.cmd>0?[a.cmd]:[],`${a.name} took ${pr.name} after a siege.`);
    for(const rr of [a.owner,own])if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'siege',a.at,`${a.name} took ${pr.name} after a siege.`);}}
@@ -119,28 +122,31 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
  W.battles=W.battles.filter((b    )=>sim.day-b.day<MONTH);
  if(sim.day%MONTH===0)upkeep(s);}
 function battle(s    ,prov       ,A       ,B       ,r           ){const w=s.world,sim=s.sim,g=sim.game,W=g.war,pr=w.provinces[prov],ownerSide=sovereign(w,prov);
- const power=(L       ,defending        )=>L.reduce((t,a)=>{const c=a.cmd>0?sim.people[a.cmd-1]:null,skill=c?c.sk[2]:4;return t+a.str*(.55+.45*a.morale/100)*(1+(skill-5)*.04)*(.85+(a.drill??10)/300)*gearPower(a);},0)*(risen(s,L[0].owner)?1.2:1)*(defending?1.18:1)*(.85+.3*r());
+ const men=(L       )=>L.reduce((t,a)=>t+a.str,0),nA=men(A),nB=men(B);
+ const power=(L       ,defending        )=>{const mine=men(L),foe=L===A?nB:nA;return L.reduce((t,a)=>{const c=a.cmd>0?sim.people[a.cmd-1]:null,skill=c?c.sk[2]:4;return t+a.str*(.55+.45*a.morale/100)*(1+(skill-5)*.04)*fightK(w,a,prov,defending,mine,foe);},0)*(risen(s,L[0].owner)?1.2:1)*(defending?1.18:1)*(.85+.3*r());};
  const you=g.player&&!g.player.over?playerRoot(w,g):null,grit=(L       ,foe       )=>you&&L[0].owner!==you&&foe.some(a=>a.owner===you)?defiance(s).all:1;const defA=ownerSide===A[0].owner,pa=power(A,defA)*grit(A,B),pb=power(B,!defA&&ownerSide===B[0].owner)*grit(B,A),aWins=pa>=pb,W2=aWins?A:B,L2=aWins?B:A,ratio=Math.min(pa,pb)/Math.max(pa,pb,1);
  const loseFrac=clamp(.2+.25*ratio,.15,.5),winFrac=clamp(.05+.14*ratio,.04,.2);let dead=0;
+ const wa=armyWay(A[0]),wb=armyWay(B[0]),vW=aWins?wa:wb,vL=aWins?wb:wa;
  const hit=(L       ,f       )=>{for(const a of L){const d=Math.max(1,Math.round(a.str*f*(.8+.4*r()))),hurt=Math.floor(d*.4);a.str-=d-hurt;wear(g,a.home,Math.min(12,(d-hurt)/Math.max(50,w.provinces[a.home].population)*220));dead+=d-hurt;W.fallen+=d-hurt;goHome(s,a,hurt);a.fought++;}};
- hit(L2,loseFrac);hit(W2,winFrac);
- const broken       =[];for(const a of L2){a.morale=clamp(a.morale-25,5,100);const home=a.owner===sovereign(w,a.home)?a.home:capitalOf(w,g,a.owner);let p=pathTo(w,a.at,home);
+ hit(L2,loseFrac*vL.hurt*vW.bite*vW.bleed*(vL.rout==='melt'?.7:1));hit(W2,winFrac*vW.hurt*vL.bleed);
+ const broken       =[];for(const a of L2){a.morale=clamp(a.morale-(vL.rout?12:25),5,100);const home=a.owner===sovereign(w,a.home)?a.home:capitalOf(w,g,a.owner);let p=pathTo(w,a.at,home);
   // beaten at home: fall back to a friendly neighbour with no enemy in it, or break and scatter
   if(!p||!p.length){const back=routes(w)[a.at].find((j       )=>sovereign(w,j)===a.owner&&!W.armies.some((b     )=>b.at===j&&atWar(g,b.owner,a.owner)));p=back!==undefined?[back]:null;}
-  if(p&&p.length){a.path=p;a.left=1;}else broken.push(a);}
- for(const a of W2){a.morale=clamp(a.morale+6,0,100);a.drill=Math.min(100,(a.drill??10)+4);}
+  if(p&&p.length){a.path=p;a.left=1;}else if(vL.rout!=='stand')broken.push(a);}
+ for(const a of W2){a.morale=clamp(a.morale+6,0,100);a.drill=Math.min(100,(a.drill??10)+4*vW.drill);}
  for(const a of [...A,...B])if(a.cmd>0&&r()<(L2.includes(a)?.1:.03)){const c=sim.people[a.cmd-1];if(c&&c.d===null){c.d=sim.day;addEvent(sim,sim.day,'death',prov,[c.id],`${c.n} ${c.f}, commanding ${a.name}, fell in battle at ${pr.name}.`);for(let k=0;k<w.provinces.length;k++)if(sim.leaders[w.provinces[k].id]?.id===c.id)elect(w,sim,k,false,'succession on death');if(c.sp>=0){const sp=sim.people[c.sp-1];if(sp&&sp.sp===c.id)sp.sp=-1;}a.cmd=-1;}}
  for(const a of [...A,...B])if(a.str<10){W.fallen+=a.str;a.str=0;}
  for(const a of broken)if(a.str>0){addEvent(sim,sim.day,'army',a.at,[],`${a.name} broke and scattered to their homes.`);if(g.player&&!g.player.over&&a.owner===playerRoot(w,g))notify(g,sim,'battle',a.at,`${a.name} broke. The soldiers who were left ran home, and that army is gone.`);disband(s,a.id,true);}
  W.armies=W.armies.filter((a     )=>a.str>0);
  const wr=warOf(g,A[0].owner,B[0].owner);if(wr){wr.score+=(aWins===(wr.a===A[0].owner)?1:-1)*(8+Math.round(10*ratio));}
  const WN=W2[0].name,LN=L2[0].name;W.battles.push({day:sim.day,prov,winner:W2[0].owner,loser:L2[0].owner,dead});
- const text=`${WN} defeated ${LN} at ${pr.name}; ${dead} soldiers fell.`;addEvent(sim,sim.day,'battle',prov,[],text);
+ const text=`${WN} defeated ${LN} at ${pr.name}; ${dead} soldiers fell. ${vW.win} ${vL.lose}`;addEvent(sim,sim.day,'battle',prov,[],text);
  for(const rr of new Set([A[0].owner,B[0].owner]))if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'battle',prov,text);}
 function upkeep(s    ){const w=s.world,sim=s.sim,g=sim.game,W=g.war;
- for(const a of [...W.armies]){if(a.training){a.drill=Math.min(100,(a.drill??10)+8);}else if((a.drill??10)>10)a.drill=Math.max(10,(a.drill??10)-1);const land=landOf(w),afar=land[a.at]!==land[a.home],foothold=afar&&realm(w,a.owner).some((i       )=>land[i]===land[a.at]&&W.occ[i]===undefined);
-  if(afar){const ill=Math.floor(a.str*(foothold?.012:.03));if(ill>0){a.str-=ill;W.fallen+=ill;}}
-  const cost=Math.round(a.str*UPKEEP*(a.training?1.5:1)*(afar?foothold?1.3:1.8:1)),h=sovereign(w,a.home)===a.owner?a.home:capitalOf(w,g,a.owner);
+ for(const a of [...W.armies]){const v=armyWay(a);if(a.training){a.drill=Math.min(100,(a.drill??10)+8*v.drill);}else if((a.drill??10)>10)a.drill=Math.max(10,(a.drill??10)-1);const land=landOf(w),afar=land[a.at]!==land[a.home],foothold=afar&&realm(w,a.owner).some((i       )=>land[i]===land[a.at]&&W.occ[i]===undefined);
+  if(afar){const ill=Math.floor(a.str*(foothold?.012:.03)*v.far);if(ill>0){a.str-=ill;W.fallen+=ill;}}
+  {const own=sovereign(w,a.at),sc=own!==a.owner&&atWar(g,a.owner,own)?wayOf(w,g,own).scorch:0;if(sc){const ill=Math.floor(a.str*sc);if(ill>0){a.str-=ill;W.fallen+=ill;}}}
+  const cost=Math.round(a.str*UPKEEP*v.upkeep*(a.training?1.5:1)*(afar?foothold?1.3:1.8:1)),h=sovereign(w,a.home)===a.owner?a.home:capitalOf(w,g,a.owner);
   if(g.treasury[h]>=cost){g.treasury[h]-=cost;}else{a.morale=clamp(a.morale-12,0,100);goHome(s,a,Math.round(a.str*.06));if(a.morale<=0||a.str<10){addEvent(sim,sim.day,'army',a.home,[],`${a.name} dissolved, unpaid. The men went home.`);goHome(s,a,a.str);}}}
  W.armies=W.armies.filter((a     )=>a.str>0);
  // war weariness and the end of wars
@@ -179,7 +185,7 @@ export function aiWar(s    ,month       ){const closed=(()=>{const g0=s.sim.game
      if(all<big*.95||here<all*.8)continue;}}
    // spread out: a town that already has enough besiegers does not need another army
    const load=(i       )=>mine.reduce((t       ,b     )=>t+(b.id!==a.id&&(b.path.length?b.path[b.path.length-1]:b.at)===i?b.str:0),0);
-   let best=-1,bd=1e9;for(const o of foes)for(const i of realm(w,o)){if(W.occ[i]===rt||load(i)>=w.provinces[i].population*.2+250)continue;const d=dist(w,a.at,i)-(W.armies.some((b     )=>b.at===i)?20:0);if(d<bd){bd=d;best=i;}}
+   let best=-1,bd=1e9;for(const o of foes)for(const i of realm(w,o)){if(W.occ[i]===rt||load(i)>=w.provinces[i].population*.2+250)continue;const v=armyWay(a),bi=biomeAt(w,i),d=(dist(w,a.at,i)-(W.armies.some((b     )=>b.at===i)?20:0))*(v.open.includes(bi)?.75:v.rough.includes(bi)?1.4:1);if(d<bd){bd=d;best=i;}}
    if(best>=0){let p=pathTo(w,a.at,best);
     // an invasion over water gathers at the port and sails together; one ship at a time is one defeat at a time
     if(p&&p.length){let port=a.at,sails=false;for(const q of p){if(isSea(w,port,q)){sails=true;break;}port=q;}
