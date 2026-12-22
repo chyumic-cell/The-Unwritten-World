@@ -20,7 +20,7 @@ function lamp(px       ,tilt       ){px=Math.max(4,Math.round(px));const key=px+
  const size=Math.ceil(px*3.4),r=rasterModel(m,tilt,px,size,{outline:.45}),cv=document.createElement('canvas');cv.width=cv.height=size;cv.getContext('2d') .putImageData(new ImageData(r.rgba       ,size,size),0,0);
  L={cv,ax:r.anchor[0],ay:r.anchor[1]};lamps.set(key,L);if(lamps.size>40)lamps.delete(lamps.keys().next().value );return L;}
 
-const SHOW=[9,2.4,2.4,2.4,2,1.7,1.2,1];
+const SHOW=[9,1.4,1.2,1.1,1,.9,.8,.7]; // how far in (map pixels per unit) each kind starts to show
 // How wide each kind is drawn, in road units (a road unit is roadUnit(c) pixels): trees keep off that much.
 export const ROAD_WIDE=[0,1.2,2.3,2.8,3.2,4.6,7,9.2];
 export const roadUnit=(c       )=>Math.max(.45,Math.min(3.2,c/5));
@@ -30,7 +30,7 @@ const BROKEN=[6,3.5,2.5,5,9,2.5,3.5,7,4,4];
 export function drawRoads(g                         ,ways      ,P                              ,c       ,tilt=35){
  const u=roadUnit(c),seen=ways.filter(r=>c>SHOW[r.peak]).map(r=>({...r,p:r.pts.map(([x,y])=>P(x,y))}));if(!seen.length)return;
  const line=(pts           ,off       )=>{g.beginPath();pts.forEach(([x,y],i)=>{let sx=x,sy=y;if(off){const a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;sx+=-dy/L*off;sy+=dx/L*off;}i?g.lineTo(sx,sy):g.moveTo(sx,sy);});g.stroke();};
- const stroke=(p           ,w       ,col    ,off=0,dash              =null,alpha=1)=>{g.globalAlpha=alpha;g.setLineDash(dash?dash.map(d=>d*u):[]);g.lineWidth=w*u;g.strokeStyle=col;line(p,off*u);g.globalAlpha=1;g.setLineDash([]);};
+ const stroke=(p           ,w       ,col    ,off=0,dash              =null,alpha=1)=>{g.globalAlpha=alpha;g.setLineDash(dash?dash.map(d=>d*u):[]);g.lineWidth=Math.max(w*u,u>.6?.5:.9);g.strokeStyle=col;line(p,off*u);g.globalAlpha=1;g.setLineDash([]);};
  const dirt=surface(g,'dirt',[172,138,94],.22,[120,96,66]),gravel=surface(g,'gravel',[168,162,148],.32,[110,104,96]),tar=surface(g,'tar',[78,79,82],.2,[96,96,98]),walk=surface(g,'walk',[188,182,170],.12,null),
   green='rgba(84,112,58,.8)';
  g.lineCap='round';g.lineJoin='round';

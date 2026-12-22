@@ -47,18 +47,18 @@ export function townMix(p    ,parts=24)         {const s=p.shares?.[0];if(!s)ret
 // Physical buildings are saved per plot. Views never update this history.
                                                       
 export function updateBuildings(s    ,decay=false){const w=s.world,g=s.sim.game,day=s.sim.day;
- const desired=cityPlots(w),history=g.structures??=(desired.map(()=>({}))                              );
+ let changed=false;const desired=cityPlots(w),history=g.structures??=(desired.map(()=>({}))                              );
  // Older saves have only town-level capacity; retain those structures during migration.
  const legacy=g.built?cityPlots(w,i=>Math.max(homes(w,w.provinces[i]),g.built[i]||0)):desired;
- desired.forEach((plots,i)=>{const H=history[i]??={};if(!Object.keys(H).length)for(const q of legacy[i])H[q.id]={kind:q.kind,since:null};
+ desired.forEach((plots,i)=>{const H=history[i]??={};if(!Object.keys(H).length)for(const q of legacy[i]){H[q.id]={kind:q.kind,since:null};changed=true;}
   const want=new Map(plots.map(q=>[String(q.id),q.kind]));
-  for(const q of plots){const old=H[q.id];if(!old||q.kind>=old.kind)H[q.id]={kind:q.kind,since:null};}
+  for(const q of plots){const old=H[q.id];if(!old||q.kind>=old.kind){if(!old||old.kind!==q.kind||old.since!==null)changed=true;H[q.id]={kind:q.kind,since:null};}}
   for(const [id,b] of Object.entries(H)                        ){const need=want.get(id)??-1;if(need>=b.kind)continue;
-   if(b.since===null)b.since=day;
-   if(decay&&day-b.since>=720){b.kind--;b.since=b.kind>need?day:null;if(b.kind<0)delete H[id];}
+   if(b.since===null){b.since=day;changed=true;}
+   if(decay&&day-b.since>=720){b.kind--;b.since=b.kind>need?day:null;changed=true;if(b.kind<0)delete H[id];}
   }
  });
- g.buildingVersion=(g.buildingVersion||0)+1;
+ if(changed||g.buildingVersion===undefined)g.buildingVersion=(g.buildingVersion||0)+1; // the map is only redrawn when a building really changed
 }
 export function townsYear(s    ){updateBuildings(s,true);}
 export function cityBuildings(w    ,g     ){const L=lay(w),out                                                               =[],now=cityPlots(w);
