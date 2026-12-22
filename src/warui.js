@@ -17,7 +17,7 @@ import {realm,playerRoot,sovereign,capitalOf,sendGift,giftOffer,GIFTS} from './g
 import {tradeView,forecast,proposeDeal,playerSanction,sanctionRefusal,sanctionOn,lift,dealRefusal,dealValue,hasDeal,pain,yearlyIncome,reach} from './trade.js';
 import {coalitionView,fearOf,statecraftCost,signTreaty,bribeOut,sowDiscord,demandSubmission} from './factions.js';
 import {motorise,motorRefusal,motorCost} from './goods.js';
-import {mergeHost,siegeView,raiseArmy,disband,orderMove,pathTo,etaDays,declareWar,makePeace,neighboursOfRealm,warOf,maxRaise,CAUSES,armyView,ensureWar} from './war.js';
+import {mergeHost,siegeView,raiseArmy,disband,orderMove,pathTo,mayPass,closedTo,etaDays,declareWar,makePeace,neighboursOfRealm,warOf,maxRaise,CAUSES,armyView,ensureWar} from './war.js';
 import {opinion,faithName,FAITH_TENETS} from './events.js';
 const n0=(n       )=>Math.round(n).toLocaleString();
 export const opinionWord=(v       )=>v<=-60?'hostile':v<=-25?'cold':v<25?'neutral':v<60?'warm':'friendly';
@@ -63,7 +63,7 @@ export function initWarUi(c    ){
  function selectArmy(id       ){if(ordering)c.aiming(null);sel=id;c.selArmy(id);ordering=false;preview=null;c.route(null,null);paintCard();c.markers();const a=ensureWar(G()).armies.find((x    )=>x.id===id);if(a){c.armyFocus(a.at);if(document.body.classList.contains('phone')){document.getElementById('inspectorClose') .click();const r=document.getElementById('realm') ;if(!r.hidden)document.getElementById('realmClose') .click();}}}
  // Returns true when the click was consumed by march ordering.
  function onProvince(idx       ){if(movingSpy!==null){const id=movingSpy;movingSpy=null;c.aiming(null);try{const q=moveSpy(S(),mineRoot() ,id,idx);c.status(`Your spy moves on: ${q.days} days.`);}catch(e    ){c.status(e.message,true);}c.afterChange();return true;}if(!ordering||sel===null)return false;const s=S(),w=s.world,g=G(),a=ensureWar(g).armies.find((x    )=>x.id===sel);if(!a)return false;
-  if(idx===a.at){c.status('The army is already there.');return true;}const path=pathTo(w,a.at,idx);if(!path){c.status('There is no route to that province by land or sea.',true);return true;}
+  if(idx===a.at){c.status('The army is already there.');return true;}if(!mayPass(s,a.owner,idx)){c.status(`Your army may not enter ${w.provinces[idx].name}: you are not at war with it and its realm has not opened its borders. Ask for passage in Diplomacy, or sign a treaty.`,true);return true;}const path=pathTo(w,a.at,idx,closedTo(s,a.owner));if(!path){c.status('No route by land or sea avoids closed borders. Ask a realm in the way for passage in Diplomacy.',true);return true;}
   preview={dest:idx,path,days:etaDays(w,a.at,path),hostile:sovereign(w,idx)!==a.owner&&!!warOf(g,a.owner,sovereign(w,idx)),foreign:sovereign(w,idx)!==a.owner};ordering=false;c.aiming(null);c.route(a.at,path);paintCard();c.recentre();return true;}
  // The army card follows its army: numbers and buttons are redrawn whenever the army changes, and the card closes with a note if the army is gone.
  let cardSig='';const sigOf=(a    )=>[a.str,Math.round(a.morale),a.at,Math.round(a.siege*10),a.path.length,a.training?1:0,a.motor?1:0,a.dry?1:0,Math.round(a.drill??10),hostAt(G(),a).length].join();
@@ -163,6 +163,6 @@ export function initWarUi(c    ){
   const rn=b.querySelector('#raiseN')       ,rv=b.querySelector('#raiseVal')       ,rc=b.querySelector('#raiseCost')       ;
   if(rn){const upd=()=>{rv.textContent=rn.value;const g=G();const rt=mineRoot() ,tot=realm(S().world,rt).reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);rc.textContent=`Costs ${n0(Number(rn.value)*.5)} coin, paid by ${S().world.provinces[raiseProv].name} first and then the rest of your realm (realm treasury ${n0(tot)}).`;};rn.oninput=upd;upd();}
   const go=b.querySelector('#raiseGo')       ;if(go)go.onclick=()=>{try{const a=raiseArmy(S(),raiseProv,Number(rn.value));c.status(`${a.name} raised: ${n0(a.str)} soldiers.`);selectArmy(a.id);}catch(e    ){c.status(e.message,true);}c.afterChange();};}
- void [pain,yearlyIncome,reach];void insight;return {raiseAt(i       ){raiseProv=i;},warOn:warDialog,spyQuote,spyGo,warHtml,bindWar,diploHtml,bindDiplo,selectArmy,onProvince,refresh,hide,get ordering(){return ordering;},get selected(){return sel;}};
+ void [pain,yearlyIncome,reach];void insight;return {raiseAt(i       ){raiseProv=i;},warOn:warDialog,peaceWith(f       ){const rt=mineRoot();const wr=rt?ensureWar(G()).wars.find((x    )=>x.open&&(x.a===rt&&x.b===f||x.a===f&&x.b===rt)):null;if(!wr){c.status('You are not at war with them.',true);return;}peaceTable(wr.id);},spyQuote,spyGo,warHtml,bindWar,diploHtml,bindDiplo,selectArmy,onProvince,refresh,hide,get ordering(){return ordering;},get selected(){return sel;}};
 }
 void TRAITS;

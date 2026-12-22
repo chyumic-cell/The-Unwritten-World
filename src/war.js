@@ -44,9 +44,18 @@ export function pathTo(w    ,from       ,to       ,avoid                    =()=
 const legFor=(w    ,a    ,to       ,from=a.at)=>isSea(w,from,to)?Math.max(1,Math.round(legDays(w,from,to)*armyWay(a).sea)):Math.max(1,Math.round(legDays(w,from,to)*paceK(a)));
 export const legOf=(w    ,a    )=>a.path.length?legFor(w,a,a.path[0]):0;
 export const etaDays=(w    ,from       ,path         ,a    ={})=>{let d=0,p=from;for(const n of path){d+=legFor(w,a,n,p);p=n;}return d;};
+// Armies may only cross land that is their own, that of an enemy they are at war with, or that of a realm that has opened its borders:
+// a treaty of friendship, permission asked for, or (between two courts) real goodwill.
+export function mayPass(s    ,owner       ,prov       )        {const w=s.world,g=s.sim.game,rt=sovereign(w,prov),day=s.sim.day;if(rt===owner||atWar(g,owner,rt))return true;if((g.passage?.[rt]?.[owner]||0)>day)return true;
+ if((g.treaties?.[rt]||0)>day&&owner===(g.player&&!g.player.over?playerRoot(w,g):null))return true;if((g.treaties?.[owner]||0)>day&&rt===(g.player&&!g.player.over?playerRoot(w,g):null))return true;
+ const pr=g.player&&!g.player.over?playerRoot(w,g):null;return owner!==pr&&rt!==pr&&opinion(g,rt,owner)>=30;}
+export const closedTo=(s    ,owner       )=>(i       )=>!mayPass(s,owner,i);
+export function askPassage(s    ,rt       ){const g=s.sim.game,w=s.world,pr=playerRoot(w,g) ;if(atWar(g,pr,rt))throw Error('You are at war: no need to ask.');const op=opinion(g,rt,pr);
+ if((g.passage?.[rt]?.[pr]||0)>s.sim.day)throw Error('They already let your armies cross.');if(op<5)throw Error(`They do not think well enough of you (${Math.round(op)}, needs 5) to let armies cross their land.`);
+ ((g.passage??={})[rt]??={})[pr]=s.sim.day+YEAR*2;return `${w.provinces[capitalOf(w,g,rt)].name} lets your armies cross its land for two years.`;}
 export function orderMove(s    ,id       ,to       ){const w=s.world,g=s.sim.game,a=ensureWar(g).armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
  if(g.player&&sovereign(w,a.at)!==undefined&&a.owner!==playerRoot(w,g)&&g.player)throw Error('That is not your army');
- const p=a.path.length?a.path[0]:a.at;void p;const path=pathTo(w,a.at,to);if(!path)throw Error('No route by land or sea');a.path=path;a.left=path.length?legFor(w,a,path[0]):0;a.siege=0;if(path.length)a.training=false; // marching ends the drill
+ const p=a.path.length?a.path[0]:a.at;void p;if(!mayPass(s,a.owner,to))throw Error(`Your army may not enter ${w.provinces[to].name}: it belongs to ${w.provinces[capitalOf(w,g,sovereign(w,to))].name}, you are not at war, and they have not opened their borders. Ask for passage in Diplomacy, or sign a treaty.`);const path=pathTo(w,a.at,to,closedTo(s,a.owner));if(!path)throw Error('No route by land or sea that does not cross closed borders. Ask a realm in the way for passage in Diplomacy.');a.path=path;a.left=path.length?legFor(w,a,path[0]):0;a.siege=0;if(path.length)a.training=false; // marching ends the drill
  return {path,days:etaDays(w,a.at,path,a)};}
 // ---- declaring war, peace ---------------------------------------------------------------------------------------
 export const CAUSES                      ={border:'a border grievance',raid:'raids that were never answered',insult:'an insult to the ruling house',ambition:'plain ambition',defend:'the defence of an ally',weakened:'its weakness after long wars',revenge:'the land it signed away',fear:'fear of being attacked first',freedom:'the freedom of a colony',supremacy:'who will rule the world',agreed:'an agreed division of its lands',claim:'a claim to its land',blood:'a claim by blood to its throne'};
@@ -203,13 +212,13 @@ export function aiWar(s    ,month       ){const closed=(()=>{const g0=s.sim.game
    // generalship: go in strength or not at all. If a bigger enemy host stands in the way, fall back and gather first.
    {const here=mine.filter((b     )=>b.at===a.at&&!b.path.length).reduce((t       ,b     )=>t+b.str,0),all=mine.reduce((t       ,b     )=>t+b.str,0),land=new Set(realm(w,rt)),hosts=new Map               ();for(const b of W.armies)if(foes.includes(b.owner))hosts.set(b.at,(hosts.get(b.at)||0)+b.str);
     const [at,big]=[...hosts].filter(([p])=>land.has(p)||land.has(a.at)&&routes(w)[a.at].includes(p)).sort((x,y)=>y[1]-x[1])[0]||[-1,0];
-    if(at>=0){if(here>=big*.95){const p=pathTo(w,a.at,at);if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
-     const camp=W.occ[capP]===undefined&&at!==capP?capP:mine.slice().sort((x     ,y     )=>y.str-x.str||x.id-y.id)[0].at;if(a.at!==camp){const p=pathTo(w,a.at,camp,(i       )=>i===at);if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
+    if(at>=0){if(here>=big*.95){const p=pathTo(w,a.at,at,closedTo(s,a.owner));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
+     const camp=W.occ[capP]===undefined&&at!==capP?capP:mine.slice().sort((x     ,y     )=>y.str-x.str||x.id-y.id)[0].at;if(a.at!==camp){const p=pathTo(w,a.at,camp,(i       )=>i===at||closedTo(s,a.owner)(i));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
      if(all<big*.95||here<all*.8)continue;}}
    // spread out: a town that already has enough besiegers does not need another army
    const load=(i       )=>mine.reduce((t       ,b     )=>t+(b.id!==a.id&&(b.path.length?b.path[b.path.length-1]:b.at)===i?b.str:0),0);
    let best=-1,bd=1e9;for(const o of foes)for(const i of realm(w,o)){if(W.occ[i]===rt||load(i)>=w.provinces[i].population*.2+250)continue;const v=armyWay(a),bi=biomeAt(w,i),d=(dist(w,a.at,i)-(W.armies.some((b     )=>b.at===i)?20:0))*(v.open.includes(bi)?.75:v.rough.includes(bi)?1.4:1);if(d<bd){bd=d;best=i;}}
-   if(best>=0){let p=pathTo(w,a.at,best);
+   if(best>=0){let p=pathTo(w,a.at,best,closedTo(s,a.owner));
     // an invasion over water gathers at the port and sails together; one ship at a time is one defeat at a time
     if(p&&p.length){let port=a.at,sails=false;for(const q of p){if(isSea(w,port,q)){sails=true;break;}port=q;}
      if(sails&&sovereign(w,port)===rt){const home=mine.filter((b     )=>landOf(w)[b.at]===landOf(w)[port]),ready=home.filter((b     )=>b.at===port&&!b.path.length).reduce((t       ,b     )=>t+b.str,0);if(port!==a.at)p=pathTo(w,a.at,port);else if(ready<home.reduce((t       ,b     )=>t+b.str,0)*.7)continue;}}
