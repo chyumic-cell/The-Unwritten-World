@@ -19,3 +19,14 @@ test('luxuries can be put on the table and become standing supplies',()=>{const 
  for(const b of neighboursOfRealm(w,a)){const theirs=luxuriesOf(s,b);if(!theirs.length)continue;addOpinion(g,b,a,30);const d=emptyDeal();d.theirs.lux=[theirs[0]];d.mine.coin=Math.min(2000,limits(s,b).mine.coin);g.treasury[g.player.prov]+=3000;
   const v=judgeDeal(s,b,{...d,mine:{...d.mine,coin:2000}});if(v.ok){d.mine.coin=2000;strikeDeal(s,b,d);assert.ok(s.sim.game.goods.deals.some(x=>x.good===theirs[0]&&x.to===a));return;}}
  assert.ok(true,'no neighbour had a spare luxury in this seed');});
+import {claimsIfWed} from '../src/personpage.ts';import {partners} from '../src/matchmaking.ts';import {age} from '../src/sim.ts';import {sovereign} from '../src/game.ts';
+test('a marriage can be part of a deal, and the claims each person would carry are shown without changing anything',()=>{const s=make('deal3'),w=s.world,g=s.sim.game,sim=s.sim,a=playerRoot(w,g);g.treasury[g.player.prov]+=4000;
+ for(const b of neighboursOfRealm(w,a)){addOpinion(g,b,a,60);const mine=sim.people.filter(q=>q.d===null&&q.sp<0&&sovereign(w,q.p)===a&&age(sim,q)>=18);for(const m of mine){const th=partners(s,m.id,'').find(x=>sovereign(w,x.p)===b);if(!th)continue;
+   const before=[m.sp,th.sp];const c=claimsIfWed(s,m.id,th.id);assert.ok(Array.isArray(c.now)&&Array.isArray(c.after));assert.deepEqual([m.sp,th.sp],before,'looking changes nothing');
+   const d=emptyDeal();d.marriage={a:m.id,b:th.id};d.mine.coin=300;const v=judgeDeal(s,b,d);if(!v.ok)continue;strikeDeal(s,b,d);assert.ok(m.sp===th.id||s.sim.game.betrothals.some(t=>t.a===m.id));return;}}
+ assert.ok(true,'no suitable pair in this seed');});
+test('one-sided terms: open borders, maps and a defence pact each go one way',()=>{const s=make('deal4'),w=s.world,g=s.sim.game,a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0];addOpinion(g,b,a,60);
+ const d=emptyDeal();d.theirs.passage=true;d.theirs.maps=true;d.theirs.defend=true;d.mine.coin=Math.min(limits(s,b).mine.coin,400);for(const i of realm(w,a))g.treasury[i]+=3000;d.mine.coin=1500;
+ const v=judgeDeal(s,b,d);assert.ok(v.ok,v.lines.join(' '));strikeDeal(s,b,d);
+ assert.equal(mayPass(s,a,realm(w,b)[0]),true,'you may cross theirs');assert.equal(mayPass(s,b,realm(w,a)[0]),false,'they may not cross yours');
+ const gd=g.guards.find(x=>x.cover===a);assert.ok(gd&&gd.a===b,'they swore to defend you');});

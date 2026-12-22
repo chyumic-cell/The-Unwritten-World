@@ -14,14 +14,14 @@ import {routes} from './sea.ts';
 import {isAside,lordOf} from './deals.ts';
 const MONTH=30,YEAR=360;
 export type Rival={sus:number;mood:'calm'|'arming'|'buying time'|'ready to strike';since:number;offerAt?:number;arming?:boolean};
-export type Guard={a:string;b:string;until:number};
+export type Guard={a:string;b:string;until:number;cover?:string};
 export function ensureRivals(g:any){g.rivals??={};g.guards??=[];return g.rivals as Record<string,Rival>;}
 const nm=(s:any,rt:string)=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
 const fmt=(n:number)=>Math.round(n).toLocaleString('en-US');
 const inWar=(g:any,rt:string,except?:string)=>ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
 // People who could still be called up, plus soldiers already standing, who count for more the better they are drilled.
 export function warPower(s:any,rt:string){const w=s.world,g=s.sim.game;return realm(w,rt).reduce((t:number,i:number)=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)+ensureWar(g).armies.filter((a:any)=>a.owner===rt).reduce((t:number,a:any)=>t+a.str*3*(.85+(a.drill??10)/300)*(.55+.45*a.morale/100)/.83,0);}
-export const guardsOf=(g:any,rt:string,day:number)=>(g.guards||[]).filter((x:Guard)=>x.until>day&&(x.a===rt||x.b===rt)).map((x:Guard)=>x.a===rt?x.b:x.a) as string[];
+export const guardsOf=(g:any,rt:string,day:number)=>(g.guards||[]).filter((x:Guard)=>x.until>day&&(x.a===rt||x.b===rt)&&(!x.cover||x.cover===rt)).map((x:Guard)=>x.a===rt?x.b:x.a) as string[];
 // The signs, each from 0 to 1. The sum is what suspicion drifts toward.
 export function signs(s:any,m:string){const w=s.world,g=s.sim.game,sim=s.sim,pr=playerRoot(w,g)!,adj=routes(w),mine=new Set(realm(w,m)),W=ensureWar(g);
  const near=W.armies.filter((a:any)=>a.owner===pr&&(mine.has(a.at)||adj[a.at].some((j:number)=>mine.has(j)))).reduce((t:number,a:any)=>t+a.str,0),pop=[...mine].reduce((t,i)=>t+w.provinces[i].population,0);
@@ -69,6 +69,10 @@ export function resolveBargain(s:any,d:any,key:string){const w=s.world,g=s.sim.g
 export function callGuards(s:any,victim:string){const g=s.sim.game,pr=playerRoot(s.world,g)!,came:string[]=[],stayed:string[]=[];
  for(const o of guardsOf(g,victim,s.sim.day)){if(o===pr||atWar(g,o,pr))continue;if(isAside(g,o,victim,s.sim.day))continue;const joint=(warPower(s,victim)+warPower(s,o))/Math.max(1,warPower(s,pr));if(!inWar(g,o)&&!((g.treaties?.[o]||0)>s.sim.day)&&joint>=.6){try{declareWar(s,o,pr,'defend',true);came.push(nm(s,o));continue;}catch{}}stayed.push(nm(s,o));}
  if(came.length||stayed.length)notify(g,s.sim,'rival',capitalOf(s.world,g,victim),(came.length?`${came.join(', ')} kept the oath and marched to help ${nm(s,victim)}.`:'')+(stayed.length?` ${stayed.join(', ')} did not dare to come.`:''));}
+// When someone attacks the player, sworn defenders come if they can.
+export function callPlayerGuards(s:any,attacker:string,victim:string){const g=s.sim.game,pr=victim,came:string[]=[],stayed:string[]=[];
+ for(const o of guardsOf(g,victim,s.sim.day)){if(o===attacker||atWar(g,o,attacker))continue;if(!inWar(g,o)&&!((g.treaties?.[attacker]||0)>s.sim.day)&&warPower(s,o)>=warPower(s,attacker)*.25){try{declareWar(s,o,attacker,'defend',true);came.push(nm(s,o));continue;}catch{}}stayed.push(nm(s,o));}
+ if(came.length||stayed.length)notify(g,s.sim,'rival',capitalOf(s.world,g,pr),(came.length?`${came.join(', ')} kept their oath and joined the war on your side. `:'')+(stayed.length?`${stayed.join(', ')} swore to defend you but did not come.`:''));}
 export function rivalView(s:any,m:string){const g=s.sim.game,q=ensureRivals(g)[m];if(!q)return null;const sg=signs(s,m),W=ensureWar(g),reasons:string[]=[];if(sg.border>.25)reasons.push('your soldiers are near its border');if(sg.record>.3)reasons.push('your recent wars');if(sg.gap>.3)reasons.push('your strength');
  return {seen:insight(s,playerRoot(s.world,g)!,m),sus:q.sus,mood:q.mood,reasons,soldiers:W.armies.filter((a:any)=>a.owner===m).reduce((t:number,a:any)=>t+a.str,0),friends:guardsOf(g,m,s.sim.day).map(o=>nm(s,o)),odds:odds(s,m),ratio:sg.ratio};}
 export function validateRivals(g:any){const e:string[]=[];for(const k of Object.keys(g.rivals||{}))if(!(g.rivals[k].sus>=0&&g.rivals[k].sus<=1))e.push('rival suspicion '+k);for(const x of g.guards||[])if(x.a===x.b)e.push('guard with itself');return e;}
