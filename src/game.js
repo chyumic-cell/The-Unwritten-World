@@ -2,7 +2,7 @@
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
 import {capitalMonth,resolveFlight} from './capital.js';
-import {kinWord} from './kin.js';
+import {kinWord} from './kin.js';import {betrothalsMonth} from './betrothal.js';
 import {refugeesMonth,resolveRefugees} from './refugees.js';
 import {townsMonth} from './towns.js';import {townsYear,updateBuildings} from './cities.js';
 import {goodsMonth,resolveGoods,luxuryCalm,validateGoods} from './goods.js';
@@ -272,7 +272,7 @@ export function advanceGame(s    ,days       ){
   if(sim.day%MONTH===MONTH-1){economy(s.world,sim,g,Math.floor(sim.day/MONTH));}
   sim.day++;warDay(s);spiesDay(s);
   if(sim.day%MONTH===0){const w=s.world;stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   tradeMonth(s);roadsMonth(s);goodsMonth(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);if(g.player?.over)return;}
+   betrothalsMonth(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);if(g.player?.over)return;}
   else if(sim.day%7===0)expireAndAuto(s);}
 }
 
