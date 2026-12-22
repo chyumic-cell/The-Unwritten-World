@@ -58,3 +58,8 @@ test('armies standing together can be merged into one, and a disbanded army goes
 test('a war you are in never ends on its own, however long or one-sided; only you end it',()=>{const s=make('stay'),w=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
  const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0];const wr=declareWar(s,a,b,'border');wr.score=95;advanceGame(s,360*4);
  const still=ensureWar(g).wars.find(x=>x.id===wr.id);assert.ok(still&&still.open,'the war is still open after four years with a score of 95');makePeace(s,wr.id);assert.equal(ensureWar(g).wars.find(x=>x.id===wr.id).open,false);});
+test('a beaten army is gone: survivors go home and the province cannot field another at once',()=>{const s=make('beat1'),w=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0];const home=realm(w,a)[0],foeHome=realm(w,b)[0];declareWar(s,a,b,'border');
+ const mine=raiseArmy(s,home,Math.min(100,maxRaise(w,g,s.sim,home)));const foe=raiseArmy(s,foeHome,Math.min(maxRaise(w,g,s.sim,foeHome),400));foe.at=home;foe.str=2000;foe.path=[];mine.at=home;mine.path=[];
+ const popBefore=w.provinces[mine.home].population;advanceGame(s,1);assert.ok(ensureWar(g).armies.some(x=>x.id===mine.id),'one day in, the battle is still being fought');advanceGame(s,40);
+ const W=ensureWar(g);assert.ok(!W.armies.some(x=>x.id===mine.id),'the beaten army no longer exists');assert.ok(W.beaten[mine.home]>s.sim.day,'its province cannot raise another straight away');void popBefore;});

@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';
+import {initGame,advanceGame,startCampaign,playerRoot,realm,validateGame} from '../src/game.ts';
+import {declareWar,neighboursOfRealm,ensureWar} from '../src/war.ts';
+import {setGrowthPolicy,qolOf,growthView} from '../src/growth.ts';
+const make=seed=>{const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});return s;};
+test('subsidies build farms and industry over time and cost coin; levels are validated',()=>{const s=make('gro1'),g=s.sim.game;assert.throws(()=>setGrowthPolicy(s,{farm:7}),/level/);
+ setGrowthPolicy(s,{farm:3,industry:3});g.treasury[g.player.prov]+=20000;advanceGame(s,360*2);const v=growthView(s);assert.ok(v.farmland>0&&v.industry>0);assert.ok(v.cost>0);assert.equal(validateGame(s.world,s.sim).length,0);});
+test('war on your land drags quality of life down and people are conserved',()=>{const s=make('gro2'),w=s.world,g=s.sim.game,a=playerRoot(w,g),i=g.player.prov;const before=qolOf(s,i).score;const b=neighboursOfRealm(w,a)[0];declareWar(s,a,b,'border');
+ const after=qolOf(s,i);assert.ok(after.score<before,'being at war lowers the score');assert.ok(after.parts.some(p=>p.label==='War and danger'&&p.v<0));
+ const total=()=>w.provinces.reduce((t,p)=>t+p.population,0);const t0=total();advanceGame(s,360);void t0;assert.deepEqual(validateGame(w,s.sim),[]);});

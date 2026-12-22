@@ -126,19 +126,23 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
 function battle(s    ,prov       ,A       ,B       ,r           ){const w=s.world,sim=s.sim,g=sim.game,W=g.war,pr=w.provinces[prov],ownerSide=sovereign(w,prov);
  const men=(L       )=>L.reduce((t,a)=>t+a.str,0),nA=men(A),nB=men(B);
  const power=(L       ,defending        )=>{const mine=men(L),foe=L===A?nB:nA;return L.reduce((t,a)=>{const c=a.cmd>0?sim.people[a.cmd-1]:null,skill=c?c.sk[2]:4;return t+a.str*(.55+.45*a.morale/100)*(1+(skill-5)*.04)*fightK(w,a,prov,defending,mine,foe);},0)*(risen(s,L[0].owner)?1.2:1)*(defending?1.18:1)*(.85+.3*r());};
- const you=g.player&&!g.player.over?playerRoot(w,g):null,grit=(L       ,foe       )=>you&&L[0].owner!==you&&foe.some(a=>a.owner===you)?defiance(s).all:1;const defA=ownerSide===A[0].owner,pa=power(A,defA)*grit(A,B),pb=power(B,!defA&&ownerSide===B[0].owner)*grit(B,A),aWins=pa>=pb,W2=aWins?A:B,L2=aWins?B:A,ratio=Math.min(pa,pb)/Math.max(pa,pb,1);
- const loseFrac=clamp(.2+.25*ratio,.15,.5),winFrac=clamp(.05+.14*ratio,.04,.2);let dead=0;
- const wa=armyWay(A[0]),wb=armyWay(B[0]),vW=aWins?wa:wb,vL=aWins?wb:wa;
- const hit=(L       ,f       )=>{for(const a of L){const d=Math.max(1,Math.round(a.str*f*(.8+.4*r()))),hurt=Math.floor(d*.4);a.str-=d-hurt;wear(g,a.home,Math.min(12,(d-hurt)/Math.max(50,w.provinces[a.home].population)*220));dead+=d-hurt;W.fallen+=d-hurt;goHome(s,a,hurt);a.fought++;}};
- hit(L2,loseFrac*vL.hurt*vW.bite*vW.bleed*(vL.rout==='melt'?.7:1));hit(W2,winFrac*vW.hurt*vL.bleed);
- const broken       =[];for(const a of L2){a.morale=clamp(a.morale-(vL.rout?12:25),5,100);const home=a.owner===sovereign(w,a.home)?a.home:capitalOf(w,g,a.owner);let p=pathTo(w,a.at,home);
-  // beaten at home: fall back to a friendly neighbour with no enemy in it, or break and scatter
-  if(!p||!p.length){const back=routes(w)[a.at].find((j       )=>sovereign(w,j)===a.owner&&!W.armies.some((b     )=>b.at===j&&atWar(g,b.owner,a.owner)));p=back!==undefined?[back]:null;}
-  if(p&&p.length){a.path=p;a.left=1;}else if(vL.rout!=='stand')broken.push(a);}
+ const you=g.player&&!g.player.over?playerRoot(w,g):null,grit=(L       ,foe       )=>you&&L[0].owner!==you&&foe.some(a=>a.owner===you)?defiance(s).all:1;const defA=ownerSide===A[0].owner,pa=power(A,defA)*grit(A,B),pb=power(B,!defA&&ownerSide===B[0].owner)*grit(B,A),aWins0=pa>=pb,W20=aWins0?A:B,L20=aWins0?B:A,ratio=Math.min(pa,pb)/Math.max(pa,pb,1);
+ // A battle lasts days: each day both sides bleed a little and the beaten side's nerve drops, until one side breaks.
+ const F=(W.fights??={});let ft=F[prov];if(!ft||ft.over||sim.day-ft.last>3){ft=F[prov]={day:sim.day,sa:nA,sb:nB,dead:0,last:sim.day};const txt=`${A[0].name} and ${B[0].name} met in battle at ${pr.name}.`;addEvent(sim,sim.day,'battle',prov,[],txt);for(const rr of new Set([A[0].owner,B[0].owner]))if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'battle',prov,txt+' The fighting will go on for days.');}
+ ft.last=sim.day;const loseFrac=clamp(.2+.25*ratio,.15,.5)*.2,winFrac=clamp(.05+.14*ratio,.04,.2)*.2;
+ const wa=armyWay(A[0]),wb=armyWay(B[0]),dW=aWins0?wa:wb,dL=aWins0?wb:wa;
+ const hit=(L       ,f       )=>{for(const a of L){const d=Math.max(1,Math.round(a.str*f*(.8+.4*r()))),hurt=Math.floor(d*.4);a.str-=d-hurt;wear(g,a.home,Math.min(12,(d-hurt)/Math.max(50,w.provinces[a.home].population)*220));ft.dead+=d-hurt;W.fallen+=d-hurt;goHome(s,a,hurt);a.fought++;}};
+ hit(L20,loseFrac*dL.hurt*dW.bite*dW.bleed*(dL.rout==='melt'?.7:1));hit(W20,winFrac*dW.hurt*dL.bleed);
+ for(const a of L20)a.morale=clamp(a.morale-(dL.rout?5:8),5,100);for(const a of W20)a.morale=clamp(a.morale-1.5,5,100);
+ const nerve=(L       )=>L.reduce((t,a)=>t+a.morale*a.str,0)/Math.max(1,men(L)),brokeA=nerve(A)<=30||men(A)<ft.sa*.4||men(A)<=0,brokeB=nerve(B)<=30||men(B)<ft.sb*.4||men(B)<=0;
+ if(!brokeA&&!brokeB)return; // still fighting tomorrow
+ ft.over=true;delete F[prov];const aWins=brokeA===brokeB?nerve(A)>=nerve(B):brokeB,W2=aWins?A:B,L2=aWins?B:A,dead=ft.dead,vW=aWins?wa:wb,vL=aWins?wb:wa;
+ // A beaten army is finished: whoever is left goes home to their province's people. Only that province can raise another, and not at once.
+ const broken       =[];for(const a of L2){broken.push(a);(W.beaten??={})[a.home]=sim.day+MONTH*3;}
  for(const a of W2){a.morale=clamp(a.morale+6,0,100);a.drill=Math.min(100,(a.drill??10)+4*vW.drill);}
  for(const a of [...A,...B])if(a.cmd>0&&r()<(L2.includes(a)?.1:.03)){const c=sim.people[a.cmd-1];if(c&&c.d===null){c.d=sim.day;addEvent(sim,sim.day,'death',prov,[c.id],`${c.n} ${c.f}, commanding ${a.name}, fell in battle at ${pr.name}.`);for(let k=0;k<w.provinces.length;k++)if(sim.leaders[w.provinces[k].id]?.id===c.id)elect(w,sim,k,false,'succession on death');if(c.sp>=0){const sp=sim.people[c.sp-1];if(sp&&sp.sp===c.id)sp.sp=-1;}a.cmd=-1;}}
  for(const a of [...A,...B])if(a.str<10){W.fallen+=a.str;a.str=0;}
- for(const a of broken)if(a.str>0){addEvent(sim,sim.day,'army',a.at,[],`${a.name} broke and scattered to their homes.`);if(g.player&&!g.player.over&&a.owner===playerRoot(w,g))notify(g,sim,'battle',a.at,`${a.name} broke. The soldiers who were left ran home, and that army is gone.`);disband(s,a.id,true);}
+ for(const a of broken)if(a.str>0){addEvent(sim,sim.day,'army',a.at,[],`${a.name} was beaten and broke. The survivors went home.`);if(g.player&&!g.player.over&&a.owner===playerRoot(w,g))notify(g,sim,'battle',a.at,`${a.name} was beaten. The survivors went home and that army is gone. ${w.provinces[a.home].name} must raise a new one.`);disband(s,a.id,true);}
  W.armies=W.armies.filter((a     )=>a.str>0);
  const wr=warOf(g,A[0].owner,B[0].owner);if(wr){wr.score+=(aWins===(wr.a===A[0].owner)?1:-1)*(8+Math.round(10*ratio));}
  const WN=W2[0].name,LN=L2[0].name;W.battles.push({day:sim.day,prov,winner:W2[0].owner,loser:L2[0].owner,dead});
@@ -174,7 +178,7 @@ export function aiWar(s    ,month       ){const closed=(()=>{const g0=s.sim.game
   // defend: raise a host when an enemy army is next door or the realm is at war
   const mine=W.armies.filter((a     )=>a.owner===rt),war=atWarAny(g,rt);
   // a realm at war raises from every province it holds, paid from the whole realm's treasury: big realms field big hosts
-  if(!isPlayer&&war&&month%2===0){const rp=realm(w,rt),purse=()=>rp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);for(const prov of rp.filter((i       )=>maxRaise(w,g,sim,i)>=40&&!mine.some((a     )=>a.home===i)).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population).slice(0,W.wars.some((x    )=>x.open&&x.great&&(x.a===rt||x.b===rt))?Math.max(14,Math.ceil(rp.length/3)):4)){const n=Math.min(maxRaise(w,g,sim,prov),Math.floor(purse()*.35/RAISE));if(n>=40)try{raiseArmy(s,prov,n);}catch{}}}
+  if(!isPlayer&&war&&month%2===0){const rp=realm(w,rt),purse=()=>rp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);for(const prov of rp.filter((i       )=>maxRaise(w,g,sim,i)>=40&&(W.beaten?.[i]??-1e9)<=sim.day&&!mine.some((a     )=>a.home===i)).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population).slice(0,W.wars.some((x    )=>x.open&&x.great&&(x.a===rt||x.b===rt))?Math.max(14,Math.ceil(rp.length/3)):4)){const n=Math.min(maxRaise(w,g,sim,prov),Math.floor(purse()*.35/RAISE));if(n>=40)try{raiseArmy(s,prov,n);}catch{}}}
   if(!isPlayer&&war)aiMotor(s,rt,W.armies.filter((a     )=>a.owner===rt));
   // the player may hand a war to a general, who marches by the same rules as every other realm's commanders
   if(!isPlayer||g.player.general&&war)for(const a of mine){if(a.path.length||a.siege>0)continue;const foes=war?roots.filter(o=>atWar(g,rt,o)):[];if(isPlayer&&!foes.length)continue;if(!foes.length){if(subjectOf(w,g,a.at)&&sovereign(w,a.at)===rt&&g.stab[a.at]<60)continue;const post=realm(w,rt).find((i       )=>subjectOf(w,g,i)&&g.stab[i]<45&&garrison(w,g,i)<.5&&!mine.some((b     )=>b!==a&&(b.at===i||b.path.at(-1)===i)));if(post!==undefined){const p=pathTo(w,a.at,post);if(p?.length){a.path=p;a.left=1;continue;}}if(a.at!==a.home&&sovereign(w,a.home)===rt){const p=pathTo(w,a.at,a.home);if(p)a.path=p,a.left=1;}else if(!g.rivals?.[rt]?.arming&&r()<.3)disband(s,a.id,true);continue;}

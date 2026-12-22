@@ -1,0 +1,53 @@
+// Making a place grow. Farming and industry can be subsidised, settlers can be offered incentives, and every province has a
+// "Quality of life" score that decides whether people move in or out: jobs, food, order, cost of living and safety.
+// War is the heaviest weight on that score. People are only ever moved between provinces, never created or lost.
+import {clamp} from './core.ts';
+import {adjacency,addEvent,capacity} from './sim.ts';
+import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
+import {ensureWar,neighboursOfRealm} from './war.ts';
+export const LEVELS=['None','Light','Standard','Heavy'];
+// Coin per resident per month, for each level of each subsidy.
+export const COST={farm:.002,industry:.003,settlers:.0025};
+export type Policy={farm:number;industry:number;settlers:number};
+export function ensureGrowth(s:any){const g=s.sim.game,n=s.world.provinces.length;const G=(g.growth??={policy:{farm:0,industry:0,settlers:0},farmland:[],industry:[],qol:[],flow:[],lapsed:false});
+ for(const k of ['farmland','industry','qol','flow'])while(G[k].length<n)G[k].push(k==='qol'?50:0);return G;}
+export function setGrowthPolicy(s:any,patch:Partial<Policy>){const G=ensureGrowth(s);for(const k of Object.keys(patch) as (keyof Policy)[]){const v=patch[k] as number;if(!(k in G.policy))throw Error('Unknown policy');if(!Number.isInteger(v)||v<0||v>3)throw Error('Choose a level from none to heavy.');G.policy[k]=v;}return G.policy as Policy;}
+const atWar=(s:any,rt:string)=>ensureWar(s.sim.game).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt));
+export type Part={label:string;v:number};
+// Quality of life for one province, 0 to 100, with every reason as a signed number. Reads the world; changes nothing.
+export function qolOf(s:any,i:number){const w=s.world,g=s.sim.game,G=ensureGrowth(s),p=w.provinces[i],x=p.population/Math.max(1,capacity(p)),rt=sovereign(w,i),W=ensureWar(g);
+ const need=Math.max(1,p.population),months=g.food[i]/need,unfed=g.last?.[i]?.unfed||0,pl=rt===playerRoot(w,g)?G.policy:{farm:0,industry:0,settlers:0};
+ const war=atWar(s,rt),occupied=W.occ[i]!==undefined,siege=W.armies.some((a:any)=>a.at===i&&a.siege>0),fighting=W.armies.some((a:any)=>a.at===i&&a.owner!==rt&&W.wars.some((z:any)=>z.open&&(z.a===a.owner&&z.b===rt||z.b===a.owner&&z.a===rt)));
+ const col=Math.round(78+clamp(x,0,1.6)*28+g.tax[i]*90+(war?10:0)+(unfed>0?14:0)+(occupied?12:0)-G.farmland[i]*12);
+ const parts:Part[]=[{label:'Jobs and industry',v:Math.round(G.industry[i]*16)},
+  {label:'Food',v:Math.round(clamp((months-2)*2,-6,6)-unfed/need*60)},
+  {label:'Law and order',v:Math.round((g.stab[i]-50)*.25)},
+  {label:'Cost of living',v:Math.round(-(col-100)*.35)},
+  {label:'Settler incentives',v:pl.settlers*4}];
+ const safety=(war?-16:0)+(occupied?-26:0)+(siege?-12:0)+(fighting?-8:0)-Math.round((g.worn?.[i]||0)*.2);
+ parts.push({label:safety?'War and danger':'Safety',v:safety||4});
+ const score=Math.round(clamp(50+parts.reduce((t,q)=>t+q.v,0),0,100));
+ return {score,col,parts,war:war||occupied};}
+export const qolWord=(n:number)=>n>=80?'Excellent':n>=65?'Good':n>=50?'Fair':n>=35?'Poor':'Grim';
+// One month: pay the subsidies, let farms and industry grow, then let people move toward better places.
+export function growthMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,G=ensureGrowth(s),pr=playerRoot(w,g),adj=adjacency(w),n=w.provinces.length;let lapsed=false;
+ const mine=pr?new Set<number>(realm(w,pr)):new Set<number>();
+ for(let i=0;i<n;i++){const pop=w.provinces[i].population,on=mine.has(i)?G.policy:null;let f=0,d=0;
+  if(on){const cost=Math.round(pop*(COST.farm*on.farm+COST.industry*on.industry+COST.settlers*on.settlers));if(cost>0){if(g.treasury[i]>=cost){g.treasury[i]-=cost;f=on.farm;d=on.industry;if(g.last?.[i]){g.last[i].works=(g.last[i].works||0)+cost;g.last[i].close=g.treasury[i];}}else lapsed=true;}}
+  G.farmland[i]=clamp(G.farmland[i]+.01*f-.002,0,1);G.industry[i]=clamp(G.industry[i]+.01*d-.002,0,1);}
+ G.lapsed=lapsed;
+ for(let i=0;i<n;i++)G.qol[i]=qolOf(s,i).score;
+ const L=sim.ledger,net=new Array(n).fill(0);
+ for(let i=0;i<n;i++){const p=w.provinces[i];let best=-1,gap=0;for(const j of adj[i]){const q=w.provinces[j],d=G.qol[j]-G.qol[i];if(d<8||d<=gap)continue;
+   const ri=sovereign(w,i),rj=sovereign(w,j);if(ri!==rj&&ensureWar(g).wars.some((x:any)=>x.open&&(x.a===ri&&x.b===rj||x.a===rj&&x.b===ri)))continue; // no one walks into the enemy's land
+   if(q.population>=capacity(q)*1.05)continue;best=j;gap=d;}
+  if(best<0)continue;const mv=Math.min(Math.floor(p.population*.004*Math.min(3,1+(gap-8)/8)),Math.floor(p.population*.03));if(mv<=0)continue;
+  p.population-=mv;w.provinces[best].population+=mv;L.moveOut[i]+=mv;L.moveIn[best]+=mv;net[i]-=mv;net[best]+=mv;
+  if(mv>=15&&(mine.has(i)||mine.has(best)))addEvent(sim,sim.day,'migration',i,[],`${mv} people left ${p.name} for ${w.provinces[best].name}, drawn by a better life there.`);}
+ for(let i=0;i<n;i++)G.flow[i]=G.flow[i]*11/12+net[i];}
+// What the realm screen shows.
+export function growthView(s:any){const w=s.world,g=s.sim.game,G=ensureGrowth(s),pr=playerRoot(w,g);if(!pr)return null;const cap=capitalOf(w,g,pr),rl=realm(w,pr),at=(i:number)=>qolOf(s,i);
+ const mine=rl.map((i:number)=>({i,...at(i),flow:Math.round(G.flow[i])})),avg=Math.round(mine.reduce((t:number,q:any)=>t+q.score,0)/Math.max(1,mine.length)),col=Math.round(mine.reduce((t:number,q:any)=>t+q.col,0)/Math.max(1,mine.length));
+ const rivals=neighboursOfRealm(w,pr).slice(0,5).map((rt:string)=>{const c=capitalOf(w,g,rt),q=at(c);return {name:w.provinces[c].name,score:q.score,col:q.col,war:q.war};});
+ const cost=Math.round(rl.reduce((t:number,i:number)=>t+w.provinces[i].population*(COST.farm*G.policy.farm+COST.industry*G.policy.industry+COST.settlers*G.policy.settlers),0));
+ return {policy:G.policy as Policy,cap:{i:cap,...at(cap)},avg,col,mine,rivals,cost,lapsed:G.lapsed as boolean,farmland:Math.round(rl.reduce((t:number,i:number)=>t+G.farmland[i],0)/Math.max(1,rl.length)*100),industry:Math.round(rl.reduce((t:number,i:number)=>t+G.industry[i],0)/Math.max(1,rl.length)*100),flow:Math.round(mine.reduce((t:number,q:any)=>t+q.flow,0))};}
