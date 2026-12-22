@@ -15,7 +15,7 @@ import {factionView,RIVAL,dominion,coalitionView} from './factions.ts';
 import {initWarUi,opinionWord} from './warui.ts';
 import {opinion,faithName} from './events.ts';
 import {adjacency as adjacencyCache} from './sim.ts';
-import {growthView,setGrowthPolicy,LEVELS,qolWord} from './growth.ts';import {initPeopleUi} from './peopleui.ts';import {household,unready} from './people.ts';
+import {openDealScreen} from './dealui.ts';import {growthView,setGrowthPolicy,LEVELS,qolWord} from './growth.ts';import {initPeopleUi} from './peopleui.ts';import {household,unready} from './people.ts';
 import {hoardLeak,startCampaign,resolve,openDecisions,setRealmTax,setRealmAlloc,successionOutlook,proposeUnion,unionAppraisal,realm,playerRoot,sovereign,capitalOf,GUARD_COST,DEFENSE_POWER} from './game.ts';
 
 export type Ctx={markers:()=>void;ping:(prov:number,kind:string)=>void;palette:string[];$:(id:string)=>any;esc:(s:any)=>string;state:()=>any;refresh:()=>void;setSpeed:(n:number)=>void;status:(t:string,bad?:boolean)=>void;autosave:()=>void;selection:(id:string)=>void;current:()=>any};
@@ -50,7 +50,8 @@ export function initRealmUi(c:Ctx){
  const {$,esc}=c;let tab='government',seen=new Set<number>(),overShown=false,noticeId=0,viewedKin:number|null=null;
  const S=()=>c.state(),G=()=>S().sim.game;
  const war=initWarUi({$,esc,state:()=>c.state(),status:c.status,aiming:c.aiming,recentre:c.recentre,autosave:c.autosave,markers:()=>c.markers(),route:(f:number|null,p:number[]|null)=>c.route(f,p),selArmy:(id:number|null)=>c.selArmy(id),drag:(el:any)=>makeDraggable(el),armyFocus:(p:number)=>c.selection(c.state().world.provinces[p].id),afterChange:()=>{c.refresh();update();c.autosave();},repaint:()=>paint(),openTab:(t:string)=>{tab=t;showRealm(true);}});
- const cu=initCouncilUi({$,esc,icon:c.icon,mapView:c.mapView,aiming:c.aiming,state:()=>c.state(),status:c.status,repaint:()=>paint(),afterChange:()=>{c.refresh();update();c.autosave();},war:(f:string)=>war.warOn(f),peace:(f:string)=>war.peaceWith(f),openTab:(t:string)=>{tab=t;showRealm(true);}}),plainPick=war.onProvince;war.onProvince=(i:number)=>cu.pick(i)||plainPick(i);
+ const talkTo=(f:string)=>openDealScreen({state:()=>S(),esc,status:c.status,afterChange:()=>{c.refresh();update();c.autosave();},war:(x:string)=>war.warOn(x),peace:(x:string)=>war.peaceWith(x),tab:(t:string)=>{tab=t;showRealm(true);}},f);document.addEventListener('talk',(e:any)=>talkTo(e.detail));
+ const cu=initCouncilUi({$,esc,icon:c.icon,mapView:c.mapView,aiming:c.aiming,state:()=>c.state(),status:c.status,repaint:()=>paint(),afterChange:()=>{c.refresh();update();c.autosave();},war:(f:string)=>war.warOn(f),peace:(f:string)=>war.peaceWith(f),deal:talkTo,openTab:(t:string)=>{tab=t;showRealm(true);}}),plainPick=war.onProvince;war.onProvince=(i:number)=>cu.pick(i)||plainPick(i);
  const pu=initPeopleUi({$,esc,state:()=>c.state(),status:c.status,repaint:()=>paint(),openTab:(t:string)=>{tab=t;showRealm(true);},show:(i:number)=>{c.selection(S().world.provinces[i].id);c.focus?.();},afterChange:()=>{c.refresh();update();c.autosave();}});
  const unweds=(s:any)=>household(s).some(k=>['You, the ruler','Your child'].includes(k.rel)&&!unready(s,k.q));
  const playing=()=>G().player&&!G().player.over;

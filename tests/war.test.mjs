@@ -56,8 +56,9 @@ test('armies standing together can be merged into one, and a disbanded army goes
  const r=mergeHost(s,x.id);assert.equal(r.merged,2);assert.equal(x.str,total);assert.equal(W.armies.filter(q=>q.at===home&&q.owner===a).length,1);assert.ok(x.morale>50&&x.morale<80,'morale is averaged by numbers');
  assert.throws(()=>mergeHost(s,x.id),/no other army/);const pop=w.provinces[home].population;disband(s,x.id);assert.equal(W.armies.length,0);assert.equal(w.provinces[home].population,pop+total);});
 test('a war you are in never ends on its own, however long or one-sided; only you end it',()=>{const s=make('stay'),w=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
- const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0];const wr=declareWar(s,a,b,'border');wr.score=95;advanceGame(s,360*4);
- const still=ensureWar(g).wars.find(x=>x.id===wr.id);assert.ok(still&&still.open,'the war is still open after four years with a score of 95');makePeace(s,wr.id);assert.equal(ensureWar(g).wars.find(x=>x.id===wr.id).open,false);});
+ const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0];const wr=declareWar(s,a,b,'border');wr.score=95;wr.start-=360*5; // five years old and lopsided: the old rules forced peace on you at the next month
+ advanceGame(s,65);
+ const still=ensureWar(g).wars.find(x=>x.id===wr.id);assert.ok(still&&still.open,'the war is still open five years old and at a score of 95 (nothing forces peace on you)');makePeace(s,wr.id);assert.equal(ensureWar(g).wars.find(x=>x.id===wr.id).open,false);});
 test('a beaten army is gone: survivors go home and the province cannot field another at once',()=>{const s=make('beat1'),w=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
  const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0];const home=realm(w,a)[0],foeHome=realm(w,b)[0];declareWar(s,a,b,'border');
  const mine=raiseArmy(s,home,Math.min(100,maxRaise(w,g,s.sim,home)));const foe=raiseArmy(s,foeHome,Math.min(maxRaise(w,g,s.sim,foeHome),400));foe.at=home;foe.str=2000;foe.path=[];mine.at=home;mine.path=[];

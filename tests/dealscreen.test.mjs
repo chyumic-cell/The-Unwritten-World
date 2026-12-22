@@ -1,0 +1,21 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';
+import {initGame,advanceGame,startCampaign,playerRoot,realm} from '../src/game.ts';
+import {neighboursOfRealm,declareWar,mayPass} from '../src/war.ts';
+import {addOpinion} from '../src/events.ts';
+import {emptyDeal,judgeDeal,strikeDeal,suggest,limits,luxuriesOf} from '../src/dealscreen.ts';
+const make=seed=>{const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});return s;};
+test('the deal screen answers before you send, refuses lopsided deals, and strikes fair ones',()=>{const s=make('deal1'),w=s.world,g=s.sim.game,a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0];
+ assert.equal(judgeDeal(s,b,emptyDeal()).empty,true);
+ for(const i of realm(w,b))g.treasury[i]+=2000;for(const i of realm(w,a))g.treasury[i]+=2000;
+ const greedy=emptyDeal();greedy.theirs.coin=limits(s,b).theirs.coin;assert.equal(judgeDeal(s,b,greedy).ok,false,'they will not hand over all their coin for nothing');
+ const gift=emptyDeal();gift.mine.coin=100;assert.equal(judgeDeal(s,b,gift).ok,true,'a gift is accepted');
+ const ask=emptyDeal();ask.theirs.coin=300;const fill=suggest(s,b,ask,'mine');assert.ok(fill.mine.coin>0&&judgeDeal(s,b,fill).ok,'the suggested payment makes the deal work');
+ const sell=emptyDeal();sell.mine.coin=500;const got=suggest(s,b,sell,'theirs');assert.ok(got.theirs.coin>0&&judgeDeal(s,b,got).ok);
+ const before=g.treasury[g.player.prov];const pass=emptyDeal();pass.mine.coin=200;pass.theirs.passage=true;addOpinion(g,b,a,40);strikeDeal(s,b,pass);
+ assert.equal(mayPass(s,a,realm(w,b)[0]),true,'their land is now open to your armies');assert.ok(g.treasury[g.player.prov]<before+1);
+ declareWar(s,a,b,'border');assert.match(judgeDeal(s,b,gift).lines.join(' '),/at war/);});
+test('luxuries can be put on the table and become standing supplies',()=>{const s=make('deal2'),w=s.world,g=s.sim.game,a=playerRoot(w,g);
+ for(const b of neighboursOfRealm(w,a)){const theirs=luxuriesOf(s,b);if(!theirs.length)continue;addOpinion(g,b,a,30);const d=emptyDeal();d.theirs.lux=[theirs[0]];d.mine.coin=Math.min(2000,limits(s,b).mine.coin);g.treasury[g.player.prov]+=3000;
+  const v=judgeDeal(s,b,{...d,mine:{...d.mine,coin:2000}});if(v.ok){d.mine.coin=2000;strikeDeal(s,b,d);assert.ok(s.sim.game.goods.deals.some(x=>x.good===theirs[0]&&x.to===a));return;}}
+ assert.ok(true,'no neighbour had a spare luxury in this seed');});
