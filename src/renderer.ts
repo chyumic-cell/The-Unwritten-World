@@ -236,8 +236,10 @@ export class Renderer{
  built:any[]=[];roadK=.2;mask=new Uint8Array(0);fieldSpots:number[][]=[];
  // Where no tree may stand (2) and where only some may (1), four spots to a map unit: houses and ruins, fields, roads, rivers.
  clearings(w:any,objs:any[]){const Q=4,w4=W*Q,h4=H*Q,M=this.mask.length===w4*h4?this.mask.fill(0):(this.mask=new Uint8Array(w4*h4)),disc=(x:number,y:number,r:number,v:number)=>{const X=(x+.5)*Q,Y=(y+.5)*Q,q=r*Q;for(let b=Math.max(0,Math.floor(Y-q));b<=Math.min(h4-1,Y+q);b++)for(let a=Math.max(0,Math.floor(X-q));a<=Math.min(w4-1,X+q);a++)if((a-X)**2+(b-Y)**2<=q*q&&M[b*w4+a]<v)M[b*w4+a]=v;};
+  // roads first (value 3, sampled finely so there are no gaps), then only the buildings that do not stand on one
+  if(this.state.view.infrastructure)for(const r of this.roadWays(w)){const rad=Math.max(.14,ROAD_WIDE[r.peak]*this.roadK/2+.12);for(let i=0;i<r.pts.length;i++){const [x,y]=r.pts[i];disc(x,y,rad,3);if(i){const [x0,y0]=r.pts[i-1],n=Math.max(1,Math.ceil(Math.hypot(x-x0,y-y0)/(rad*.6)));for(let k=1;k<n;k++)disc(lerp(x0,x,k/n),lerp(y0,y,k/n),rad,3);}}}
+  for(let i=objs.length-1;i>=0;i--){const o=objs[i];if(M[clamp((o.y+.5)*Q|0,0,h4-1)*w4+clamp((o.x+.5)*Q|0,0,w4-1)]===3)objs.splice(i,1);}
   for(const o of objs){disc(o.x,o.y,o.size*1.3,1);disc(o.x,o.y-.12*o.size,o.size*.46,2);}
-  if(this.state.view.infrastructure)for(const r of this.roadWays(w))for(const [x,y] of r.pts)disc(x,y,Math.max(.12,ROAD_WIDE[r.peak]*this.roadK/2+.06),2);
   for(const river of w.rivers)for(let k=1;k<river.length;k++){const a=river[k-1],b=river[k];for(let f=0;f<1;f+=.25)disc(lerp(a%W,b%W,f),lerp(a/W|0,b/W|0,f),.3,2);}
   for(const [x,y,r] of this.fieldSpots)disc(x,y,r,2);return M;}
  blitForestOne(image:ImageData,width:number,height:number,mx:number,my:number,res:number){
@@ -248,7 +250,7 @@ export class Renderer{
   const tint=this.state.view.mode==='Terrain'?0:Math.min(.72,.3+this.state.view.opacity*.5);const share=Math.min(1,(width+2*mx)/(W*3*this.scale)),stride=Math.max(strideC,Math.ceil((up-lo)*share/26000));
   // Trees and buildings go down together, far to near, so a house stands among its trees: some behind it, some before it.
   const v=this.state.view,objs:any[]=[...this.built,...(v.infrastructure?w.ruins.map(([x,y]:number[])=>({x,y,kind:'ruin',size:1.3})):[])].sort((a,b)=>a.y-b.y),M=this.clearings(w,objs),small=[0,1,2,3].map(k=>this.sprite('b'+k,Math.max(5,Math.round(pix*.7)))).concat(this.sprite('conifer',Math.max(5,Math.round(pix*.72)))),put=(o:any)=>this.blitObject(o,data,bw,bh,width,height,mx,my,res,hh);let oi=0;
-  for(let i=lo;i<f.n;i+=stride){const ty=f.y[i];if(ty>yMax)break;while(oi<objs.length&&objs[oi].y+objs[oi].size*.3<ty)put(objs[oi++]);const tx=f.x[i],spot=M[clamp((ty+.5)*4|0,0,H*4-1)*W*4+clamp((tx+.5)*4|0,0,W*4-1)];if(spot===2||spot===1&&i%5<1)continue;const sx0=this.ox+(tx+this.shiftX)*3*this.scale;if(sx0<-mx-20||sx0>width+mx+20)continue;
+  for(let i=lo;i<f.n;i+=stride){const ty=f.y[i];if(ty>yMax)break;while(oi<objs.length&&objs[oi].y+objs[oi].size*.3<ty)put(objs[oi++]);const tx=f.x[i],spot=M[clamp((ty+.5)*4|0,0,H*4-1)*W*4+clamp((tx+.5)*4|0,0,W*4-1)];if(spot>=2||spot===1&&i%5<1)continue;const sx0=this.ox+(tx+this.shiftX)*3*this.scale;if(sx0<-mx-20||sx0>width+mx+20)continue;
    const ix=Math.min(W-2,tx|0),iy=Math.min(H-2,ty|0),fx=tx-ix,fy=ty-iy,i0=iy*W+ix,hr=(hh[i0]*(1-fx)+hh[i0+1]*fx)*(1-fy)+(hh[i0+W]*(1-fx)+hh[i0+W+1]*fx)*fy,h=hr>0?hr:0,sy0=this.oy+(90+ty*3*this.angle-h*this.up*3)*this.scale;
    const s=(spot||i*7%10<4?small:sprites)[f.k[i]],bx=Math.round((sx0+mx)*res-s.ax),by=Math.round((sy0+my)*res-s.ay),rgba=s.rgba;
    for(let y=0;y<s.h;y++){const yy=by+y;if(yy<0||yy>=bh)continue;for(let x=0;x<s.w;x++){const xx=bx+x;if(xx<0||xx>=bw)continue;const si=(y*s.w+x)*4,al=rgba[si+3];if(al<8)continue;const di=(yy*bw+xx)*4,q=al/255*(1-tint);data[di]=rgba[si]*q+data[di]*(1-q);data[di+1]=rgba[si+1]*q+data[di+1]*(1-q);data[di+2]=rgba[si+2]*q+data[di+2]*(1-q);}}}
