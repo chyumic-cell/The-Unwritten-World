@@ -49,3 +49,5 @@ test('a siege reports how far on it is and how many days are left, or why nothin
  declareWar(s,a,b,'border');army.at=realm(w,b)[0];army.path=[];const v=siegeView(s,army);assert.equal(v.state,'running');assert.ok(v.days>=1&&v.perDay>0);assert.equal(v.pct,0);
  army.siege=4;const half=siegeView(s,army);assert.equal(half.pct,.5);assert.ok(half.days<v.days,'days left fall as the siege goes on');
  const foe=raiseArmy(s,realm(w,b)[0],50);foe.at=army.at;assert.equal(siegeView(s,army).state,'blocked');});
+test('ordering a march ends the drill, and a drilling army still marches and besieges',()=>{const s=make('drill'),w=s.world,a=sovereign(w,0),b=neighboursOfRealm(w,a)[0],army=raiseArmy(s,realm(w,a)[0],150);army.training=true;declareWar(s,a,b,'border');
+ const r=orderMove(s,army.id,realm(w,b)[0]);assert.equal(army.training,false);advanceGame(s,r.days+5);assert.equal(army.at,realm(w,b)[0]);assert.ok(army.siege>0);});

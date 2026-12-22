@@ -46,7 +46,8 @@ export const legOf=(w    ,a    )=>a.path.length?legFor(w,a,a.path[0]):0;
 export const etaDays=(w    ,from       ,path         ,a    ={})=>{let d=0,p=from;for(const n of path){d+=legFor(w,a,n,p);p=n;}return d;};
 export function orderMove(s    ,id       ,to       ){const w=s.world,g=s.sim.game,a=ensureWar(g).armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
  if(g.player&&sovereign(w,a.at)!==undefined&&a.owner!==playerRoot(w,g)&&g.player)throw Error('That is not your army');
- const p=a.path.length?a.path[0]:a.at;void p;const path=pathTo(w,a.at,to);if(!path)throw Error('No route by land or sea');a.path=path;a.left=path.length?legFor(w,a,path[0]):0;a.siege=0;return {path,days:etaDays(w,a.at,path,a)};}
+ const p=a.path.length?a.path[0]:a.at;void p;const path=pathTo(w,a.at,to);if(!path)throw Error('No route by land or sea');a.path=path;a.left=path.length?legFor(w,a,path[0]):0;a.siege=0;if(path.length)a.training=false; // marching ends the drill
+ return {path,days:etaDays(w,a.at,path,a)};}
 // ---- declaring war, peace ---------------------------------------------------------------------------------------
 export const CAUSES                      ={border:'a border grievance',raid:'raids that were never answered',insult:'an insult to the ruling house',ambition:'plain ambition',defend:'the defence of an ally',weakened:'its weakness after long wars',revenge:'the land it signed away',fear:'fear of being attacked first',freedom:'the freedom of a colony',supremacy:'who will rule the world',agreed:'an agreed division of its lands',claim:'a claim to its land',blood:'a claim by blood to its throne'};
 export function neighboursOfRealm(w    ,rootId       ){const near=owners(w).near,known=near.get(rootId);if(known)return known.slice();const adj=routes(w),out=new Set        ();for(const i of realm(w,rootId))for(const j of adj[i]){const r=sovereign(w,j);if(r!==rootId)out.add(r);}const l=[...out];near.set(rootId,l);return l.slice();}
