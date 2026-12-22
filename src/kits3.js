@@ -1,7 +1,7 @@
                                       
 // Diplomacy-flavoured, war and scholarship
 export const KITS3      =[
-{id:'borderdispute',cat:'Diplomacy',w:.3,when:'peace',t:'Farmers on the border of {p} and {n} are quarrelling over {a}. {b}.',
+{sides:true,id:'borderdispute',cat:'Diplomacy',w:.3,when:'peace',t:'Farmers on the border of {p} and {n} are quarrelling over {a}. {b}.',
  A:['a stream','a hillside pasture','a row of apple trees','a burial ground','a ford','a shared well','a mill','an abandoned tower'],
  B:['Blood was drawn on both sides','Both lords have sent their stewards','A priest tried to mediate','Cattle have been driven off','An old map is waved by both','Children carry stones','The ditch was filled in overnight','Armed men sit and watch'],
  C:['a local elder','a travelling judge','a surveyor','a drunk captain','an honest widow'],
@@ -71,7 +71,7 @@ export const KITS3      =[
  D:['The sky is a hard bright blue.','Fish die in the shallows.','A strange rain finally came, on the wrong side of the hill.','The dust is in everything.'],
  o:[['Dig canals','Costs coin; lasts.','c-.08 s2 f.05 w.04','bold','The canals dug in {p} carry water to the {a}.'],['Ration the water fairly','Cheap and just.','s2 f-.03','cautious','The water rationing in {p} was overseen by {c}.'],['Hold great rites for rain','The faithful hope.','s3 f-.05','kind','The rites for rain in {p} drew everyone, led by {c}.']],
  f:['Dig a reservoir','Punish water hoarders','Wait for rain']},
-{id:'rivalguild',cat:'Trade',w:.22,t:'In {p}, the {a} and the {b} are fighting over {c}.',
+{sides:true,id:'rivalguild',cat:'Trade',w:.22,t:'In {p}, the {a} and the {b} are fighting over {c}.',
  A:['weavers\' guild','dyers\' guild','millers\' guild','smiths\' guild','boatmen\'s guild','shipwrights','potters\' guild','brewers\' guild'],
  B:['tanners\' guild','carpenters\' guild','merchants\' hall','coopers','masons\' lodge','glaziers','tailors','saltmen'],
  C:['the market square','a monopoly on a trade','the right to a procession','the rent of a hall','a shared apprentice','the guild bell','a river dock','who sits closer to the altar'],
