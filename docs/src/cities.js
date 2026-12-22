@@ -34,14 +34,38 @@ export const homes=(w    ,p    )=>Math.max(1,Math.round(p.population/lay(w).per)
 export const roomFor=(w    ,p    )=>{const [n,b]=lay(w).tier[p.index];return Math.max((n+b*(BLOCK-1))*lay(w).per,lay(w).start[p.index]*1.8);};
                                                 
 // What stands where: 0 a house, 1 a block, 2 a skyscraper.
-export function cityPlots(w    )          {const L=lay(w);return w.provinces.map((p    ,i       )=>{const l=L.own[i],u=homes(w,p),n=Math.min(u,l.length);let order=l;
+export function cityPlots(w    ,count                    )          {const L=lay(w);return w.provinces.map((p    ,i       )=>{const l=L.own[i],u=count?count(i):homes(w,p),n=Math.min(u,l.length);let order=l;
   // newcomers from a full city next door settle on the side facing it
   const from=Object.entries(p.suburbs||{})                     ;if(from.length){const used=new Set        (),first       =[];let c=near.get(w.height);if(!c)near.set(w.height,c=new Map());for(const [k,people] of from){const key=i+':'+k;let s=c.get(key);if(!s){const o=L.site[Number(k)];c.set(key,s=l.slice().sort((a,b)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(b.x-o.x,b.y-o.y)||a.id-b.id));}let left=Math.min(Math.round(people/L.per),n-first.length);for(const q of s){if(left<=0)break;if(!used.has(q.id)){used.add(q.id);first.push(q);left--;}}}
    const rest=l.filter(q=>!used.has(q.id)),mixed       =[];const own=n-first.length;mixed.push(...rest.slice(0,own),...first,...rest.slice(own));order=mixed;}
   const out        =order.slice(0,n).map((q,rank)=>({...q,kind:0,rank}));let more=u-n;
   if(more>0)for(const q of out){if(more<=0)break;if(q.tall>=3){q.kind=1;more-=BLOCK-1;}}
-  if(more>0&&p.population>roomFor(w,p))for(const q of out){if(more<=0)break;if(q.tall>=9){q.kind=2;more-=TOWER-BLOCK;}}
+  if(more>0&&(count?u*L.per:p.population)>roomFor(w,p))for(const q of out){if(more<=0)break;if(q.tall>=9){q.kind=2;more-=TOWER-BLOCK;}}
   return out;});}
 // The cultures of a town's 24 parts, in proportion to its people.
 export function townMix(p    ,parts=24)         {const s=p.shares?.[0];if(!s)return [0];const out         =[],want=s.map((v       )=>v*parts);while(out.length<parts){let k=0;for(let i=1;i<want.length;i++)if(want[i]>want[k])k=i;out.push(k);want[k]-=1;}return out;}
-export function cityBuildings(w    ){const L=lay(w),out                                              =[];cityPlots(w).forEach((plots,i)=>{const mix=townMix(w.provinces[i]);for(const q of plots){const v=noise(Math.abs(q.id)*3.7),f=q.kind===0?1:q.kind===1?Math.min(q.tall,3+Math.floor(v*3)):Math.min(q.tall,9+Math.floor(v*6));out.push({x:q.x,y:q.y,kind:`h${mix[Math.floor(noise(Math.abs(q.id)*7.9)*mix.length)]}.${f}.${Math.floor(noise(Math.abs(q.id)*1.3)*5)}`,size:L.size});}});return out;}
+// Physical buildings are saved per plot. Views never update this history.
+                                                      
+export function updateBuildings(s    ,decay=false){const w=s.world,g=s.sim.game,day=s.sim.day;
+ const desired=cityPlots(w),history=g.structures??=(desired.map(()=>({}))                              );
+ // Older saves have only town-level capacity; retain those structures during migration.
+ const legacy=g.built?cityPlots(w,i=>Math.max(homes(w,w.provinces[i]),g.built[i]||0)):desired;
+ desired.forEach((plots,i)=>{const H=history[i]??={};if(!Object.keys(H).length)for(const q of legacy[i])H[q.id]={kind:q.kind,since:null};
+  const want=new Map(plots.map(q=>[String(q.id),q.kind]));
+  for(const q of plots){const old=H[q.id];if(!old||q.kind>=old.kind)H[q.id]={kind:q.kind,since:null};}
+  for(const [id,b] of Object.entries(H)                        ){const need=want.get(id)??-1;if(need>=b.kind)continue;
+   if(b.since===null)b.since=day;
+   if(decay&&day-b.since>=720){b.kind--;b.since=b.kind>need?day:null;if(b.kind<0)delete H[id];}
+  }
+ });
+ g.buildingVersion=(g.buildingVersion||0)+1;
+}
+export function townsYear(s    ){updateBuildings(s,true);}
+export function cityBuildings(w    ,g     ){const L=lay(w),out                                                               =[],now=cityPlots(w);
+ now.forEach((plots,i)=>{const mix=townMix(w.provinces[i]),desired=new Map(plots.map(q=>[q.id,q.kind])),H=g?.structures?.[i];
+  const standing=H?L.own[i].filter(q=>H[q.id]).map(q=>({...q,kind:H[q.id].kind})):plots;
+  for(const q of standing){const target=desired.get(q.id)??-1,worn=target<q.kind?1:0,v=noise(Math.abs(q.id)*3.7),f=q.kind===0?1:q.kind===1?Math.min(q.tall,3+Math.floor(v*3)):Math.min(q.tall,9+Math.floor(v*6));
+   out.push({x:q.x,y:q.y,kind:`h${mix[Math.floor(noise(Math.abs(q.id)*7.9)*mix.length)]}.${f}.${Math.floor(noise(Math.abs(q.id)*1.3)*5)}${worn?'.1':''}`,size:L.size,condition:worn?'Needs repair':'Maintained'});
+  }
+ });return out;
+}

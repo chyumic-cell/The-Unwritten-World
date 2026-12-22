@@ -1,4 +1,4 @@
-export const VERSION='world-1.3';
+export const VERSION='world-1.4';
 export const COUNTS=[100,200,300,500,750,1000];
 export const COUNT_NAMES                      ={100:'Few · 100 provinces',200:'200 provinces',300:'300 provinces',500:'500 provinces',750:'Many · 750 provinces',1000:'Teeming · 1,000 provinces'};
 export let W=360,H=240,FW=91,FH=61;

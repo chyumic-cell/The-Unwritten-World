@@ -1,3 +1,5 @@
+import {drawUnitMark} from './unitmarks.js';
+import {roadList} from './roads.js';import {drawRoads,ROAD_WIDE,roadUnit,ROAD_BEND,drawFlatRoads} from './roadart.js';
 import {playerSight,          } from './sight.js';
 import {seaLanes} from './sea.js';
 import {LADDER,styleFor,isHigh,borderStyles,simplifyLine,sharedArcs,loopsAround,                        } from './borders.js';
@@ -140,6 +142,12 @@ export class Renderer{
   return true;
  }
  // Nearest same-landmass neighbour for every fourth settlement; computed once per world.
+ // The roads of the running game, each as a line of map points bending a little with the land, straighter the better the road.
+ roadWays(w    )                                            {const s=this.state;if(!s.sim?.game)return this.roadPairs(w).map(([p,q]    )=>({level:1,peak:1,pts:this.roadLine(w,p,q,1)})).filter(r=>r.pts.length);
+  return roadList(s).map(r=>({level:r.level,peak:r.peak,pts:this.roadLine(w,w.provinces[r.a],w.provinces[r.b],r.peak)})).filter(r=>r.pts.length);}
+ roadLine(w    ,p    ,q    ,l       )           {const amp=.65,steps=40,seed=Math.min(p.index,q.index),f=p.index<q.index?1:-1;
+  const pts=Array.from({length:steps+1},(_,i)=>{const t=f>0?i/steps:1-i/steps,b=Math.sin(t*Math.PI)*amp;return [lerp(p.x,q.x,i/steps)+b*Math.sin(seed),lerp(p.y,q.y,i/steps)+b*Math.cos(seed)];});
+  return pts.some(([x,y])=>sample(w.height,x,y)<=.01)?[]:pts;}
  roadPairs(w    )        {let r=this.roadCache.get(w.height);if(r)return r;r=[];for(const p of w.provinces){if(p.index%4)continue;let best    =null,bd=1e9;for(const q of w.provinces){if(q===p||q.component!==p.component)continue;const d=(q.x-p.x)**2+(q.y-p.y)**2;if(d<bd){bd=d;best=q;}}if(best)r.push([p,best]);}this.roadCache.set(w.height,r);return r;}
  hmax(w    ){let m=this.hmaxCache.get(w.height);if(m===undefined){m=0;for(const n of w.height)if(n>m)m=n;this.hmaxCache.set(w.height,m);}return m;}
  forest(w    ){let f=this.treeCache.get(w.height);if(f)return f;
@@ -154,7 +162,7 @@ export class Renderer{
   const order=Array.from(xs.keys()).sort((a,b)=>ys[a]-ys[b]);f={x:Float32Array.from(order,i=>xs[i]),y:Float32Array.from(order,i=>ys[i]),k:Uint8Array.from(order,i=>ks[i]),n:order.length};this.treeCache.set(w.height,f);return f;}
  // 3D source geometry rasterised with lighting and depth testing, cropped to its bounding box and cached per tilt and pixel density.
  sprite(kind       ,pixels       ){const tq=Math.round(this.tilt/3)*3,key=`${kind}:${tq}:${pixels}`;let s=this.sprites.get(key);if(s)return s;
-  const m=kind==='town'?settlement():kind[0]==='h'?building(...(kind.slice(1).split('.').map(Number)                          )):kind==='ruin'?ruin():kind==='conifer'?conifer():kind==='pines'?trees():broadleaf(Number(kind.slice(1))||0),size=Math.max(24,Math.round(pixels*(kind[0]==='h'?3+.75*Number(kind.split('.')[1]):kind.startsWith('town')||kind==='ruin'||kind==='pines'?4.4:2.6))),res=rasterModel(m,tq,pixels,size);
+  const m=kind==='town'?settlement():kind[0]==='h'?building(...(kind.slice(1).split('.').map(Number)                                 )):kind==='ruin'?ruin():kind==='conifer'?conifer():kind==='pines'?trees():broadleaf(Number(kind.slice(1))||0),size=Math.max(24,Math.round(pixels*(kind[0]==='h'?3+.75*Number(kind.split('.')[1]):kind.startsWith('town')||kind==='ruin'||kind==='pines'?4.4:2.6))),res=rasterModel(m,tq,pixels,size);
   let x0=size,y0=size,x1=-1,y1=-1;for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(res.rgba[(y*size+x)*4+3]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
   const full=document.createElement('canvas');full.width=full.height=size;full.getContext('2d') .putImageData(new ImageData(res.rgba,size,size),0,0);
   const cw=Math.max(1,x1-x0+1),ch=Math.max(1,y1-y0+1),canvas=document.createElement('canvas');canvas.width=cw;canvas.height=ch;const cg=canvas.getContext('2d',{willReadFrequently:true}) ;cg.drawImage(full,x0,y0,cw,ch,0,0,cw,ch);
@@ -206,17 +214,15 @@ export class Renderer{
      g.beginPath();pts.forEach((q,i)=>{const [sx,sy]=P(q.x,q.y);i?g.lineTo(sx,sy):g.moveTo(sx,sy);});g.closePath();g.fillStyle=`rgba(${tone[0]},${tone[1]},${tone[2]},.78)`;g.fill();g.strokeStyle='rgba(70,60,30,.35)';g.lineWidth=.7;g.stroke();}}}
   mark('fields',tt);tt=performance.now();
   // Trodden ground: a worn patch under every house, and paths from each to the nearest one built before it.
-  this.built=v.settlements&&!st.flat&&c>2.4?cityBuildings(w):[];
+  this.built=v.settlements&&!st.flat&&c>2.4?cityBuildings(w,this.state.sim?.game):[];
   if(c>=5&&this.built.length){const plain=v.mode==='Terrain'?1:.45,by=new Map              ();for(const o of this.built){const z=w.zones[Math.round(o.y)*W+Math.round(o.x)];if(!by.has(z))by.set(z,[]);by.get(z) .push(o);}
    g.save();g.fillStyle=`rgba(158,146,98,${.2*plain})`;for(const o of this.built){const [sx,sy]=P(o.x,o.y);if(!on(sx,sy))continue;for(const q of [1.25,.85]){g.beginPath();g.ellipse(sx,sy,c*o.size*q,c*o.size*q*this.angle,0,0,7);g.fill();}}
    g.beginPath();for(const l of by.values())l.forEach((o,k)=>{if(!k)return;let best    =null,bd=1e9;for(let m=0;m<k;m++){const d=(l[m].x-o.x)**2+(l[m].y-o.y)**2;if(d<bd){bd=d;best=l[m];}}if(bd>(5*o.size)**2)return;const [ax,ay]=P(o.x,o.y+.3*o.size);if(!on(ax,ay))return;const [bx,by2]=P(best.x,best.y+.3*o.size),[mx2,my2]=P((o.x+best.x)/2+(best.y-o.y)*.16,(o.y+best.y)/2+.3*o.size-(best.x-o.x)*.16);g.moveTo(ax,ay);g.quadraticCurveTo(mx2,my2,bx,by2);});
    const wd=c*this.built[0].size;g.lineWidth=wd*.34;g.strokeStyle=`rgba(120,102,62,${.35*plain})`;g.stroke();g.lineWidth=wd*.2;g.strokeStyle=`rgba(196,176,128,${.7*plain})`;g.stroke();g.restore();}
   mark('paths',tt);tt=performance.now();
   // Roads between neighbouring towns, following the terrain.
-  if(v.infrastructure&&c>2.4&&!st.flat){g.setLineDash([5,4]);g.lineWidth=1.1;g.strokeStyle='rgba(222,200,150,.8)';
-   for(const [p,q] of this.roadPairs(w)){
-    const steps=40,pts=Array.from({length:steps+1},(_,i)=>[lerp(p.x,q.x,i/steps)+Math.sin(i/steps*Math.PI)*.9*Math.sin(p.index),lerp(p.y,q.y,i/steps)+Math.sin(i/steps*Math.PI)*.9*Math.cos(p.index)]);
-    if(pts.some(([x,y])=>sample(w.height,x,y)<=.01))continue;g.beginPath();pts.forEach(([x,y],i)=>{const [sx,sy]=P(x,y);i?g.lineTo(sx,sy):g.moveTo(sx,sy);});g.stroke();}g.setLineDash([]);}
+  // Roads, grown from use: dirt paths, roads, paved roads and highways. The busier the kind, the further out it shows.
+  this.roadK=roadUnit(c)/c;if(v.infrastructure){const ways=this.roadWays(w);if(st.flat)drawFlatRoads(g,ways,P,c,st.id);else drawRoads(g,ways,P,c,this.tilt);}
   mark('roads',tt);tt=performance.now();
   // Rivers: smoothed, widening towards the mouth.
   {const wid=clamp(this.scale*.5,.9,3.4);
@@ -227,11 +233,11 @@ export class Renderer{
  }
  // Forests: individual rounded trees (3D-rendered sprites) copied straight into the pixel buffer, far-to-near.
  blitForest(image          ,width       ,height       ,mx       ,my       ,res       ){for(const k of this.copies(width,mx)){this.shiftX=k*W;this.blitForestOne(image,width,height,mx,my,res);}this.shiftX=0;}
- built      =[];mask=new Uint8Array(0);fieldSpots           =[];
+ built      =[];roadK=.2;mask=new Uint8Array(0);fieldSpots           =[];
  // Where no tree may stand (2) and where only some may (1), four spots to a map unit: houses and ruins, fields, roads, rivers.
  clearings(w    ,objs      ){const Q=4,w4=W*Q,h4=H*Q,M=this.mask.length===w4*h4?this.mask.fill(0):(this.mask=new Uint8Array(w4*h4)),disc=(x       ,y       ,r       ,v       )=>{const X=(x+.5)*Q,Y=(y+.5)*Q,q=r*Q;for(let b=Math.max(0,Math.floor(Y-q));b<=Math.min(h4-1,Y+q);b++)for(let a=Math.max(0,Math.floor(X-q));a<=Math.min(w4-1,X+q);a++)if((a-X)**2+(b-Y)**2<=q*q&&M[b*w4+a]<v)M[b*w4+a]=v;};
   for(const o of objs){disc(o.x,o.y,o.size*1.3,1);disc(o.x,o.y-.12*o.size,o.size*.46,2);}
-  if(this.state.view.infrastructure)for(const [p,q] of this.roadPairs(w))for(let i=0;i<=60;i++)disc(lerp(p.x,q.x,i/60)+Math.sin(i/60*Math.PI)*.9*Math.sin(p.index),lerp(p.y,q.y,i/60)+Math.sin(i/60*Math.PI)*.9*Math.cos(p.index),.22,2);
+  if(this.state.view.infrastructure)for(const r of this.roadWays(w))for(const [x,y] of r.pts)disc(x,y,Math.max(.12,ROAD_WIDE[r.peak]*this.roadK/2+.06),2);
   for(const river of w.rivers)for(let k=1;k<river.length;k++){const a=river[k-1],b=river[k];for(let f=0;f<1;f+=.25)disc(lerp(a%W,b%W,f),lerp(a/W|0,b/W|0,f),.3,2);}
   for(const [x,y,r] of this.fieldSpots)disc(x,y,r,2);return M;}
  blitForestOne(image          ,width       ,height       ,mx       ,my       ,res       ){
@@ -245,16 +251,16 @@ export class Renderer{
   for(let i=lo;i<f.n;i+=stride){const ty=f.y[i];if(ty>yMax)break;while(oi<objs.length&&objs[oi].y+objs[oi].size*.3<ty)put(objs[oi++]);const tx=f.x[i],spot=M[clamp((ty+.5)*4|0,0,H*4-1)*W*4+clamp((tx+.5)*4|0,0,W*4-1)];if(spot===2||spot===1&&i%5<1)continue;const sx0=this.ox+(tx+this.shiftX)*3*this.scale;if(sx0<-mx-20||sx0>width+mx+20)continue;
    const ix=Math.min(W-2,tx|0),iy=Math.min(H-2,ty|0),fx=tx-ix,fy=ty-iy,i0=iy*W+ix,hr=(hh[i0]*(1-fx)+hh[i0+1]*fx)*(1-fy)+(hh[i0+W]*(1-fx)+hh[i0+W+1]*fx)*fy,h=hr>0?hr:0,sy0=this.oy+(90+ty*3*this.angle-h*this.up*3)*this.scale;
    const s=(spot||i*7%10<4?small:sprites)[f.k[i]],bx=Math.round((sx0+mx)*res-s.ax),by=Math.round((sy0+my)*res-s.ay),rgba=s.rgba;
-   for(let y=0;y<s.h;y++){const yy=by+y;if(yy<0||yy>=bh)continue;for(let x=0;x<s.w;x++){const xx=bx+x;if(xx<0||xx>=bw)continue;const si=(y*s.w+x)*4;if(rgba[si+3]<128)continue;const di=(yy*bw+xx)*4;data[di]=rgba[si]*(1-tint)+data[di]*tint;data[di+1]=rgba[si+1]*(1-tint)+data[di+1]*tint;data[di+2]=rgba[si+2]*(1-tint)+data[di+2]*tint;}}}
+   for(let y=0;y<s.h;y++){const yy=by+y;if(yy<0||yy>=bh)continue;for(let x=0;x<s.w;x++){const xx=bx+x;if(xx<0||xx>=bw)continue;const si=(y*s.w+x)*4,al=rgba[si+3];if(al<8)continue;const di=(yy*bw+xx)*4,q=al/255*(1-tint);data[di]=rgba[si]*q+data[di]*(1-q);data[di+1]=rgba[si+1]*q+data[di+1]*(1-q);data[di+2]=rgba[si+2]*q+data[di+2]*(1-q);}}}
   while(oi<objs.length)put(objs[oi++]);}
  // A building or ruin: soft ground shadow, then the 3D-rendered sprite, its colours a little weathered.
  blitObject(o    ,data                  ,bw       ,bh       ,width       ,height       ,mx       ,my       ,res       ,hh    ){const c=3*this.scale;
   {const sx0=this.ox+(o.x+this.shiftX)*3*this.scale;if(sx0<-mx-60||sx0>width+mx+60)return;const hr=Math.max(0,sample(hh,o.x,o.y)),sy0=this.oy+(90+o.y*3*this.angle-hr*this.up*3)*this.scale;if(sy0<-my-60||sy0>height+my+60)return;
    const want=c*res*o.size*(o.kind[0]==='h'?.9:1);if(want<(kind0(o)?4:6)){const bx=Math.round((sx0+mx)*res),by=Math.round((sy0+my)*res),n=want<3.5?1:2;for(let y=by-n;y<=by;y++)for(let x=bx-n;x<=bx;x++){if(x<0||y<0||x>=bw||y>=bh)continue;const di=(y*bw+x)*4;data[di]=226;data[di+1]=196;data[di+2]=150;}return;}
    const s=this.sprite(o.kind,kind0(o)?snapB(want):clamp(Math.round(want),6,80)),cx=(sx0+mx)*res+c*res*.18*o.size,cy=(sy0+my)*res+c*res*.1*o.size,rx=c*res*.44*o.size,ry=c*res*.16*o.size;
-   for(let y=Math.max(0,Math.floor(cy-ry));y<=Math.min(bh-1,Math.ceil(cy+ry));y++)for(let x=Math.max(0,Math.floor(cx-rx));x<=Math.min(bw-1,Math.ceil(cx+rx));x++){if(((x-cx)/rx)**2+((y-cy)/ry)**2<1){const di=(y*bw+x)*4;data[di]*=.72;data[di+1]*=.72;data[di+2]*=.72;}}
+   if(0)for(let y=Math.max(0,Math.floor(cy-ry));y<=Math.min(bh-1,Math.ceil(cy+ry));y++)for(let x=Math.max(0,Math.floor(cx-rx));x<=Math.min(bw-1,Math.ceil(cx+rx));x++){const e=((x-cx)/rx)**2+((y-cy)/ry)**2;if(e<1){const di=(y*bw+x)*4,k=1-.34*(1-e)**.7;data[di]*=k;data[di+1]*=k;data[di+2]*=k;}}
    const bx=Math.round((sx0+mx)*res-s.ax),by=Math.round((sy0+my)*res-s.ay),rgba=s.rgba;
-   for(let y=0;y<s.h;y++){const yy=by+y;if(yy<0||yy>=bh)continue;for(let x=0;x<s.w;x++){const xx=bx+x;if(xx<0||xx>=bw)continue;const si=(y*s.w+x)*4;if(rgba[si+3]<128)continue;const di=(yy*bw+xx)*4;const lum=(rgba[si]*.3+rgba[si+1]*.55+rgba[si+2]*.15)*.24,foot=y>s.h-3-s.h*.08?.8:.97;data[di]=(rgba[si]*.76+lum+4)*foot;data[di+1]=(rgba[si+1]*.76+lum+3)*foot;data[di+2]=(rgba[si+2]*.76+lum)*foot;}}}
+   for(let y=0;y<s.h;y++){const yy=by+y;if(yy<0||yy>=bh)continue;for(let x=0;x<s.w;x++){const xx=bx+x;if(xx<0||xx>=bw)continue;const si=(y*s.w+x)*4,al=rgba[si+3];if(al<8)continue;const di=(yy*bw+xx)*4;const lum=(rgba[si]*.3+rgba[si+1]*.55+rgba[si+2]*.15)*.08,foot=y>s.h-3-s.h*.08?.84:1,q=al/255;data[di]=((rgba[si]*.93+lum+2)*foot)*q+data[di]*(1-q);data[di+1]=((rgba[si+1]*.93+lum+1)*foot)*q+data[di+1]*(1-q);data[di+2]=((rgba[si+2]*.93+lum)*foot)*q+data[di+2]*(1-q);}}}
  }
  paintMini(w    ){const m=this.mini,g=m.getContext('2d') ,image=new ImageData(m.width,m.height),s=Math.min(m.width/(W*3),m.height/(H*3));
   const mp=new Int32Array(m.width*m.height).fill(-1),st=styleOfView(this.state.view);if(st.flat)paintFlat(w,st,this.landColors,{width:m.width,height:m.height,ox:(m.width-W*3*s)/2,oy:(m.height-H*3*s)/2-90*s,scale:s,angle:1,wrap:false,data:image.data,pick:mp},nz);else paintTerrain(w,this.landColors,this.hmax(w),{width:m.width,height:m.height,ox:(m.width-W*3*s)/2,oy:(m.height-H*3*s)/2-90*s,scale:s,angle:1,up:0,detail:false,wrap:false,data:image.data,pick:mp});g.putImageData(image,0,0);this.paintFog(g,mp,m.width,m.height);}
@@ -306,11 +312,13 @@ export class Renderer{
    wx+=(R*1.2+k*u*2.6)/k3;wy+=u*1.1/k3;
    let at=this.hostAt.get(m.armyId);if(!at||Math.hypot(at[0]-wx,at[1]-wy)>25){at=[wx,wy,dir];this.hostAt.set(m.armyId,at);}
    else{at[0]+=(wx-at[0])*.18;at[1]+=(wy-at[1])*.18;at[2]=dir;}
+   const afloat=!!m.sea||m.to!==undefined&&sample(ground(w),at[0],at[1])<=0;
    const going=m.to!==undefined&&this.live||Math.hypot(at[0]-wx,at[1]-wy)>.02;if(going)moving=true;
    const [sx,sy]=this.screen(at[0],at[1]),L=WAYS[m.way]?.look||WAYS[0].look,n=figuresFor(m.str||0);
    for(const kc of copies){const x=sx+kc*W*3*this.scale,y=sy;if(x<-80||y<-60||x>width+80||y>height+60)continue;
     if(m.armyId===this.selArmy){c.save();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.ellipse(x,y+2,u*1.3,u*.45,0,0,7);c.stroke();c.restore();}
-    const half=drawHost(c,x,y,u,L,m.color,{n:sparse?Math.min(3,n):n,moving:going,t:now,dir,motor:m.motor,sea:m.sea,seed:m.armyId});
+    if(styleOfView(this.state.view).flat){const half=drawUnitMark(c,x,y,u,m.way,{style:styleOfView(this.state.view).id,color:m.color,count:Number(m.str??m.count)||0,moving:going,dir,t:now,afloat,selected:m.armyId===this.selArmy});boxes.push({x,y:y-u*.35,r:u*1.05,hw:half+u*.4,m});continue;}
+    const half=drawHost(c,x,y,u,L,m.color,{n:sparse?Math.min(3,n):n,moving:going,t:now,dir,motor:m.motor,sea:afloat,seed:m.armyId,tilt:this.tilt});
     c.save();c.font=`700 ${Math.round(11*sizeK)}px Georgia`;c.textAlign='center';c.textBaseline='middle';const t=typeof m.count==='number'?m.count.toLocaleString():String(m.count),tw=c.measureText(t).width+10,ty=y+u*.38;c.fillStyle='rgba(8,20,26,.94)';c.strokeStyle=m.color;c.lineWidth=1.8;c.beginPath();c.roundRect(x-tw/2,ty,tw,14*sizeK,6);c.fill();c.stroke();c.fillStyle='#fff';c.fillText(t,x,ty+7*sizeK);c.restore();
     boxes.push({x,y:y-u*.4,r:u*.75,hw:Math.max(half,tw/2),m});}}
   for(const id of [...this.hostAt.keys()])if(!seen.has(id))this.hostAt.delete(id);this.marching=moving;}

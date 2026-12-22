@@ -1,3 +1,4 @@
+import {namingBank} from './naming.ts';
 // Phase 2 living world: deterministic, headless (no DOM). See SIMULATION_RULES.md.
 // Calendar: 12 months of 30 days, 360-day years. Each monthly step draws from its own seeded stream,
 // so a saved game resumes exactly as an uninterrupted run would.
@@ -6,14 +7,8 @@ import {rng,hash,W,clamp} from './core.ts';
 export const MONTH=30,YEAR=360;
 export const SKILLS=['Diplomacy','Administration','Military','Intelligence','Economics','Scholarship','Charisma','Courage','Organization','Judgment'];
 export const TRAITS=['Ambitious','Compassionate','Loyal','Ruthless','Reformist','Devout','Pragmatic','Bold','Cautious','Generous'];
-const ONSET=['b','d','g','k','l','m','n','r','s','t','v','z','th','sh','br','dr','kr','tr','st','fl','h','j','f','p','c','y'],VOWEL=['a','e','i','o','u','ai','ea','ou','ia','ae'],CODA=['','','n','r','l','s','th','m','k','nd','rn','x','d','sh'],END=['ar','wyn','ik','on','ell','as','or','en','ith','al'];
 const banks=new Map<string,{given:string[];family:string[]}>();
-// 200 given and 200 family names per tradition from culture-specific phonology; deterministic for (seed, culture).
-export function nameBank(seed:string,culture:number){const key=seed+'/'+culture;let bank=banks.get(key);if(bank)return bank;
- const r=rng(seed+'/names/'+culture),pick=(a:string[],n:number)=>{const c=[...a],out:string[]=[];while(out.length<n&&c.length)out.push(c.splice(Math.floor(r()*c.length),1)[0]);return out;};
- const on=pick(ONSET,11),vo=pick(VOWEL,6),co=pick(CODA,7),en=pick(END,3),syl=()=>on[Math.floor(r()*on.length)]+vo[Math.floor(r()*vo.length)],make=(family:boolean)=>{const n=2+(r()<.45?1:0);let s='';for(let i=0;i<n;i++)s+=syl();s+=family?en[Math.floor(r()*en.length)]:co[Math.floor(r()*co.length)];return s[0].toUpperCase()+s.slice(1);};
- const gen=(family:boolean)=>{const set=new Set<string>();let guard=0;while(set.size<200&&guard++<20000)set.add(make(family));return [...set];};
- bank={given:gen(false),family:gen(true)};banks.set(key,bank);return bank;}
+export function nameBank(seed:string,culture:number){const key=seed+'/'+culture;let bank=banks.get(key);if(!bank){bank=namingBank(seed,culture);banks.set(key,bank);}return bank;}
 const adjMemo=new WeakMap<any,number[][]>();
 export function adjacency(w:any):number[][]{const cached=adjMemo.get(w.edges);if(cached)return cached;const adj:number[][]=w.provinces.map(()=>[]);for(const e of w.edges){adj[e.a].push(e.b);adj[e.b].push(e.a);}adjMemo.set(w.edges,adj);return adj;}
 export const age=(sim:any,p:any)=>((p.d??sim.day)-p.b)/YEAR;

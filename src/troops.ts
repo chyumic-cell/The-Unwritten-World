@@ -1,9 +1,13 @@
-// Soldiers on the map: a handful of figures stands for a whole host, drawn in the way its people fight. Each of the twenty
-// ways has its own headgear, weapons, vehicles and shape of the group on the march. Sizes are for watching, not to scale:
-// the figures stand taller than the houses, and the true number is written under them.
+// Soldiers on the map: a handful of figures stands for a whole host, drawn in the way its people fight. Each figure is a
+// small 3D model, lit and outlined by the same renderer as the houses, posed in four steps of a walk. Each of the twenty
+// ways has its own headgear, weapons, shields, vehicles and shape of the group on the march. Sizes are for watching, not
+// to scale: the figures stand taller than the houses, and the true number is written under them.
 import type {Look} from './ways.ts';
-const INK='#0b1c24',SKIN=['#e6bf98','#c99467','#a8744a','#7a5034'];
-const shade=(hex:string,k:number)=>{const n=parseInt(hex.slice(1),16),f=(v:number)=>Math.max(0,Math.min(255,Math.round(v*k)));return `rgb(${f(n>>16)},${f(n>>8&255)},${f(n&255)})`;};
+import {mesh,box,cone,face,rasterModel,type Mesh} from './models.ts';
+type V=number[];
+const SKIN=[[230,191,152],[201,148,103],[168,116,74],[122,80,52]],BOOT=[46,40,36],DARK=[52,50,48],METAL=[176,184,190],WOOD=[122,84,50],CLOTH=[78,70,58];
+const hexRgb=(h:string)=>{const n=parseInt(h.slice(1),16);return [n>>16,n>>8&255,n&255];};
+const mul=(c:number[],k:number)=>c.map(v=>Math.max(0,Math.min(255,v*k)));
 // How many figures stand for a host: a few for a band, never more than nine for the greatest army.
 export const figuresFor=(n:number)=>n<100?3:n<400?4:n<1500?5:n<5000?6:n<15000?7:n<50000?8:9;
 // Where each figure stands in the group, in figure heights; x forward, y down the screen.
@@ -25,105 +29,131 @@ function formation(form:string,n:number,seed:number):number[][]{const out:number
   case 'scatter':for(let i=0;i<n;i++)out.push([(r(i)-.5)*(1.2+n*.16),(r(i+40)-.5)*.55]);break;
   default:for(let i=0;i<n;i++)out.push([(r(i)-.5)*(1+n*.14),(r(i+40)-.5)*.5]);} // swarm
  return out.map(([x,y])=>[x*1.45,y*1.2]);}
-// One soldier, feet at the origin, facing right, one unit tall.
-function soldier(c:CanvasRenderingContext2D,L:Look,color:string,step:number,u:number){const lw=Math.max(.06,1.1/u);c.lineWidth=lw;c.strokeStyle=INK;c.lineJoin='round';c.lineCap='round';
- const sw=Math.sin(step)*.13,dark=shade(color,.55);
- // legs
- c.strokeStyle=INK;c.lineWidth=.13;for(const s of [sw,-sw]){c.beginPath();c.moveTo(0,-.4);c.lineTo(s,0);c.stroke();}c.strokeStyle=dark;c.lineWidth=.08;for(const s of [sw,-sw]){c.beginPath();c.moveTo(0,-.4);c.lineTo(s,-.02);c.stroke();}
- if(L.ride==='skis'){c.strokeStyle='#6b4a2a';c.lineWidth=.06;c.beginPath();c.moveTo(-.32,.01);c.lineTo(.36,.01);c.quadraticCurveTo(.44,.01,.46,-.06);c.stroke();}
- c.lineWidth=lw;c.strokeStyle=INK;
- if(L.cloak){c.fillStyle=L.cloak;c.beginPath();c.moveTo(-.04,-.78);c.lineTo(-.24,-.3);c.lineTo(.12,-.32);c.closePath();c.fill();c.stroke();}
- // body
- c.fillStyle=color;c.beginPath();c.roundRect(-.14,-.8,.28,.44,.07);c.fill();c.stroke();
- c.fillStyle=dark;c.fillRect(-.13,-.42,.26,.06);
- // head
- const skin=SKIN[L.skin]||SKIN[0];c.fillStyle=skin;c.beginPath();c.arc(.01,-.9,.11,0,7);c.fill();c.stroke();
- hat(c,L.head,color);
- weapon(c,L.arm,color,step);}
-function hat(c:CanvasRenderingContext2D,h:string,color:string){c.save();const f=(fill:string,draw:()=>void)=>{c.fillStyle=fill;c.beginPath();draw();c.fill();c.stroke();};
+// ---- building the models -------------------------------------------------------------------------------------------
+// Applies f to every vertex added since `from`.
+const xf=(m:Mesh,from:number,f:(p:V)=>V)=>{for(let i=from;i<m.vertices.length;i++)m.vertices[i]=f(m.vertices[i]);};
+// Turns points in the x–z plane about a pivot: a leg or an arm swinging.
+const swing=(a:number,px:number,pz:number)=>(p:V)=>{const c=Math.cos(a),s=Math.sin(a),x=p[0]-px,z=p[2]-pz;return [px+x*c+z*s,p[1],pz-x*s+z*c];};
+// A box centred on (x,y) across, standing from z, with optional turn.
+const blk=(m:Mesh,x:number,y:number,z:number,w:number,d:number,h:number,c:number[])=>box(m,x-w/2,y-d/2,z,w,d,h,c);
+// A cylinder lying along y (a wheel) or standing along z.
+function drum(m:Mesh,x:number,y:number,z:number,r:number,len:number,c:number[],lying=true,n=10){const from=m.vertices.length;cone(m,0,0,-len/2,r,len,c,n,r);const ring=(zz:number)=>Array.from({length:n},(_,j)=>{const a=(j+.5)*Math.PI*2/n;return [Math.cos(a)*r,Math.sin(a)*r,zz];});face(m,ring(len/2),mul(c,1.1));face(m,ring(-len/2).reverse(),mul(c,.9));
+ xf(m,from,p=>lying?[x+p[0],y+p[2],z+p[1]]:[x+p[0],y+p[1],z+p[2]+len/2]);}
+const ball=(m:Mesh,x:number,y:number,z:number,r:number,c:number[],squash=1)=>{const n=8;cone(m,x,y,z,r*.75,r*.55*squash,c,n,r);cone(m,x,y,z+r*.55*squash,r,r*.55*squash,c,n,r*.7);cone(m,x,y,z+r*1.1*squash,r*.7,r*.35*squash,c,n,.001);};
+// One soldier, facing +x, feet at the origin, one unit tall. `step` is the walk phase; 0 is standing.
+function soldierMesh(m:Mesh,L:Look,col:number[],step:number,seated=false){const dark=mul(col,.55),pants=L.cloak?mul(hexRgb(L.cloak),.8):mul(col,.42),skin=SKIN[L.skin]||SKIN[0],sw=Math.sin(step)*.42;
+ if(!seated)for(const [y,s] of [[-.055,sw],[.055,-sw]]){const f=m.vertices.length;blk(m,0,y,.06,.085,.085,.38,pants);blk(m,.02,y,0,.13,.09,.07,BOOT);xf(m,f,swing(s,0,.44));}
+ else for(const y of [-.06,.06]){blk(m,.1,y,.36,.22,.09,.08,pants);blk(m,.2,y,.12,.08,.09,.26,pants);}
+ const z0=seated?.4:.44;
+ if(L.cloak){blk(m,-.08,0,z0-.1,.05,.22,.42,hexRgb(L.cloak));}
+ blk(m,0,0,z0,.15,.21,.32,col);blk(m,0,0,z0-.02,.16,.22,.05,dark);blk(m,.075,0,z0+.06,.02,.12,.18,mul(col,1.15)); // torso, belt, chest
+ for(const [y,s] of [[-.13,-sw*.7],[.13,sw*.7]]){const f=m.vertices.length;blk(m,0,y,z0+.04,.07,.06,.27,mul(col,.9));blk(m,0,y,z0+.0,.065,.055,.05,skin);xf(m,f,swing(s,0,z0+.3));}
+ blk(m,0,0,z0+.32,.07,.08,.04,skin);ball(m,.0,0,z0+.34,.095,skin);
+ const hz=z0+.33;hat(m,L.head,col,hz);
+ weaponMesh(m,L.arm,col,z0,step);}
+function hat(m:Mesh,h:string,col:number[],z:number){const H=(c:number[],r=.112,t=.09)=>{cone(m,0,0,z+.1,r,t,c,9,r*.6);cone(m,0,0,z+.1+t,r*.6,.04,c,9,.001);};
  switch(h){
-  case 'goggles':f('#5a4a38',()=>c.arc(.01,-.93,.12,Math.PI,0));f('#9fe0ff',()=>c.roundRect(.02,-.94,.1,.05,.02));c.strokeStyle='#d8c08a';c.lineWidth=.05;c.beginPath();c.moveTo(-.08,-.83);c.lineTo(-.25,-.86);c.stroke();break;
-  case 'crest':f('#9aa3a8',()=>c.arc(.01,-.92,.125,Math.PI,0));f('#c23b30',()=>{c.moveTo(-.12,-1.03);c.quadraticCurveTo(.02,-1.17,.14,-1.02);c.lineTo(.08,-1.0);c.quadraticCurveTo(.0,-1.08,-.08,-1.0);});break;
-  case 'visor':f('#7d868c',()=>c.roundRect(-.12,-1.04,.25,.22,.06));c.fillStyle=INK;c.fillRect(.02,-.95,.11,.03);break;
-  case 'brodie':f('#6e7650',()=>c.ellipse(.01,-.97,.2,.05,0,0,7));f('#6e7650',()=>c.arc(.01,-.97,.11,Math.PI,0));break;
-  case 'hood':f('#3d4a32',()=>{c.moveTo(-.14,-.82);c.quadraticCurveTo(-.15,-1.08,.04,-1.06);c.quadraticCurveTo(.16,-1.0,.13,-.88);c.lineTo(.08,-.92);c.quadraticCurveTo(.02,-.99,-.06,-.86);});break;
-  case 'cap':f(shade(color,.6),()=>c.roundRect(-.1,-1.03,.21,.09,.03));f(INK,()=>c.roundRect(.05,-.95,.12,.025,.01));break;
-  case 'rag':f('#b8462f',()=>{c.moveTo(-.11,-.92);c.quadraticCurveTo(.01,-1.06,.12,-.93);c.lineTo(-.11,-.92);});c.strokeStyle='#b8462f';c.lineWidth=.04;c.beginPath();c.moveTo(-.1,-.93);c.lineTo(-.2,-.86);c.stroke();break;
-  case 'wrap':f('#e6dcc4',()=>c.arc(.01,-.93,.13,Math.PI*.95,Math.PI*.05));f('#e6dcc4',()=>c.roundRect(-.02,-.88,.14,.07,.02));break;
-  case 'hardhat':f('#f2c230',()=>c.arc(.01,-.93,.13,Math.PI,0));f('#f2c230',()=>c.roundRect(-.15,-.94,.31,.03,.01));break;
-  case 'fur':f('#8a6a48',()=>c.roundRect(-.12,-1.06,.25,.13,.06));break;
-  case 'horns':f('#6a7f9a',()=>c.arc(.01,-.93,.12,Math.PI,0));f('#efe6cf',()=>{c.moveTo(-.1,-.98);c.quadraticCurveTo(-.2,-1.04,-.18,-1.14);c.quadraticCurveTo(-.12,-1.06,-.06,-1.02);});f('#efe6cf',()=>{c.moveTo(.11,-.98);c.quadraticCurveTo(.21,-1.04,.19,-1.14);c.quadraticCurveTo(.13,-1.06,.07,-1.02);});break;
-  case 'skull':f('#eee8d8',()=>c.arc(.01,-.9,.115,0,7));c.fillStyle=INK;c.fillRect(.02,-.93,.04,.04);c.fillRect(.08,-.93,.03,.04);f('#b02a2a',()=>{c.moveTo(-.12,-.98);c.lineTo(-.2,-1.12);c.lineTo(-.04,-1.0);});break;
-  case 'beret':f('#7a2a3a',()=>c.ellipse(-.01,-.99,.14,.05,-.2,0,7));break;
-  case 'ushanka':f('#6b5440',()=>c.roundRect(-.13,-1.04,.27,.12,.05));f('#6b5440',()=>c.roundRect(-.15,-.96,.07,.13,.03));break;
-  case 'cap2':f('#4d5d6a',()=>c.arc(.01,-.93,.12,Math.PI,0));f('#ffcf5a',()=>c.roundRect(-.02,-.99,.1,.045,.02));break;
-  case 'boonie':f('#6a7346',()=>c.ellipse(.01,-.96,.21,.045,0,0,7));f('#6a7346',()=>c.arc(.01,-.96,.1,Math.PI,0));break;
-  case 'whitehood':f('#eef3f6',()=>{c.moveTo(-.14,-.82);c.quadraticCurveTo(-.15,-1.08,.04,-1.06);c.quadraticCurveTo(.16,-1.0,.13,-.88);c.lineTo(.08,-.92);c.quadraticCurveTo(.02,-.99,-.06,-.86);});break;
-  case 'tanker':f('#3e3a32',()=>c.arc(.01,-.92,.125,Math.PI*.9,Math.PI*.1));f('#9fe0ff',()=>c.roundRect(-.06,-1.02,.16,.04,.02));break;
-  case 'plume':c.strokeStyle='#f3ecd8';c.lineWidth=.07;c.beginPath();c.moveTo(-.02,-1.0);c.quadraticCurveTo(-.06,-1.14,.04,-1.2);c.stroke();c.strokeStyle='#c4403a';c.lineWidth=.05;c.beginPath();c.moveTo(-.1,-.96);c.lineTo(.12,-.96);c.stroke();break;
-  case 'kepi':f(shade(color,.6),()=>c.roundRect(-.1,-1.06,.2,.14,.02));f(INK,()=>c.roundRect(.04,-.95,.12,.025,.01));break;}
- c.restore();}
-function weapon(c:CanvasRenderingContext2D,a:string,color:string,step:number){c.save();c.strokeStyle=INK;const line=(w:number,col:string,pts:number[])=>{c.lineWidth=w+.05;c.strokeStyle=INK;c.beginPath();c.moveTo(pts[0],pts[1]);for(let i=2;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);c.stroke();c.lineWidth=w;c.strokeStyle=col;c.stroke();};
- const metal='#c9d2d6',wood='#7a5230',bob=Math.sin(step)*.02;
+  case 'goggles':H([92,74,56]);blk(m,.09,0,z+.1,.03,.16,.045,[140,220,255]);break;
+  case 'crest':H([150,160,166]);blk(m,0,0,z+.2,.2,.03,.08,[194,58,48]);break;
+  case 'visor':blk(m,0,0,z+.02,.24,.24,.24,[126,134,140]);blk(m,.12,0,z+.12,.01,.18,.03,[20,20,20]);break;
+  case 'brodie':cone(m,0,0,z+.15,.2,.02,[110,118,80],10,.2);H([110,118,80],.11,.06);break;
+  case 'hood':cone(m,-.01,0,z+.02,.14,.24,[61,74,50],8,.04);break;
+  case 'cap':blk(m,0,0,z+.15,.21,.21,.07,mul(col,.6));blk(m,.12,0,z+.15,.07,.15,.015,[24,24,24]);break;
+  case 'rag':H([184,70,47],.11,.05);blk(m,-.13,0,z+.12,.06,.03,.08,[184,70,47]);break;
+  case 'wrap':cone(m,0,0,z+.06,.125,.16,[230,220,196],9,.09);blk(m,.08,0,z+.06,.04,.18,.06,[230,220,196]);break;
+  case 'hardhat':cone(m,0,0,z+.14,.16,.015,[242,194,48],10,.16);H([242,194,48],.11,.08);break;
+  case 'fur':cone(m,0,0,z+.1,.13,.15,[138,106,72],9,.11);break;
+  case 'horns':H([106,127,154]);for(const y of [-1,1]){const f=m.vertices.length;cone(m,0,0,0,.03,.14,[239,230,207],6);xf(m,f,p=>[p[0],y*.1+y*p[2]*.35,z+.17+p[2]*.7]);}break;
+  case 'skull':ball(m,.005,0,z-.005,.112,[238,232,216]);blk(m,.1,-.035,z+.1,.02,.03,.03,[20,20,20]);blk(m,.1,.035,z+.1,.02,.03,.03,[20,20,20]);blk(m,-.05,0,z+.2,.06,.03,.1,[176,42,42]);break;
+  case 'beret':cone(m,.02,0,z+.15,.13,.04,[122,42,58],9,.12);break;
+  case 'ushanka':blk(m,0,0,z+.13,.23,.24,.1,[107,84,64]);blk(m,0,-.12,z+.03,.1,.03,.12,[107,84,64]);blk(m,0,.12,z+.03,.1,.03,.12,[107,84,64]);break;
+  case 'cap2':H([77,93,106]);blk(m,.1,0,z+.17,.02,.14,.04,[255,207,90]);break;
+  case 'boonie':cone(m,0,0,z+.15,.21,.02,[106,115,70],10,.21);H([106,115,70],.1,.06);break;
+  case 'whitehood':cone(m,-.01,0,z+.02,.14,.24,[238,243,246],8,.04);break;
+  case 'tanker':H([62,58,50],.118,.08);blk(m,.08,0,z+.17,.03,.16,.04,[140,220,255]);break;
+  case 'plume':H([196,64,58],.11,.04);{const f=m.vertices.length;cone(m,0,0,0,.035,.24,[243,236,216],6);xf(m,f,p=>[p[0]-p[2]*.2,p[1],z+.16+p[2]]);}break;
+  case 'kepi':blk(m,0,0,z+.14,.19,.19,.13,mul(col,.6));blk(m,.11,0,z+.14,.07,.14,.015,[24,24,24]);break;}}
+function weaponMesh(m:Mesh,a:string,col:number[],z0:number,step:number){const bob=Math.sin(step)*.02,y=.17;
+ const stick=(x0:number,z1:number,x1:number,z2:number,w:number,c:number[],yy=y)=>{const len=Math.hypot(x1-x0,z2-z1),f=m.vertices.length;blk(m,0,yy,0,w,w,len,c);const ang=Math.atan2(x1-x0,z2-z1);xf(m,f,p=>{const c2=Math.cos(ang),s=Math.sin(ang);return [x0+p[0]*c2+p[2]*s,p[1],z1-p[0]*s+p[2]*c2];});};
  switch(a){
-  case 'pike':line(.035,wood,[.12,-.2+bob,.2,-1.55+bob]);c.fillStyle=metal;c.beginPath();c.moveTo(.2,-1.55+bob);c.lineTo(.26,-1.4);c.lineTo(.15,-1.42);c.closePath();c.fill();c.lineWidth=.03;c.strokeStyle=INK;c.stroke();
-   c.fillStyle='#2b4f73';c.beginPath();c.roundRect(.08,-.82,.16,.56,.04);c.fill();c.stroke();c.fillStyle='#bfe3f5';c.fillRect(.11,-.78,.1,.05);break;
-  case 'rifle':line(.045,'#3a3a3a',[-.12,-.42,.26,-.92]);break;
-  case 'longrifle':line(.04,'#3a3a3a',[-.18,-.38,.34,-1.0]);break;
-  case 'scope':line(.045,'#3a3a3a',[-.12,-.42,.3,-.84]);c.fillStyle='#222';c.fillRect(.04,-.72,.1,.04);break;
-  case 'smg':line(.06,'#3a3a3a',[.04,-.55,.24,-.6]);break;
-  case 'blade':line(.04,metal,[.12,-.56,.32,-.92+bob]);break;
-  case 'greatblade':line(.06,metal,[.1,-.5,.36,-1.24+bob]);line(.05,wood,[.03,-.47,.17,-.56]);break;
-  case 'lance':line(.04,wood,[0,-.55,.62,-.86]);c.fillStyle=color;c.beginPath();c.moveTo(.3,-.72);c.lineTo(.46,-.8);c.lineTo(.3,-.86);c.fill();break;
-  case 'bow':c.lineWidth=.05;c.strokeStyle=wood;c.beginPath();c.arc(.1,-.62,.28,-1.2,1.2);c.stroke();c.lineWidth=.015;c.strokeStyle='#ddd';c.beginPath();c.moveTo(.2,-.88);c.lineTo(.2,-.36);c.stroke();break;
-  case 'tool':line(.04,wood,[.1,-.3,.22,-1.15]);line(.05,metal,[.12,-1.15,.32,-1.1]);break;
-  case 'pick':line(.04,wood,[.08,-.4,.24,-1.0]);line(.05,metal,[.08,-1.0,.24,-1.0,.38,-.9]);break;
-  case 'crossbow':line(.045,wood,[-.02,-.58,.3,-.62]);c.lineWidth=.04;c.strokeStyle='#555';c.beginPath();c.moveTo(.26,-.76);c.quadraticCurveTo(.34,-.62,.26,-.48);c.stroke();break;
-  case 'axe':line(.04,wood,[.08,-.4,.26,-1.0]);c.fillStyle=metal;c.beginPath();c.moveTo(.24,-.98);c.lineTo(.4,-1.04);c.lineTo(.36,-.84);c.closePath();c.fill();c.lineWidth=.03;c.strokeStyle=INK;c.stroke();
-   c.fillStyle=shade(color,.75);c.beginPath();c.arc(-.1,-.6,.16,0,7);c.fill();c.stroke();c.fillStyle='#d8b54a';c.beginPath();c.arc(-.1,-.6,.04,0,7);c.fill();break;
-  case 'torch':line(.04,wood,[.12,-.4,.22,-.98]);c.fillStyle='#ffb43a';c.beginPath();c.ellipse(.23,-1.06+bob,.06,.1,0,0,7);c.fill();c.fillStyle='#fff2a0';c.beginPath();c.ellipse(.23,-1.04+bob,.03,.05,0,0,7);c.fill();break;
-  case 'spear':line(.035,wood,[.1,-.2,.22,-1.3+bob]);c.fillStyle=metal;c.beginPath();c.moveTo(.22,-1.38+bob);c.lineTo(.26,-1.24);c.lineTo(.18,-1.25);c.closePath();c.fill();
-   c.fillStyle='#efe3c8';c.beginPath();c.ellipse(.16,-.58,.12,.28,0,0,7);c.fill();c.lineWidth=.03;c.strokeStyle=INK;c.stroke();c.fillStyle=INK;c.beginPath();c.ellipse(.16,-.62,.05,.1,0,0,7);c.fill();break;
-  case 'tube':line(.09,'#55604a',[-.14,-.84,.32,-.98]);break;}
- c.restore();}
-// Vehicles: a plated war-truck, a tank, an armoured bus, a sand-sailer, a gun on a cart, a motorbike. One unit is a figure's height.
-function vehicle(c:CanvasRenderingContext2D,kind:string,color:string,step:number){c.save();c.strokeStyle=INK;c.lineWidth=.06;c.lineJoin='round';const body=shade(color,.85),dark=shade(color,.5),wheel=(x:number,r:number)=>{c.fillStyle='#222';c.beginPath();c.arc(x,-r,r,0,7);c.fill();c.stroke();c.fillStyle='#777';c.beginPath();c.arc(x,-r,r*.35,0,7);c.fill();};
- const box=(x:number,y:number,w:number,h:number,fill:string,r=.04)=>{c.fillStyle=fill;c.beginPath();c.roundRect(x,y,w,h,r);c.fill();c.stroke();};
+  case 'pike':stick(.05,.1,.16,1.55+bob,.03,WOOD);stick(.16,1.4+bob,.18,1.62+bob,.05,METAL);blk(m,.13,-.02,z0-.22,.03,.24,.5,[43,79,115]);blk(m,.145,-.02,z0+.1,.01,.14,.06,[190,227,245]);break;
+  case 'rifle':stick(-.06,z0,.2,z0+.4,.045,[58,58,58]);stick(-.07,z0-.02,.0,z0+.1,.06,WOOD);break;
+  case 'longrifle':stick(-.12,z0-.05,.26,z0+.55,.04,[58,58,58]);break;
+  case 'scope':stick(-.06,z0+.02,.24,z0+.36,.045,[58,58,58]);blk(m,.08,y,z0+.2,.1,.05,.04,[24,24,24]);break;
+  case 'smg':blk(m,.12,y-.04,z0+.1,.22,.05,.07,[58,58,58]);break;
+  case 'blade':stick(.08,z0+.02,.24,z0+.42+bob,.04,METAL);break;
+  case 'greatblade':stick(.04,z0+.0,.28,z0+.78+bob,.06,METAL);blk(m,.06,y,z0+.06,.12,.04,.03,WOOD);break;
+  case 'lance':stick(0,z0+.12,.7,z0+.0,.035,WOOD);break;
+  case 'bow':for(let k=0;k<5;k++){const a0=-.9+k*.36,a1=a0+.36;stick(.1+Math.cos(a0)*.25,z0+.18+Math.sin(a0)*.3,.1+Math.cos(a1)*.25,z0+.18+Math.sin(a1)*.3,.035,WOOD);}break;
+  case 'tool':stick(.06,.15,.16,z0+.65,.035,WOOD);blk(m,.2,y,z0+.62,.16,.04,.04,METAL);break;
+  case 'pick':stick(.06,.2,.18,z0+.55,.035,WOOD);stick(.08,z0+.52,.32,z0+.6,.045,METAL);break;
+  case 'crossbow':blk(m,.14,y-.06,z0+.14,.3,.05,.05,WOOD);blk(m,.26,y-.06,z0+.06,.03,.2,.2,[90,90,90]);break;
+  case 'axe':stick(.06,.2,.2,z0+.55,.035,WOOD);blk(m,.22,y,z0+.46,.12,.03,.14,METAL);{const f=m.vertices.length;drum(m,0,0,0,.15,.03,mul(col,.78),true,10);xf(m,f,p=>[p[1]+.1,-.16+p[0]*.1,z0+.16+p[2]]);}break;
+  case 'torch':stick(.08,.2,.16,z0+.52,.035,WOOD);ball(m,.17,y,z0+.5+bob,.055,[255,170,50],1.4);break;
+  case 'spear':stick(.06,.1,.16,1.3+bob,.03,WOOD);stick(.16,1.22+bob,.17,1.38+bob,.05,METAL);{const f=m.vertices.length;ball(m,0,0,0,.14,[239,227,200],2.6);xf(m,f,p=>[.12+p[1]*.25,-.05+p[0]*.2,z0-.24+p[2]]);}break;
+  case 'tube':stick(-.14,z0+.28,.3,z0+.38,.09,[85,96,74]);break;}}
+// Vehicles, one unit being a soldier's height: a plated war-truck, a tank, an armoured bus, a sand-sailer, a gun, a motorbike.
+function vehicleMesh(m:Mesh,kind:string,col:number[]){const body=mul(col,.9),dark=mul(col,.55),tyre=[34,34,34];
  switch(kind){
-  case 'truck':box(-.6,-.62,.8,.42,body);box(.2,-.55,.34,.35,dark);c.fillStyle='#9fe0ff';c.fillRect(.32,-.5,.15,.1);c.fillStyle='#8d969c';for(let i=0;i<3;i++){c.beginPath();c.roundRect(-.55+i*.25,-.58,.2,.3,.03);c.fill();c.stroke();}c.fillStyle='#aaa';c.beginPath();c.moveTo(.54,-.25);c.lineTo(.7,-.2);c.lineTo(.54,-.4);c.fill();c.stroke();wheel(-.38,.14);wheel(.32,.14);break;
-  case 'tank':c.fillStyle='#333';c.beginPath();c.roundRect(-.62,-.28,1.2,.28,.14);c.fill();c.stroke();for(let i=0;i<5;i++){c.fillStyle='#666';c.beginPath();c.arc(-.48+i*.24,-.14,.08,0,7);c.fill();}
-   box(-.56,-.5,1.08,.24,body,.05);box(-.28,-.72,.52,.24,dark,.1);c.lineWidth=.1;c.strokeStyle=INK;c.beginPath();c.moveTo(.2,-.62);c.lineTo(.86,-.66);c.stroke();c.lineWidth=.06;c.strokeStyle=dark;c.stroke();break;
-  case 'wagon':box(-.62,-.74,1.22,.56,body,.08);c.fillStyle=INK;for(let i=0;i<4;i++)c.fillRect(-.5+i*.28,-.6,.14,.06);c.fillStyle='#8d969c';c.fillRect(-.62,-.4,1.22,.07);wheel(-.4,.14);wheel(.38,.14);break;
-  case 'sail':c.strokeStyle=INK;c.lineWidth=.05;c.beginPath();c.moveTo(-.4,-.18);c.lineTo(.45,-.18);c.stroke();box(-.3,-.32,.6,.14,dark);c.lineWidth=.04;c.beginPath();c.moveTo(-.02,-.32);c.lineTo(-.02,-1.3);c.stroke();
-   c.fillStyle='#efe4c6';c.beginPath();c.moveTo(0,-1.28);c.quadraticCurveTo(.5,-.9,.42,-.4);c.lineTo(0,-.4);c.closePath();c.fill();c.stroke();c.fillStyle=color;c.fillRect(.06,-.9,.24,.12);wheel(-.36,.09);wheel(.4,.09);break;
-  case 'gun':wheel(-.18,.18);line2(c,[-.22,-.2,-.55,-.04],.08);c.fillStyle='#55604a';c.beginPath();c.save();c.translate(-.1,-.34);c.rotate(-.55);c.roundRect(-.08,-.08,.7,.16,.05);c.restore();c.fill();c.stroke();c.fillStyle=color;c.fillRect(-.3,-.44,.26,.14);break;
-  case 'bike':wheel(-.3,.14);wheel(.32,.14);c.lineWidth=.07;c.strokeStyle=INK;c.beginPath();c.moveTo(-.3,-.14);c.lineTo(-.02,-.36);c.lineTo(.26,-.36);c.lineTo(.32,-.14);c.moveTo(.22,-.36);c.lineTo(.18,-.52);c.stroke();c.lineWidth=.04;c.strokeStyle=body;c.stroke();box(-.14,-.42,.3,.1,body);break;}
- c.restore();void step;}
-function line2(c:CanvasRenderingContext2D,p:number[],w:number){c.lineWidth=w;c.beginPath();c.moveTo(p[0],p[1]);c.lineTo(p[2],p[3]);c.stroke();}
-// A rider: legs astride, the rest of the soldier drawn above the seat.
-function rider(c:CanvasRenderingContext2D,L:Look,color:string,step:number,u:number){vehicle(c,'bike',color,step);c.save();c.translate(.02,-.1);soldier(c,{...L,ride:''},color,0,u);c.restore();}
+  case 'truck':blk(m,-.18,0,.16,.82,.46,.34,body);blk(m,.42,0,.16,.36,.44,.4,dark);blk(m,.6,0,.38,.02,.36,.14,[150,215,240]);for(let i=0;i<3;i++)blk(m,-.48+i*.28,.24,.2,.22,.02,.26,[140,150,156]);blk(m,.64,0,.12,.06,.5,.12,[150,150,150]);for(const x of [-.4,.42])for(const y of [-.24,.24])drum(m,x,y,.15,.15,.08,tyre);break;
+  case 'tank':blk(m,0,0,.06,1.16,.62,.22,[48,48,46]);for(let i=0;i<5;i++)for(const y of [-.3,.3])drum(m,-.46+i*.23,y,.11,.09,.06,[86,86,84],true,8);blk(m,0,0,.28,1.1,.58,.18,body);blk(m,-.05,0,.46,.52,.42,.2,dark);{const f=m.vertices.length;blk(m,0,0,0,.08,.08,.7,dark);xf(m,f,p=>[.2+p[2],p[1],.56-p[0]]);}break;
+  case 'wagon':blk(m,0,0,.18,1.24,.5,.56,body);blk(m,0,0,.74,1.2,.46,.05,dark);for(let i=0;i<4;i++)blk(m,-.42+i*.28,.255,.5,.14,.02,.08,[20,20,20]);blk(m,0,0,.38,1.26,.52,.06,[140,150,156]);for(const x of [-.4,.4])for(const y of [-.26,.26])drum(m,x,y,.15,.15,.08,tyre);break;
+  case 'sail':blk(m,0,0,.1,.7,.3,.08,dark);for(const x of [-.32,.34])for(const y of [-.16,.16])drum(m,x,y,.08,.08,.05,tyre);blk(m,-.02,0,.18,.04,.04,1.1,WOOD);face(m,[[0,0,1.26],[0,.42,.42],[0,0,.38]],[238,228,198]);face(m,[[0,0,1.26],[0,0,.38],[0,.42,.42]],[226,214,184]);blk(m,.0,.16,.8,.02,.1,.1,col);break;
+  case 'gun':for(const y of [-.18,.18])drum(m,-.12,y,.18,.18,.05,[70,60,50]);blk(m,-.3,0,.12,.4,.1,.06,WOOD);{const f=m.vertices.length;drum(m,0,0,0,.075,.7,[85,96,74],false,9);xf(m,f,p=>{const q=swing(1.0,0,0)(p);return [q[0]-.05,q[1],q[2]+.26];});}blk(m,-.2,0,.28,.24,.2,.12,col);break;
+  case 'bike':for(const x of [-.3,.32])drum(m,x,0,.14,.14,.06,tyre);blk(m,0,0,.24,.5,.08,.1,body);blk(m,.26,0,.28,.06,.06,.24,[60,60,60]);blk(m,.26,0,.5,.04,.26,.03,[60,60,60]);blk(m,-.08,0,.32,.26,.12,.06,dark);break;}}
+// Boats for crossing water, bow towards +x: a longboat with a sail for the sea raiders, a landing craft for peoples who
+// ride machines, and a patched motor launch for everyone else.
+function boatMesh(m:Mesh,L:Look,col:number[]){const kind=L.head==='horns'?'long':['truck','tank','wagon','gun','sail'].includes(L.ride)?'craft':'launch',hull=kind==='long'?[112,78,48]:kind==='craft'?[96,104,96]:[150,140,120],len=1.7,bw=.56,h=.24;
+ const bowX=len/2+(kind==='craft'?0:.3),P=(x:number,y:number,z:number)=>[x,y,z];
+ // hull sides, bottom and deck, narrowing to the bow and a little at the stern
+ const ring=(x:number,k:number)=>[P(x,-bw/2*k,h),P(x,bw/2*k,h),P(x,bw/2*k*.7,0),P(x,-bw/2*k*.7,0)];
+ const st=ring(-len/2,.85),mid=ring(len/2,1);face(m,[st[0],mid[0],mid[3],st[3]],mul(hull,.9));face(m,[st[1],st[2],mid[2],mid[1]],hull);face(m,[st[3],mid[3],mid[2],st[2]],mul(hull,.6));face(m,[st[0],st[1],st[2],st[3]],mul(hull,.8));
+ if(kind==='craft'){face(m,[mid[0],mid[1],P(len/2+.1,bw/2,h*.5),P(len/2+.1,-bw/2,h*.5)],mul(hull,1.05));face(m,[mid[3],mid[2],P(len/2+.1,bw/2,h*.5),P(len/2+.1,-bw/2,h*.5)],mul(hull,.75));}
+ else{const b=P(bowX,0,h*1.15);face(m,[mid[0],b,mid[3]],mul(hull,.9));face(m,[mid[1],mid[2],b],hull);face(m,[mid[3],b,mid[2]],mul(hull,.6));face(m,[mid[0],mid[1],b],mul(hull,1.1));}
+ face(m,[P(-len/2+.02,-bw/2*.8,h-.02),P(len/2,-bw/2*.95,h-.02),P(len/2,bw/2*.95,h-.02),P(-len/2+.02,bw/2*.8,h-.02)],kind==='long'?[160,122,80]:[120,112,98]);
+ blk(m,0,bw/2-.01,h-.04,len,.03,.05,mul(col,.9)); // a stripe of the owner's colour along the side
+ if(kind==='long'){for(let i=0;i<4;i++)drum(m,-.55+i*.34,bw/2+.01,h+.02,.09,.03,i%2?mul(col,.8):[214,196,150],true,8);blk(m,0,0,h,.05,.05,1.1,WOOD);blk(m,0,0,h+.5,.03,.7,.03,WOOD);face(m,[P(.02,-.34,h+.98),P(.02,.34,h+.98),P(.02,.38,h+.42),P(.02,-.38,h+.42)],col);face(m,[P(.02,-.34,h+.98),P(.02,-.38,h+.42),P(.02,.38,h+.42),P(.02,.34,h+.98)],mul(col,.85));}
+ else if(kind==='craft'){blk(m,-len/2+.22,0,h,.32,bw*.7,.34,mul(col,.75));blk(m,-len/2+.33,0,h+.2,.02,bw*.5,.1,[150,215,240]);}
+ else{blk(m,-len/2+.25,0,h,.3,bw*.6,.26,[188,178,150]);blk(m,-len/2+.4,0,h+.12,.02,bw*.4,.08,[150,215,240]);blk(m,-len/2-.06,0,h-.18,.1,.12,.3,[60,60,60]);box(m,-len/2+.6,-.1,h,.16,.12,.06,[120,82,50]);}}
 // Sandbags before a dug-in line.
-function sandbags(c:CanvasRenderingContext2D,w:number){c.save();c.strokeStyle=INK;c.lineWidth=.04;for(let i=0;i<Math.ceil(w/.26);i++)for(let j=0;j<2;j++){c.fillStyle=j?'#b9a77d':'#a8966b';c.beginPath();c.ellipse(-w/2+i*.26+(j?.13:0),-.08-j*.13,.14,.08,0,0,7);c.fill();c.stroke();}c.restore();}
-export type HostOpts={n:number;moving:boolean;t:number;dir:number;motor?:boolean;sea?:boolean;seed:number;still?:boolean};
+function sandbagMesh(m:Mesh,w:number){for(let i=0;i<Math.ceil(w/.26);i++)for(let j=0;j<2;j++)blk(m,.0,-w/2+i*.26+(j?.13:0),j*.11,.16,.24,.12,j?[185,167,125]:[168,150,107]);}
+// ---- sprites ------------------------------------------------------------------------------------------------------------
+// The view tilts the models a little down, and turns them a third of the way towards the viewer.
+let renderTilt=35;const TURN=-.55;
+const turn=(m:Mesh)=>{const c=Math.cos(TURN),s=Math.sin(TURN);m.vertices=m.vertices.map(([x,y,z])=>[x*c-y*s,x*s+y*c,z]);return m;};
+type Sprite={c:HTMLCanvasElement;ax:number;ay:number;s:number};
+const cache=new Map<string,Sprite>();
+function sprite(key:string,px:number,build:(m:Mesh)=>void):Sprite|null{if(typeof document==='undefined')return null;const k=key+':'+px+':'+renderTilt;let s=cache.get(k);if(s)return s;
+ const m=mesh();build(m);turn(m);const size=Math.ceil(px*2.6),r=rasterModel(m,renderTilt,px,size,{outline:.55}),cv=document.createElement('canvas');cv.width=cv.height=size;
+ // a pale rim around the figure itself (not its shadow), so a host stands out on any ground
+ const rim=new Uint8ClampedArray(r.rgba.length),R=Math.max(1,Math.round(px/22)),solid=(i:number)=>r.rgba[i*4+3]>60&&r.rgba[i*4]+r.rgba[i*4+1]+r.rgba[i*4+2]>30;
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;if(solid(i))continue;let near=false;for(let dy=-R;dy<=R&&!near;dy++)for(let dx=-R;dx<=R;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<size&&Y<size&&solid(Y*size+X)){near=true;break;}}if(near){rim[i*4]=240;rim[i*4+1]=232;rim[i*4+2]=208;rim[i*4+3]=110;}}
+ const g=cv.getContext('2d')!,tmp=document.createElement('canvas');tmp.width=tmp.height=size;tmp.getContext('2d')!.putImageData(new ImageData(r.rgba as any,size,size),0,0);g.putImageData(new ImageData(rim,size,size),0,0);g.drawImage(tmp,0,0);
+ s={c:cv,ax:r.anchor[0],ay:r.anchor[1],s:size};if(cache.size>1400)cache.clear();cache.set(k,s);return s;}
+const put=(c:CanvasRenderingContext2D,s:Sprite|null,x:number,y:number,dir:number,scale:number)=>{if(!s)return;c.save();c.translate(x,y);c.scale(dir/scale,1/scale);c.drawImage(s.c,-s.ax,-s.ay);c.restore();};
+export type HostOpts={n:number;moving:boolean;t:number;dir:number;motor?:boolean;sea?:boolean;seed:number;still?:boolean;tilt?:number};
 // Draws a host standing or marching with its feet around (x,y). u is a figure's height in pixels. Returns its half-width.
 export function drawHost(c:CanvasRenderingContext2D,x:number,y:number,u:number,L:Look,color:string,o:HostOpts){
+ renderTilt=Math.round((o.tilt??35)/3)*3;
  const spots=formation(L.form,o.n,o.seed).map(([fx,fy],i)=>({fx,fy,i})).sort((a,b)=>a.fy-b.fy);let half=.3;for(const s of spots)half=Math.max(half,Math.abs(s.fx)+.35);
- c.save();c.translate(x,y);c.scale(u,u);
- c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(0,.02,half+.1,.22+Math.max(...spots.map(s=>Math.abs(s.fy))),0,0,7);c.fill();
- if(o.sea){c.fillStyle='#6b4a2a';c.strokeStyle=INK;c.lineWidth=.06;c.beginPath();c.moveTo(-half-.2,-.25);c.lineTo(half+.25,-.25);c.lineTo(half-.05,.12);c.lineTo(-half,.12);c.closePath();c.fill();c.stroke();c.fillStyle='rgba(160,210,240,.6)';c.fillRect(-half-.3,.08,half*2+.6,.05);}
+ const dpr=(typeof window!=='undefined'&&window.devicePixelRatio)||1,px=Math.max(8,Math.round(u*1.18*Math.min(2,dpr)/2)*2),k=px/(u*1.18),col=hexRgb(color),ck=color+JSON.stringify(L);
+ // on water the host goes in boats, three soldiers to a boat, in a column with wakes behind them
+ if(o.sea){const boats=Math.max(1,Math.ceil(o.n/3)),bp=Math.round(px*1.35),bs=sprite('b'+ck,bp,m=>{boatMesh(m,L,col);for(const bx of [-.45,0,.4]){const f=m.vertices.length;soldierMesh(m,{...L,ride:''},col,0);xf(m,f,p=>[p[0]*.85+bx,p[1]*.85,p[2]*.85+.22]);}});
+  for(let i=boats-1;i>=0;i--){const bx=x+(-i*1.7+(boats-1)*.85)*o.dir*u,by=y+(i%2?.42:-.05)*u;
+   if(o.moving){c.save();c.strokeStyle='rgba(235,245,250,.75)';c.lineWidth=Math.max(1,u*.05);const sw=Math.sin(o.t*6+i)*u*.04;c.beginPath();c.moveTo(bx-o.dir*u*.75,by-u*.02);c.lineTo(bx-o.dir*u*1.6,by-u*.2+sw);c.moveTo(bx-o.dir*u*.75,by+u*.06);c.lineTo(bx-o.dir*u*1.6,by+u*.26-sw);c.stroke();c.restore();}
+   put(c,bs,bx,by+Math.sin(o.t*2.2+i)*u*.025,o.dir,bp/(u*1.9));}
+  return Math.max(half,boats*.85+.9)*u;}
  const wheeled=o.motor||['truck','tank','wagon','sail','gun'].includes(L.ride),vk=L.ride==='bike'||L.ride==='skis'||L.ride==='sandbags'||!L.ride?(o.motor?'truck':''):L.ride;
- if(L.ride==='sandbags'&&!o.moving&&!o.sea){c.save();c.translate(.45*o.dir,0);sandbags(c,half*1.6);c.restore();}
- {const lead=spots.reduce((a,b)=>Math.abs(b.fy)<Math.abs(a.fy)||Math.abs(b.fy)===Math.abs(a.fy)&&b.fx*o.dir<a.fx*o.dir?b:a,spots[0]),bx=lead.fx*o.dir-.16*o.dir,by=lead.fy;c.save();c.strokeStyle=INK;c.lineWidth=.07;c.beginPath();c.moveTo(bx,by-.2);c.lineTo(bx,by-1.62);c.stroke();c.strokeStyle='#d8c79a';c.lineWidth=.035;c.stroke();
-  const wave=o.moving?Math.sin(o.t*5)*.05:0;c.fillStyle=color;c.strokeStyle=INK;c.lineWidth=.05;c.beginPath();c.moveTo(bx,by-1.62);c.quadraticCurveTo(bx-.25*o.dir,by-1.62+wave,bx-.5*o.dir,by-1.58);c.lineTo(bx-.44*o.dir,by-1.4);c.lineTo(bx-.5*o.dir,by-1.24);c.quadraticCurveTo(bx-.25*o.dir,by-1.28-wave,bx,by-1.26);c.closePath();c.fill();c.stroke();c.restore();}
- spots.forEach(s=>{c.save();c.translate(s.fx*o.dir,s.fy);c.scale(o.dir,1);const step=o.moving?o.t*9+s.i*1.7:0;
-  // every third place in a mounted or motorised host is a vehicle; a gun line is half guns
-  const car=wheeled&&vk&&(L.form==='guns'?s.i%2===0:s.i%3===0);
-  if(car){c.scale(1.05,1.05);vehicle(c,vk,color,step);}
-  else if(L.ride==='bike'&&s.i%2===0)rider(c,L,color,step,u);
-  else soldier(c,L,color,step,u);
-  c.restore();});
- c.restore();return half*u;}
+ if(L.ride==='sandbags'&&!o.moving&&!o.sea)put(c,sprite('bags'+half.toFixed(1),px,m=>sandbagMesh(m,half*1.7)),x+.45*u*o.dir,y,o.dir,k);
+ // the banner, carried at the head of the host
+ {const lead=spots.reduce((a,b)=>Math.abs(b.fy)<Math.abs(a.fy)||Math.abs(b.fy)===Math.abs(a.fy)&&b.fx*o.dir<a.fx*o.dir?b:a,spots[0]),bx=x+(lead.fx*o.dir-.16*o.dir)*u,by=y+lead.fy*u;c.save();c.translate(bx,by);c.scale(u,u);c.strokeStyle='#0b1c24';c.lineWidth=.07;c.beginPath();c.moveTo(0,-.2);c.lineTo(0,-1.62);c.stroke();c.strokeStyle='#d8c79a';c.lineWidth=.035;c.stroke();
+  const wave=o.moving?Math.sin(o.t*5)*.05:0,d=o.dir;c.fillStyle=color;c.strokeStyle='#0b1c24';c.lineWidth=.05;c.beginPath();c.moveTo(0,-1.62);c.quadraticCurveTo(-.25*d,-1.62+wave,-.5*d,-1.58);c.lineTo(-.44*d,-1.4);c.lineTo(-.5*d,-1.24);c.quadraticCurveTo(-.25*d,-1.28-wave,0,-1.26);c.closePath();c.fill();c.stroke();c.restore();}
+ for(const s of spots){const frame=o.moving?Math.floor((o.t*9+s.i*1.3)%8):-1,step=frame<0?0:Math.sin(frame*Math.PI/4)*.8,car=wheeled&&vk&&(L.form==='guns'?s.i%2===0:s.i%3===0),sx=x+s.fx*o.dir*u,sy=y+s.fy*u;
+  if(car)put(c,sprite('v'+vk+color,px,m=>vehicleMesh(m,vk,col)),sx,sy,o.dir,k);
+  else if(L.ride==='bike'&&s.i%2===0)put(c,sprite('r'+ck,px,m=>{vehicleMesh(m,'bike',col);const f=m.vertices.length;soldierMesh(m,L,col,0,true);xf(m,f,p=>[p[0]-.04,p[1],p[2]+.06]);}),sx,sy,o.dir,k);
+  else put(c,sprite('s'+ck+frame,px,m=>{soldierMesh(m,L,col,step);if(L.ride==='skis')for(const yy of [-.06,.06])blk(m,.04,yy,0,.7,.05,.02,[107,74,42]);}),sx,sy,o.dir,k);}
+ return half*u;}
 // A small picture of a way's soldiers, for the cards.
 const pics=new Map<string,string>();
 export function hostPicture(L:Look,color:string,w=120,h=64){const k=JSON.stringify(L)+color+w;let u=pics.get(k);if(u)return u;if(typeof document==='undefined')return '';const q=document.createElement('canvas');q.width=w*2;q.height=h*2;const c=q.getContext('2d')!;c.scale(2,2);
- drawHost(c,w/2,h-8,h*.5,L,color,{n:5,moving:false,t:0,dir:1,seed:3});u=q.toDataURL();pics.set(k,u);return u;}
+ drawHost(c,w/2,h-8,h*.52,L,color,{n:5,moving:false,t:0,dir:1,seed:3});u=q.toDataURL();pics.set(k,u);return u;}
