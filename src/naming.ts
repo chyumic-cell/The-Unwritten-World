@@ -1,36 +1,87 @@
-// Independent, seeded naming traditions. Banks are persisted into new worlds; old names are never replaced.
+// Twenty naming traditions. Each has its own sounds, its own mix of short, middling and long names, and its own way of
+// building places. Every name in all twenty traditions is different from every other. Banks are persisted into new
+// worlds; old names are never replaced.
 import {rng,names as legacy} from './core.ts';
-type Profile={on:string;vo:string;end:string;length:number[];join:string;place:string;family:string};
+// on: sounds a syllable may start with; vo: vowels; co: sounds it may end with (the first entry is "none").
+// shapes: syllable patterns, repeated to weight them. lens: how many syllables a name has (repeats weight the mix).
+// join: what sits between syllables. end: final-syllable endings. fam: family-name endings. place: place-name parts.
+// pre/post: words placed before or after a place name. faith: endings for faiths of this people.
+type Profile={on:string;vo:string;co:string;shapes:string;lens:number[];join?:string;end?:string;fam:string;place:string;pre:string;post:string;faith:string;max:number};
 export const PROFILES:Profile[]=[
- {on:'m n l s t v',vo:'a e o',end:'n l s',length:[1,1,2],join:'',place:'na va lo',family:'en al'},
- {on:'k t p r h',vo:'a i u',end:'k t n',length:[1,2,2],join:'',place:'kar tuk pak',family:'ak ik'},
- {on:'l m n r v',vo:'ai ea io a',end:'l n',length:[3,4,4],join:'',place:'elia aria ona',family:'iel aen'},
- {on:'br dr kr st gr',vo:'a o u',end:'nd rk st',length:[1,2,2],join:'',place:'gard stok bren',family:'orn ard'},
- {on:'s sh zh ch ts',vo:'i ei e',end:'sh ts n',length:[2,3],join:'',place:'shi zhen tse',family:'esh zin'},
- {on:'p t k m n w',vo:'a o u',end:'',length:[2,3,4],join:'',place:'loa nui wai',family:'oa ua'},
- {on:'q kh gh r z',vo:'a aa u',end:'q kh r',length:[1,2,3],join:"'",place:'qar khad zur',family:'az uq'},
- {on:'b d f v l',vo:'e i a',end:'el et',length:[2,2,3],join:'',place:'velle bel don',family:'ier el'},
- {on:'n ng m ny',vo:'a i o',end:'ng n',length:[1,1,2],join:'-',place:'nam ngo min',family:'ang ong'},
- {on:'th dh r l s',vo:'ae ao y',end:'th r s',length:[2,3],join:'',place:'aeth dorn lys',family:'ath yr'},
- {on:'v z d b r',vo:'o a e',end:'v sk ch',length:[2,3,3],join:'',place:'ova grad ves',family:'ev ov'},
- {on:'h l r m y',vo:'a e i o',end:'',length:[1,2,2],join:' ',place:'ha rei mo',family:'ya mi'},
- {on:'sk vr zl tr kr',vo:'y i e',end:'sk z k',length:[2,3,4],join:'',place:'vrek zlin skar',family:'ek yk'},
- {on:'f s h w',vo:'oo ee au',end:'f s',length:[1,2],join:'',place:'fen wo sah',family:'au oon'},
- {on:'b m d n g',vo:'a e u',end:'mba nda ngo',length:[2,3],join:'',place:'bala ndum golo',family:'amba endo'},
- {on:'t d r l c',vo:'a ia eo',end:'s n',length:[2,3],join:'',place:'terra costa vila',family:'ano es'},
- {on:'j y ch n',vo:'i ui a',end:'n m',length:[1,2],join:'-',place:'jin yu cha',family:'im un'},
- {on:'p ph k th s',vo:'a ai au',end:'t n',length:[3,4],join:'',place:'pura than sai',family:'an ath'},
- {on:'r rr t k n',vo:'a o e',end:'r rt',length:[1,2],join:'',place:'tor fell nar',family:'arr ert'},
- {on:'l v h n s',vo:'ue oe ia',end:'l s',length:[2,3,4],join:'',place:'huel osera ven',family:'uel ias'}];
-const words=(s:string)=>s?s.split(' '):[''];const cap=(s:string)=>s.replace(/(^|[ '-])([a-z])/g,(_,a,b)=>a+b.toUpperCase());
-export function namingBank(seed:string,k:number){const p=PROFILES[(k%20+20)%20],r=rng(seed+'/tradition-v2/'+k),pick=<T>(a:T[])=>a[Math.floor(r()*a.length)];
- const word=()=>{const n=pick(p.length);return cap(Array.from({length:n},()=>pick(words(p.on))+pick(words(p.vo))).join(p.join)+pick(words(p.end)));};
- const bank=(kind:string)=>{const out=new Set<string>();let attempts=0;while(out.size<200&&attempts++<50000){let s=word();if(kind==='family')s+=pick(words(p.family));if(kind==='place'){const t=r();s=t<.3?cap(pick(words(p.place)))+' '+s:t<.6?s+pick(words(p.place)):t<.8?cap(pick(words(p.place)))+s.toLowerCase():s+' '+word();}out.add(cap(s));}if(out.size!==200)throw Error('Naming bank exhausted: '+k+'/'+kind);return [...out];};
- return {given:bank('given'),family:bank('family'),places:bank('place')};}
-export function installNames(w:any){const banks=Array.from({length:20},(_,k)=>namingBank(w.settings.seed,k));w.naming={version:2,banks,labels:Array.from({length:3},(_,d)=>banks.map((b,k)=>b.places[(d*53+k*7)%200]))};
- const used=new Set<string>();for(const p of w.provinces){const c=p.shares[0].indexOf(Math.max(...p.shares[0])),l=p.shares[1].indexOf(Math.max(...p.shares[1])),r=rng(w.settings.seed+'/place/'+p.id),pool=banks[c].places;
-  let n=pool[Math.floor(r()*200)];if(r()<.24)n=n.split(' ')[0]+' '+banks[l].places[Math.floor(r()*200)].split(' ').at(-1);
-  let j=0;while(used.has(n)&&j<200)n=pool[j++];if(used.has(n))n+=' '+banks[l].given[p.index%200];while(used.has(n))n+='a';used.add(n);p.name=n;}}
+ {on:'m n l s v r',vo:'a e o a',co:' n l s',shapes:'CV CV CV CVC',lens:[1,2,2,2,3,3],fam:'en al ar',place:'na va lo sen',pre:'Mar Sol Ven',post:'vale mere',faith:'ism ites an',max:11},
+ {on:'k t p r h',vo:'a i u',co:'  k t n',shapes:'CV CV CVC V',lens:[1,2,2,3,3],fam:'ak ik uk',place:'kar tuk pak ran',pre:'Kar Tok',post:'tak kur',faith:'ism ak',max:11},
+ {on:'l m n r v th s',vo:'ai ea io a e ia ae',co:'  l n r',shapes:'CV CV V CVC',lens:[2,3,3,4,4,5],fam:'iel aen ion',place:'elia aria ona ael',pre:'Ael Ith Lor',post:'rien dore',faith:'ism ar im',max:13},
+ {on:'br dr kr st gr b d k g',vo:'a o u',co:'nd rk st rn gg k',shapes:'CVC CVC CV CVC',lens:[1,1,2,2,3],fam:'orn ard sen ulf',place:'gard stok bren holm',pre:'Stor Gra Bjorn',post:'heim berg vik',faith:'ism ites',max:11},
+ {on:'s sh zh ch ts x',vo:'i ei e u a',co:'   n ng',shapes:'CV CV CVC V',lens:[1,2,2,2,3],join:'',fam:'zi en ing',place:'shi zhen tse xian',pre:'Shan Bei Tsu',post:'zhou jing',faith:'ism ai',max:9},
+ {on:'p t k m n w h',vo:'a o u i e',co:' ',shapes:'CV CV CV V',lens:[2,2,3,3,4],fam:'oa ua nui',place:'loa nui wai kai',pre:'Moku Kapu',post:'nui lani',faith:'ism ian',max:11},
+ {on:'q kh gh r z d b m',vo:'a aa u i',co:'  q r d',shapes:'CV CVC CVC CV',lens:[1,2,2,2,3],join:"'",fam:'az uq ir',place:'qar khad zur sab',pre:'Al Dar Bab',post:'abad qand',faith:'ism iyya',max:11},
+ {on:'b d f v l m c',vo:'e i a o ie',co:'  l t r n',shapes:'CV CV CVC CV',lens:[2,2,3,3,4],fam:'ier ez et',place:'velle bel don mont',pre:'Saint Mont Bel',post:'ville mont',faith:'ism ites',max:12},
+ {on:'n ng m ny b t',vo:'a i o u',co:'  ng n m',shapes:'CV CVC CV',lens:[1,1,1,2,2],join:'-',fam:'ang ong im',place:'nam ngo min lung',pre:'Ban Muang',post:'pur nong',faith:'ism ana',max:10},
+ {on:'th dh r l s h',vo:'ae ao y ei u',co:'  th r s',shapes:'CV CVC V CV',lens:[1,2,2,3,3],fam:'ath yr os',place:'aeth dorn lys thar',pre:'Aeth Dyr',post:'thorn lys',faith:'ism ar',max:11},
+ {on:'v z d b r g s',vo:'o a e u i',co:' v k n ch',shapes:'CV CVC CV CVC',lens:[1,2,2,2,3],fam:'ev ov ski',place:'ova grad ves mir',pre:'Nov Star Bel',post:'grad ov',faith:'ism ites',max:11},
+ {on:'h y r m k s n',vo:'a i o u e',co:'    n',shapes:'CV CV CV V',lens:[1,2,2,3,3],fam:'ya mi ko',place:'ha rei mo sa',pre:'Kita Higa',post:'yama gawa',faith:'ism ai',max:9},
+ {on:'sk vr zl tr kr zh gr',vo:'y i e a',co:'sk z k rt',shapes:'CVC CVC CV CV',lens:[1,2,2,3],fam:'ek yk ak',place:'vrek zlin skar tarsk',pre:'Skal Vyr',post:'sk grad',faith:'ism ites',max:11},
+ {on:'f s h w k z',vo:'oo ee au ou a',co:'  f s k',shapes:'CV CVC CV',lens:[1,2,2,3],fam:'au oon eef',place:'fen wo sah noo',pre:'Fee Wau',post:'woo fen',faith:'ism ee',max:9},
+ {on:'b m d n g nd mb ng',vo:'a e u o i',co:' ',shapes:'CV CV CV CV',lens:[2,2,3,3,4],fam:'amba endo oni',place:'bala ndum golo mbo',pre:'Zan Kilo',post:'bala ngu',faith:'ism ana',max:12},
+ {on:'t d r l c s m',vo:'a ia eo io o u',co:'  s n r',shapes:'CV CV CVC V',lens:[2,2,3,3,4],fam:'ano ez es',place:'terra costa vila rio',pre:'Santa Villa Puerto',post:'ita ona',faith:'ism ites ismo',max:12},
+ {on:'j y ch n zh x q',vo:'i ui a u ao',co:'   n m',shapes:'CV CV CVC',lens:[1,1,2,2,3],join:'-',fam:'im un ao',place:'jin yu cha lin',pre:'Hua Lin Da',post:'chuan shan',faith:'ism ao',max:10},
+ {on:'p ph k th s b r m',vo:'a ai au o u',co:' t n m r',shapes:'CVC CV CV CV',lens:[2,3,3,3,4],fam:'an ath ya',place:'pura than sai nagar',pre:'Sri Maha',post:'pur nagar',faith:'ism ana',max:13},
+ {on:'r rr t k n f h',vo:'a o e ei u',co:' r rt rn ll',shapes:'CVC CV CVC',lens:[1,1,2,2,3],fam:'arr ert ian',place:'tor fell nar wick',pre:'Kil Ard Dun',post:'wick ton',faith:'ism ites',max:11},
+ {on:'l v h n s k g',vo:'ue oe ia a e o',co:'  l s ph',shapes:'CV CV CVC V',lens:[2,3,3,4,4],fam:'uel ias os',place:'huel osera ven polis',pre:'Neo Hel',post:'polis ia',faith:'ism ites ian',max:12}];
+const words=(s:string)=>s.split(' ');
+const cap=(s:string)=>s.replace(/(^|[ '-])([a-zà-ÿ])/g,(_,a,b)=>a+b.toUpperCase());
+type Bank={given:string[];family:string[];places:string[]};
+const pickFrom=<T>(r:()=>number,a:T[])=>a[Math.floor(r()*a.length)];
+// Every syllable differs from its neighbour; no letter three times in a row; no unbroken stretch of consonants longer than three.
+const VOW=/[aeiouy]/;
+function clean(w:string,parts:string[],k:number){if(/(.)\1\1/.test(w)||/[aeiouy]{3}/.test(w)||new RegExp('[^aeiouy\' -]{'+(k===12?5:4)+'}').test(w))return false;
+ for(let i=1;i<parts.length;i++)if(VOW.test(parts[i-1].slice(-1))&&VOW.test(parts[i][0]))return false; // no two vowels meeting between syllables
+ const first=parts.map(x=>x.replace(/^(.)(h|k|g|s|r)?.*/,'$1')); return new Set(first).size===first.length||parts.length>4;} // syllables do not start alike
+function word(p:Profile,r:()=>number,short=false){const k=PROFILES.indexOf(p);for(let t=0;t<40;t++){
+ const n=short?Math.min(2,pickFrom(r,p.lens)):pickFrom(r,p.lens),parts:string[]=[];
+ for(let i=0;i<n;i++){const shape=pickFrom(r,words(p.shapes));let s='';
+  let seen=false;for(const ch of shape){if(ch==='V'){s+=pickFrom(r,words(p.vo));seen=true;}else s+=pickFrom(r,seen?p.co.split(' '):words(p.on));}
+  parts.push(s);if(i&&parts[i]===parts[i-1])parts[i]=pickFrom(r,words(p.vo))+pickFrom(r,words(p.on));}
+ // the sounds of the last syllable decide how a name ends
+ const j=p.join||'';let w=parts.join(j);if(!w)continue;
+ if(p.join==='\''&&parts.length>2)w=parts[0]+j+parts.slice(1).join('');
+ if(w.length<=p.max&&w.length>=(k===8||k===11?2:3)&&clean(w.toLowerCase(),parts.map(x=>x.toLowerCase()),k))return cap(w);}
+ return cap(words(p.on)[0]+words(p.vo)[0]+words(p.on).at(-1)+words(p.vo)[0]);}
+// All twenty banks at once, so that no name appears in two traditions.
+const all=new Map<string,Bank[]>();
+function build(seed:string):Bank[]{const taken=new Set<string>();return PROFILES.map((p,k)=>{const r=rng(seed+'/tradition-v3/'+k);
+  const fill=(make:()=>string)=>{const out:string[]=[];let a=0;while(out.length<200){const s=make();if(a++>60000)throw Error('Naming bank exhausted: '+k);if(taken.has(s)||out.includes(s))continue;taken.add(s);out.push(s);}return out;};
+  const given=fill(()=>word(p,r)),family=fill(()=>{const t=r();const w=word(p,r,true);return cap(t<.55?w+pickFrom(r,words(p.fam)):t<.8?w:word(p,r,true)+' '+word(p,r,true)).replace(/(.)\1\1/g,'$1$1');});
+  const stem=()=>word(p,r,true),place=()=>pickFrom(r,words(p.place)),
+   places=fill(()=>{const t=r();let s:string;
+    if(t<.28)s=word(p,r);                                                   // a plain name
+    else if(t<.46)s=stem()+place();                                          // a name and a place-ending
+    else if(t<.58)s=cap(place())+stem().toLowerCase();                       // a place-beginning and a name
+    else if(t<.70)s=pickFrom(r,words(p.pre))+' '+stem();                      // Saint Tor
+    else if(t<.80)s=stem()+' '+pickFrom(r,words(p.post).map(cap));            // Tor Mont
+    else if(t<.90)s=stem()+' '+stem();                                       // two names
+    else s=pickFrom(r,words(p.pre))+' '+stem()+pickFrom(r,words(p.post));  // a title, a name and an ending
+    return cap(s).replace(/(.)\1\1+/g,'$1$1').replace(/\s+/g,' ').trim();});
+  return {given,family,places};});}
+export function namingBank(seed:string,k:number){let b=all.get(seed);if(!b){if(all.size>6)all.clear();all.set(seed,b=build(seed));}return b[(k%20+20)%20];}
+// Names of cultures, languages, ethnicities and faiths: short, each different from all the others.
+const SUFFIX=[['','ar','an','ish'],['ic','ese','an','ish',''],['','im','ai','ori','ans'],['ism','ite','an','ar']];
+export function installNames(w:any){const banks=Array.from({length:20},(_,k)=>namingBank(w.settings.seed,k));
+ const used=new Set<string>();
+ const bases=new Set<string>();
+ const labels=Array.from({length:4},(_,d)=>banks.map((b,k)=>{const r=rng(w.settings.seed+'/label/'+d+'/'+k),p=PROFILES[k],pool=b.given.filter(x=>x.length>=4&&x.length<=8&&!/[ '-]/.test(x));let s='',base='';
+  for(let t=0;t<300;t++){base=pickFrom(r,pool);const stem=base.replace(/[aeiouy]+$/i,'')||base,suf=d===3?pickFrom(r,words(p.faith)):pickFrom(r,SUFFIX[d]);s=cap(stem+suf);if(s.length>=4&&s.length<=11&&!used.has(s)&&!bases.has(stem.toLowerCase()))break;}
+  bases.add(base.replace(/[aeiouy]+$/i,'').toLowerCase());while(used.has(s))s+='a';used.add(s);return s;}));
+ w.naming={version:3,banks,labels};
+ const placed=new Set<string>();
+ for(const p of w.provinces){const c=p.shares[0].indexOf(Math.max(...p.shares[0])),l=p.shares[1].indexOf(Math.max(...p.shares[1])),r=rng(w.settings.seed+'/place/'+p.id),pool=banks[c].places;
+  let n=pool[Math.floor(r()*200)];const t=r();
+  // a neighbouring people's word joins the name: a first word from one, a last word from the other, or a prefix and a suffix
+  if(t<.2)n=n.split(' ')[0]+' '+banks[l].places[Math.floor(r()*200)].split(' ').at(-1);
+  else if(t<.34&&n.indexOf(' ')<0){const o=banks[l].places[Math.floor(r()*200)].split(' ')[0];n=n.slice(0,Math.max(2,Math.ceil(n.length/2)))+o.slice(-Math.max(2,Math.floor(o.length/2))).toLowerCase();}
+  n=cap(n).replace(/(.)\1\1+/g,'$1$1');
+  let j=0;while(placed.has(n)&&j<200)n=pool[j++];if(placed.has(n))n+=' '+banks[l].given[p.index%200];while(placed.has(n))n+='a';placed.add(n);p.name=n;}}
 export const identityNames=(w:any,d=0):string[]=>w.naming?.labels?.[d]||legacy;
 export const bankFor=(w:any,k:number)=>w.naming?.banks?.[k]||namingBank(w.settings.seed,k);
-export function newFaithName(w:any,prov:number,id:number){const p=w.provinces[prov],c=p.shares[0].indexOf(Math.max(...p.shares[0])),b=bankFor(w,c);return b.places[(id*37+prov)%200];}
+export function newFaithName(w:any,prov:number,id:number){const p=w.provinces[prov],c=p.shares[0].indexOf(Math.max(...p.shares[0])),b=bankFor(w,c),r=rng(w.settings.seed+'/faithname/'+id+'/'+prov),
+ pool=b.given.filter((x:string)=>x.length<=8&&!/[ '-]/.test(x));return cap((pickFrom(r,pool)||b.given[0]).replace(/[aeiouy]$/,'')+pickFrom(r,words(PROFILES[c].faith)));}

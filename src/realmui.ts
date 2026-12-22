@@ -156,7 +156,9 @@ export function initRealmUi(c:Ctx){
  function floaters(){const g=G(),s=S();if(!g.player)return;for(const n of g.notices){if(n.id<=noticeId)continue;noticeId=n.id;c.ping(n.prov,n.kind);if(s.sim.day-n.day>45||n.kind==='decision'&&document.body.classList.contains('phone'))continue;
    const el=document.createElement('div');el.className='floater '+(TONE[n.kind]||'');el.innerHTML=`<small>${esc(dateText(n.day))} · ${esc(n.kind.toUpperCase())}</small>${esc(n.text)}<a href="#" data-p="${n.prov}">show</a><button class="lineOff" aria-label="Close this message">×</button>`;el.querySelector('button')!.onclick=()=>el.remove();el.querySelector('a')!.onclick=(e:any)=>{e.preventDefault();c.selection(s.world.provinces[n.prov].id);};
    $('floaters').append(el);while($('floaters').children.length>5)$('floaters').firstElementChild!.remove();setTimeout(()=>el.classList.add('fade'),n.kind==='succession'?24000:18000);setTimeout(()=>el.remove(),n.kind==='succession'?25000:19000);}}
- function meCard(){const box=$('me'),g=G(),s=S();if(!g.player){box.hidden=true;return;}box.hidden=false;const w=s.world,o=successionOutlook(s)!;
+ let meAt=0,meKey='';
+ function meCard(){const key=Math.floor(S().sim.day/30)+':'+(G().player?.over?1:0)+':'+G().player?.prov,now=performance.now();if(key===meKey&&now-meAt<700)return;meKey=key;meAt=now;meCardNow();}
+ function meCardNow(){const box=$('me'),g=G(),s=S();if(!g.player){box.hidden=true;return;}box.hidden=false;const w=s.world,o=successionOutlook(s)!;
   if(g.player.over){box.innerHTML=`<div class="grab">≡ THE CAMPAIGN HAS ENDED</div><div class="body"><p class="lifeNote">${esc(g.player.reason)}</p></div>`;return;}
   const l=o.ruler;if(!l){box.innerHTML='<div class="grab">≡ YOU</div><div class="body">No ruler.</div>';return;}
   const a=age(s.sim,l),dyn=o.ch.lead==='dynasty',col=c.palette[l.c[0]]||'#4a6a74',ini=(l.n[0]+l.f[0]).toUpperCase(),heirs=o.heirs,sp=l.sp>=0?s.sim.people[l.sp-1]:null,kids=l.ch.map((id:number)=>s.sim.people[id-1]).filter(Boolean),ruleYears=((s.sim.day-(s.sim.leaders[w.provinces[g.player.prov].id]?.since??0))/YEAR);
