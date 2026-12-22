@@ -216,3 +216,12 @@ export function musterHost(s:any,to:number,share:number){const w=s.world,g=s.sim
  for(const p of realm(w,rt)){const size=Math.floor(maxRaise(w,g,s.sim,p)*share);if(size<20)continue;try{const a=raiseArmy(s,p,size);n+=size;k++;if(p!==to)orderMove(s,a.id,to);}catch(e:any){why=e.message;}}
  if(!k)throw Error(why||'No province can raise 20 more soldiers right now.');return {soldiers:n,armies:k,short:why};}
 export function sendHome(s:any){const g=s.sim.game,w=s.world,rt=playerRoot(w,g)!;if(atWarAny(g,rt))throw Error('You are still at war.');let n=0;for(const a of [...ensureWar(g).armies])if(a.owner===rt){n+=a.str;disband(s,a.id,true);}if(!n)throw Error('You have no armies.');return n;}
+// Where an army stands in taking the town it is in: how far on (0 to 1), how many days are left, or why nothing is happening.
+export function siegeView(s:any,a:Army):{state:'none'|'blocked'|'running';why:string;pct:number;days:number;perDay:number}{const w=s.world,g=s.sim.game,W=ensureWar(g),own=sovereign(w,a.at),none=(why:string,state:'none'|'blocked'='none')=>({state,why,pct:0,days:0,perDay:0});
+ if(a.path.length)return none('It is marching. A siege starts when it stops in an enemy town.');
+ if(own===a.owner)return none('It stands in your own land.');
+ if(!atWar(g,a.owner,own))return none(`You are not at war with ${w.provinces[capitalOf(w,g,own)].name}'s realm, so there is nothing to besiege.`);
+ if(W.occ[a.at]===a.owner)return none('You already hold this town.');
+ if(W.armies.some((b:Army)=>b.at===a.at&&atWar(g,b.owner,a.owner)))return none('An enemy army is here. The siege waits until one side wins the battle.','blocked');
+ const pr=w.provinces[a.at],perDay=Math.min(.12,a.str/Math.max(1,pr.population*2+2500))*armyWay(a).siege/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);
+ return {state:'running',why:'',pct:Math.min(1,a.siege/8),days:Math.max(1,Math.ceil((8-a.siege)/Math.max(perDay,1e-6))),perDay};}

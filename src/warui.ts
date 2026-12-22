@@ -17,10 +17,13 @@ import {realm,playerRoot,sovereign,capitalOf,sendGift,giftOffer,GIFTS} from './g
 import {tradeView,forecast,proposeDeal,playerSanction,sanctionRefusal,sanctionOn,lift,dealRefusal,dealValue,hasDeal,pain,yearlyIncome,reach} from './trade.ts';
 import {coalitionView,fearOf,statecraftCost,signTreaty,bribeOut,sowDiscord,demandSubmission} from './factions.ts';
 import {motorise,motorRefusal,motorCost} from './goods.ts';
-import {raiseArmy,disband,orderMove,pathTo,etaDays,declareWar,makePeace,neighboursOfRealm,warOf,maxRaise,CAUSES,armyView,ensureWar} from './war.ts';
+import {siegeView,raiseArmy,disband,orderMove,pathTo,etaDays,declareWar,makePeace,neighboursOfRealm,warOf,maxRaise,CAUSES,armyView,ensureWar} from './war.ts';
 import {opinion,faithName,FAITH_TENETS} from './events.ts';
 const n0=(n:number)=>Math.round(n).toLocaleString();
 export const opinionWord=(v:number)=>v<=-60?'hostile':v<=-25?'cold':v<25?'neutral':v<60?'warm':'friendly';
+// A siege in plain words: what it is, how far along, and how long it will take at this rate.
+function siegeText(a:any){const sv=siegeView(S(),a);if(sv.state==='running')return `<b>Besieging ${esc(S().world.provinces[a.at].name)}</b> · ${Math.round(sv.pct*100)}% done · about ${sv.days>360?'more than a year':sv.days+' days'} to go<div class="warbar f"><i style="width:${Math.round(sv.pct*100)}%"></i></div><small class="muted">A siege is an army sitting in an enemy town while it wears the town down. It finishes at 100% and the town is yours. A bigger army against a smaller town is quicker; a tiny army can take over a year. Battles pause it.</small>`;
+  return a.siege>0&&sv.state==='blocked'?`${esc(sv.why)}`:`Waiting · <small class="muted">${esc(sv.why)}</small>`;}
 function ask(title:string,body:string,buttons:{label:string,value:string,cls?:string}[]):Promise<string|null>{return new Promise(res=>{const o=document.createElement('div');o.className='askveil';o.innerHTML=`<div class="askbox"><h3>${title}</h3><div class="askbody">${body}</div><div class="askbtns">${buttons.map(b=>`<button class="${b.cls||''}" data-v="${b.value}">${b.label}</button>`).join('')}<button data-v="">Cancel</button></div></div>`;document.body.appendChild(o);o.onclick=e=>{const t=(e.target as HTMLElement).closest('button') as HTMLElement|null;if(t||e.target===o){o.remove();res(t?t.dataset.v||null:null);}};});}
 const hexOf=(w:any,rt:string)=>'#'+nationalColor(w.nodes[rt].color).map((v:number)=>Math.round(v).toString(16).padStart(2,'0')).join('');
 // How a people fights, as a card: a picture of its soldiers, what they do, what they are good at and where they are weak.
@@ -38,7 +41,7 @@ export function initWarUi(c:any){
   el.innerHTML=`<div class="grab">≡ ${mine?'YOUR ARMY':'FOREIGN ARMY'}</div><button class="x" id="armyX" aria-label="Close">×</button><div class="body">
   <div class="armyHead"><span class="face">${cm?faceSvg(cm,age(s.sim,cm),{size:64}):''}</span><div><b>${esc(a.name)}</b><br><small>${esc(own(a.owner))} · ${esc(v.cmdName)}${cm?` · Military ${cm.sk[2]}`:''}</small></div></div>
   <div class="facts"><div><b>${str}</b><span>SOLDIERS${mine?'':' (ESTIMATE)'}</span></div><div><b>${mine?Math.round(a.morale)+'%':a.morale>66?'high':a.morale>33?'shaken':'low'}</b><span>MORALE</span></div><div><b>${esc(v.where)}</b><span>LOCATION</span></div>${mine?`<div><b>${Math.round(a.drill??10)}</b><span>DRILL</span></div>`:''}</div>
-  <div class="lifeNote">${a.path.length?`Marching to <b>${esc(v.dest!)}</b> · arrives in ${v.eta} days`:a.siege>0?`Besieging ${esc(v.where)} · ${Math.round(Math.min(1,a.siege/8)*100)}%`:'Waiting'}</div>
+  <div class="lifeNote">${a.path.length?`Marching to <b>${esc(v.dest!)}</b> · arrives in ${v.eta} days`:siegeText(a)}</div>
   ${wayCard(armyWay(a),hexOf(w,a.owner),`Fights as ${armyWay(a).name}`,!atWarNow&&!mine)}
   ${atWarNow?'<div class="warn">At war with you.</div>':''}
   ${mine&&hostAt(g,a).length>1?`<label class="check"><input type="checkbox" id="armyAll" ${wholeHost?'checked':''}> Command all ${hostAt(g,a).length} armies here together (${n0(hostAt(g,a).reduce((t:number,b:any)=>t+b.str,0))} soldiers)</label>`:''}

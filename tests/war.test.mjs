@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
 import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf} from '../src/game.ts';
-import {raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
+import {siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
 import {drawEvent,DECK_SIZE,faithName} from '../src/events.ts';
 import {validate} from '../src/politics.ts';
 import {adjacency} from '../src/sim.ts';
@@ -44,3 +44,8 @@ test('war and events are deterministic and resume exactly from JSON',()=>{
  const a=make('wd'),b=make('wd');advanceGame(a,360*12);advanceGame(b,360*5);const saved={world:b.world,sim:JSON.parse(JSON.stringify(b.sim))};advanceGame(saved,360*7);
  assert.equal(JSON.stringify(saved.sim.game),JSON.stringify(a.sim.game));assert.equal(JSON.stringify(saved.sim.people.length),JSON.stringify(a.sim.people.length));});
 void [realm,capitalOf,ensureWar,drawEvent];
+test('a siege reports how far on it is and how many days are left, or why nothing is happening',()=>{const s=make('siege'),w=s.world,g=s.sim.game,a=sovereign(w,0),b=neighboursOfRealm(w,a)[0];
+ const army=raiseArmy(s,realm(w,a)[0],200);assert.equal(siegeView(s,army).state,'none');assert.match(siegeView(s,army).why,/your own land/);
+ declareWar(s,a,b,'border');army.at=realm(w,b)[0];army.path=[];const v=siegeView(s,army);assert.equal(v.state,'running');assert.ok(v.days>=1&&v.perDay>0);assert.equal(v.pct,0);
+ army.siege=4;const half=siegeView(s,army);assert.equal(half.pct,.5);assert.ok(half.days<v.days,'days left fall as the siege goes on');
+ const foe=raiseArmy(s,realm(w,b)[0],50);foe.at=army.at;assert.equal(siegeView(s,army).state,'blocked');});
