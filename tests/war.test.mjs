@@ -1,8 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
 import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf,playerRoot,joinRealms} from '../src/game.ts';
-import {lostConquests,reclaim,mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
-import {drawEvent,DECK_SIZE,faithName} from '../src/events.ts';
+import {mayPass,askPassage,lostConquests,reclaim,mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
+import {drawEvent,DECK_SIZE,faithName,addOpinion} from '../src/events.ts';
 import {validate} from '../src/politics.ts';
 import {adjacency} from '../src/sim.ts';
 const make=(seed='w1',count=100)=>{const s={world:generate({seed,count})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);return s;};
@@ -78,3 +78,11 @@ test('a town you took by siege but lost in a peace deal can be claimed back',()=
  const w1=s.world,b=sovereign(w1,p0),cap=capitalOf(w1,g,b);assert.deepEqual(lostConquests(s),[]);assert.throws(()=>reclaim(s,cap),/did not take/);
  s.sim.events.push({day:s.sim.day,kind:'siege',province:cap,people:[],text:`${w1.provinces[capitalOf(w1,g,a)].name} Host took ${w1.provinces[cap].name} after a siege.`});
  assert.deepEqual(lostConquests(s),[cap]);reclaim(s,cap);assert.equal(sovereign(s.world,cap),a);assert.deepEqual(validateGame(s.world,s.sim),[]);});
+test('armies cannot cross land of a realm they are not at war with unless its borders are open',()=>{const s=make('pass1'),w=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0],home=realm(w,a)[0],there=realm(w,b)[0];const army=raiseArmy(s,home,Math.min(100,maxRaise(w,g,s.sim,home)));
+ assert.throws(()=>orderMove(s,army.id,there),/may not enter/);assert.equal(mayPass(s,a,there),false);
+ ((g.passage??={})[b]??={})[a]=s.sim.day-1;assert.equal(mayPass(s,a,there),false,'expired permission does nothing');assert.equal(mayPass(s,a,home),true,'your own land is always open');
+ declareWar(s,a,b,'border');assert.equal(mayPass(s,a,there),true);orderMove(s,army.id,there);});
+test('passage can be asked for, and is granted only by a court that thinks well of you; a treaty opens the borders too',()=>{const s=make('pass2'),w=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0],there=realm(w,b)[0];addOpinion(g,b,a,-50);assert.throws(()=>askPassage(s,b),/do not think well/);addOpinion(g,b,a,80);askPassage(s,b);assert.equal(mayPass(s,a,there),true);
+ const army=raiseArmy(s,realm(w,a)[0],50);orderMove(s,army.id,there);});
