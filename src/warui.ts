@@ -21,9 +21,6 @@ import {mergeHost,siegeView,raiseArmy,disband,orderMove,pathTo,etaDays,declareWa
 import {opinion,faithName,FAITH_TENETS} from './events.ts';
 const n0=(n:number)=>Math.round(n).toLocaleString();
 export const opinionWord=(v:number)=>v<=-60?'hostile':v<=-25?'cold':v<25?'neutral':v<60?'warm':'friendly';
-// A siege in plain words: what it is, how far along, and how long it will take at this rate.
-function siegeText(a:any){const sv=siegeView(S(),a);if(sv.state==='running')return `<b>Besieging ${esc(S().world.provinces[a.at].name)}</b> · ${Math.round(sv.pct*100)}% done · about ${sv.days>360?'more than a year':sv.days+' days'} to go<div class="warbar f"><i style="width:${Math.round(sv.pct*100)}%"></i></div><small class="muted">A siege is an army sitting in an enemy town while it wears the town down. It finishes at 100% and the town is yours. A bigger army against a smaller town is quicker; a tiny army can take over a year. Battles pause it.</small>`;
-  return a.siege>0&&sv.state==='blocked'?`${esc(sv.why)}`:`Waiting · <small class="muted">${esc(sv.why)}</small>`;}
 function ask(title:string,body:string,buttons:{label:string,value:string,cls?:string}[]):Promise<string|null>{return new Promise(res=>{const o=document.createElement('div');o.className='askveil';o.innerHTML=`<div class="askbox"><h3>${title}</h3><div class="askbody">${body}</div><div class="askbtns">${buttons.map(b=>`<button class="${b.cls||''}" data-v="${b.value}">${b.label}</button>`).join('')}<button data-v="">Cancel</button></div></div>`;document.body.appendChild(o);o.onclick=e=>{const t=(e.target as HTMLElement).closest('button') as HTMLElement|null;if(t||e.target===o){o.remove();res(t?t.dataset.v||null:null);}};});}
 const hexOf=(w:any,rt:string)=>'#'+nationalColor(w.nodes[rt].color).map((v:number)=>Math.round(v).toString(16).padStart(2,'0')).join('');
 // How a people fights, as a card: a picture of its soldiers, what they do, what they are good at and where they are weak.
@@ -31,17 +28,20 @@ export function wayCard(v:any,color:string,title:string,short=false){return `<di
 export function initWarUi(c:any){
  const {$,esc}=c;let wholeHost=true,sel:number|null=null,ordering=false,preview:any=null,raiseProv=-1;
  const S=()=>c.state(),G=()=>S().sim.game;
+ // A siege in plain words: what it is, how far along, and how long it will take at this rate.
+ function siegeText(a:any,s:any){const sv=siegeView(s,a);if(sv.state==='running')return `<b>Besieging ${esc(s.world.provinces[a.at].name)}</b> · ${Math.round(sv.pct*100)}% done · about ${sv.days>360?'more than a year':sv.days+' days'} to go<div class="warbar f"><i style="width:${Math.round(sv.pct*100)}%"></i></div><small class="muted">A siege is an army sitting in an enemy town while it wears the town down. It finishes at 100% and the town is yours. A bigger army against a smaller town is quicker; a tiny army can take over a year. Battles pause it.</small>`;
+   return a.siege>0&&sv.state==='blocked'?`${esc(sv.why)}`:`Waiting · <small class="muted">${esc(sv.why)}</small>`;}
  const mineRoot=()=>{const g=G();return g.player&&!g.player.over?playerRoot(S().world,g):null;};
  function card(){let el=document.getElementById('armyCard');if(!el){el=document.createElement('aside');el.id='armyCard';el.className='float';document.body.append(el);}return el;}
  function hide(){if(ordering)c.aiming(null);const el=document.getElementById('armyCard');if(el)el.hidden=true;sel=null;c.selArmy(null);ordering=false;preview=null;c.route(null,null);c.markers();}
  function paintCard(){const el=card(),s=S(),w=s.world,g=G(),W=ensureWar(g),a=W.armies.find((x:any)=>x.id===sel);if(!a){el.hidden=true;return;}
   const mine=a.owner===mineRoot(),v=armyView(s,a),cm=a.cmd>0?s.sim.people[a.cmd-1]:null,own=(r:string)=>w.provinces[capitalOf(w,g,r)].name;
   const str=mine?n0(a.str):'about '+n0(Math.round(a.str/10)*10),atWarNow=!mine&&mineRoot()&&warOf(g,a.owner,mineRoot()!);
-  el.hidden=false;el.classList.toggle('waiting',ordering&&!preview);el.classList.toggle('previewing',!!preview);
+  cardSig=sigOf(a);el.hidden=false;el.classList.toggle('waiting',ordering&&!preview);el.classList.toggle('previewing',!!preview);
   el.innerHTML=`<div class="grab">≡ ${mine?'YOUR ARMY':'FOREIGN ARMY'}</div><button class="x" id="armyX" aria-label="Close">×</button><div class="body">
   <div class="armyHead"><span class="face">${cm?faceSvg(cm,age(s.sim,cm),{size:64}):''}</span><div><b>${esc(a.name)}</b><br><small>${esc(own(a.owner))} · ${esc(v.cmdName)}${cm?` · Military ${cm.sk[2]}`:''}</small></div></div>
   <div class="facts"><div><b>${str}</b><span>SOLDIERS${mine?'':' (ESTIMATE)'}</span></div><div><b>${mine?Math.round(a.morale)+'%':a.morale>66?'high':a.morale>33?'shaken':'low'}</b><span>MORALE</span></div><div><b>${esc(v.where)}</b><span>LOCATION</span></div>${mine?`<div><b>${Math.round(a.drill??10)}</b><span>DRILL</span></div>`:''}</div>
-  ${a.training&&!a.path.length?'<div class="warn">This army is drilling in camp. Drilling does not stop it marching: order a march and the drill ends. Press Stop drilling to end it without moving.</div>':''}<div class="lifeNote">${a.path.length?`Marching to <b>${esc(v.dest!)}</b> · arrives in ${v.eta} days`:siegeText(a)}</div>
+  ${a.training&&!a.path.length?'<div class="warn">This army is drilling in camp. Drilling does not stop it marching: order a march and the drill ends. Press Stop drilling to end it without moving.</div>':''}<div class="lifeNote">${a.path.length?`Marching to <b>${esc(v.dest!)}</b> · arrives in ${v.eta} days`:siegeText(a,s)}</div>
   ${wayCard(armyWay(a),hexOf(w,a.owner),`Fights as ${armyWay(a).name}`,!atWarNow&&!mine)}
   ${atWarNow?'<div class="warn">At war with you.</div>':''}
   ${mine&&hostAt(g,a).length>1?`<label class="check"><input type="checkbox" id="armyAll" ${wholeHost?'checked':''}> Command all ${hostAt(g,a).length} armies here together (${n0(hostAt(g,a).reduce((t:number,b:any)=>t+b.str,0))} soldiers)</label><div class="row"><button id="armyMerge" title="Join the armies standing here into one, with all their soldiers">Merge them into one army</button></div><small class="muted">To attack together, gather armies in one town. Commanding them together moves them as one; merging joins them for good.</small>`:''}
@@ -65,7 +65,9 @@ export function initWarUi(c:any){
  function onProvince(idx:number){if(movingSpy!==null){const id=movingSpy;movingSpy=null;c.aiming(null);try{const q=moveSpy(S(),mineRoot()!,id,idx);c.status(`Your spy moves on: ${q.days} days.`);}catch(e:any){c.status(e.message,true);}c.afterChange();return true;}if(!ordering||sel===null)return false;const s=S(),w=s.world,g=G(),a=ensureWar(g).armies.find((x:any)=>x.id===sel);if(!a)return false;
   if(idx===a.at){c.status('The army is already there.');return true;}const path=pathTo(w,a.at,idx);if(!path){c.status('There is no route to that province by land or sea.',true);return true;}
   preview={dest:idx,path,days:etaDays(w,a.at,path),hostile:sovereign(w,idx)!==a.owner&&!!warOf(g,a.owner,sovereign(w,idx)),foreign:sovereign(w,idx)!==a.owner};ordering=false;c.aiming(null);c.route(a.at,path);paintCard();c.recentre();return true;}
- function refresh(){if(sel!==null)paintCard();}
+ // The army card follows its army: numbers and buttons are redrawn whenever the army changes, and the card closes with a note if the army is gone.
+ let cardSig='';const sigOf=(a:any)=>[a.str,Math.round(a.morale),a.at,Math.round(a.siege*10),a.path.length,a.training?1:0,a.motor?1:0,a.dry?1:0,Math.round(a.drill??10),hostAt(G(),a).length].join();
+ function refresh(){if(sel===null)return;const a=ensureWar(G()).armies.find((x:any)=>x.id===sel);if(!a){hide();c.status('That army is gone: it was destroyed, merged or sent home.');return;}const k=sigOf(a);if(k!==cardSig){cardSig=k;if(!preview&&!ordering)paintCard();}}
  // ---- War tab -----------------------------------------------------------------------------------------------------
  function warHtml(){const s=S(),w=s.world,g=G(),W=ensureWar(g),rt=mineRoot()!,rl=realm(w,rt),mineArmies=W.armies.filter((a:any)=>a.owner===rt);
   const opts=rl.filter((i:number)=>maxRaise(w,g,s.sim,i)>=20);if(!opts.includes(raiseProv))raiseProv=opts.includes(g.player.prov)?g.player.prov:(opts[0]??-1);
