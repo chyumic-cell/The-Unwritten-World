@@ -116,12 +116,20 @@ export function warDay(s:any){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
  // sieges and occupation
  for(const a of W.armies){const own=sovereign(w,a.at);if(own===a.owner||!atWar(g,a.owner,own)||a.path.length)continue;if(W.armies.some((b:Army)=>b.at===a.at&&atWar(g,b.owner,a.owner)))continue;
   const pr=w.provinces[a.at];if(W.occ[a.at]===a.owner)continue;a.siege+=Math.min(.12,a.str/Math.max(1,pr.population*2+2500))*armyWay(a).siege/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);
-  if(a.siege>=8){W.occ[a.at]=a.owner;a.siege=0;wear(g,a.at,10);const wr=warOf(g,a.owner,own);if(wr){wr.gain=sim.day;wr.score+=(wr.a===a.owner?1:-1)*(capitalOf(w,g,own)===a.at?40:18);}
+  if(a.siege>=8){W.occ[a.at]=a.owner;(W.annex??=[]).push({p:a.at,o:a.owner});a.siege=0;wear(g,a.at,10);const wr=warOf(g,a.owner,own);if(wr){wr.gain=sim.day;wr.score+=(wr.a===a.owner?1:-1)*(capitalOf(w,g,own)===a.at?40:18);}
    g.stab[a.at]=clamp(g.stab[a.at]-15,0,100);addEvent(sim,sim.day,'siege',a.at,a.cmd>0?[a.cmd]:[],`${a.name} took ${pr.name} after a siege.`);
    for(const rr of [a.owner,own])if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'siege',a.at,`${a.name} took ${pr.name} after a siege.`);}}
  // an occupied province whose occupier has left and lost the war is freed
  for(const [p,o] of Object.entries(W.occ)){const here=W.armies.some((b:Army)=>b.at===Number(p)&&b.owner===o);if(!here&&!atWar(g,o as string,sovereign(w,Number(p))))delete W.occ[p];}
  W.battles=W.battles.filter((b:any)=>sim.day-b.day<MONTH);
+ // A town that has fallen after a siege passes to the besieger at once, unless it is the enemy's capital or its last province (peace settles those).
+ for(const q of [...(W.annex??[]),...Object.entries(W.occ).map(([p,o])=>({p:Number(p),o:o as string}))]){const w2=s.world,own=sovereign(w2,q.p);if(W.occ[q.p]!==q.o||own===q.o||!atWar(g,q.o,own))continue;const wr=warOf(g,q.o,own);if(!wr||(wr.annexed||0)>=5||q.p===capitalOf(w2,g,own)||realm(w2,own).length<=1)continue;
+  try{s.world=command(w2,{tidy:true,type:'transfer',id:w2.provinces[q.p].id,target:q.o});}catch{continue;}
+  wr.annexed=(wr.annexed||0)+1;delete W.occ[q.p];g.stab[q.p]=clamp(g.stab[q.p]-20,0,100);conquered(s,[q.p],q.o);
+  if(g.player&&!g.player.over&&q.o===playerRoot(s.world,g))g.player.infamy=(g.player.infamy||0)+Math.round(6*(wr.joint?.5:1));
+  const t=`${s.world.provinces[q.p].name} now belongs to ${s.world.provinces[capitalOf(s.world,g,q.o)].name}: the siege is won and the town is held.`;addEvent(sim,sim.day,'siege',q.p,[],t);
+  for(const rr of [q.o,own])if(g.player&&!g.player.over&&rr===playerRoot(s.world,g))notify(g,sim,'siege',q.p,t);}
+ W.annex=[];
  if(sim.day%MONTH===0)upkeep(s);}
 function battle(s:any,prov:number,A:Army[],B:Army[],r:()=>number){const w=s.world,sim=s.sim,g=sim.game,W=g.war,pr=w.provinces[prov],ownerSide=sovereign(w,prov);
  const men=(L:Army[])=>L.reduce((t,a)=>t+a.str,0),nA=men(A),nB=men(B);

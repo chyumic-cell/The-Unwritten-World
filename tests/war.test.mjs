@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
-import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf,playerRoot} from '../src/game.ts';
+import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf,playerRoot,joinRealms} from '../src/game.ts';
 import {mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
 import {drawEvent,DECK_SIZE,faithName} from '../src/events.ts';
 import {validate} from '../src/politics.ts';
@@ -63,3 +63,7 @@ test('a beaten army is gone: survivors go home and the province cannot field ano
  const mine=raiseArmy(s,home,Math.min(100,maxRaise(w,g,s.sim,home)));const foe=raiseArmy(s,foeHome,Math.min(maxRaise(w,g,s.sim,foeHome),400));foe.at=home;foe.str=2000;foe.path=[];mine.at=home;mine.path=[];
  const popBefore=w.provinces[mine.home].population;advanceGame(s,1);assert.ok(ensureWar(g).armies.some(x=>x.id===mine.id),'one day in, the battle is still being fought');advanceGame(s,40);
  const W=ensureWar(g);assert.ok(!W.armies.some(x=>x.id===mine.id),'the beaten army no longer exists');assert.ok(W.beaten[mine.home]>s.sim.day,'its province cannot raise another straight away');void popBefore;});
+test('a town that falls after a siege passes to the besieger',()=>{const s=make('annex1'),w0=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const a=playerRoot(w0,g),b0=neighboursOfRealm(w0,a)[0],near=adjacency(w0)[realm(w0,b0)[0]].find(j=>sovereign(w0,j)!==b0&&sovereign(w0,j)!==a);assert.ok(near!==undefined);joinRealms(s,near,realm(w0,b0)[0],'union');const w1=s.world,b=sovereign(w1,realm(w0,b0)[0]);assert.ok(realm(w1,b).length>=2);const target=realm(w1,b).find(i=>i!==capitalOf(w1,g,b));declareWar(s,a,b,'border');const w0x=w1;void w0x;
+ const army=raiseArmy(s,realm(w1,a)[0],Math.min(300,maxRaise(w1,g,s.sim,realm(w1,a)[0])));army.at=target;army.path=[];army.siege=7.99;advanceGame(s,3);
+ assert.equal(sovereign(s.world,target),a,'the fallen town now belongs to the besieger');assert.equal(ensureWar(g).occ[target],undefined);});
