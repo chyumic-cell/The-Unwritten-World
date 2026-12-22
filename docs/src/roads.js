@@ -4,6 +4,7 @@
 import {sovereign,capitalOf} from './game.js';
 import {atWar,ensureWar,pathTo} from './war.js';
 import {hasDeal,blocked,dealValue,ensureTrade} from './trade.js';
+import {opinion} from './events.js';
 
 export const ROAD_NAMES=['no road','field track','dirt road','gravel road','small paved road','main road','highway','big highway'];
 export const TOP=ROAD_NAMES.length-1;
@@ -23,8 +24,11 @@ export function roadLevel(w    ,a       ,b       ){const R=BY_WORLD.get(w);if(!R
 export const roadPace=(w    ,a       ,b       )=>ROAD_PACE[roadLevel(w,a,b)];
 
 // How much a month of ordinary life sends along the way between provinces a and b.
+// A road never crosses into a realm that is hostile to you: across a border it is kept up only by realms that are not at war or on cold terms
+// (trade partners most of all), and when a realm splits, the roads between its halves are left to crumble while each half builds its own.
+export const friendly=(g    ,ra       ,rb       )=>ra===rb||!atWar(g,ra,rb)&&!blocked(g,ra,rb)&&(hasDeal(g,ra,rb)||opinion(g,ra,rb)>-25&&opinion(g,rb,ra)>-25);
 export function traffic(s    ,a       ,b       ){const w=s.world,g=s.sim.game,P=w.provinces,ra=sovereign(w,a),rb=sovereign(w,b);
- const k=ra===rb?1:atWar(g,ra,rb)||blocked(g,ra,rb)?0:hasDeal(g,ra,rb)?.8:.25;return k*Math.sqrt(Math.max(0,P[a].population)*Math.max(0,P[b].population))/PER;}
+ const k=ra===rb?1:!friendly(g,ra,rb)?0:hasDeal(g,ra,rb)?.8:.25;return k*Math.sqrt(Math.max(0,P[a].population)*Math.max(0,P[b].population))/PER;}
 
 // A new world starts with a fifth of the wear its traffic would bring: tracks and dirt roads, a little gravel.
 export function ensureRoads(s    )      {const g=s.sim.game,w=s.world;let R=g.roads                   ;
@@ -39,11 +43,11 @@ export function ensureRoads(s    )      {const g=s.sim.game,w=s.world;let R=g.ro
 const tradeRoutes=new WeakMap                          ();
 export function roadsMonth(s    ){const w=s.world,g=s.sim.game,R=ensureRoads(s),marched=new Map               ();
  let TR=tradeRoutes.get(g);if(!TR)tradeRoutes.set(g,TR=new Map());const year=Math.floor(s.sim.day/360);
- for(const d of ensureTrade(g).deals){if(blocked(g,d.a,d.b))continue;const ca=capitalOf(w,g,d.a),cb=capitalOf(w,g,d.b),k=ca+'>'+cb+'@'+year+'/'+w.revision+'/'+R.ver;let p=TR.get(k);if(!p){p=pathTo(w,ca,cb)||[];TR.set(k,p);}
+ for(const d of ensureTrade(g).deals){if(blocked(g,d.a,d.b))continue;const ca=capitalOf(w,g,d.a),cb=capitalOf(w,g,d.b),k=ca+'>'+cb+'@'+year+'/'+w.revision+'/'+R.ver;let p=TR.get(k);if(!p){p=pathTo(w,ca,cb,(i       )=>{const r=sovereign(w,i);return r!==d.a&&r!==d.b&&!(friendly(g,d.a,r)&&friendly(g,d.b,r));})||[];TR.set(k,p);}
   const goods=dealValue(s,d.a,d.b)/8;let at=ca;for(const n of p){marched.set(key(at,n),(marched.get(key(at,n))||0)+goods);at=n;}}
  for(const [k,n] of Object.entries(R.passages||{}))marched.set(k,(marched.get(k)||0)+n);R.passages={};
  let changed=false;
- for(const e of w.edges){const k=key(e.a,e.b),old=R.wear[k]||0;const v=old*FADE+traffic(s,e.a,e.b)+(marched.get(k)||0);
+ for(const e of w.edges){const k=key(e.a,e.b),old=R.wear[k]||0;const tr=traffic(s,e.a,e.b),closed=tr===0&&sovereign(w,e.a)!==sovereign(w,e.b),v=old*(closed?.9:FADE)+tr+(marched.get(k)||0);
   if(levelOf(v)!==levelOf(old))changed=true;if(v<1)delete R.wear[k];else R.wear[k]=Math.round(v*10)/10;if(levelOf(v)>(R.peak[k]||0))R.peak[k]=levelOf(v);}
  if(changed)R.ver++;
  return changed;}
