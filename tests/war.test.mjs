@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
-import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf} from '../src/game.ts';
+import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf,playerRoot} from '../src/game.ts';
 import {mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
 import {drawEvent,DECK_SIZE,faithName} from '../src/events.ts';
 import {validate} from '../src/politics.ts';
@@ -55,3 +55,6 @@ test('armies standing together can be merged into one, and a disbanded army goes
  const x=raiseArmy(s,home,60),y=raiseArmy(s,home,40);x.morale=80;y.morale=50;x.drill=20;y.drill=10;const total=x.str+y.str;
  const r=mergeHost(s,x.id);assert.equal(r.merged,2);assert.equal(x.str,total);assert.equal(W.armies.filter(q=>q.at===home&&q.owner===a).length,1);assert.ok(x.morale>50&&x.morale<80,'morale is averaged by numbers');
  assert.throws(()=>mergeHost(s,x.id),/no other army/);const pop=w.provinces[home].population;disband(s,x.id);assert.equal(W.armies.length,0);assert.equal(w.provinces[home].population,pop+total);});
+test('a war you are in never ends on its own, however long or one-sided; only you end it',()=>{const s=make('stay'),w=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const a=playerRoot(w,g),b=neighboursOfRealm(w,a)[0];const wr=declareWar(s,a,b,'border');wr.score=95;advanceGame(s,360*4);
+ const still=ensureWar(g).wars.find(x=>x.id===wr.id);assert.ok(still&&still.open,'the war is still open after four years with a score of 95');makePeace(s,wr.id);assert.equal(ensureWar(g).wars.find(x=>x.id===wr.id).open,false);});

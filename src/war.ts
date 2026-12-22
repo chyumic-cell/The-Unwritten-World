@@ -156,7 +156,7 @@ function upkeep(s:any){const w=s.world,sim=s.sim,g=sim.game,W=g.war;
   for(const r of [wr.a,wr.b])for(const i of realm(w,r)){g.stab[i]=clamp(g.stab[i]-.4,0,100);wear(g,i,W.occ[i]!==undefined?1.6:.55);}
   const playerIn=g.player&&!g.player.over&&[wr.a,wr.b].includes(playerRoot(w,g));
   const loserNow=wr.score>=0?wr.b:wr.a,winNow=wr.score>=0?wr.a:wr.b,ls=realm(w,loserNow),fallen=wr.great&&Math.abs(wr.score)>=60&&W.occ[capitalOf(w,g,loserNow)]===winNow&&ls.filter((i:number)=>W.occ[i]===winNow).length>=ls.length*fallShare(sim.day),span=wr.great?clamp(ls.length/20,1,3)*(1-.5*endAge(sim.day)):1; // it takes longer to march through a larger empire
-  const force=wr.great?fallen||months>=60*span:Math.abs(wr.score)>=70||months>=30;if(playerIn&&!force)continue;
+  const force=wr.great?fallen||months>=60*span:Math.abs(wr.score)>=70||months>=30;if(playerIn)continue; // a war you are in ends only when you end it: no score or length forces peace on you
   // a war in which nobody has taken anything for years is given up: the armies pull back, and only the cost remains
   const stuck=!playerIn&&(sim.day-(wr.gain??wr.start))/MONTH>=(wr.great?36:18);if(stuck&&!force){makePeace(s,wr.id,'stuck');continue;}
   const tired=wr.great?months>=42*span:Math.abs(wr.score)>=40||months>=14;if(tired||force)makePeace(s,wr.id);}}
