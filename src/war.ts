@@ -212,6 +212,12 @@ export function validateWar(w:any,sim:any){const W=sim.game.war,e:string[]=[];if
  if(W.raised!==W.returned+W.fallen+sum)e.push(`army conservation: raised ${W.raised} != returned ${W.returned} + fallen ${W.fallen} + serving ${sum}`);return e;}
 void [root,YEAR,peaceCost];
 // ---- whole-realm orders for the player: one decision, not one per province ------------------------------------------
+// Several armies standing in one place become one: the men, their morale and drill averaged by numbers; vehicles only if every column has them.
+export function mergeHost(s:any,id:number){const g=s.sim.game,W=ensureWar(g),a=W.armies.find((x:Army)=>x.id===id);if(!a)throw Error('No such army');
+ const rest=W.armies.filter((b:Army)=>b.owner===a.owner&&b.at===a.at&&b!==a&&!b.path.length);if(a.path.length)throw Error('Halt the army first; only armies standing in one place can join.');if(!rest.length)throw Error('There is no other army here to join.');
+ const all=[a,...rest],n=all.reduce((t:number,b:Army)=>t+b.str,0),mean=(f:(b:Army)=>number)=>all.reduce((t:number,b:Army)=>t+f(b)*b.str,0)/n;
+ const biggest=all.reduce((x:Army,y:Army)=>y.str>x.str?y:x);a.morale=mean(b=>b.morale);a.drill=mean(b=>b.drill??10);a.arms=mean(b=>b.arms??1);a.motor=all.every(b=>b.motor);a.dry=all.some(b=>b.dry);a.siege=Math.max(...all.map(b=>b.siege));a.training=all.every(b=>b.training);a.cmd=biggest.cmd;a.fought=Math.max(...all.map(b=>b.fought||0));
+ a.str=n;a.name=biggest.name;for(const b of rest)W.armies.splice(W.armies.indexOf(b),1);return {merged:all.length,str:n};}
 export function hostAt(g:any,a:Army){return ensureWar(g).armies.filter((b:Army)=>b.owner===a.owner&&b.at===a.at);}
 export function musterHost(s:any,to:number,share:number){const w=s.world,g=s.sim.game,rt=playerRoot(w,g)!;if(!(share>0&&share<=1))throw Error('Choose a share between 1% and 100%');if(sovereign(w,to)!==rt)throw Error('Muster in one of your own provinces');let n=0,k=0,why='';
  for(const p of realm(w,rt)){const size=Math.floor(maxRaise(w,g,s.sim,p)*share);if(size<20)continue;try{const a=raiseArmy(s,p,size);n+=size;k++;if(p!==to)orderMove(s,a.id,to);}catch(e:any){why=e.message;}}

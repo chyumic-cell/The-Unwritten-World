@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
 import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf} from '../src/game.ts';
-import {siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
+import {mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
 import {drawEvent,DECK_SIZE,faithName} from '../src/events.ts';
 import {validate} from '../src/politics.ts';
 import {adjacency} from '../src/sim.ts';
@@ -51,3 +51,7 @@ test('a siege reports how far on it is and how many days are left, or why nothin
  const foe=raiseArmy(s,realm(w,b)[0],50);foe.at=army.at;assert.equal(siegeView(s,army).state,'blocked');});
 test('ordering a march ends the drill, and a drilling army still marches and besieges',()=>{const s=make('drill'),w=s.world,a=sovereign(w,0),b=neighboursOfRealm(w,a)[0],army=raiseArmy(s,realm(w,a)[0],150);army.training=true;declareWar(s,a,b,'border');
  const r=orderMove(s,army.id,realm(w,b)[0]);assert.equal(army.training,false);advanceGame(s,r.days+5);assert.equal(army.at,realm(w,b)[0]);assert.ok(army.siege>0);});
+test('armies standing together can be merged into one, and a disbanded army goes home',()=>{const s=make('merge'),w=s.world,g=s.sim.game,a=sovereign(w,0),home=realm(w,a)[0],W=ensureWar(g);
+ const x=raiseArmy(s,home,60),y=raiseArmy(s,home,40);x.morale=80;y.morale=50;x.drill=20;y.drill=10;const total=x.str+y.str;
+ const r=mergeHost(s,x.id);assert.equal(r.merged,2);assert.equal(x.str,total);assert.equal(W.armies.filter(q=>q.at===home&&q.owner===a).length,1);assert.ok(x.morale>50&&x.morale<80,'morale is averaged by numbers');
+ assert.throws(()=>mergeHost(s,x.id),/no other army/);const pop=w.provinces[home].population;disband(s,x.id);assert.equal(W.armies.length,0);assert.equal(w.provinces[home].population,pop+total);});
