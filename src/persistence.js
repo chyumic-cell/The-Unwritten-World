@@ -1,7 +1,7 @@
 import {VERSION,setGrid} from './core.js';
 import {validate} from './politics.js';
 // Saves hold the whole world, so worlds made by the previous generator still load.
-const READS=[VERSION,'world-1.2'];
+const READS=[VERSION,'world-1.3','world-1.2'];
 const types={Float32Array,Float64Array,Int32Array,Uint8Array};
 export function encode(state    ){return JSON.stringify({format:1,generator:VERSION,state},(_,v)=>{if(ArrayBuffer.isView(v)){const bytes=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);let s='';for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));return {$typed:v.constructor.name,data:btoa(s)};}return v;});}
 export function decode(text       ){const save=JSON.parse(text,(_,v)=>{if(v&&v.$typed){const C=types[v.$typed];if(!C||typeof v.data!=='string')throw Error('Invalid typed buffer');const bytes=Uint8Array.from(atob(v.data),c=>c.charCodeAt(0));return new C(bytes.buffer);}return v;});if(save.format!==1||!READS.includes(save.generator))throw Error('Unsupported save version; this build accepts format 1 / '+VERSION+'. No silent migration.');const s=save.state;if(!s?.world||!READS.includes(s.world.version)||!Array.isArray(s.world.grid)||s.world.height.length!==s.world.grid[0]*s.world.grid[1]||s.world.zones.length!==s.world.height.length)throw Error('Invalid world data');setGrid(s.world.grid[0],s.world.grid[1]);validate(s.world);if(!s.camera||!s.view||!s.world.provinces.some((p    )=>p.id===s.selected))throw Error('Invalid view or selection');return s;}

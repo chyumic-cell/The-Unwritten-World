@@ -1,13 +1,14 @@
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
+import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
 import {capitalMonth,resolveFlight} from './capital.js';
 import {kinWord} from './kin.js';
 import {refugeesMonth,resolveRefugees} from './refugees.js';
-import {townsMonth} from './towns.js';
+import {townsMonth} from './towns.js';import {townsYear,updateBuildings} from './cities.js';
 import {goodsMonth,resolveGoods,luxuryCalm,validateGoods} from './goods.js';
 import {officesMonth,officeEffects,resolveOffice,validateOffices} from './offices.js';
 import {councilMonth,resolveCourt,validateCouncil} from './council.js';import {resolveDeep} from './deepstate.js';
-import {spiesDay,spiesMonth,validateSpies,mustKnow} from './sight.js';
+import {spiesDay,spiesMonth,validateSpies,mustKnow,recordKnowledge} from './sight.js';
 import {rng,clamp} from './core.js';
 import {heirs,adjacency,capacity,age,addEvent,elect,rulesElsewhere,foundCharter,DEFENSE,advance as simAdvance,stepMonth,stepQuarter,stepYear,MONTH,YEAR,score} from './sim.js';
 import {owners,root,command,children} from './politics.js';
@@ -40,7 +41,7 @@ export function initGame(w    ,sim    ){
  ensureWar(g);
  g.totals.coin=g.treasury.reduce((s       ,v       )=>s+v,0);
  sim.hunger=new Array(n).fill(0);
- return g;}
+ updateBuildings({world:w,sim:{...sim,game:g}});ensureRoads({world:w,sim:{...sim,game:g}});recordKnowledge({world:w,sim:{...sim,game:g}});return g;}
 
 const leaderOf=(sim    ,id       )=>{const l=sim.leaders[id];return l?sim.people[l.id-1]:null;};
 export const sovereign=(w    ,i       )=>owners(w).sov[i];
@@ -266,12 +267,12 @@ function unrest(s    ){let w=s.world;const sim=s.sim,g=sim.game,r=rng(w.settings
 // ---- Stepping time -------------------------------------------------------------------------------------------
 // `s` is {world,sim}. The world object is replaced when realms unite, so always read s.world afresh.
 export function advanceGame(s    ,days       ){
- ensureWar(s.sim.game);ensureFaith(s.sim.game,s.world.provinces.length);
+ ensureWar(s.sim.game);ensureFaith(s.sim.game,s.world.provinces.length);ensureRoads(s);if(!s.sim.game.structures)updateBuildings(s);
  for(let d=0;d<days;d++){const sim=s.sim,g=sim.game;
   if(sim.day%MONTH===MONTH-1){economy(s.world,sim,g,Math.floor(sim.day/MONTH));}
   sim.day++;warDay(s);spiesDay(s);
-  if(sim.day%MONTH===0){const w=s.world;stepMonth(w,sim);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0)stepYear(w,sim);
-   tradeMonth(s);goodsMonth(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);refugeesMonth(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);if(g.player?.over)return;}
+  if(sim.day%MONTH===0){const w=s.world;stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
+   tradeMonth(s);roadsMonth(s);goodsMonth(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);if(g.player?.over)return;}
   else if(sim.day%7===0)expireAndAuto(s);}
 }
 
@@ -351,7 +352,7 @@ export function validateGame(w    ,sim    ){const g=sim.game,errors         =[];
   if(g.tax[i]<0||g.tax[i]>.4)errors.push('tax range '+p.id);const a=g.alloc[i];if(a.granary+a.works>1.0001)errors.push('allocation '+p.id);});
  const ids=new Set        ();for(const d of g.decisions){if(ids.has(d.id))errors.push('duplicate decision');ids.add(d.id);}
  if(g.player&&!g.player.over&&!lead(sim,w,g.player.prov))errors.push('player seat empty while playing');
- errors.push(...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g));
+ errors.push(...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g));
  return errors;}
 
 void [children,simAdvance,capacity];

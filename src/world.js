@@ -1,3 +1,4 @@
+import {installNames} from './naming.js';
 import {W,H,FW,FH,VERSION,COUNTS,gridFor,setGrid,defaults,rng,noise,clamp,lerp,Heap,neighbors,sample,names,             } from './core.js';
 import {FIXTURES,CLIMATE,AGES} from './maps.js';
 import {makeField,weather,biomeAt} from './land.js';
@@ -103,7 +104,7 @@ export function generate(input                  ={}){
  const rr=rng(seed+'/resources');for(const p of towns){p.resources=['Water',[1,6,9].includes(biome[p.cell])?'Timber':[2,8,3].includes(biome[p.cell])?'Minerals':'Grain'];if(rr()<settings.resources*.45)p.resources.push('Iron');if(rr()<settings.resources*.09)p.resources.push('Ancient composite');p.harbor=p.footprint.some((i       )=>neighbors(i).some(j=>h[j]<=0));}
  for(let y=3;y<H-3;y+=3)for(let x=3;x<W-3;x+=3){const i=y*W+x;if(h[i]>0&&[1,6,9].includes(biome[i])&&rr()<.7&&towns.every(p=>Math.hypot(x-p.x,y-p.y)>3))world.trees.push([x+rr(),y+rr(),rr()]);}
  for(const p of towns.filter((_    ,i       )=>i%17===0))world.ruins.push([p.x+2,p.y+1]);
- initPolitics(world);if(settings.demo)demonstrate(world);
+ installNames(world);initPolitics(world);if(settings.demo)demonstrate(world);
  const water=components(h,false);world.validation={landComponents:land.groups.map((g,id)=>({id,cells:g.length,provinces:towns.filter(p=>p.component===id).length})),inlandWater:water.groups.filter(g=>g.every(i=>i%W>0&&i%W<W-1&&(i/W|0)>0&&(i/W|0)<H-1)).map(g=>g.length),unassignedLand:Array.from(zones).filter((v,i)=>v<0&&h[i]>0).length};
  world.generationMs=performance.now()-t;return world;
 }

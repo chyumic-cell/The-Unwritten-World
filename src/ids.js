@@ -4,6 +4,10 @@
 // new owner: its soldiers serve on, its wars end, and the opinions others held of it are forgotten.
 const swap=(m    ,a       ,b       )=>{if(m&&m[a]!==undefined){if(m[b]===undefined)m[b]=m[a];delete m[a];}};
 export function rekeyRealm(g    ,from       ,to       ){if(from===to)return;
+ if(g.knowledge?.[from]){const into=g.knowledge[to]??={};for(const [i,q] of Object.entries(g.knowledge[from])                  )if(!into[i]||q.d>into[i].d)into[i]=q;delete g.knowledge[from];}
+ for(const l of g.mapLinks||[]){if(l.a===from)l.a=to;if(l.b===from)l.b=to;}g.mapLinks=(g.mapLinks||[]).filter((l    )=>l.a!==l.b);
+ if(g.mapSwaps)for(const k of Object.keys(g.mapSwaps)){const parts=k.split('|');if(!parts.includes(from))continue;const v=g.mapSwaps[k];delete g.mapSwaps[k];const next=parts.map(x=>x===from?to:x).sort();if(next[0]!==next[1])g.mapSwaps[next.join('|')]=Math.max(v,g.mapSwaps[next.join('|')]||0);}
+
  if(g.opin)for(const k of Object.keys(g.opin)){const [x,y]=k.split('>');if(x!==from&&y!==from)continue;const v=g.opin[k];delete g.opin[k];const nx=x===from?to:x,ny=y===from?to:y;if(nx!==ny)g.opin[nx+'>'+ny]=v;}
  for(const m of [g.giftAt,g.treaties,g.ultAt,g.submitAsk,g.aiRuler,g.crackAt,g.rivals,g.coalition?.out,g.coalition?.sworn,g.coalition?.bought,g.soldAt,g.coalition?.gifts,g.ties,g.visits,g.askedAt,g.pullAt,g.grip,g.gripAt,g.decree,g.decreeAt,g.gates,g.officeAt,g.goodsAskAt])swap(m,from,to);
  if(g.evHist)for(const k of Object.keys(g.evHist))if(k.startsWith(from+':')){g.evHist[to+k.slice(from.length)]=g.evHist[k];delete g.evHist[k];}
@@ -25,6 +29,7 @@ export function rekeyRealm(g    ,from       ,to       ){if(from===to)return;
  const T=g.trade;if(T){for(const d of T.deals){if(d.a===from)d.a=to;if(d.b===from)d.b=to;}
   for(const x of T.sanctions){if(x.by===from)x.by=to;if(x.target===from)x.target=to;for(const f of ['followers','refusers'])x[f]=[...new Set(x[f].map((q       )=>q===from?to:q))];}}}
 export function absorbRealm(g    ,gone       ,into       ,day       ){
+ if(g.knowledge?.[gone]){const K=g.knowledge[into]??={};for(const [i,q] of Object.entries(g.knowledge[gone])                  )if(!K[i]||q.d>K[i].d)K[i]=q;delete g.knowledge[gone];}g.mapLinks=(g.mapLinks||[]).filter((l    )=>l.a!==gone&&l.b!==gone);
  if(g.opin)for(const k of Object.keys(g.opin)){const [x,y]=k.split('>');if(x===gone||y===gone)delete g.opin[k];}
  const W=g.war;if(W){for(const x of W.wars)if(x.open&&(x.a===gone||x.b===gone)){x.open=false;x.end=day;}
   for(const a of W.armies)if(a.owner===gone){a.owner=into;a.path=[];a.siege=0;}for(const p of Object.keys(W.occ))if(W.occ[p]===gone)delete W.occ[p];}

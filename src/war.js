@@ -6,6 +6,7 @@ import {conquered,subjectOf,garrison} from './offices.js';
 // deterministic; the player and the AI use the same functions.
 import {wear,vigour,wornOf,risen} from './worn.js';
 import {wayOf,fightK,paceK,armyWay,wayIndex,biomeAt} from './ways.js';
+import {roadPace,recordRoadPassage} from './roads.js';
 import {hasClaim,bloodClaim} from './council.js';
 import {blur} from './sight.js';
 import {rng,clamp} from './core.js';
@@ -36,7 +37,7 @@ export function disband(s    ,id       ,quiet=false){const g=s.sim.game,W=ensure
 // Men who leave an army alive, as deserters or wounded, are residents of their home district again.
 function goHome(s    ,a     ,n       ){if(n<=0)return;const W=s.sim.game.war;s.world.provinces[a.home].population+=n;s.sim.ledger.moveIn[a.home]+=n;W.returned+=n;a.str-=n;}
 // Days for one step. A sea crossing takes twice as long, plus a fortnight to find ships and load them.
-export const legDays=(w    ,a       ,b       )=>{const d=Math.max(1,Math.ceil(dist(w,a,b)/SPEED));return isSea(w,a,b)?d*2+15:d;};
+export const legDays=(w    ,a       ,b       )=>{if(isSea(w,a,b))return Math.max(1,Math.ceil(dist(w,a,b)/SPEED))*2+15;return Math.max(1,Math.ceil(dist(w,a,b)/SPEED*roadPace(w,a,b)));}; // roads make a march by land quicker
 export function pathTo(w    ,from       ,to       ,avoid                    =()=>false){const adj=routes(w),n=adj.length,cost=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Uint8Array(n);cost[from]=0;
  for(;;){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&cost[i]<Infinity&&(u<0||cost[i]<cost[u]))u=i;if(u<0)return null;if(u===to)break;done[u]=1;for(const v of adj[u]){if(done[v]||v!==to&&avoid(v))continue;const c=cost[u]+legDays(w,u,v);if(c<cost[v]){cost[v]=c;prev[v]=u;}}}
  const out         =[];for(let u=to;u!==from;u=prev[u])out.push(u);return out.reverse();}
@@ -104,7 +105,7 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
  const w=s.world,sim=s.sim,g=sim.game,r=rng(w.settings.seed+'/war/'+sim.day);
  for(const a of W.armies)a.way??=wayIndex(w,g,a.owner);
  // movement
- for(const a of W.armies){if(!a.path.length){a.left=0;continue;}if(--a.left>0)continue;const next=a.path.shift() ;const hostileHere=W.armies.some((b     )=>b.at===next&&atWar(g,a.owner,b.owner));if(isSea(w,a.at,next))a.morale=Math.max(20,a.morale-15*armyWay(a).sea);a.at=next;a.siege=0; // soldiers land seasick and scattered
+ for(const a of W.armies){if(!a.path.length){a.left=0;continue;}if(--a.left>0)continue;const next=a.path.shift() ;recordRoadPassage(s,a.at,next,a.str);const hostileHere=W.armies.some((b     )=>b.at===next&&atWar(g,a.owner,b.owner));if(isSea(w,a.at,next))a.morale=Math.max(20,a.morale-15*armyWay(a).sea);a.at=next;a.siege=0; // soldiers land seasick and scattered
   if(a.path.length)a.left=legFor(w,a,a.path[0]);else a.left=0;void hostileHere;}
  // battles: hostile armies sharing a province fight until one yields
  const byProv=new Map               ();for(const a of W.armies){if(!byProv.has(a.at))byProv.set(a.at,[]);byProv.get(a.at) .push(a);}
