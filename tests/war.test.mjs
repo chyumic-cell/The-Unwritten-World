@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
 import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf,playerRoot,joinRealms} from '../src/game.ts';
-import {mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
+import {lostConquests,reclaim,mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
 import {drawEvent,DECK_SIZE,faithName} from '../src/events.ts';
 import {validate} from '../src/politics.ts';
 import {adjacency} from '../src/sim.ts';
@@ -67,3 +67,14 @@ test('a town that falls after a siege passes to the besieger',()=>{const s=make(
  const a=playerRoot(w0,g),b0=neighboursOfRealm(w0,a)[0],near=adjacency(w0)[realm(w0,b0)[0]].find(j=>sovereign(w0,j)!==b0&&sovereign(w0,j)!==a);assert.ok(near!==undefined);joinRealms(s,near,realm(w0,b0)[0],'union');const w1=s.world,b=sovereign(w1,realm(w0,b0)[0]);assert.ok(realm(w1,b).length>=2);const target=realm(w1,b).find(i=>i!==capitalOf(w1,g,b));declareWar(s,a,b,'border');const w0x=w1;void w0x;
  const army=raiseArmy(s,realm(w1,a)[0],Math.min(300,maxRaise(w1,g,s.sim,realm(w1,a)[0])));army.at=target;army.path=[];army.siege=7.99;advanceGame(s,3);
  assert.equal(sovereign(s.world,target),a,'the fallen town now belongs to the besieger');assert.equal(ensureWar(g).occ[target],undefined);});
+test('a fallen capital passes to the besieger and the rest of the realm gets a capital of its own',()=>{const s=make('annex1'),w0=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const a=playerRoot(w0,g),b0=neighboursOfRealm(w0,a)[0],near=adjacency(w0)[realm(w0,b0)[0]].find(j=>sovereign(w0,j)!==b0&&sovereign(w0,j)!==a),p0=realm(w0,b0)[0];joinRealms(s,near,p0,'union');
+ const w1=s.world,b=sovereign(w1,p0),cap=capitalOf(w1,g,b),rest=realm(w1,b).filter(i=>i!==cap);assert.ok(rest.length>=1);declareWar(s,a,b,'border');
+ const army=raiseArmy(s,realm(w1,a)[0],Math.min(300,maxRaise(w1,g,s.sim,realm(w1,a)[0])));army.at=cap;army.path=[];army.siege=7.99;advanceGame(s,3);
+ const w=s.world;assert.equal(sovereign(w,cap),a,'the capital is now the besieger\'s');for(const i of rest){const r=sovereign(w,i);if(r!==a)assert.equal(sovereign(w,capitalOf(w,g,r)),r,'what is left has a capital inside it');}
+ assert.deepEqual(validateGame(w,s.sim),[]);});
+test('a town you took by siege but lost in a peace deal can be claimed back',()=>{const s=make('annex1'),w0=s.world,g=s.sim.game;startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const a=playerRoot(w0,g),b0=neighboursOfRealm(w0,a)[0],near=adjacency(w0)[realm(w0,b0)[0]].find(j=>sovereign(w0,j)!==b0&&sovereign(w0,j)!==a),p0=realm(w0,b0)[0];joinRealms(s,near,p0,'union');
+ const w1=s.world,b=sovereign(w1,p0),cap=capitalOf(w1,g,b);assert.deepEqual(lostConquests(s),[]);assert.throws(()=>reclaim(s,cap),/did not take/);
+ s.sim.events.push({day:s.sim.day,kind:'siege',province:cap,people:[],text:`${w1.provinces[capitalOf(w1,g,a)].name} Host took ${w1.provinces[cap].name} after a siege.`});
+ assert.deepEqual(lostConquests(s),[cap]);reclaim(s,cap);assert.equal(sovereign(s.world,cap),a);assert.deepEqual(validateGame(s.world,s.sim),[]);});

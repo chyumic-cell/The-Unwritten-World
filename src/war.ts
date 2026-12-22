@@ -76,6 +76,13 @@ export const lateAge=(day:number)=>clamp((day/YEAR-200)/200,0,1);
 export const endAge=(day:number)=>clamp((day/YEAR-400)/200,0,1);
 const fallShare=(day:number)=>.5-.22*lateAge(day);
 // Peace: the winner takes the provinces it holds; provinces that cannot be moved lawfully are paid for in coin instead.
+// Towns your armies took by siege in the last ten years that are not yours now (a peace deal once handed them back). Read from the record of events.
+export function lostConquests(s:any){const g=s.sim.game,w=s.world,pr=g.player&&!g.player.over?playerRoot(w,g):null;if(!pr)return [] as number[];const mine=w.provinces[capitalOf(w,g,pr)].name+' ',out=new Set<number>();
+ for(const e of s.sim.events)if(e.kind==='siege'&&s.sim.day-e.day<YEAR*10&&e.text.startsWith(mine)&&/ took .* after a siege\.$/.test(e.text)&&sovereign(w,e.province)!==pr)out.add(e.province);return [...out];}
+export function reclaim(s:any,p:number){if(!lostConquests(s).includes(p))throw Error('You did not take that town by siege.');const g=s.sim.game,pr=playerRoot(s.world,g)!,w=s.world,own=sovereign(w,p),rest=realm(w,own).filter((i:number)=>i!==p);
+ if(atWar(g,pr,own)){}if(rest.length===0)s.world=joinRealmsQuiet(s,capitalOf(w,g,pr),p);else s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[p].id,target:pr});
+ for(const i of rest){const r=sovereign(s.world,i);if(r!==pr&&sovereign(s.world,capitalOf(s.world,g,r))!==r)g.capital[r]=realm(s.world,r).sort((x:number,y:number)=>s.world.provinces[y].population-s.world.provinces[x].population)[0];}
+ g.stab[p]=clamp(g.stab[p]-20,0,100);delete ensureWar(g).occ[p];const t=`${s.world.provinces[p].name} is yours: you took it by siege.`;addEvent(s.sim,s.sim.day,'siege',p,[],t);return t;}
 export function makePeace(s:any,warId:number,why='peace'){const W=ensureWar(s.sim.game),wr=W.wars.find((x:any)=>x.id===warId);if(!wr||!wr.open)throw Error('No such war');
  let w=s.world;const sim=s.sim,g=sim.game;wr.open=false;wr.end=sim.day;const lost=[...realm(w,wr.a),...realm(w,wr.b)].map((i:number)=>({i,was:sovereign(w,i)}));let winner=wr.score>0?wr.a:wr.score<0?wr.b:null;const loser=winner===wr.a?wr.b:wr.a;let text='';
  if(winner){const adjW=routes(w),mineW=new Set(realm(w,winner)),capL=capitalOf(w,g,loser);let held=Object.entries(W.occ).filter(([p,r])=>r===winner&&sovereign(w,Number(p))===loser).map(([p])=>Number(p));
@@ -122,9 +129,11 @@ export function warDay(s:any){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
  // an occupied province whose occupier has left and lost the war is freed
  for(const [p,o] of Object.entries(W.occ)){const here=W.armies.some((b:Army)=>b.at===Number(p)&&b.owner===o);if(!here&&!atWar(g,o as string,sovereign(w,Number(p))))delete W.occ[p];}
  W.battles=W.battles.filter((b:any)=>sim.day-b.day<MONTH);
- // A town that has fallen after a siege passes to the besieger at once, unless it is the enemy's capital or its last province (peace settles those).
- for(const q of [...(W.annex??[]),...Object.entries(W.occ).map(([p,o])=>({p:Number(p),o:o as string}))]){const w2=s.world,own=sovereign(w2,q.p);if(W.occ[q.p]!==q.o||own===q.o||!atWar(g,q.o,own))continue;const wr=warOf(g,q.o,own);if(!wr||(wr.annexed||0)>=5||q.p===capitalOf(w2,g,own)||realm(w2,own).length<=1)continue;
-  try{s.world=command(w2,{tidy:true,type:'transfer',id:w2.provinces[q.p].id,target:q.o});}catch{continue;}
+ // A town that has fallen after a siege passes to the besieger at once, capital or not. If it was the last town of its realm, the whole realm is absorbed.
+ for(const q of [...(W.annex??[]),...Object.entries(W.occ).map(([p,o])=>({p:Number(p),o:o as string}))]){const w2=s.world,own=sovereign(w2,q.p);if(W.occ[q.p]!==q.o||own===q.o||!atWar(g,q.o,own))continue;const wr=warOf(g,q.o,own);if(!wr||(wr.annexed||0)>=5)continue;const rest=realm(w2,own).filter((i:number)=>i!==q.p),last=rest.length===0;if(g.player&&!g.player.over&&own===playerRoot(w2,g)&&(last||q.p===capitalOf(w2,g,own)))continue; // the loss of your own seat is settled by peace, never by a siege alone
+  try{if(last)s.world=joinRealmsQuiet(s,capitalOf(w2,g,q.o),q.p);else s.world=command(w2,{tidy:true,type:'transfer',id:w2.provinces[q.p].id,target:q.o});}catch{continue;}
+  // what is left of their realm needs a capital of its own again
+  for(const i of rest){const r=sovereign(s.world,i);if(r!==q.o&&sovereign(s.world,capitalOf(s.world,g,r))!==r){const pool=realm(s.world,r);g.capital[r]=pool.sort((x:number,y:number)=>s.world.provinces[y].population-s.world.provinces[x].population)[0];}}
   wr.annexed=(wr.annexed||0)+1;delete W.occ[q.p];g.stab[q.p]=clamp(g.stab[q.p]-20,0,100);conquered(s,[q.p],q.o);
   if(g.player&&!g.player.over&&q.o===playerRoot(s.world,g))g.player.infamy=(g.player.infamy||0)+Math.round(6*(wr.joint?.5:1));
   const t=`${s.world.provinces[q.p].name} now belongs to ${s.world.provinces[capitalOf(s.world,g,q.o)].name}: the siege is won and the town is held.`;addEvent(sim,sim.day,'siege',q.p,[],t);

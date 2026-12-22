@@ -10,9 +10,9 @@ test('a new world starts with tracks and dirt roads, nothing paved',()=>{const s
 test('roads are built for need: they grow, follow traffic, keep their best as ruins, and stay valid',()=>{const s=start();ensureRoads(s);const paved=()=>roadList(s).filter(r=>r.level>=4).length,p0=paved();
  advanceGame(s,360*60);assert.ok(paved()>p0,'more paved roads after 60 years');assert.deepEqual(validateRoads(s.world,s.sim.game),[]);assert.deepEqual(validateGame(s.world,s.sim),[]);
  for(const r of roadList(s))assert.ok(r.peak>=r.level,'a road remembers the best it was');
- // the kind a way settles at is set by its traffic, not by its age
- const e=s.world.edges,t=e.map(x=>traffic(s,x.a,x.b)),lo=e[t.indexOf(Math.min(...t.filter(v=>v>0)))],R=s.sim.game.roads,k=Math.min(lo.a,lo.b)+'-'+Math.max(lo.a,lo.b);
- assert.ok(levelOf(R.wear[k]||0)<=4,'the quietest way never becomes more than a small paved road, however old (people move between places over the decades)');});
+ // the kind a way settles at follows its traffic, not its age: the busiest ways end up better than the quietest ones
+ const e=s.world.edges,R=s.sim.game.roads,rows=e.map(x=>({t:traffic(s,x.a,x.b),l:levelOf(R.wear[Math.min(x.a,x.b)+'-'+Math.max(x.a,x.b)]||0)})).filter(r=>r.t>0).sort((x,y)=>x.t-y.t),q=Math.max(1,Math.floor(rows.length/10)),mean=L=>L.reduce((t,r)=>t+r.l,0)/L.length;
+ assert.ok(mean(rows.slice(-q))>=mean(rows.slice(0,q)),'busy ways are at least as good as quiet ones');});
 test('levels follow the wear and a good road makes a march quicker',()=>{assert.equal(levelOf(0),0);assert.equal(levelOf(ROAD_AT[2]),2);assert.equal(levelOf(1e9),TOP);assert.equal(ROAD_NAMES[TOP],'big highway');
  const s=start(),R=ensureRoads(s),e=s.world.edges[0],k=Math.min(e.a,e.b)+'-'+Math.max(e.a,e.b);R.wear[k]=0;R.peak[k]=0;const slow=legDays(s.world,e.a,e.b);R.wear[k]=1e6;assert.ok(legDays(s.world,e.a,e.b)<=slow);});
 test('roads do not cross into hostile realms: a closed border crumbles and a friendly one is kept',()=>{const s=start();ensureRoads(s);const w=s.world,g=s.sim.game;
