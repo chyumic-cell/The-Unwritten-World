@@ -84,7 +84,7 @@ export function faceSvg(person:any,years:number,opts:{crown?:boolean;helm?:boole
  const noseRing=adult&&!male&&r()<.08,choker=!male&&adult&&r()<.15,band=!male&&!opts.crown&&!['scarf','afro'].includes(style)&&r()<.14,circlet=!opts.crown&&adult&&!male&&r()<.05;
  const cloth=CLOTH[Math.floor(r()*CLOTH.length)],bg=BG[Math.floor(r()*BG.length)],flip=r()<.5;
  // ---- defs
- let s=`<svg data-style="${style}" xmlns="http://www.w3.org/2000/svg" viewBox="11 4 178 178" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs>`;
+ let s=`<svg data-pid="${person.id||''}" data-style="${style}" xmlns="http://www.w3.org/2000/svg" viewBox="11 4 178 178" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs>`;
  s+=`<filter id="${D('b1')}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter><filter id="${D('b2')}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.4"/></filter><filter id="${D('b0')}"><feGaussianBlur stdDeviation=".55"/></filter>`;
  s+=`<radialGradient id="${D('bg')}" cx=".42" cy=".38" r=".8"><stop offset="0" stop-color="${mix(bg,'#ffffff',.35)}"/><stop offset=".55" stop-color="${bg}"/><stop offset="1" stop-color="${mix(bg,'#4a4a52',.35)}"/></radialGradient>`;
  s+=`<linearGradient id="${D('sk')}" x1="0" y1="0" x2="1" y2=".2"><stop offset="0" stop-color="${lite}"/><stop offset=".42" stop-color="${base}"/><stop offset="1" stop-color="${mix(base,shad,.45)}"/></linearGradient>`;

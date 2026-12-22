@@ -10,7 +10,7 @@ import {PLANETS,AGES} from './maps.js';import {sketch} from './land.js';import {
 import {palette,names,dims,defaults,W,setGrid,COUNTS,COUNT_NAMES,             } from './core.js';
 import {initSim,advance,dateText,age,SKILLS,TRAITS,simSummary} from './sim.js';
 import {shiftControl} from './politics.js';
-import {faceSvg} from './face.js';
+import {faceSvg} from './face.js';import {personHtml} from './personpage.js';
 import {markersFor,MEANING} from './symbols.js';import {councilView} from './council.js';
 import {initGame,advanceGame,campaignCommandCheck,playerRoot,realm,openDecisions} from './game.js';
 import {initRealmUi} from './realmui.js';
@@ -190,6 +190,9 @@ function peopleHtml(p    ){const sim=state.sim,w=state.world,leader=sim.leaders[
   <div class="skills">${SKILLS.map((s,i)=>`<span title="${s} ${q.sk[i]}/10"><i style="width:${q.sk[i]*10}%"></i><em>${s}</em></span>`).join('')}</div><small>Traits: ${q.tr.map((t       )=>TRAITS[t]).filter((t       ,i       ,a         )=>a.indexOf(t)===i).join(', ')}</small>
   <p><small>Father: ${q.fa>=0?personLine(q.fa):'unrecorded'}<br>Mother: ${q.mo>=0?personLine(q.mo):'unrecorded'}<br>Spouse: ${q.sp>=0?personLine(q.sp):'none'}<br>Children: ${q.ch.length?q.ch.map(personLine).join(', '):'none'}</small></p></div>`;}}
  html+=`<div class="people">${living.slice(0,40).map((q    )=>`<a href="#" data-person="${q.id}">${esc(q.n+' '+q.f)}<small>${Math.floor(age(sim,q))}${q.sp>=0?' · wed':''}${leader?.id===q.id?' · leader':''}</small></a>`).join('')}</div>`;return html;}
+// Any portrait or name carrying data-pid opens that person's page: who they wed or are betrothed to, their place, and any real claim.
+function openPerson(id       ){const o=document.createElement('div');o.className='askveil';const paint=(i       )=>{o.innerHTML=`<div class="askbox"><div class="askbody">${personHtml(state,i)}</div><div class="askbtns"><button data-close>Close</button></div></div>`;(o.querySelector('[data-close]')       ).onclick=()=>o.remove();o.querySelectorAll('[data-pid]').forEach((x    )=>{if(x.tagName==='A')x.onclick=(e    )=>{e.preventDefault();paint(Number(x.dataset.pid));};});};o.onclick=(e    )=>{if(e.target===o)o.remove();};paint(id);document.body.appendChild(o);}
+document.addEventListener('click',(e    )=>{const f=e.target.closest&&e.target.closest('svg[data-pid]');if(!f||!f.dataset.pid||e.target.closest('.askveil'))return;const id=Number(f.dataset.pid);if(!id||!state.sim.people[id-1])return;e.preventDefault();e.stopPropagation();openPerson(id);},true);
 $('peoplePanel').onclick=(e    )=>{const a=e.target.closest('[data-person]');if(!a)return;e.preventDefault();viewedPerson=Number(a.dataset.person);const q=state.sim.people[viewedPerson-1];if(q&&q.p!==state.world.provinces.findIndex((p    )=>p.id===state.selected)){selection(state.world.provinces[q.p].id);}else inspect();};
 let lastMarch=0;
 let shownRoads=-1,shownBuildings=-1;

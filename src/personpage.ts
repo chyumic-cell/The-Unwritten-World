@@ -1,0 +1,38 @@
+// A person's page: who they are, whom they are married or betrothed to, whether they rule, are a ruler's child, or can
+// truly claim a throne by blood. Everything here is read from the world as it is; no claim is ever made up.
+import {age,dateText,SKILLS,TRAITS} from './sim.ts';
+import {sovereign,capitalOf,successionOutlook} from './game.ts';
+import {kinWord,blood,claimWorth} from './kin.ts';
+import {betrothalOf} from './betrothal.ts';
+import {faceSvg} from './face.ts';
+import {identityNames} from './naming.ts';
+const esc=(t:any)=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c] as string));
+export type Ruling={root:string;prov:number;realm:string;person:any};
+// Every realm's ruler right now, from the realm's capital.
+export function rulers(s:any):Ruling[]{const w=s.world,g=s.sim.game,out:Ruling[]=[],seen=new Set<string>();
+ for(const p of w.provinces){const root=sovereign(w,p.index);if(seen.has(root))continue;seen.add(root);const cap=capitalOf(w,g,root),l=s.sim.leaders[w.provinces[cap].id];const q=l?s.sim.people[l.id-1]:null;if(q&&q.d===null)out.push({root,prov:cap,realm:w.provinces[cap].name,person:q});}
+ return out;}
+const link=(s:any,id:number)=>{const q=s.sim.people[id-1];return q?`<a href="#" data-pid="${q.id}">${esc(q.n+' '+q.f)}</a>`:'unrecorded';};
+// The facts as lines of text, for the page and for tests.
+export function personFacts(s:any,id:number){const sim=s.sim,w=s.world,g=sim.game,q=sim.people[id-1];if(!q)return null;
+ const R=rulers(s),role:string[]=[],claims:string[]=[],marriage:string[]=[];
+ for(const r of R)if(r.person.id===q.id)role.push(`Ruler of ${r.realm}`);
+ for(const r of R){if(r.person.id===q.id)continue;const kin=q.fa===r.person.id||q.mo===r.person.id;if(kin)role.push(`Child of ${r.person.n} ${r.person.f}, ruler of ${r.realm}`);}
+ const out=successionOutlook(s);if(out&&out.ruler&&out.heirs.some((h:any)=>h.id===q.id)){const k=out.heirs.findIndex((h:any)=>h.id===q.id);role.push(`${k===0?'Heir':'In the line of succession (number '+(k+1)+')'} to ${w.provinces[g.player.prov].name}`);}
+ // claims: only through real blood or marriage to a living ruler, as the game itself weighs them
+ for(const r of R){if(r.person.id===q.id)continue;const worth=Math.round(claimWorth(sim,q,r.person));if(worth<30)continue;const bl=blood(sim,q,r.person),word=kinWord(sim,r.person,q);
+  claims.push(`${bl?`By blood: ${word||'kin'} of ${r.person.n} ${r.person.f}`:`By marriage: consort of ${r.person.n} ${r.person.f}`}, ruler of ${r.realm}. Strength of claim ${worth} out of 100.`);}
+ const sp=q.sp>=0?sim.people[q.sp-1]:null,bt=betrothalOf(g,q.id);
+ if(sp){const ev=sim.events.find((e:any)=>e.kind==='marriage'&&e.people.includes(q.id)&&e.people.includes(sp.id));marriage.push(`Married to ${sp.n} ${sp.f}${ev&&/arranged/.test(ev.text)?' (an arranged marriage)':ev&&/promised/.test(ev.text)?' (agreed when they were betrothed)':''}.`);}
+ else if(bt){const o=sim.people[(bt.a===q.id?bt.b:bt.a)-1];marriage.push(`Betrothed to ${o.n} ${o.f} (${bt.houseA} and ${bt.houseB}). They will wed when both are 18.`);}
+ else marriage.push(q.d===null?'Not married, and not betrothed.':'Died unmarried.');
+ return {q,role,claims,marriage,sp,bt};}
+export function personHtml(s:any,id:number){const f=personFacts(s,id);if(!f)return '<p>No such person.</p>';const {q,role,claims,marriage,sp,bt}=f,sim=s.sim,w=s.world;
+ const a=age(sim,q),list=(L:string[])=>L.map(x=>`<li>${esc(x)}</li>`).join('');
+ const other=sp||(bt?sim.people[(bt.a===q.id?bt.b:bt.a)-1]:null);
+ return `<div class="personpage"><div class="armyHead"><span class="face big">${faceSvg(q,a,{size:120,dead:q.d!==null})}</span><div><h3>${esc(q.n+' '+q.f)} ${q.s?'♂':'♀'}</h3><small>${q.d===null?'Age '+Math.floor(a):'Died aged '+Math.floor(a)+', '+esc(dateText(q.d))}<br>Born in ${esc(w.provinces[q.p].name)} · heritage ${esc(identityNames(w,0)[q.c[0]])} / ${esc(identityNames(w,0)[q.c[1]])}</small></div></div>
+ <h4>Place in the realm</h4>${role.length?`<ul>${list(role)}</ul>`:'<p class="muted"><small>Holds no throne and is not a ruler\'s child.</small></p>'}
+ <h4>Marriage</h4><ul>${list(marriage)}</ul>${other?`<small>Partner: ${link(s,other.id)}</small>`:''}
+ <h4>Claim to a throne</h4>${claims.length?`<ul>${list(claims)}</ul>`:role.some(r=>/^Ruler of/.test(r))?'<p class="muted"><small>Holds a throne already.</small></p>':'<p class="muted"><small>No claim to any throne: no blood tie close enough to a living ruler.</small></p>'}
+ <h4>Family</h4><small>Father: ${q.fa>=0?link(s,q.fa):'unrecorded'}<br>Mother: ${q.mo>=0?link(s,q.mo):'unrecorded'}<br>Children: ${q.ch.length?q.ch.map((c:number)=>link(s,c)).join(', '):'none'}</small>
+ <h4>Gifts</h4><div class="skills">${SKILLS.map((k:string,i:number)=>`<span title="${k} ${q.sk[i]}/10"><i style="width:${q.sk[i]*10}%"></i><em>${k}</em></span>`).join('')}</div><small>Traits: ${[...new Set(q.tr.map((t:number)=>TRAITS[t]))].join(', ')||'none'}</small></div>`;}
