@@ -4,7 +4,7 @@ import {realm,playerRoot,sovereign,capitalOf} from './game.js';
 import {ensureWar} from './war.js';
 import {opinion,addOpinion} from './events.js';
 import {met} from './sight.js';
-import {closeKin} from './kin.js';
+import {closeKin,relatives} from './kin.js';
 import {weddingCost,joinHouses} from './council.js';
 import {folk,homeWedding} from './people.js';
 import {betrothals,betrothalOf,WED_AGE} from './betrothal.js';
@@ -12,7 +12,7 @@ const alive=(q    )=>!!q&&q.d===null&&!q.x,by=(s    ,id       )=>s.sim.people[id
 const related=(sim    ,a    ,b    )=>a.id===b.id||a.fa>=0&&a.fa===b.fa||a.mo>=0&&a.mo===b.mo||[a.fa,a.mo].includes(b.id)||[b.fa,b.mo].includes(a.id)||closeKin(sim,a,b);
 const full=(q    )=>q.n+' '+q.f;
 // How high a person stands in their own realm: the ruler, the ruler's family, or anyone else.
-function rank(s    ,q    ){const w=s.world,g=s.sim.game,rt=w.provinces[q.p]?sovereign(w,q.p):null,seat=rt?w.provinces[capitalOf(w,g,rt)]:null;if(!seat)return 0;/* a realm without a seat has no ruler to rank by */const l=s.sim.leaders[seat.id],r=l?by(s,l.id):null;if(!r)return 0;if(r.id===q.id)return 40;return r.ch.includes(q.id)||r.fa>=0&&q.fa===r.fa||r.sp===q.id?20:0;}
+function rank(s    ,q    ,home        ){const w=s.world,g=s.sim.game,rt=home||(w.provinces[q.p]?sovereign(w,q.p):null),seat=rt?w.provinces[capitalOf(w,g,rt)]:null;if(!seat)return 0;/* a realm without a seat has no ruler to rank by */const l=s.sim.leaders[seat.id],r=l?by(s,l.id):null;if(!r)return 0;if(r.id===q.id)return 40;return r.ch.includes(q.id)||r.fa>=0&&q.fa===r.fa||r.sp===q.id?20:0;}
                                                                                                                                                     
 // Would this match go ahead? Reads the world; changes nothing.
 export function judge(s    ,aId       ,bId       )        {const w=s.world,g=s.sim.game,sim=s.sim,a=by(s,aId),b=by(s,bId),pr=playerRoot(w,g) ,why         =[],sides                 =[];
@@ -24,13 +24,13 @@ export function judge(s    ,aId       ,bId       )        {const w=s.world,g=s.s
  for(const q of [a,b]){if(q.sp>=0)return bad(`${full(q)} is married already.`);if(betrothalOf(g,q.id))return bad(`${full(q)} is already betrothed.`);}
  if(related(sim,a,b))return bad('They are too closely related.');
  /* no age limit or age gap: a match made for the realm's sake can join any two grown people */const wife=a.s===0?a:b;if(age(sim,wife)>44)why.push(`${full(wife)} is past the age for children: this match will bring no heirs.`);
- const wars=ensureWar(g).wars,foreign=new Set        ();for(const q of [a,b]){const rt=sovereign(w,q.p);if(rt!==pr)foreign.add(rt);}
- if(!foreign.size){cost=homeWedding(s);why.push('Both live in your realm: no one else needs to agree.');}
+ /* your own family is yours to marry off wherever they live: only the other person's court has a say */const ruler=sim.leaders[w.provinces[capitalOf(w,g,pr)].id],R=ruler?by(s,ruler.id):null,fam=new Set        (R?[R.id,...relatives(sim,R).map((x    )=>x.q.id)]:[]);const wars=ensureWar(g).wars,foreign=new Set        ();for(const q of [a,b]){const rt=sovereign(w,q.p);if(rt!==pr&&!fam.has(q.id))foreign.add(rt);}
+ if(!foreign.size){cost=homeWedding(s);why.push('No other court needs to agree: both are of your realm or your family.');}
  for(const rt of foreign){if(!met(s,rt))return bad('You have not met that realm.');const name=w.provinces[capitalOf(w,g,rt)].name;
   if(wars.some((x    )=>x.open&&(x.a===pr&&x.b===rt||x.a===rt&&x.b===pr)))return bad(`You are at war with ${name}.`);
   /* the person you are marrying off is your side even when they live abroad, in the same realm as the match */const theirs=sovereign(w,b.p)===rt?b:a,mine=theirs===a?b:a;
   // Their court weighs their person against yours. A ruler's child going to a commoner is a hard sell; the reverse is easy.
-  const need=rank(s,theirs)-Math.round(rank(s,mine)/2)-15+(theirs.s===0?5:0),op=Math.round(opinion(g,rt,pr)),yes=op>=need;
+  const need=rank(s,theirs)-Math.round(rank(s,mine,fam.has(mine.id)?pr:undefined)/2)-15+(theirs.s===0?5:0),op=Math.round(opinion(g,rt,pr)),yes=op>=need;
   sides.push({realm:rt,name,need,op,yes});if(!cost)cost=weddingCost(s,rt);
   if(!yes)why.push(`${name} would refuse: they think of you at ${op} and this match needs ${need}. Gifts and good deeds raise their opinion.`);else why.push(`${name} would agree (opinion ${op}, needs ${need}).`);}
  const purse=realm(w,pr).reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);
@@ -53,5 +53,5 @@ export function bloodOf(s    ,q    ,place       ){const sh=s.world.provinces[pla
 export const childBlood=(s    ,a    ,b    ,place       )=>(bloodOf(s,a,place)+bloodOf(s,b,place))/2;
 // People who could be offered to this one. With a place chosen, those whose children would most resemble its people come first;
 // otherwise the nearest in age.
-export function partners(s    ,id       ,text='',place=-1){const sim=s.sim,a=by(s,id);if(!a)return [];
- return folk(s,{text,where:'all',sort:'able'}).filter((b    )=>b.id!==a.id&&b.s!==a.s&&b.sp<0&&!betrothalOf(sim.game,b.id)&&!related(sim,a,b)&&age(sim,b)>=16).sort((x    ,y    )=>(place>=0?bloodOf(s,y,place)-bloodOf(s,x,place):0)||Math.abs(x.b-a.b)-Math.abs(y.b-a.b)||x.id-y.id).slice(0,20);}
+export function partners(s    ,id       ,text='',place=-1,live=-1){const sim=s.sim,a=by(s,id);if(!a)return [];
+ return folk(s,{text,where:'all',sort:'able'}).filter((b    )=>(live<0||b.p===live)&&b.id!==a.id&&b.s!==a.s&&b.sp<0&&!betrothalOf(sim.game,b.id)&&!related(sim,a,b)&&age(sim,b)>=16).sort((x    ,y    )=>(place>=0?bloodOf(s,y,place)-bloodOf(s,x,place):0)||Math.abs(x.b-a.b)-Math.abs(y.b-a.b)||x.id-y.id).slice(0,20);}
