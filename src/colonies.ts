@@ -5,7 +5,7 @@
 //             the realm and they stop being a colony at all.
 //  self-rule  a small tribute, and the drift reverses.
 // Every realm follows the same rules. One colony = everything one realm holds in one foreign land.
-import {rng,clamp} from './core.ts';
+import {resetStanding} from './citizens.ts';import {rng,clamp} from './core.ts';
 import {addEvent} from './sim.ts';
 import {command} from './politics.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify} from './game.ts';
@@ -70,7 +70,7 @@ export function resolveColony(s:any,d:any,key:string){const g=s.sim.game,c=ensur
 export function setColonyPolicy(s:any,key:string,policy:string){const g=s.sim.game,C=ensureColonies(g),rt=g.player?playerRoot(s.world,g)!:'';if(!rt||![...coloniesOf(s,rt).keys()].some(l=>rt+'@'+l===key))throw Error('Not your colony');const c=C[key]??={policy:'develop',pull:10,since:s.sim.day,goods:0} as any;if(!POLICY[policy])throw Error('No such policy');c.policy=policy;return POLICY[policy].text;}
 // Citizenship for a colony: its people vote, pay like everyone, and may move anywhere in the realm. The wish to leave falls.
 function makeCitizens(s:any,rt:string,c:Colony,provs:number[]){const g=s.sim.game,w=s.world,day=s.sim.day;if(c.citizens)return 'They are citizens already.';c.citizens=true;c.pull=clamp(c.pull-30,0,100);
- for(const i of provs){if(g.subject?.[i])delete g.subject[i];(g.citizenSince??={})[i]=day;g.stab[i]=clamp(g.stab[i]+8,0,100);}
+ for(const i of provs){if(g.subject?.[i])delete g.subject[i];resetStanding(g,i);(g.citizenSince??={})[i]=day;g.stab[i]=clamp(g.stab[i]+8,0,100);}
  const kin=provs.reduce((t,i)=>t+bondOf(w,g,i,day).kin,0)/provs.length;for(const k of realm(w,rt))if(!provs.includes(k))g.stab[k]=clamp(g.stab[k]-(1-kin)*3,0,100);
  return `The people of ${w.provinces[provs[0]].name} are now citizens. Many will move to your great towns, and the wish to leave falls.`;}
 export function citizenColony(s:any,key:string){const g=s.sim.game,rt=g.player?playerRoot(s.world,g)!:'',land=Number(key.split('@')[1]),provs=coloniesOf(s,rt).get(land),c=ensureColonies(g)[key];if(!provs||!c)throw Error('Not your colony');return makeCitizens(s,rt,c,provs);}

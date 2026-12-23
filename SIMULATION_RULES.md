@@ -312,6 +312,22 @@ Each month every computer court may, at small chances: resettle 3 to 8% of its c
 
 A person's culture and ethnicity are half the father's and half the mother's, back through the family. Someone whose parents are unknown takes their culture from the two lines they carry and their ethnicity from the people of their birthplace. Their native language is the main tongue of their birthplace; if they live somewhere with another main tongue they speak that too. Births are recorded from now on; for older people the mother's home stands in for their birthplace.
 
+## Trade between towns
+
+Trade runs by itself. Each month a town's merchants may spot an opening in a town up to two steps away: one that has what theirs lacks (grain, timber, iron, fuel, a luxury) or wants what theirs has. A link starts small and grows toward what the opening is worth: more goods to swap, bigger towns and a shorter road are worth more. Inside a realm nothing stands in the way. Between realms each side's customs cut it (a tenth by default; every point of customs chokes two points of trade), and without carrier rights it is a quarter smaller. Only sanctions stop it, and a sanctioned link withers. A link brings both towns coin and each crown its customs, carries a little of each town's culture, language and ethnicity to the other, and moves people toward the better life. A town's trade raises its quality of life, slowly builds its workshops (jobs and industry, up to half way) and raises how many people it can hold. A town that loses its trade to high customs or sanctions becomes poorer and people drift away. The player sets only the customs rate (Government, Growth and quality of life) and sanctions; the trade itself is read in each town's panel.
+
+## Bringing people in
+
+Choose another court's town you know and Invite people to your realm: pick your town and how many to ask (1% to 50%). The better life is in your town than in theirs, the more of them answer (from a tenth to all). Each costs a coin; their court resents it; not while at war with them. Your neighbours' people also come by themselves when your towns are better places to live.
+
+## Citizens and subjects move as they are
+
+Each district holds a share of citizens and of subjects. Moving people inside the realm keeps what they are: citizens put among subjects stay citizens, subjects put in a citizens' town stay subjects. Taxes, calm, mood and how many soldiers a district gives follow the share. Granting rights, a new conquest or taking rights away applies to everyone living there at that moment.
+
+## Children
+
+A married woman of 18 to 41 may bear a child at least eighteen months after the last, at about 6% a month (9% in ruling families). Fathers have no age limit. About one person in sixteen, man or woman, can never have children; profiles and marriage offers say so. Children of ruling families are always born as named people, however crowded their town.
+
 ## Paying armies
 
 Each month an army costs 0.12 coin a soldier (more while training or overseas). It is paid from its home district's coin, then the capital's, then the realm's other districts, richest first. Only when the whole realm cannot pay does it go unpaid: morale falls 12 and 6% of the men leave, with a warning that pauses the game; at morale 0 it dissolves and the men go home.

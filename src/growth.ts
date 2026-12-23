@@ -39,6 +39,7 @@ export function qolOf(s:any,i:number){const w=s.world,g=s.sim.game,G=ensureGrowt
   {label:'Food',v:Math.round(clamp((months-2)*2,-6,6)-unfed/need*60)},
   {label:'Law and order',v:Math.round((g.stab[i]-50)*.25)},
   {label:'Cost of living',v:Math.round(-(col-100)*.35)},
+  {label:'Trade with nearby towns',v:Math.round(Math.min(10,(g.tradeSum?.[i]||0)*2))},
   ...PROGRAMMES.filter(q=>(pl[q.key]||0)>0&&q.pull[pl[q.key]]).map(q=>({label:q.label,v:q.pull[pl[q.key]]}))];
  const safety=(war?-16:0)+(occupied?-26:0)+(siege?-12:0)+(fighting?-8:0)-Math.round((g.worn?.[i]||0)*.2);
  parts.push({label:safety?'War and danger':'Safety',v:safety||4});
@@ -50,7 +51,7 @@ export function growthMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,G=ensu
  const mine=pr?new Set<number>(realm(w,pr)):new Set<number>();
  for(let i=0;i<n;i++){const pop=w.provinces[i].population,on=mine.has(i)?G.policy:null;let f=0,d=0;
   if(on){const cost=Math.round(pop*unitCost(on));if(cost>0){if(g.treasury[i]>=cost){g.treasury[i]-=cost;f=on.farm||0;d=on.industry||0;if(g.last?.[i]){g.last[i].works=(g.last[i].works||0)+cost;g.last[i].close=g.treasury[i];}}else lapsed=true;}}
-  G.farmland[i]=clamp(G.farmland[i]+.01*f-.002,0,1);G.industry[i]=clamp(G.industry[i]+.01*d-.002,0,1);}
+  G.farmland[i]=clamp(G.farmland[i]+.01*f-.002,0,1);G.industry[i]=clamp(G.industry[i]+.01*d-.002,0,1);/* trade builds workshops by itself, up to half the way */{const tj=Math.min(.5,(g.tradeSum?.[i]||0)*.06);if(G.industry[i]<tj)G.industry[i]=Math.min(tj,G.industry[i]+.004);}}
  G.lapsed=lapsed;
  for(let i=0;i<n;i++)G.qol[i]=qolOf(s,i).score;
  const L=sim.ledger,net=new Array(n).fill(0);
@@ -58,7 +59,7 @@ export function growthMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,G=ensu
    const ri=sovereign(w,i),rj=sovereign(w,j);if(ri!==rj&&ensureWar(g).wars.some((x:any)=>x.open&&(x.a===ri&&x.b===rj||x.a===rj&&x.b===ri)))continue; // no one walks into the enemy's land
    if(q.population>=capacity(q)*1.05)continue;best=j;gap=d;}
   if(best<0)continue;const mv=Math.min(Math.floor(p.population*.004*Math.min(7,1+(gap-8)/6)),Math.floor(p.population*.05));if(mv<=0)continue;
-  carryWays(w,i,best,mv);p.population-=mv;w.provinces[best].population+=mv;L.moveOut[i]+=mv;L.moveIn[best]+=mv;net[i]-=mv;net[best]+=mv;
+  carryWays(w,i,best,mv,g);p.population-=mv;w.provinces[best].population+=mv;L.moveOut[i]+=mv;L.moveIn[best]+=mv;net[i]-=mv;net[best]+=mv;
   if(mv>=15&&(mine.has(i)||mine.has(best)))addEvent(sim,sim.day,'migration',i,[],`${mv} people left ${p.name} for ${w.provinces[best].name}, drawn by a better life there.`);}
  for(let i=0;i<n;i++)G.flow[i]=G.flow[i]*11/12+net[i];}
 // What the realm screen shows.
