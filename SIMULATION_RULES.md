@@ -296,6 +296,10 @@ Each month people move both ways between capitals that trade with each other, an
 
 Where the throne goes to the ablest kin, the ruler may name the heir among their children, brothers and sisters and spouse (Family, "Who rules after you"). The named heir inherits if alive and at least 16; otherwise the ablest does. Naming anyone but the ablest adult costs 2 stability in the capital. Your own family may be married off wherever they live: only the other person's court is asked, and your kin are ranked by your throne, not by the place they live. The match list can be limited to people living in one of your districts. Only notable folk are tracked by name, so when you look for a match ordinary people step forward too, in the district you choose (or else your capital and the person's home): up to one unmarried adult of each sex per 200 residents (at most 8 a district), aged 18 to 32, of the district's main culture. They appear only in the match list, not among your notable people, unless they marry.
 
+## Paying armies
+
+Each month an army costs 0.12 coin a soldier (more while training or overseas). It is paid from its home district's coin, then the capital's, then the realm's other districts, richest first. Only when the whole realm cannot pay does it go unpaid: morale falls 12 and 6% of the men leave, with a warning that pauses the game; at morale 0 it dissolves and the men go home.
+
 ## The draft
 
 A district can field a share of its people set by its charter (militia 10%, levy 15%, guard 20%; half for subject lands). Everyone it has drafted counts against that share until they come home alive, by disbanding, going home after a war, desertion or returning from service abroad. Soldiers killed stay counted: their places free up only as young people come of age, about a twenty-seventh of the district's pool each year (the fighting years run roughly from 18 to 45), so an army lost to the last man takes about a generation to replace. Merging armies carries the count with the soldiers. The raise screen says how many drafted people have died.
