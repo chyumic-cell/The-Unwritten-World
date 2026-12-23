@@ -12,7 +12,7 @@ const alive=(q:any)=>!!q&&q.d===null&&!q.x,by=(s:any,id:number)=>s.sim.people[id
 const related=(sim:any,a:any,b:any)=>a.id===b.id||a.fa>=0&&a.fa===b.fa||a.mo>=0&&a.mo===b.mo||[a.fa,a.mo].includes(b.id)||[b.fa,b.mo].includes(a.id)||closeKin(sim,a,b);
 const full=(q:any)=>q.n+' '+q.f;
 // How high a person stands in their own realm: the ruler, the ruler's family, or anyone else.
-function rank(s:any,q:any){const w=s.world,g=s.sim.game,rt=sovereign(w,q.p),l=s.sim.leaders[w.provinces[capitalOf(w,g,rt)].id],r=l?by(s,l.id):null;if(!r)return 0;if(r.id===q.id)return 40;return r.ch.includes(q.id)||r.fa>=0&&q.fa===r.fa||r.sp===q.id?20:0;}
+function rank(s:any,q:any){const w=s.world,g=s.sim.game,rt=w.provinces[q.p]?sovereign(w,q.p):null,seat=rt?w.provinces[capitalOf(w,g,rt)]:null;if(!seat)return 0;/* a realm without a seat has no ruler to rank by */const l=s.sim.leaders[seat.id],r=l?by(s,l.id):null;if(!r)return 0;if(r.id===q.id)return 40;return r.ch.includes(q.id)||r.fa>=0&&q.fa===r.fa||r.sp===q.id?20:0;}
 export type Verdict={ok:boolean;kind:'wed'|'betroth';cost:number;why:string[];sides:{realm:string;name:string;need:number;op:number;yes:boolean}[]};
 // Would this match go ahead? Reads the world; changes nothing.
 export function judge(s:any,aId:number,bId:number):Verdict{const w=s.world,g=s.sim.game,sim=s.sim,a=by(s,aId),b=by(s,bId),pr=playerRoot(w,g)!,why:string[]=[],sides:Verdict['sides']=[];
@@ -28,7 +28,7 @@ export function judge(s:any,aId:number,bId:number):Verdict{const w=s.world,g=s.s
  if(!foreign.size){cost=homeWedding(s);why.push('Both live in your realm: no one else needs to agree.');}
  for(const rt of foreign){if(!met(s,rt))return bad('You have not met that realm.');const name=w.provinces[capitalOf(w,g,rt)].name;
   if(wars.some((x:any)=>x.open&&(x.a===pr&&x.b===rt||x.a===rt&&x.b===pr)))return bad(`You are at war with ${name}.`);
-  const mine=[a,b].find(q=>sovereign(w,q.p)!==rt)!,theirs=[a,b].find(q=>sovereign(w,q.p)===rt)!;
+  /* the person you are marrying off is your side even when they live abroad, in the same realm as the match */const theirs=sovereign(w,b.p)===rt?b:a,mine=theirs===a?b:a;
   // Their court weighs their person against yours. A ruler's child going to a commoner is a hard sell; the reverse is easy.
   const need=rank(s,theirs)-Math.round(rank(s,mine)/2)-15+(theirs.s===0?5:0),op=Math.round(opinion(g,rt,pr)),yes=op>=need;
   sides.push({realm:rt,name,need,op,yes});if(!cost)cost=weddingCost(s,rt);

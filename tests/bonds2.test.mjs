@@ -61,3 +61,8 @@ test('a false flag that holds can set two other courts at war; one found out tur
 test('sea routes still work after a game is saved and loaded (the route memory is not written into the save)',()=>{const s=make('sea-save'),w=s.world;const P=w.provinces;const a=P.findIndex(p=>p.harbor),b=P.findIndex((p,i)=>i!==a&&p.harbor&&p.component!==P[a].component);
  if(b<0)return;seaPath(w,a,b);const back=JSON.parse(JSON.stringify(w));assert.equal(back._seaPath,undefined);assert.doesNotThrow(()=>seaPath(back,a,b));
  const old={...back,_seaPath:{}};assert.doesNotThrow(()=>seaPath(old,a,b));});
+
+test('a match can be judged when both people live in the same foreign realm',async()=>{const s=make('abroad'),w=s.world,g=s.sim.game,pr=playerRoot(w,g);
+ const roots=[...new Set(w.provinces.map((_,i)=>sovereign(w,i)))].filter(r=>r!==pr);w.settings.demo=true;const rt=roots[0],home=w.provinces.findIndex((_,i)=>sovereign(w,i)===rt);
+ const P=s.sim.people.filter(q=>q.d===null&&q.sp<0&&age(s.sim,q)>=16);const a=P.find(q=>q.s===0),b=P.find(q=>q.s===1);a.p=home;b.p=home;
+ assert.doesNotThrow(()=>judge(s,a.id,b.id));});
