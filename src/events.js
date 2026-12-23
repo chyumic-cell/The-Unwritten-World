@@ -7,7 +7,7 @@ import {rng,clamp,names} from './core.js';
 import {localShares} from './world.js';
 import {adjacency,addEvent,age,elect,MONTH} from './sim.js';
 import {realm,sovereign,capitalOf,playerRoot} from './game.js';
-import {declareWar,neighboursOfRealm,ensureWar,raiseArmy,maxRaise,makePeace,warOf} from './war.js';
+import {declareWar,neighboursOfRealm,ensureWar,raiseArmy,maxRaise,makePeace,warOf,cameHome} from './war.js';
 import {dealRefusal,openDeal} from './trade.js';
                                                                                                                                                                                                              
                                                                             
@@ -35,7 +35,7 @@ function applyFx(s    ,i       ,fx   ,r           ,x    )         {const w=s.wor
  return out;}
 function act(s    ,i       ,a       ,r           ,x    )       {const w=s.world,sim=s.sim,g=sim.game,p=w.provinces[i];
  if(a==='rulerdies'||a==='die'){const who=a==='rulerdies'?(()=>{const rt=sovereign(w,i),cp=capitalOf(w,g,rt),l=sim.leaders[w.provinces[cp].id];return l?sim.people[l.id-1]:null;})():x.person;if(!who||who.d!==null)return '';who.d=sim.day;addEvent(sim,sim.day,'death',who.p,[who.id],`${who.n} ${who.f} died in ${w.provinces[who.p].name} aged ${Math.floor(age(sim,who))}.`);for(let k=0;k<w.provinces.length;k++)if(sim.leaders[w.provinces[k].id]?.id===who.id)elect(w,sim,k,false,'succession on death');if(who.sp>=0){const sp=sim.people[who.sp-1];if(sp&&sp.sp===who.id)sp.sp=-1;}return `${who.n} ${who.f} died`;}
- if(a==='drill'||a==='drilllight'||a==='morale'||a==='desert'){const rt=sovereign(w,i);let n=0;for(const ar of ensureWar(g).armies)if(ar.owner===rt){n++;if(a==='drill')ar.drill=Math.min(100,(ar.drill||10)+25);else if(a==='drilllight')ar.drill=Math.min(100,(ar.drill||10)+10);else if(a==='morale')ar.morale=Math.min(100,ar.morale+20);else{const d=Math.floor(ar.str*.12);ar.str-=d;w.provinces[ar.home].population+=d;sim.ledger.moveIn[ar.home]+=d;ensureWar(g).returned+=d;}}return n?(a==='desert'?'deserters slipped home':a==='morale'?'morale rose':'the armies drilled'):'there was no army to drill';}
+ if(a==='drill'||a==='drilllight'||a==='morale'||a==='desert'){const rt=sovereign(w,i);let n=0;for(const ar of ensureWar(g).armies)if(ar.owner===rt){n++;if(a==='drill')ar.drill=Math.min(100,(ar.drill||10)+25);else if(a==='drilllight')ar.drill=Math.min(100,(ar.drill||10)+10);else if(a==='morale')ar.morale=Math.min(100,ar.morale+20);else{const d=Math.floor(ar.str*.12);ar.str-=d;cameHome(g,ar.home,d);w.provinces[ar.home].population+=d;sim.ledger.moveIn[ar.home]+=d;ensureWar(g).returned+=d;}}return n?(a==='desert'?'deserters slipped home':a==='morale'?'morale rose':'the armies drilled'):'there was no army to drill';}
  if(a==='exile'&&x.person){x.person.x=sim.day;return `${x.person.n} ${x.person.f} was exiled`;}
  if(a==='muster'){const rt=sovereign(w,i),cp=capitalOf(w,g,rt),n=Math.min(maxRaise(w,g,sim,cp),Math.floor(g.treasury[cp]/.5*.8));if(n>=20){try{raiseArmy(s,cp,n);return `${n} soldiers were mustered at ${w.provinces[cp].name}`;}catch(e    ){return e.message;}}return 'no soldiers could be raised';}
  if(a==='betroth'&&x.other)return betroth(s,i,x.other,(j       )=>sovereign(w,j),(r       )=>realm(w,r),(r       )=>capitalOf(w,g,r));
