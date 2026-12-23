@@ -8,6 +8,15 @@ const GRID_SCALE                      ={100:1,200:1.3,300:1.5,500:1.8,750:2.1,10
 const ROOM                      ={'Water world':1.4,'Island chains':1.4,Hothouse:1.18,Archipelago:1.12};
 export function gridFor(count       ,pattern=''){const s=Math.min(2.9,(GRID_SCALE[count]||1)*(ROOM[pattern]||1));return [Math.round(360*s/4)*4,Math.round(240*s/4)*4]                   ;}
 export function setGrid(w       ,h       ){W=w;H=h;FW=Math.ceil(w/4)+1;FH=Math.ceil(h/4)+1;}
+// How the world closes on itself, chosen once when it is made: east to west (like a globe), north to south, both, or neither.
+// Distances, neighbours, sea lanes, marches and trade all go the short way across a joined edge.
+export const WRAPS                      ={none:'No: the edges are the end of the world',ew:'East and west join (like a globe)',ns:'North and south join',both:'Both join (east–west and north–south)'};
+export const WRAP={x:false,y:false};
+export function setWrap(mode       ='none'){WRAP.x=mode==='ew'||mode==='both';WRAP.y=mode==='ns'||mode==='both';}
+export const wrapOf=(w    )=>w?.settings?.wrap||'none';
+export const wdx=(d       )=>WRAP.x?d-W*Math.round(d/W):d;
+export const wdy=(d       )=>WRAP.y?d-H*Math.round(d/H):d;
+export const gap=(ax       ,ay       ,bx       ,by       )=>Math.hypot(wdx(bx-ax),wdy(by-ay));
 export const clamp=(n       ,a=0,b=1)=>Math.max(a,Math.min(b,n));
 export const lerp=(a       ,b       ,t       )=>a+(b-a)*t;
 export function hash(s       ){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0;}
@@ -19,10 +28,10 @@ export function rgb(hex       ){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),
 export function nationalColor(index       ){const hue=(index*137.50776405)%360,s=.32,l=.54;const f=(n       )=>{const k=(n+hue/30)%12;return 255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)));};return [f(0),f(8),f(4)];}
 export const names=['Avara','Beren','Ceyra','Daven','Esral','Faerin','Gareth','Hesha','Istren','Joval','Kaeri','Lethan','Meren','Nerai','Oshal','Pavel','Querin','Ruvan','Seyla','Taren'];
 export const dims=['Culture','Language','Ethnicity','Religion'];
-                                                                                                                                                                                                                                                                    
-export const defaults         ={seed:'unwritten-832',count:100,size:10,pattern:'Mixed continents',ocean:.5,fragmentation:.5,isolation:.5,mountains:.55,climate:.5,resources:.5,islands:.5,variation:.6,variety:.7,warmth:.5,age:'mature',demo:false};
+                                                                                                                                                                                                                                                                                 
+export const defaults         ={seed:'unwritten-832',count:100,size:10,pattern:'Mixed continents',ocean:.5,fragmentation:.5,isolation:.5,mountains:.55,climate:.5,resources:.5,islands:.5,variation:.6,variety:.7,warmth:.5,age:'mature',demo:false,wrap:'none'};
 export class Heap {items      =[];push(v    ){let i=this.items.length;this.items.push(v);while(i){const p=(i-1)>>1;if(this.items[p][0]<=v[0])break;this.items[i]=this.items[p];i=p;}this.items[i]=v;}pop(){const top=this.items[0],v=this.items.pop();if(this.items.length){let i=0;while(i*2+1<this.items.length){let c=i*2+1;if(c+1<this.items.length&&this.items[c+1][0]<this.items[c][0])c++;if(this.items[c][0]>=v[0])break;this.items[i]=this.items[c];i=c;}this.items[i]=v;}return top;}get length(){return this.items.length;}}
-export function neighbors(i       ){const x=i%W,y=Math.floor(i/W);return [x>0?i-1:-1,x<W-1?i+1:-1,y>0?i-W:-1,y<H-1?i+W:-1].filter(v=>v>=0);}
+export function neighbors(i       ){const x=i%W,y=Math.floor(i/W);return [x>0?i-1:WRAP.x?i+W-1:-1,x<W-1?i+1:WRAP.x?i-W+1:-1,y>0?i-W:WRAP.y?i+W*(H-1):-1,y<H-1?i+W:WRAP.y?x:-1].filter(v=>v>=0);}
 
 // A talent on a bell curve, 0 to beyond 10 (shown as 1 to 100+): most people sit near 50. With a spread of 20 points,
 // about 1 in 4 reaches 64, 1 in 10 reaches 76, 1 in 20 reaches 83 and 1 in 100 reaches 97. The worst are as rare as the best, and nothing caps it.

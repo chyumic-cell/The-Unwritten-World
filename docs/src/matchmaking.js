@@ -48,4 +48,4 @@ export function proposeMatch(s    ,aId       ,bId       )       {const v=judge(s
  const t=`${full(a)} married ${full(b)}, a match you arranged.`;addEvent(sim,sim.day,'marriage',g.player.prov,[a.id,b.id],t);return t;}
 // People who could be offered to this one, nearest in age first.
 export function partners(s    ,id       ,text=''){const sim=s.sim,a=by(s,id);if(!a)return [];
- return folk(s,{text,where:'all',sort:'able'}).filter((b    )=>b.id!==a.id&&b.s!==a.s&&b.sp<0&&!betrothalOf(sim.game,b.id)&&!related(sim,a,b)&&age(sim,b)<=60&&Math.abs(a.b-b.b)<=15*YEAR).sort((x    ,y    )=>Math.abs(x.b-a.b)-Math.abs(y.b-a.b)||x.id-y.id).slice(0,12);}
+ return folk(s,{text,where:'all',sort:'able'}).filter((b    )=>b.id!==a.id&&b.s!==a.s&&b.sp<0&&!betrothalOf(sim.game,b.id)&&!related(sim,a,b)&&age(sim,b)>=16).sort((x    ,y    )=>Math.abs(x.b-a.b)-Math.abs(y.b-a.b)||x.id-y.id).slice(0,12);}

@@ -1,4 +1,5 @@
-// Standing trade between realms, and sanctions. A deal pays both sides the same coin each month, so it is a small part
+import {grant,shipment,creditShipment} from './commerce.js';
+// Standing trade pays gross earnings less directional fees. Trade is a small part
 // of a great realm's income and a large part of a small one's. That difference is what makes sanctions work, and what
 // makes them foolish for the weak. Every rule here is the same for the player and for AI realms.
 import {knows} from './sight.js';
@@ -14,23 +15,28 @@ const roots=(w    )=>[...new Set(w.provinces.map((_    ,i       )=>sovereign(w,i
 const me=(s    )=>{const g=s.sim.game;return g.player&&!g.player.over?playerRoot(s.world,g):null;};
 // how far trade reaches: across a shared border, or through one realm in between at lower value
 export function reach(w    ,a       ,b       ){const n=neighboursOfRealm(w,a);if(n.includes(b))return 1;return neighboursOfRealm(w,b).some(x=>n.includes(x))?.6:0;}
-export function dealValue(s    ,a       ,b       ){return Math.round(TRADE_RATE*Math.sqrt(pop(s,a)*pop(s,b))*reach(s.world,a,b));} // coin a month, to each side
+export function dealValue(s    ,a       ,b       ){return Math.round(TRADE_RATE*Math.sqrt(pop(s,a)*pop(s,b))*(reach(s.world,a,b)||.4));} // coin a month, to each side
 export const dealsOf=(g    ,rt       )=>ensureTrade(g).deals.filter((d    )=>d.a===rt||d.b===rt);
 const other=(d    ,rt       )=>d.a===rt?d.b:d.a;
 export const hasDeal=(g    ,a       ,b       )=>ensureTrade(g).deals.some((d    )=>d.a===a&&d.b===b||d.a===b&&d.b===a);
 export function blocked(g    ,a       ,b       ){if(atWar(g,a,b))return true;return ensureTrade(g).sanctions.some((x    )=>{const side=(p       ,q       )=>(p===x.by||x.followers.includes(p))&&q===x.target||p===x.by&&x.refusers.includes(q);return side(a,b)||side(b,a);});}
-const live=(s    ,a       ,b       )=>hasDeal(s.sim.game,a,b)&&!blocked(s.sim.game,a,b)?dealValue(s,a,b):0;
+const live=(s    ,a       ,b       )=>hasDeal(s.sim.game,a,b)&&!blocked(s.sim.game,a,b)?pactNet(s,a,b):0;
+export function pactNet(s    ,buyer       ,seller       ){
+ const gross=dealValue(s,buyer,seller),r=shipment(s,seller,buyer,gross);
+ return r.path.length?Math.max(0,gross-r.total):0;
+}
 export const tradeIncome=(s    ,rt       )=>dealsOf(s.sim.game,rt).reduce((t       ,d    )=>t+live(s,rt,other(d,rt)),0);
 export function yearlyIncome(s    ,rt       ){const g=s.sim.game;return Math.max(1,12*(realm(s.world,rt).reduce((t       ,i       )=>t+(g.last?.[i]?.income||s.world.provinces[i].population*g.tax[i]*.2),0)+tradeIncome(s,rt)));}
 // ---- deals ----------------------------------------------------------------------------------------------------
 export function dealRefusal(s    ,from       ,to       )            {const g=s.sim.game,T=ensureTrade(g),w=s.world;
- if(hasDeal(g,from,to))return 'You already trade with them.';if(!knows(s,from,to)||!knows(s,to,from))return 'Your two courts have never met.';if(!reach(w,from,to))return 'Their markets are out of reach: trade needs a shared border or one realm between you.';
+ if(hasDeal(g,from,to))return 'You already trade with them.';if(!knows(s,from,to)||!knows(s,to,from))return 'Your two courts have never met.';
  if(atWar(g,from,to))return 'You are at war with them.';if(T.sanctions.some((x    )=>x.target===from&&(x.by===to||x.followers.includes(to))||x.target===to&&(x.by===from||x.followers.includes(from))))return 'Sanctions stand between you.';
+ if(!shipment(s,from,to,1).path.length)return "No safe trade route.";
  if(dealsOf(g,from).length>=MAX_PARTNERS)return `Your merchants can serve only ${MAX_PARTNERS} partners.`;if(dealsOf(g,to).length>=MAX_PARTNERS)return 'Their merchants already have all the partners they can serve.';
  const op=opinion(g,to,from);if(op<-25)return `They do not trust you enough to trade (opinion ${Math.round(op)}, needs -25).`;return null;}
 export function openDeal(s    ,a       ,b       ){const g=s.sim.game;if(!hasDeal(g,a,b))ensureTrade(g).deals.push({a,b,since:s.sim.day});addOpinion(g,a,b,5);}
-export function proposeDeal(s    ,to       ){const g=s.sim.game,pr=me(s);if(!pr)throw Error('No campaign');const no=dealRefusal(s,pr,to);if(no)throw Error(no);openDeal(s,pr,to);const v=dealValue(s,pr,to);
- notify(g,s.sim,'trade',g.player.prov,`Trade opened with ${nm(s,to)}: about ${fmt(v)} coin a month to each side.`);return `Trade opened with ${nm(s,to)} (about ${fmt(v)} coin a month each).`;}
+export function proposeDeal(s    ,to       ){const g=s.sim.game,pr=me(s);if(!pr)throw Error('No campaign');const no=dealRefusal(s,pr,to);if(no)throw Error(no);openDeal(s,pr,to);const v=pactNet(s,pr,to);
+ notify(g,s.sim,'trade',g.player.prov,`Trade opened with ${nm(s,to)}: about ${fmt(v)} coin a month for you after fees.`);return `Trade opened with ${nm(s,to)} (about ${fmt(v)} coin a month for you after fees).`;}
 // ---- sanctions ------------------------------------------------------------------------------------------------
 // What would happen if `by` sanctioned `target`. With `full`, every realm that trades with the target is told to stop or
 // lose its trade with `by`. Each decides by money: following must be worth far more than it costs. The cost is the lost
@@ -76,9 +82,13 @@ function pay(s    ,from       ,to       ,amount       ){const w=s.world,g=s.sim.
 // ---- monthly ----------------------------------------------------------------------------------------------------
 export function tradeMonth(s    ){const w=s.world,sim=s.sim,g=sim.game,T=ensureTrade(g),pr=me(s),R=roots(w),alive=new Set(R),r=rng(w.settings.seed+'/trade/'+sim.day),yearly=sim.day%YEAR===0;
  // deals end when a partner is gone, out of reach, or the two have come to hate each other
- if(yearly||T.deals.some((d    )=>!alive.has(d.a)||!alive.has(d.b)))T.deals=T.deals.filter((d    )=>alive.has(d.a)&&alive.has(d.b)&&(!yearly||reach(w,d.a,d.b)>0&&(opinion(g,d.a,d.b)>-50||T.sanctions.some((x    )=>x.by===d.a&&x.target===d.b||x.by===d.b&&x.target===d.a))));
+ if(yearly||T.deals.some((d    )=>!alive.has(d.a)||!alive.has(d.b)))T.deals=T.deals.filter((d    )=>alive.has(d.a)&&alive.has(d.b)&&(!yearly||(opinion(g,d.a,d.b)>-50||T.sanctions.some((x    )=>x.by===d.a&&x.target===d.b||x.by===d.b&&x.target===d.a))));
  T.sanctions=T.sanctions.filter((x    )=>alive.has(x.by)&&alive.has(x.target));for(const x of T.sanctions)for(const f of ['followers','refusers'])x[f]=x[f].filter((q       )=>alive.has(q));
- for(const d of T.deals){if(blocked(g,d.a,d.b))continue;const v=dealValue(s,d.a,d.b);g.treasury[capitalOf(w,g,d.a)]+=v;g.treasury[capitalOf(w,g,d.b)]+=v;}
+ for(const d of T.deals){if(blocked(g,d.a,d.b))continue;const v=dealValue(s,d.a,d.b);
+  for(const [seller,buyer] of [[d.a,d.b],[d.b,d.a]]){
+   const r=shipment(s,seller,buyer,v);if(!r.path.length||r.total>=v)continue;
+   g.treasury[capitalOf(w,g,buyer)]+=v-r.total;creditShipment(s,r,v);
+  }}
  // lost trade is felt by the people on both sides, in proportion to how much of their living it was
  const hurt=new Set        ();for(const x of T.sanctions){hurt.add(x.by);hurt.add(x.target);for(const q of [...x.followers,...x.refusers])hurt.add(q);}
  for(const rt of hurt){const p=pain(s,rt);if(p>0)for(const i of realm(w,rt))g.stab[i]=clamp(g.stab[i]-Math.min(2.5,p*7),0,100);}
@@ -99,12 +109,14 @@ export function tradeMonth(s    ){const w=s.world,sim=s.sim,g=sim.game,T=ensureT
  // merchants open new deals wherever two courts get on; the player is asked, never signed up
  let asked=g.decisions.some((d    )=>d.status==='open'&&d.kind==='trade');
  for(const a of R){if(a===pr||dealsOf(g,a).length>=MAX_PARTNERS)continue;const near=neighboursOfRealm(w,a).filter(b=>!dealRefusal(s,a,b)).sort((x,y)=>dealValue(s,a,y)-dealValue(s,a,x));for(const b of near.slice(0,2)){if(r()>.45||dealRefusal(s,a,b))continue;
-   if(b!==pr){openDeal(s,a,b);continue;}if(asked||sim.day-(g.tradeAskAt?.[a]??-1e9)<YEAR*4)continue;asked=true;(g.tradeAskAt??={})[a]=sim.day;const v=dealValue(s,a,b);
-   g.decisions.push({id:g.nextDecision++,kind:'trade',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',other:a,text:`Merchants from ${nm(s,a)} ask for a standing trade deal, worth about ${fmt(v)} coin a month to each side.`,options:[{key:'accept',label:'Open trade',detail:`About ${fmt(v)} coin a month for you: ${Math.round(100*v*12/yearlyIncome(s,pr))}% of your income, ${Math.round(100*v*12/yearlyIncome(s,a))}% of theirs.`},{key:'decline',label:'Decline',detail:'Nothing changes.'}]});}}
+   if(b!==pr){openDeal(s,a,b);
+    if(opinion(g,a,b)>=15&&opinion(g,b,a)>=15){const access={carriers:true,freeTrade:opinion(g,a,b)>=30&&opinion(g,b,a)>=30};grant(s,a,b,access);grant(s,b,a,access);}
+    continue;}if(asked||sim.day-(g.tradeAskAt?.[a]??-1e9)<YEAR*4)continue;asked=true;(g.tradeAskAt??={})[a]=sim.day;const v=pactNet(s,b,a);
+   g.decisions.push({id:g.nextDecision++,kind:'trade',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',other:a,text:`Merchants from ${nm(s,a)} ask for a standing trade deal, worth about ${fmt(v)} coin a month for you after fees.`,options:[{key:'accept',label:'Open trade',detail:`About ${fmt(v)} coin a month for you: ${Math.round(100*v*12/yearlyIncome(s,pr))}% of your income, ${Math.round(100*v*12/yearlyIncome(s,a))}% of theirs.`},{key:'decline',label:'Decline',detail:'Nothing changes.'}]});}}
  // a strong realm may squeeze a rival it dislikes, but only when the figures say the rival will be hurt far more
  for(const a of R){if(a===pr||realm(w,a).length<4||T.sanctions.some((x    )=>x.by===a)||r()>.2)continue;const foes=[...new Set([...neighboursOfRealm(w,a),...dealsOf(g,a).map((d    )=>other(d,a))])].filter(b=>opinion(g,a,b)<=-20&&!atWar(g,a,b)&&!(b===pr&&sim.day<YEAR*8));
   for(const b of foes){if(sanctionRefusal(s,a,b,true))continue;const f=forecast(s,a,b,true);if(f.targetShare>=.1&&f.byShare<=.04&&f.targetShare>=f.byShare*3){impose(s,a,b,true);break;}}}}
 export function resolveTrade(s    ,d    ,key       ){const pr=me(s);if(!pr||key!=='accept')return `You declined the merchants of ${nm(s,d.other)}.`;const no=dealRefusal(s,d.other,pr);if(no)return `The deal fell through: ${no}`;openDeal(s,d.other,pr);return `Trade opened with ${nm(s,d.other)}.`;}
-export function tradeView(s    ){const g=s.sim.game,pr=me(s);if(!pr)return null;const inc=yearlyIncome(s,pr);return {income:tradeIncome(s,pr),yearly:inc,pain:pain(s,pr),partners:dealsOf(g,pr).map((d    )=>{const o=other(d,pr),v=dealValue(s,pr,o);return {root:o,name:nm(s,o),coin:v,blocked:blocked(g,pr,o),mine:12*v/inc,theirs:12*v/yearlyIncome(s,o)};}),
+export function tradeView(s    ){const g=s.sim.game,pr=me(s);if(!pr)return null;const inc=yearlyIncome(s,pr);return {income:tradeIncome(s,pr),yearly:inc,pain:pain(s,pr),partners:dealsOf(g,pr).map((d    )=>{const o=other(d,pr),v=pactNet(s,pr,o);return {root:o,name:nm(s,o),coin:v,blocked:blocked(g,pr,o),mine:12*v/inc,theirs:12*pactNet(s,o,pr)/yearlyIncome(s,o)};}),
  sanctions:ensureTrade(g).sanctions.filter((x    )=>x.by===pr||x.target===pr||x.followers.includes(pr)||x.refusers.includes(pr)).map((x    )=>({...x,byName:nm(s,x.by),targetName:nm(s,x.target),mine:x.by===pr,pain:pain(s,x.target),followNames:x.followers.map((q       )=>nm(s,q)),refuseNames:x.refusers.map((q       )=>nm(s,q))}))};}
 export function validateTrade(w    ,sim    ){const T=sim.game.trade,e         =[];if(!T)return e;const seen=new Set        ();for(const d of T.deals){const k=[d.a,d.b].sort().join();if(d.a===d.b||seen.has(k))e.push('bad trade deal '+k);seen.add(k);}for(const x of T.sanctions)if(x.by===x.target||x.followers.some((q       )=>x.refusers.includes(q)))e.push('bad sanctions '+x.id);return e;}

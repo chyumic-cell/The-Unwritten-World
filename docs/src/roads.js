@@ -1,3 +1,4 @@
+import {shipment} from './commerce.js';
 // Roads that grow out of use. Every pair of neighbouring provinces builds up traffic each month, from how many
 // people live at both ends and how their rulers get on: one realm, trade partners, plain peace, or war. Traffic
 // that keeps coming wears a dirt path into a road, then a paved road, then a highway; a road nobody uses fades.
@@ -40,10 +41,10 @@ export function ensureRoads(s    )      {const g=s.sim.game,w=s.world;let R=g.ro
 // month (wear settles near 100 months of it); the years only decide how soon it gets there, about ten.
 // Goods of every running trade deal go along the real route between the two capitals, so a busy trade corridor
 // becomes a highway and a quiet border stays a dirt path however old it is.
-const tradeRoutes=new WeakMap                          ();
+
 export function roadsMonth(s    ){const w=s.world,g=s.sim.game,R=ensureRoads(s),marched=new Map               ();
- let TR=tradeRoutes.get(g);if(!TR)tradeRoutes.set(g,TR=new Map());const year=Math.floor(s.sim.day/360);
- const route=(x       ,y       )=>{const ca=capitalOf(w,g,x),cb=capitalOf(w,g,y),k=ca+'>'+cb+'@'+year+'/'+w.revision+'/'+R.ver;let p=TR.get(k);if(!p){p=pathTo(w,ca,cb,(i       )=>{const r=sovereign(w,i);return r!==x&&r!==y&&!(friendly(g,x,r)&&friendly(g,y,r));})||[];TR.set(k,p);}return {p,ca};};
+
+ const route=(x       ,y       )=>({ca:capitalOf(w,g,x),p:shipment(s,x,y,1).path.slice(1)});
  const haul=(x       ,y       ,goods       )=>{const {p,ca}=route(x,y);let at=ca;for(const n of p){marched.set(key(at,n),(marched.get(key(at,n))||0)+goods);at=n;}};
  for(const d of ensureTrade(g).deals){if(blocked(g,d.a,d.b))continue;haul(d.a,d.b,dealValue(s,d.a,d.b)/8);}
  // what the contracts carry, goods for coin or goods for goods, travels the same way: the bigger the shipment, the busier the road

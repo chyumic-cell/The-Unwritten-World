@@ -1,0 +1,57 @@
+// Public opinion of the ruler. Six things people in every province think of whoever rules them, each 0 to 100:
+// honest or corrupt, competent or incompetent, strong or weak, just or cruel, generous or greedy, liked or disliked.
+// Each has a level the facts would give it (the ruler's own qualities, the governor, hunger, taxes, war, rights) and drifts
+// back toward it a tenth of the way each month, so events push it away and the facts slowly pull it home. A new ruler
+// starts mostly afresh. Together with quality of life, the economy and war weariness they set stability.
+import {clamp} from './core.js';
+import {realm,sovereign,capitalOf} from './game.js';
+import {corruption,subjectOf} from './offices.js';
+import {bondOf} from './bonds.js';
+
+export const MOODS=['honest','able','strong','just','generous','liked']         ;
+                                      
+export const MOOD_WORDS                                    ={honest:['Honest','Corrupt','Whether people believe the ruler and the ruler\'s officials are honest'],able:['Competent','Incompetent','Whether people think the ruler knows how to govern'],
+ strong:['Strong','Weak','Whether people think the ruler can defend them and win'],just:['Just','Cruel','Whether people think the ruler treats them fairly'],
+ generous:['Generous','Greedy','Whether people think the ruler gives back or only takes'],liked:['Liked','Disliked','Whether people simply like the ruler']};
+const YEAR=360;
+
+export function ensureMood(g    ,n       ){if(!g.mood||g.mood.honest?.length!==n){const old=g.mood||{};g.mood={};for(const k of MOODS)g.mood[k]=Array.from({length:n},(_,i)=>old[k]?.[i]??50);}return g.mood                         ;}
+
+const person=(sim    ,id        )=>id?sim.people[id-1]:null;
+// What the facts alone would make people think, with the reasons.
+export function moodBase(s    ,i       )                                              {const w=s.world,sim=s.sim,g=sim.game,rt=sovereign(w,i),cap=capitalOf(w,g,rt),
+ ruler=person(sim,sim.leaders[w.provinces[cap].id]?.id),gov=person(sim,sim.leaders[w.provinces[i].id]?.id),local=gov&&gov.id!==ruler?.id?gov:null,
+ hungry=Math.min(1,(sim.hunger?.[i]||0)*20),occ=g.war?.occ?.[i]!==undefined,war=(g.war?.wars||[]).some((x    )=>x.open&&!x.quiet&&(x.a===rt||x.b===rt)),
+ mine=realm(w,rt),avgTax=mine.reduce((t       ,k       )=>t+g.tax[k],0)/Math.max(1,mine.length),sub=subjectOf(w,g,i),kin=cap===i?1:bondOf(w,g,i,sim.day).kin,
+ faithOff=g.faith&&g.faith[i]>=0&&g.faith[cap]>=0&&g.faith[i]!==g.faith[cap],reign=ruler?Math.max(0,(sim.day-(ruler.since??sim.leaders[w.provinces[cap].id]?.since??sim.day))/YEAR):0,
+ score=(g.war?.wars||[]).filter((x    )=>x.open&&(x.a===rt||x.b===rt)).reduce((t       ,x    )=>t+(x.a===rt?1:-1)*(x.score||0),0);
+ const make=(start       ,why                  )=>({v:Math.round(clamp(start+why.reduce((t,x)=>t+x[1],0),0,100)),why:why.filter(x=>Math.abs(x[1])>=1).map(x=>[x[0],Math.round(x[1])]                   ).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))});
+ return {
+  honest:make(62,[['the ruler\'s reputation',-(corruption(ruler)-3)*3],['the local governor',local?-(corruption(local)-3)*3:0],['taxes taken',-(g.tax[i]-.15)*40]]),
+  able:make(40,[['the ruler\'s administration',((ruler?.sk[1]??3)-5)*4],['the local governor',local?((local.sk[1]??3)-5)*2:0],['hunger',-hungry*35],['public works',Math.min(10,(g.works?.[i]||0)*8)]]),
+  strong:make(50,[['the ruler\'s soldiering',((ruler?.sk[2]??3)-5)*3],['the war going well or badly',clamp(score/4,-15,15)],['enemy soldiers here',occ?-20:0],['war weariness',-(g.worn?.[i]||0)*.15]]),
+  just:make(55,[['the ruler\'s judgement',((ruler?.sk[9]??3)-5)*3],['taxes higher than elsewhere in the realm',-(g.tax[i]-avgTax)*200],['ruled without citizens\' rights',sub?-18:0],['a different faith from the capital',faithOff?-8:0]]),
+  generous:make(55,[['taxes',-(g.tax[i]-.15)*90],['public works',Math.min(12,(g.works?.[i]||0)*8)],['hunger left unrelieved',-hungry*20]]),
+  liked:make(50,[['the ruler\'s charisma',((ruler?.sk[6]??3)-5)*3],['years of steady rule',Math.min(10,reign)],['kinship with the capital',(kin-.5)*20],['ruled by a foreign capital',sub?-10:0]])};}
+
+// Monthly: drift toward the facts. Returns nothing; stability reads the result through moodCalm.
+export function moodMonth(s    ){const w=s.world,g=s.sim.game,M=ensureMood(g,w.provinces.length);
+ // a new ruler starts mostly afresh: seven tenths of the old opinion is forgotten
+ const R=g.moodRuler??={};for(const rt of new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)))){const id=s.sim.leaders[w.provinces[capitalOf(w,g,rt)].id]?.id??0;if(R[rt]!==undefined&&R[rt]!==id)for(const i of realm(w,rt))for(const k of MOODS)M[k][i]=50+(M[k][i]-50)*.3;R[rt]=id;}for(let i=0;i<w.provinces.length;i++){const b=moodBase(s,i);for(const k of MOODS)M[k][i]=clamp(M[k][i]+(b[k].v-M[k][i])*.1,0,100);}}
+// How much public opinion adds to or takes from the stability a province drifts toward: each measure 20 points from the middle moves it 1.
+export function moodCalm(g    ,i       ){if(!g.mood)return 0;let t=0;for(const k of MOODS)t+=((g.mood[k][i]??50)-50)*.05;return t;}
+// An event's choice moves these. Codes: h honesty, a competence, q prosperity, d safety, j fairness, g pride.
+export const MOOD_CODES                    ={h:'honest',a:'able',g:'strong',j:'just',e:'generous',l:'liked'};
+export function shiftMood(g    ,n       ,i       ,d                             )         {const M=ensureMood(g,n),out         =[];for(const k of MOODS){const v=d[k];if(!v)continue;M[k][i]=clamp(M[k][i]+v,0,100);out.push(`${v>0?'+':''}${Math.round(v)} ${v>0?MOOD_WORDS[k][0].toLowerCase():MOOD_WORDS[k][1].toLowerCase()}`);}return out;}
+// Every choice says something about the ruler, even when it names no measure: kindness looks just and generous, a hard
+// hand looks strong but cruel, care looks competent, daring looks strong and wins liking, and doing nothing looks weak and
+// incompetent. The kind of event decides which it touches most.
+export function toneMood(tone       ,cat       )                             {const d    ={};const add=(k     ,v       )=>{d[k]=(d[k]||0)+v;};
+ if(tone==='kind'){add('generous',2);add('just',1);if(cat==='People')add('liked',2);if(cat==='Land'||cat==='Trade')add('generous',1);}
+ else if(tone==='harsh'){add('just',-3);add('strong',2);if(cat==='Court')add('honest',2);if(cat==='War')add('strong',1);}
+ else if(tone==='cautious'){add('able',2);if(cat==='Court'||cat==='Trade')add('honest',1);}
+ else if(tone==='bold'){add('strong',2);add('liked',1);if(cat==='War'||cat==='Diplomacy')add('strong',1);add('able',-1);}
+ else if(tone==='neutral'){add('able',-2);add('strong',-2);}
+ else if(tone==='devout'){add('liked',2);add('just',-1);}
+ return d;}
+export function moodView(s    ,i       ){const g=s.sim.game,M=ensureMood(g,s.world.provinces.length),b=moodBase(s,i);return MOODS.map(k=>({k,v:Math.round(M[k][i]),base:b[k].v,why:b[k].why,word:MOOD_WORDS[k][M[k][i]>=50?0:1],pair:MOOD_WORDS[k][0]+' / '+MOOD_WORDS[k][1].toLowerCase(),help:MOOD_WORDS[k][2]}));}

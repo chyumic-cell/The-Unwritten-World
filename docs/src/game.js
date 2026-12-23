@@ -1,3 +1,6 @@
+import {validateOaths} from './oaths.js';
+import {beginCommerce,closeCommerce} from './commerce.js';
+import {resolveSailor} from './charts.js';
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
@@ -6,13 +9,13 @@ import {kinWord} from './kin.js';import {betrothalsMonth} from './betrothal.js';
 import {refugeesMonth,resolveRefugees} from './refugees.js';
 import {townsMonth} from './towns.js';import {townsYear,updateBuildings} from './cities.js';
 import {goodsMonth,resolveGoods,luxuryCalm,validateGoods} from './goods.js';
-import {officesMonth,officeEffects,resolveOffice,validateOffices} from './offices.js';
-import {councilMonth,resolveCourt,validateCouncil} from './council.js';import {resolveDeep} from './deepstate.js';
+import {officesMonth,officeEffects,resolveOffice,validateOffices} from './offices.js';import {moodMonth} from './mood.js';
+import {councilMonth,resolveCourt,validateCouncil,councilView} from './council.js';import {resolveDeep} from './deepstate.js';
 import {spiesDay,spiesMonth,validateSpies,mustKnow,recordKnowledge} from './sight.js';
 import {rng,clamp} from './core.js';
 import {heirs,adjacency,capacity,age,addEvent,elect,rulesElsewhere,foundCharter,DEFENSE,advance as simAdvance,stepMonth,stepQuarter,stepYear,MONTH,YEAR,score} from './sim.js';
 import {owners,root,command,children} from './politics.js';
-import {lateAge,ensureWar,warDay,aiWar,validateWar,declareWar} from './war.js';
+import {lateAge,ensureWar,warDay,aiWar,quietWars,validateWar,declareWar} from './war.js';
 import {eventsMonth,applyEvent,aiPick,ensureFaith,opinion,addOpinion} from './events.js';
 import {goalsMonth} from './goals.js';
 import {factionsMonth,resolveFaction,validateFactions,ultimatumMonth,resolveUltimatum,aiFracture,coalitionMonth,defiance} from './factions.js';import {subjectOf} from './offices.js';
@@ -20,7 +23,8 @@ import {factionsMonth,resolveFaction,validateFactions,ultimatumMonth,resolveUlti
 import {rekeyRealm,absorbRealm} from './ids.js';
 import {rivalsMonth,resolveBargain,validateRivals} from './rivals.js';
 import {coloniesMonth,resolveColony,validateColonies} from './colonies.js';
-import {dealsMonth,resolveDeal,validateDeals} from './deals.js';
+import {governanceMonth,validateOfficials} from './governance.js';
+import {dealsMonth,resolveDeal,resolveRally,rallyMonth,validateDeals} from './deals.js';
 import {tradeMonth,resolveTrade,resolveSanction,resolveTerms,yearlyIncome,validateTrade} from './trade.js';
 import {bondsMonth,bondOf} from './bonds.js';
 import {termsMonth,resolveCession} from './terms.js';
@@ -74,7 +78,16 @@ function economy(w    ,sim    ,g    ,month       ){
   sim.hunger[i]=need?unfed/need*.05:0;
   g.paid=g.paid||[];g.paid[i]=guards>=Math.round(p.population*GUARD_COST[ch.defense])*.999;
   // Stability drifts to a target set by taxes, hunger and the ruler.
-  const target=62-(g.tax[i]-.15)*140-(need?unfed/need*220:0)+(skill(ld,1)-5)*1.4+(ld?0:-10)+(g.ration[i]>0?-6:0)+(g.paid[i]?0:-4)+office[i].calm+lux(sovereign(w,i))-(g.worn?.[i]||0)*.12-(bitter&&sovereign(w,i)===you&&subjectOf(w,g,i)?bitter:0);
+  // Each part is kept, so the province panel can say what holds people's calm up and what pulls it down.
+  // Quality of life is first of all being safe: no enemy soldiers on your land, no war at your door, order kept by paid guards;
+  // then having enough to eat, some comforts and decent roads and wells.
+  const atWar=(g.war?.wars||[]).some((x    )=>x.open&&!x.quiet&&(x.a===sovereign(w,i)||x.b===sovereign(w,i))),qol                  =[['enemy soldiers on the land',occupied?-14:0],['the realm at war',atWar?-4:0],['disorder: unpaid guards',g.paid[i]?0:-6],
+   ['hunger',-(need?unfed/need*220:0)],['rationing',g.ration[i]>0?-6:0],['comforts and luxuries',lux(sovereign(w,i))],['roads, wells and public works',Math.min(4,(g.works?.[i]||0)*3)]];
+  // Stability is the sum of nine things: the six measures of public opinion of the ruler, quality of life, the economy and war weariness.
+  const M=g.mood,mv=(k       )=>((M?.[k]?.[i]??50)-50)*.2,crownBitter=bitter&&sovereign(w,i)===you&&subjectOf(w,g,i)?bitter:0;
+  const parts                  =[['Seen as honest or corrupt',mv('honest')],['Seen as competent or not',mv('able')+office[i].calm+(ld?0:-10)],['Seen as strong or weak',mv('strong')],['Seen as just or cruel',mv('just')-crownBitter],['Seen as generous or greedy',mv('generous')],['Liked or disliked',mv('liked')],
+   ['Quality of life',qol.reduce((t,x)=>t+x[1],0)],['Economy',-(g.tax[i]-.15)*120+(skill(ld,4)-5)*.8],['War weariness',-(g.worn?.[i]||0)*.12]];
+  const target=62+parts.reduce((t,x)=>t+x[1],0);CALM.set(g,(CALM.get(g)||[]));CALM.get(g) [i]={target,parts,qol};
   g.stab[i]=clamp(g.stab[i]+(target-g.stab[i])*.2,0,100);if(g.ration[i]>0)g.ration[i]--;}
  if(g.worn)for(let i=0;i<n;i++)if(g.worn[i])g.worn[i]=Math.max(0,g.worn[i]-.35); // peace heals slowly
  // Unions send a share of each member's receipts to the capital. A transfer moves coin; it creates none.
@@ -116,12 +129,14 @@ export function resolve(s    ,id       ,key       ,byDeadline=false){
  else if(d.kind==='cession'){result=resolveCession(s,d,key);}
  else if(d.kind==='homage'){const alive=w.provinces.some((_    ,i       )=>sovereign(w,i)===d.from);result=key!=='accept'?'They remain free, for now.':!alive?'That court no longer exists.':joinRealms(s,capitalOf(w,g,d.from),g.player.prov,`${w.provinces[capitalOf(w,g,d.from)].name} bowed to ${w.provinces[g.player.prov].name}`);}
  else if(['honour','join','protection','jointwar'].includes(d.kind)){result=resolveDeal(s,d,key);}
+ else if(d.kind==='rally'){result=resolveRally(s,d,key);}
  else if(d.kind==='refugees'){result=resolveRefugees(s,d,key);}
  else if(d.kind==='rights'||d.kind==='mixing'||d.kind==='desk'||d.kind==='governor'){result=resolveOffice(s,d,key);}
  else if(d.kind==='deepstate'){result=resolveDeep(s,d,key);}
  else if(d.kind==='marriage'||d.kind==='poach'){result=resolveCourt(s,d,key);}
  else if(d.kind==='flight'){result=resolveFlight(s,d,key);}
  else if(d.kind==='colony'){result=resolveColony(s,d,key);}
+ else if(d.kind==='sailor'){result=resolveSailor(s,d,key);}
  else if(d.kind==='terms'){result=resolveTerms(s,d,key);}
  else if(d.kind==='event'){result=applyEvent(s,d,key);}
  else throw Error('Unknown decision kind');
@@ -270,9 +285,15 @@ export function advanceGame(s    ,days       ){
  ensureWar(s.sim.game);ensureFaith(s.sim.game,s.world.provinces.length);ensureRoads(s);if(!s.sim.game.structures)updateBuildings(s);
  for(let d=0;d<days;d++){const sim=s.sim,g=sim.game;
   if(sim.day%MONTH===MONTH-1){economy(s.world,sim,g,Math.floor(sim.day/MONTH));}
-  sim.day++;warDay(s);spiesDay(s);
-  if(sim.day%MONTH===0){const w=s.world;stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);growthMonth(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);if(g.player?.over)return;}
+  sim.day++;warDay(s);spiesDay(s);if(sim.day%MONTH!==0)collectNotices(s); // news of the day reaches the court the same day
+  // a general given command looks at the war every five days, not only when the month turns
+  if(g.player?.general&&!g.player.over&&sim.day%5===0&&sim.day%MONTH!==0)aiWar(s,Math.floor(sim.day/MONTH)*1000+sim.day%MONTH,playerRoot(s.world,g));
+  if(sim.day%MONTH===0){const w=s.world;
+   const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.slice()]));
+   stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
+   betrothalsMonth(s);growthMonth(s);beginCommerce(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);closeCommerce(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));quietWars(s);rallyMonth(s);governanceMonth(s);moodMonth(s);eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);
+   g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.map((n       ,i       )=>n-before[k][i])]));
+   if(g.player?.over)return;}
   else if(sim.day%7===0)expireAndAuto(s);}
 }
 
@@ -289,8 +310,16 @@ export function setPolicy(s    ,prov       ,patch    ){const w=s.world,g=s.sim.g
  if(patch.tax!==undefined){if(!(patch.tax>=0&&patch.tax<=.4))throw Error('Tax must be between 0% and 40%');g.tax[prov]=Math.round(patch.tax*100)/100;}
  if(patch.alloc){const a={...g.alloc[prov],...patch.alloc};if(a.granary<0||a.works<0||a.granary+a.works>1.0001)throw Error('Spending shares must be at least 0 and together at most 100%');g.alloc[prov]={granary:a.granary,works:a.works};}}
 // The player sets policy for the capital; members follow the same rate unless changed.
-export function setRealmTax(s    ,tax       ){const w=s.world,g=s.sim.game;for(const i of realm(w,playerRoot(w,g)))setPolicy(s,i,{tax});}
-export function setRealmAlloc(s    ,alloc    ){const w=s.world,g=s.sim.game;for(const i of realm(w,playerRoot(w,g)))setPolicy(s,i,{alloc});}
+// Realm-wide policy reaches every place that has not been given rules of its own.
+export const ownRules=(g    ,i       )=>!!g.localPolicy?.[i];
+export function setRealmTax(s    ,tax       ){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,playerRoot(w,g));for(const i of realm(w,playerRoot(w,g)))if(i===cap||!ownRules(g,i))setPolicy(s,i,{tax});}
+export function setRealmAlloc(s    ,alloc    ){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,playerRoot(w,g));for(const i of realm(w,playerRoot(w,g)))if(i===cap||!ownRules(g,i))setPolicy(s,i,{alloc});}
+// A place given its own tax and spending keeps them when the realm's change; following the realm again copies the capital's.
+// What sets a province's calm, as of the last month's end: the level it drifts toward and each reason, largest first.
+const CALM=new WeakMap           ();
+export function calmWhy(g    ,i       )                                                                   {const c=CALM.get(g)?.[i];const tidy=(L      )=>L.filter((x    )=>Math.abs(x[1])>=.5).map((x    )=>[x[0],Math.round(x[1])]).sort((a    ,b    )=>Math.abs(b[1])-Math.abs(a[1]));return c?{target:Math.round(c.target),parts:tidy(c.parts),qol:tidy(c.qol||[])}:null;}
+export function setLocalPolicy(s    ,i       ,patch    ){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,playerRoot(w,g));if(i===cap)throw Error('The capital follows the realm-wide policy; change it above.');setPolicy(s,i,patch);(g.localPolicy??={})[i]=true;}
+export function followRealm(s    ,i       ){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,playerRoot(w,g));if(g.localPolicy)delete g.localPolicy[i];setPolicy(s,i,{tax:g.tax[cap],alloc:{...g.alloc[cap]}});}
 
 export function successionOutlook(s    ){const w=s.world,sim=s.sim,g=sim.game;if(!g.player)return null;const prov=g.player.prov,id=w.provinces[prov].id,ch=sim.charters[id],l=lead(sim,w,prov);if(!l)return {ruler:null,heirs:[],ch};
  const a=age(sim,l),kin=ch.lead==='dynasty'?heirs(sim,l,ch.succ,prov):sim.people.filter((q    )=>q.d===null&&!q.x&&q.p===prov&&q.id!==l.id&&age(sim,q)>=25&&age(sim,q)<=75).sort((x    ,y    )=>score(y)-score(x)).slice(0,5);
@@ -306,9 +335,13 @@ export function campaignCommandCheck(s    ,cmd    ){const w=s.world,g=s.sim.game
 export function notify(g    ,sim    ,kind       ,prov       ,text       ){g.notices.push({id:g.nextNotice++,day:sim.day,kind,prov,text});if(g.notices.length>120)g.notices.splice(0,g.notices.length-120);}
 const ALWAYS=new Set(['epidemic','famine','revolt','election','leaderless','union','decision','charter','gameover']);
 // Turns new chronicle records that touch the player's realm or the ruler's own family into floating notices.
-function collectNotices(s    ){const w=s.world,sim=s.sim,g=sim.game,pl=g.player;const total=(Object.values(sim.stats)            ).reduce((a,b)=>a+b,0),fresh=Math.min(total-g.noticeSeen,sim.events.length);g.noticeSeen=total;if(!pl||pl.over||fresh<=0)return;
+function collectNotices(s    ){try{const o0=successionOutlook(s);if(s.sim.game.player&&o0?.heirs?.[0])s.sim.game.player.heir=o0.heirs[0].id;}catch{}const w=s.world,sim=s.sim,g=sim.game,pl=g.player;const total=(Object.values(sim.stats)            ).reduce((a,b)=>a+b,0),fresh=Math.min(total-g.noticeSeen,sim.events.length);g.noticeSeen=total;if(!pl||pl.over||fresh<=0)return;
  const rl=realm(w,playerRoot(w,g)),l=lead(sim,w,pl.prov),kin=new Set        (l?[l.id,l.sp,...l.ch,l.fa,l.mo].filter((x       )=>x>=0):[]);
- for(const e of sim.events.slice(-fresh)){const mine=rl.includes(e.province);if((mine&&ALWAYS.has(e.kind))||e.people.some((p       )=>kin.has(p))&&['death','birth','marriage'].includes(e.kind)||(e.kind==='death'&&(e.province===pl.prov||/fell in battle/.test(e.text)&&mine)))notify(g,sim,e.kind,e.province,e.text);}}
+ const heirNow=pl.heir,dead=(id       )=>sim.people[id-1];
+ for(const e of sim.events.slice(-fresh)){if(e.kind==='death'&&l&&e.people.some((p       )=>kin.has(p)||p===heirNow)){const q=dead(e.people.find((p       )=>kin.has(p)||p===heirNow)),rel=q?kinWord(sim,l,q)||'relative':'relative',o=successionOutlook(s),next=o?.heirs?.[0],was=q&&q.id===heirNow;
+   const why=was?(next?`They were your heir. The line now passes to ${next.n} ${next.f}${kinWord(sim,l,next)?', your '+kinWord(sim,l,next):''}, aged ${Math.floor(age(sim,next))}.`:'They were your heir, and there is no one left in line: if the ruler dies now, the campaign ends. Marry, or have children, soon.'):rel.match(/wife|husband/)?'Your spouse is gone: the ruler may marry again, and any marriage alliance that came with them weakens.':rel.match(/son|daughter|child/)?(next?`Your heir is still ${next.n} ${next.f}.`:'No heir remains.'):'The court mourns.';
+   notify(g,sim,'death',e.province,`${e.text} ${q?q.n+' was the ruler\'s '+rel+'.':''} ${why}`);g.notices[g.notices.length-1].urgent=true;continue;}
+  const mine=rl.includes(e.province);if((mine&&ALWAYS.has(e.kind))||e.people.some((p       )=>kin.has(p))&&['death','birth','marriage'].includes(e.kind)||(e.kind==='death'&&(e.province===pl.prov||/fell in battle/.test(e.text)&&mine)))notify(g,sim,e.kind,e.province,e.text);}}
 // An empty seat at the head of a realm of several provinces is filled by a real notable from anywhere in it.
 function fillSeats(s    ){const w=s.world,sim=s.sim,g=sim.game;if(sim.day%YEAR!==0)return;const taken=new Set((Object.values(sim.leaders)         ).map(z=>z?.id));let pool           =null;
  for(const rt of new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)))){const rl=realm(w,rt),cap=capitalOf(w,g,rt),id=w.provinces[cap].id;if(rl.length<2||lead(sim,w,cap)||g.player&&!g.player.over&&g.player.prov===cap)continue;
@@ -330,7 +363,8 @@ function checkPlayer(s    ){const w=s.world,sim=s.sim,g=sim.game,pl=g.player;if(
  const l=lead(sim,w,prov),out=successionOutlook(s);
  if(sovereign(w,prov)!==playerRoot(w,g)||capitalOf(w,g,sovereign(w,prov))!==prov){const cn=w.provinces[capitalOf(w,g,sovereign(w,prov))].name;pl.over=true;pl.reason=`${w.provinces[prov].name} was absorbed into the realm of ${cn}. The campaign ends here; you may keep watching the world.`;addEvent(sim,sim.day,'gameover',prov,[],pl.reason);return;}
  if(!l){pl.over=true;pl.reason=`${w.provinces[prov].name} has no lawful successor under its charter (${sim.charters[w.provinces[prov].id].lead==='dynasty'?'the ruling line has no eligible heir':'no qualified adult remains'}). The campaign ends here.`;addEvent(sim,sim.day,'gameover',prov,[],pl.reason);return;}
- if(pl.ruler&&pl.ruler!==l.id){const prev=sim.people[pl.ruler-1],rel=prev?kinWord(sim,prev,l)?'their '+kinWord(sim,prev,l):'chosen by the notables':'chosen by the notables',how=prev?(prev.d!==null?`died aged ${Math.floor(age(sim,prev))}`:prev.x?'was driven out':prev.p===prov&&sim.charters[w.provinces[prov].id].lead!=='dynasty'?'lost the election':'left office'):'left office';pl.generation=(pl.generation||1)+1;notify(g,sim,'succession',prov,`${prev?prev.n+' '+prev.f:'The ruler'} ${how}. ${l.n} ${l.f}, ${rel}, now rules ${w.provinces[prov].name}. You go on as ${l.n}, with everything your realm had.`);}
+ if(pl.ruler&&pl.ruler!==l.id){const prev=sim.people[pl.ruler-1],rel=prev?kinWord(sim,prev,l)?'their '+kinWord(sim,prev,l):'chosen by the notables':'chosen by the notables',how=prev?(prev.d!==null?`died aged ${Math.floor(age(sim,prev))}`:prev.x?'was driven out':prev.p===prov&&sim.charters[w.provinces[prov].id].lead!=='dynasty'?'lost the election':'left office'):'left office';pl.generation=(pl.generation||1)+1;notify(g,sim,'succession',prov,`${prev?prev.n+' '+prev.f:'The ruler'} ${how}. ${l.n} ${l.f}, ${rel}, now rules ${w.provinces[prov].name}. You go on as ${l.n}, with everything your realm had.${(()=>{try{const C=councilView(s).filter((v    )=>v.q);if(!C.length)return '';const shaky=C.filter((v    )=>v.loyal<45);
+  return ` Your ministers and the new ruler: ${C.map((v    )=>`${v.def.title} ${v.q.n} ${v.q.f}, loyalty ${Math.round(v.loyal)}`).join('; ')}.${shaky.length?` ${shaky.map((v    )=>v.q.n).join(', ')} ${shaky.length===1?'is':'are'} unsure of ${l.n}: they may work less well or side with rivals. Consider raising their pay or replacing them.`:' None of them doubts the new ruler for now.'}`;}catch{return '';}})()}`);}
  pl.ruler=l.id;
  if(realm(w,playerRoot(w,g)).length===w.provinces.length){pl.over=true;pl.won=true;pl.reason=`${w.provinces[prov].name} rules the whole world: all ${w.provinces.length} provinces answer to ${l.n} ${l.f}, ${pl.generation>1?`ruler of the ${pl.generation}th generation of your line`:"who began it"}, in the year ${Math.floor(sim.day/YEAR)+1}. Victory.`;addEvent(sim,sim.day,"gameover",prov,[],pl.reason);return;}
  const warn         =[];if(age(sim,l)>=62)warn.push(`${l.n} ${l.f} is ${Math.floor(age(sim,l))} years old.`);
@@ -352,7 +386,7 @@ export function validateGame(w    ,sim    ){const g=sim.game,errors         =[];
   if(g.tax[i]<0||g.tax[i]>.4)errors.push('tax range '+p.id);const a=g.alloc[i];if(a.granary+a.works>1.0001)errors.push('allocation '+p.id);});
  const ids=new Set        ();for(const d of g.decisions){if(ids.has(d.id))errors.push('duplicate decision');ids.add(d.id);}
  if(g.player&&!g.player.over&&!lead(sim,w,g.player.prov))errors.push('player seat empty while playing');
- errors.push(...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g));
+ errors.push(...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateOaths(sim.game),...validateOfficials(sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g));
  return errors;}
 
 void [children,simAdvance,capacity];

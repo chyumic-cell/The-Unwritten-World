@@ -271,3 +271,21 @@ body:not(.phone) #guide{max-width:calc(100vw - 356px)}
 .dealmarry{margin:8px 0}.dealmarry select{max-width:100%}
 .dealcol h5{margin:10px 0 3px;font-size:12px;text-transform:uppercase;opacity:.7;letter-spacing:.05em}
 .dealbox .askbody{max-height:68vh;overflow:auto}
+/* Messages stay readable and never cover the map: at least a readable column wide, at most a third of the screen tall; a long one scrolls. */
+#floaters .floater{width:100%;align-self:stretch;min-width:min(260px,calc(100vw - 24px));max-height:32vh;overflow-y:auto;overflow-wrap:break-word;box-sizing:border-box}
+.phone #floaters,.phone:has(#decisionPop:not([hidden])) #floaters{min-width:min(260px,calc(100vw - 16px));max-width:calc(100vw - 16px)}
+.phone #floaters .floater{max-height:26vh}
+/* the quick-access bar: one row of the realm's departments above the map controls; scrolls sideways on a phone */
+#quickbar{display:flex;gap:4px;justify-content:center;flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding:2px 4px 6px;scrollbar-width:thin;pointer-events:auto}
+#quickbar[hidden]{display:none}
+#quickbar button{flex:0 0 auto;padding:5px 11px;font-size:12.5px;border-radius:14px}
+.phone #quickbar{justify-content:flex-start}
+.phone #quickbar button{padding:6px 10px;font-size:12px}
+.phone #quickbar{position:fixed;left:0;right:0;bottom:var(--nav);z-index:31;background:#191714f2;border-top:1px solid var(--line);padding:5px 6px;gap:5px}
+.phone:has(#quickbar:not([hidden])) :is(#realm,#me,#mapOptions,#decisionPop,#armyCard,#floaters,.statusline,#inspector,#chronicle,#plus,#minus,#reset,#focus){--nav:calc(98px + env(safe-area-inset-bottom))}
+/* the tree of offices */
+.otree{list-style:none;margin:0;padding-left:14px;border-left:1px solid var(--line)}.otree.root{padding-left:0;border-left:0}
+.otree li{margin:3px 0}.otree summary{cursor:pointer;padding:3px 0}.otree .leaf{font-size:13px}
+.official{background:#ffffff08;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:4px 0 6px}
+.ostats{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;margin:4px 0}
+.minibar{display:block;height:6px;background:#ffffff14;border-radius:3px;overflow:hidden}.minibar i{display:block;height:100%;background:var(--teal)}.minibar.bad i{background:#d0674f}

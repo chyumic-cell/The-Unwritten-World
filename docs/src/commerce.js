@@ -1,0 +1,135 @@
+// Commercial permissions are directional. Neither permission moves an army.
+import {Heap} from './core.js';
+import {routes} from './sea.js';
+import {legDays} from './war.js';
+import {capitalOf,sovereign,realm,playerRoot} from './game.js';
+import {blocked} from './trade.js';
+import {opinion} from './events.js';
+
+                                                   
+export function grant(s    ,host       ,guest       ,terms       ){
+ const g=s.sim.game,until=s.sim.day+1800;g.marketRevision=(g.marketRevision||0)+1;
+ const x=((g.commercial??={})[host]??={})[guest]??={};
+ if(terms.carriers)x.carriers=until;
+ if(terms.freeTrade)x.freeTrade=until;
+}
+export function rights(s    ,host       ,guest       ,extra       ={}){
+ const x=s.sim.game.commercial?.[host]?.[guest],day=s.sim.day;
+ return {carriers:!!extra.carriers||x?.carriers>day,freeTrade:!!extra.freeTrade||x?.freeTrade>day};
+}
+// Reuse paths within one simulation day. Keep charges outside the cache
+// because they depend on cargo, and never cache a negotiation preview.
+const paths=new WeakMap                                                    ();
+export function shipment(s    ,from       ,to       ,value       ,extra       ={}){
+ const w=s.world,g=s.sim.game,adj=routes(w);
+ const empty={path:[]            ,legs:[]         ,customs:0,shipping:0,total:0,days:0};
+ if(from===to||blocked(g,from,to)||!realm(w,from).length||!realm(w,to).length)return empty;
+ const start=capitalOf(w,g,from),end=capitalOf(w,g,to);
+ const fees=new Map            ();
+ function quote(host       ){
+  if(!fees.has(host)){
+   const flags=rights(s,host,to,host===from?extra:{});
+   const stop=host!==from&&host!==to&&(blocked(g,host,from)||blocked(g,host,to));
+   fees.set(host,{host,...flags,stop,customs:flags.freeTrade?0:Math.ceil(value*.04),shipping:flags.carriers?0:Math.ceil(value*.03)});
+  }
+  return fees.get(host);
+ }
+ const stamp=[s.sim.day,w.revision,g.roads?.ver,g.marketRevision,g.war?.wars?.length,g.trade?.sanctions?.length].join('/');
+ let cache=paths.get(g);
+ if(!cache||cache.stamp!==stamp){cache={stamp,entries:new Map()};paths.set(g,cache);}
+ const token=from+'>'+to+'@'+start+'/'+end;
+ const reusable=!extra.carriers&&!extra.freeTrade;
+ let path=reusable?cache.entries.get(token):undefined;
+ if(!path||path.some(i=>quote(sovereign(w,i)).stop)){
+ const cost=new Float64Array(adj.length).fill(Infinity),prev=new Int32Array(adj.length).fill(-1),heap=new Heap();
+ cost[start]=0;heap.push([0,start]);
+ while(heap.length){
+  const [d,i]=heap.pop();if(cost[i]!==d)continue;if(i===end)break;
+  const a=sovereign(w,i);
+  for(const j of adj[i]){
+   const b=sovereign(w,j),q=quote(b);if(q.stop)continue;
+   const penalty=a===b||b===to?0:(!q.carriers?5:0)+(!q.freeTrade?7:0);
+   const next=d+legDays(w,i,j)+penalty;
+   if(next<cost[j]){cost[j]=next;prev[j]=i;heap.push([next,j]);}
+  }
+ }
+ if(!Number.isFinite(cost[end]))return empty;
+ path=[];for(let i=end;i!==-1;i=prev[i])path.push(i);path.reverse();
+ if(reusable)cache.entries.set(token,path);
+ }
+ const legs      =[],seen=new Set        ();let customs=0,shipping=0,days=0;
+ for(let k=0;k<path.length;k++){
+  const i=path[k],host=sovereign(w,i);
+  if(k)days+=legDays(w,path[k-1],i);
+  if(host===to||seen.has(host))continue;
+  seen.add(host);const q=quote(host);legs.push({...q,i});customs+=q.customs;shipping+=q.shipping;
+ }
+ return {path,legs,customs,shipping,total:customs+shipping,days};
+}
+export function book(s    ,rt       ){
+ const g=s.sim.game;
+ return (g.business??={})[rt]??={firms:1,balance:40,turnover:0,customs:0,tax:0,fees:0,loads:0,lux:0,imports:0};
+}
+export function creditShipment(s    ,r                            ,value       ){
+ const w=s.world,g=s.sim.game;
+ if(!r.path.length||!value)return;
+ const buyer=sovereign(w,r.path.at(-1) ),seller=sovereign(w,r.path[0]),b=book(s,buyer);
+ b.fees+=r.total;b.imports++;b.turnover+=Math.ceil(value*.15);
+ book(s,seller).turnover+=Math.ceil(value*.12);
+ for(const q of r.legs){
+  g.treasury[capitalOf(w,g,q.host)]+=q.customs;
+  const a=book(s,q.host);a.customs+=q.customs;a.turnover+=q.shipping;a.loads++;
+  if(q.carriers)b.turnover+=Math.ceil(value*.03);
+ }
+}
+export function beginCommerce(s    ){
+ for(const a of Object.values(s.sim.game.business||{})         ){
+  a.turnover=0;a.customs=0;a.tax=0;a.fees=0;a.loads=0;a.imports=0;a.lux=0;
+ }
+}
+export function closeCommerce(s    ){
+ const w=s.world,g=s.sim.game;
+ for(const rt of Object.keys(g.business||{})){
+  if(!realm(w,rt).length){delete g.business[rt];continue;}
+  const a=book(s,rt),cap=capitalOf(w,g,rt);
+  const access=Object.keys(g.commercial||{}).reduce((n,h)=>{
+   if(h===rt||!realm(w,h).length||blocked(g,h,rt))return n;
+   const f=rights(s,h,rt);return n+Number(f.carriers)+Number(f.freeTrade);
+  },0);
+  a.access=access;
+  const target=Math.min(30,1+Math.floor(Math.sqrt(a.turnover)+access*.5));
+  a.firms+=Math.sign(target-a.firms);
+  const production=a.turnover?Math.min(a.turnover,Math.max(0,a.firms-1)*2):0;
+  a.revenue=a.turnover+production;
+  a.tax=Math.floor(a.revenue*g.tax[cap]);
+  g.treasury[cap]+=a.tax;
+  a.balance=Math.min(5000,a.balance+a.revenue-a.tax);
+ }
+}
+export function routeText(s    ,r                            ){
+ if(!r.path.length)return 'No route available. Check wars and sanctions.';
+ const w=s.world,g=s.sim.game,pr=playerRoot(w,g),K=g.knowledge?.[pr]||{};
+ const count=r.legs.length-1;
+ const list=r.legs.map((q,k)=>{
+  const report=K[q.i]?.o===q.host?K[q.i]:Object.values(K).find((x    )=>x.o===q.host)       ;
+  const label=k===0?'Seller':report?.n||'Unidentified transit country';
+  return label+' ('+q.customs+' customs, '+q.shipping+' shipping)';
+ });
+ const buyer=sovereign(w,r.path.at(-1) );
+ return [count+' transit '+(count===1?'country':'countries')+' · '+r.days+' travel days · '+(buyer===pr?'you pay':'buyer pays')+' '+r.total+' coin in fees',list.join(' → ')+' → Buyer'].join('\n');
+}
+export function canContract(s    ,a       ,b       ){
+ return opinion(s.sim.game,a,b)>=0&&opinion(s.sim.game,b,a)>=0&&!blocked(s.sim.game,a,b);
+}
+
+export function activeRoutes(s    ){
+ const g=s.sim.game,pr=playerRoot(s.world,g);
+ if(!pr)return [];
+ const out                                    =[];
+ for(const d of g.goods?.deals||[])if(d.from===pr||d.to===pr)out.push({id:'g'+d.id,from:d.from,to:d.to});
+ for(const d of g.trade?.deals||[])if(d.a===pr||d.b===pr){
+  const f=d.a===pr?d.b:d.a;
+  out.push({id:'p'+f,from:f,to:pr},{id:'p'+f,from:pr,to:f});
+ }
+ return out;
+}
