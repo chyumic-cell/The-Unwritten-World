@@ -663,6 +663,24 @@ Founding a faith, or claiming legitimacy, shows a preview first: who supports, o
 
 Seats sit in towns. A seat can be requested, backed, competed for, financed and challenged; hosting one brings prestige and pilgrims but also pressure. Conquering a seat's town does not grant authority over the faith. Leaders are characters who age, die, can grow corrupt, and are replaced through candidates; a weak succession can start a dispute. Centralised structures hold together better and resist splits but anger reformers; decentralised ones bend more easily and break more easily.
 
+## Religion: holy places and the custodians of the seats
+
+Each faith has holy places: the town where its religion began, the town where it began itself, and its seat. Towns of a faith are pleased when their own ruler holds its holy places, and aggrieved when a ruler of another religion holds them; holding a faith's holy places gives its believers a cause for holy war.
+
+The ruler whose realm holds a faith's seat is its custodian, and can lean on its head (Religion → Disputes & seats → Seats you keep):
+
+- Ask for a blessing on your rule: towns of that faith in your realm are content for five years.
+- Have the head condemn a ruler: that ruler's towns of the faith grow restless for three years, and the faith's courts think less of them.
+- Take a share of the offerings: three years of pilgrims' coin at once.
+- Replace the head with your own man: the faithful may refuse him and start a dispute.
+- Endow the seat: coin for standing, prestige and the clergy's favour.
+
+Every lever but the endowment costs the faith standing or costs you the goodwill of its courts, and each can be used only every few years. Conquering the seat's town makes you custodian, not head of the faith. The other courts use the same levers: devout rulers endow, rulers at war have their enemies condemned, ruthless ones skim the offerings or, rarely, put their own man in charge.
+
+## Fixing broken numbers in saves
+
+A fault in encouraged resettlement once moved "NaN" (not a number) people, which then spread through a town's people, coin and records. The fault is fixed. When a save is opened, any such broken numbers are mended: a town that lost count of its people is given a fair estimate from how full similar towns are, broken coin, food and records are cleared, and the town's running totals are made to agree again.
+
 ## Religion: holy war and extinction
 
 A holy war needs a cause and support: a faith that feels like another religion, real hostility, and enough backing. If it is not allowed, the war dialog says why. A denomination with fewer than one follower left is marked extinct; its history and its place in the tree are kept, and its descendants continue.

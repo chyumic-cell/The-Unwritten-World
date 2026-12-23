@@ -12,7 +12,7 @@ import {adjacency,nameBank,moveHooks} from './sim.ts';
 import {sovereign,realm,capitalOf,playerRoot,realmName,notify,bigNotice} from './game.ts';
 import {addOpinion,opinion} from './events.ts';
 import {newFaithName,identityNames} from './naming.ts';
-import {neighboursOfRealm} from './war.ts';
+import {neighboursOfRealm,ensureWar} from './war.ts';
 import {rootSigil,childSigil} from './sigil.ts';
 
 const MONTH=30,YEAR=360;
@@ -464,7 +464,7 @@ export function reunify(s:any,a:number,b:number,force=false){const w=s.world,g=s
 export function holyView(s:any,rt:string,target:string){const w=s.world,g=s.sim.game,R=ensureRel(s),C=census(s),mine=realmFaith(s,rt),theirs=realmFaith(s,target),why:string[]=[];
  if(mine<0)return {ok:false,why:['Your realm has no faith to fight for.'],share:0,need:.4,endorse:false,supporters:[] as string[],against:[] as string[]};
  const persecute=['restricted','illegal'].includes(statusOf(g,target,mine))&&realm(w,target).some((i:number)=>(R.f[i][mine]||0)>.05),heretic=R.heretic[theirs]&&rootOf(g,theirs)===rootOf(g,mine),p=theirs>=0?perceive(g,mine,theirs):0;
- const just=persecute||heretic||(theirs>=0&&p<.5);if(!just)why.push(theirs<0?'They hold no organised faith and do not persecute yours.':'Your faith sees theirs as its own; there is no religious cause.');
+ const sites=holySites(g,mine),tr=realm(w,target),held=theirs>=0&&rootOf(g,theirs)!==rootOf(g,mine)&&sites.some((x:number)=>tr.includes(x));const just=persecute||heretic||held||(theirs>=0&&p<.5);if(!just)why.push(theirs<0?'They hold no organised faith and do not persecute yours.':'Your faith sees theirs as its own; there is no religious cause.');
  const f=g.faiths[mine],host=f.seat>=0?sovereign(w,f.seat):null,stand=R.stand[rt+'|'+mine]||0;
  const endorse=!seatful(f)||!f.leader?null:(host===rt||stand>=35||persecute&&stand>=15||f.leader.corrupt>.6&&stand>=20);
  const sup:string[]=[],ag:string[]=[];let ws=power(C,rt),wa=0;
@@ -477,15 +477,60 @@ export function holyDeclared(s:any,a:string,b:string){const w=s.world,g=s.sim.ga
  for(const i of realm(w,a))if((R.f[i][mine]||0)>.5)g.stab[i]=clamp(g.stab[i]+3,0,100);log(s,mine,`${realmName(w,g,a)} declared a holy war on ${realmName(w,g,b)}${v.supporters.length?`, blessed and backed by ${v.supporters.length} court${v.supporters.length===1?'':'s'}`:''}.`);}
 
 // ---- what it does to a town's mood (fairness) ------------------------------------------------------------------------------
+// ---- holy sites and the custodians of the seats --------------------------------------------------------------------------
+// A faith's holy places: where its religion began, where it itself began, and its seat. Rulers who hold them gain by it;
+// believers ruled there by another religion have a grievance.
+export function holySites(g:any,d:number){const f=g.faiths[d];if(!f)return [] as number[];const out=new Set<number>();const add=(x:any)=>{if(typeof x==='number'&&x>=0)out.add(x);};
+ add(g.faiths[f.root??d]?.home);add(g.faiths[rootOf(g,d)]?.home);add(f.home);add(f.seat);return [...out];}
+// The ruler whose realm holds a faith's seat is its custodian, and can lean on its head. Each lever has a price.
+export const CUSTODY:Record<string,{label:string,says:string,cool:number}>={
+ bless:{label:'Ask for a blessing on your rule',says:'The head of the faith blesses your reign: towns of this faith in your realm are content for five years. If the head is corrupt it comes cheap but the faithful notice.',cool:3},
+ condemn:{label:'Have them condemn a ruler',says:'The head of the faith denounces a ruler: that ruler\'s towns of this faith grow restless for three years and its courts think less of them. The faith looks political and loses standing.',cool:2},
+ offerings:{label:'Take a share of the offerings',says:'Three years of pilgrims\' coin now. The faith loses standing and prestige, and its courts resent you.',cool:3},
+ depose:{label:'Replace the head with your own man',says:'Your candidate takes the seat. The faith loses much standing, its courts resent you, and the faithful may refuse him.',cool:5},
+ endow:{label:'Endow the seat',says:'Pay for the seat\'s upkeep and building. The faith gains standing and prestige, and its clergy favour you.',cool:1}};
+export function custodyOf(s:any,rt:string){const w=s.world,g=s.sim.game,R=g.rel;if(!R)return [] as any[];const mine=new Set(realm(w,rt));
+ return g.faiths.filter((f:any)=>!f.extinct&&seatful(f)&&f.seat>=0&&mine.has(f.seat)).map((f:any)=>({d:f.id,acts:Object.keys(CUSTODY).map(k=>({k,...CUSTODY[k],no:custodyRefusal(s,rt,f.id,k)}))}));}
+export function custodyRefusal(s:any,rt:string,d:number,k:string,target?:string|null):string|null{const w=s.world,g=s.sim.game,R=g.rel,f=g.faiths[d];if(!f||f.extinct)return 'That faith is gone.';
+ if(!(f.seat>=0)||sovereign(w,f.seat)!==rt)return 'Its seat is not in your realm.';const last=R.cool['cust|'+rt+'|'+d+'|'+k];if(last!==undefined&&(s.sim.day-last)/YEAR<CUSTODY[k].cool)return `You did this less than ${CUSTODY[k].cool} year${CUSTODY[k].cool>1?'s':''} ago.`;
+ if((k==='bless'||k==='condemn'||k==='depose')&&!f.leader)return 'The faith has no head just now.';if(k==='offerings'&&!(R.pilg[d]>0))return 'No pilgrims\' coin comes to the seat yet.';
+ if(k==='endow'&&(g.treasury[capitalOf(w,g,rt)]||0)<endowCost(s,d))return `Endowing the seat costs ${endowCost(s,d)} coin.`;
+ if(k==='condemn'&&target!==undefined&&(!target||target===rt))return 'Choose another ruler.';return null;}
+export const endowCost=(s:any,d:number)=>Math.max(60,Math.round((census(s).tot[d]||0)*.004));
+export function custodyAct(s:any,rt:string,d:number,k:string,target:string|null=null){const w=s.world,g=s.sim.game,R=ensureRel(s),f=g.faiths[d],no=custodyRefusal(s,rt,d,k,k==='condemn'?target:undefined);if(no)throw Error(no);
+ const C=census(s),courts=[...C.by.keys()].filter(o=>o!==rt&&(realmFaith(s,o)===d||(C.by.get(o)?.get(d)||0)>(C.pop.get(o)||1)*.3)),who=realmName(w,g,rt),day=s.sim.day;R.cool['cust|'+rt+'|'+d+'|'+k]=day;R.ver++;let text='';
+ if(k==='bless'){R.bless??={};R.bless[rt+'|'+d]=day+5*YEAR;const c=f.leader.corrupt||0;f.legit=clamp(f.legit-(c>.5?4:1),0,100);R.stand[rt+'|'+d]=(R.stand[rt+'|'+d]||0)+3;text=`${f.leader.n}, head of ${f.name}, blessed the reign of ${who}.`;}
+ else if(k==='condemn'){R.condemn??={};R.condemn[target+'|'+d]=day+3*YEAR;f.legit=clamp(f.legit-5,0,100);addOpinion(g,target!,rt,-30);for(const o of courts)if(o!==target)addOpinion(g,o,target!,-10);text=`${f.leader.n}, head of ${f.name}, condemned the ruler of ${realmName(w,g,target!)}, at the urging of ${who}.`;
+  if(g.player&&!g.player.over&&target===playerRoot(w,g))notify(g,s.sim,'faith',capitalOf(w,g,target!),`The head of ${f.name} has condemned you, at the urging of ${who}. Your towns of that faith will be restless for three years.`);}
+ else if(k==='offerings'){const coin=Math.round((R.pilg[d]||0)*36);g.treasury[capitalOf(w,g,rt)]+=coin;f.legit=clamp(f.legit-6,0,100);f.prestige=Math.max(0,(f.prestige||0)-3);for(const o of courts)addOpinion(g,o,rt,-5);text=`${who} took ${coin} coin from the offerings of ${f.name}.`;}
+ else if(k==='depose'){const old=f.leader.n;f.leader={...makeLeader(s,rt,'depose/'+d+'/'+day,f),n:rulerName(s,rt)+'\'s man'};f.leader.n=makeLeader(s,rt,'depose/'+d+'/'+day,f).n;f.legit=clamp(f.legit-12,0,100);for(const o of courts)addOpinion(g,o,rt,-8);
+  text=`${who} removed ${old} as head of ${f.name} and put ${f.leader.n} in his place.`;if(rng(w.settings.seed+'/depose/'+d+'/'+day)()<.45){const rival=courts.sort((a,b)=>(C.by.get(b)?.get(d)||0)-(C.by.get(a)?.get(d)||0))[0];if(rival)try{startDispute(s,d,'interference',{rt:rival,home:capitalOf(w,g,rival),n:old},'authority',{force:true});text+=' The faithful of '+realmName(w,g,rival)+' refuse him.';}catch{}}}
+ else if(k==='endow'){const cost=endowCost(s,d);g.treasury[capitalOf(w,g,rt)]-=cost;f.legit=clamp(f.legit+4,0,100);f.prestige=(f.prestige||0)+4;R.stand[rt+'|'+d]=(R.stand[rt+'|'+d]||0)+8;text=`${who} endowed the seat of ${f.name} (${cost} coin).`;}
+ log(s,d,text);return text;}
+// What holding holy places and leaning on a faith means for the mood of a town.
+function custodyMood(s:any,i:number,out:[string,number][]){const w=s.world,g=s.sim.game,R=g.rel,rt=sovereign(w,i),F=R.f[i],day=s.sim.day;
+ for(const k in F){const d=+k,sh=F[k];if(sh<.15)continue;
+  if(R.bless?.[rt+'|'+d]>day)out.push(['their ruler blessed by the head of their faith',5*sh]);
+  if(R.condemn?.[rt+'|'+d]>day)out.push(['their ruler condemned by the head of their faith',-10*sh]);
+  const sites=holySites(g,d);if(sites.length){const mine=realm(w,rt);if(sites.some((x:number)=>mine.includes(x)))out.push(['their ruler keeps their holy places',3*sh]);
+   else{const held=sites.map((x:number)=>sovereign(w,x)).filter((o:string)=>{const of=realmFaith(s,o);return of>=0&&rootOf(g,of)!==rootOf(g,d);});if(held.length)out.push(['their holy places held by another religion',-3*sh]);}}}}
+// The computer courts lean on the seats they hold, as their rulers' natures suggest.
+function aiCustody(s:any,month:number){const w=s.world,g=s.sim.game,pr=g.player&&!g.player.over?playerRoot(w,g):null;const seats=new Set<string>();for(const f of g.faiths)if(!f.extinct&&seatful(f)&&f.seat>=0)seats.add(sovereign(w,f.seat));
+ for(const rt of seats){if(rt===pr||(hash(rt)+month)%6!==0)continue;const r=rng(w.settings.seed+'/aicust/'+rt+'/'+month),tr=traits(rulerOf(s,rt)),W=ensureWar(g);
+  for(const c of custodyOf(s,rt)){const ok=(k:string)=>!c.acts.find((a:any)=>a.k===k).no;
+   const foe=W.wars.filter((x:any)=>x.open&&(x.a===rt||x.b===rt)).map((x:any)=>x.a===rt?x.b:x.a).find((o:string)=>(census(s).by.get(o)?.get(c.d)||0)>0);
+   try{if(foe&&ok('condemn')&&r()<.5)custodyAct(s,rt,c.d,'condemn',foe);else if(tr.includes(5)&&ok('endow')&&r()<.4)custodyAct(s,rt,c.d,'endow');else if(ok('bless')&&r()<.25)custodyAct(s,rt,c.d,'bless');else if(tr.includes(3)&&ok('offerings')&&r()<.3)custodyAct(s,rt,c.d,'offerings');else if(tr.includes(3)&&tr.includes(0)&&ok('depose')&&r()<.06)custodyAct(s,rt,c.d,'depose');}catch{}}}}
+
 export function faithMoodTerms(s:any,i:number):[string,number][]{const w=s.world,g=s.sim.game,R=g.rel;if(!R?.f)return [];const rt=sovereign(w,i),F=R.f[i],out:[string,number][]=[];const law=peekLaw(g,rt);
  const rf=rulerFaith(s,rt),top=topFaith(g,i);
- if(top.d>=0&&top.share>=.5&&rf>=0&&rf!==top.d){const p=perceive(g,top.d,rf),fam=rootOf(g,top.d)===rootOf(g,rf);out.push(['a ruler of another faith',-(!fam||p<.2?8:p<.45?10:3)*top.share]);}
+ if(top.d>=0&&top.share>=.5&&rf>=0&&rf!==top.d){const p=perceive(g,top.d,rf),fam=rootOf(g,top.d)===rootOf(g,rf);out.push(['a ruler of another faith',-(!fam||p<APART?8:p<.5?10:3)*top.share]);}
  if(law){let rs=0,il=0,off=0;for(const k in F){const st=statusOf(g,rt,+k);if(st==='restricted')rs+=F[k];else if(st==='illegal')il+=F[k];else if(st==='official')off+=F[k];}
   if(rs)out.push(['their faith restricted',-rs*12]);if(il)out.push(['their faith forbidden',-il*30]);if(law.off>=0&&off>=.5)out.push(['their faith honoured by the state',4]);
   if(law.regs.worship!=='free'){const non=1-off;if(non>0)out.push(['worship controlled by the state',-non*(law.regs.worship==='state'?8:3)]);}
   const P=w.provinces[i].populationShares||w.provinces[i].shares;let lr=0,li=0,cr=0,ci=0;for(const k in law.lang){const v=P?.[1]?.[+k]||0;if(law.lang[k]==='illegal')li+=v;else lr+=v;}for(const k in law.cult){const v=P?.[0]?.[+k]||0;if(law.cult[k]==='illegal')ci+=v;else cr+=v;}
   if(lr+li)out.push(['their tongue forbidden or restricted',-(li*30+lr*10)]);if(cr+ci)out.push(['their customs forbidden or restricted',-(ci*30+cr*10)]);}
  if(rf>=0&&R.heretic[rf]&&top.d>=0&&top.d!==rf&&rootOf(g,top.d)===rootOf(g,rf))out.push(['a ruler the faithful call a heretic',-6*top.share]);
+ custodyMood(s,i,out);
  return out;}
 
 // ---- the month -----------------------------------------------------------------------------------------------------------------
@@ -514,7 +559,7 @@ export function faithMonth(s:any,month:number){const w=s.world,g=s.sim.game,R=en
  identityLawsMonth(s,C);
  missionsMonth(s,C);
  disputesMonth(s,C);
- aiFaithMonth(s,month,C);
+ aiFaithMonth(s,month,C);aiCustody(s,month);
  if(month%3===0)relationsQuarter(s,C);
  if(month%12===6)pressureYear(s,C);
  separateYear(s,C);

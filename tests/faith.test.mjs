@@ -48,6 +48,18 @@ test('a branch that drifts far enough becomes a religion of its own; its ancestr
  g.rel.law[playerRoot(s.world,g)]=F.lawOf(g,playerRoot(s.world,g));const law=F.lawOf(g,playerRoot(s.world,g));law.mode='one';law.fam=true;law.off=a.id;assert.ok(!F.isOfficial(g,law,L.id)&&F.isOfficial(g,law,mid.id),'a state religion by family no longer covers it');
  assert.deepEqual(clean(s),[]);});
 
+test('the custodian of a seat leans on its head: blessings, condemnations, offerings, a new head, endowments; holy places matter',()=>{const s=camp('cust1'),w=s.world,g=s.sim.game,me=playerRoot(w,g),cap=capitalOf(w,g,me);
+ const f=F.foundReligion(s,cap,'p');f.struct='hierarchy';f.seat=cap;f.leader={n:'Old Head',corrupt:.2,born:s.sim.day-40*360};F.convert(s,cap,f.id,.6);for(const i of realm(w,me))g.treasury[i]=1e6;
+ const kept=F.custodyOf(s,me);assert.equal(kept.length,1);assert.equal(kept[0].d,f.id);assert.ok(kept[0].acts.find(a=>a.k==='offerings').no,'no offerings to take before pilgrims come');
+ const legit0=f.legit;F.custodyAct(s,me,f.id,'bless');assert.ok(F.faithMoodTerms(s,cap).some(([t,v])=>/blessed/.test(t)&&v>0),'the blessing gladdens the faithful');assert.ok(F.custodyRefusal(s,me,f.id,'bless'),'not again at once');
+ const other=w.provinces.findIndex((p,i)=>sovereign(w,i)!==me&&p.population>500),them=sovereign(w,other);F.convert(s,other,f.id,.5);const op0=g.opinion?.[them]?.[me]??0;
+ F.custodyAct(s,me,f.id,'condemn',them);assert.ok(F.faithMoodTerms(s,other).some(([t,v])=>/condemned/.test(t)&&v<0),'the condemned ruler\'s faithful grow restless');assert.ok(f.legit<legit0,'leaning on the faith costs it standing');
+ g.rel.pilg[f.id]=10;const c0=g.treasury[cap];F.custodyAct(s,me,f.id,'offerings');assert.equal(g.treasury[cap]-c0,360,'three years of pilgrims\' coin');
+ F.custodyAct(s,me,f.id,'depose');assert.notEqual(f.leader.n,'Old Head');const p0=f.prestige;F.custodyAct(s,me,f.id,'endow');assert.ok(f.prestige>p0);
+ assert.ok(F.holySites(g,f.id).includes(cap));assert.ok(F.faithMoodTerms(s,cap).some(([t])=>/keeps their holy places/.test(t)),'keeping the holy places pleases the faithful');
+ const stranger=F.foundReligion(s,other,'q');assert.throws(()=>F.custodyAct(s,them,f.id,'bless'),/not in your realm/,'only the custodian can lean on the head');
+ advanceGame(s,90);assert.deepEqual(clean(s),[]);});
+
 test('missionaries sent to a foreign town of another religion slowly change who lives there, and cost coin',()=>{
  const setup=(withMission)=>{const s=camp('miss1'),w=s.world,g=s.sim.game,me=playerRoot(w,g);const mine=F.foundReligion(s,capitalOf(w,g,me),'my prophet');
   const town=w.provinces.findIndex((p,i)=>sovereign(w,i)!==me&&p.population>800);const theirs=F.foundReligion(s,town,'their prophet');F.convert(s,town,theirs.id,.6);
