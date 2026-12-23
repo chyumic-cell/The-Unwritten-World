@@ -27,7 +27,7 @@ export const isSea=(w:any,a:number,b:number)=>!adjacency(w)[a].includes(b);
 export function landOf(w:any):number[]{return memo(w,'_land',()=>{const adj=adjacency(w),c=new Array(adj.length).fill(-1);let n=0;for(let i=0;i<c.length;i++){if(c[i]>=0)continue;const q=[i];c[i]=n;for(const u of q)for(const v of adj[u])if(c[v]<0){c[v]=n;q.push(v);}n++;}return c;});}
 // The way a ship really goes from one province's coast to another's: through the water, around the land, never across it.
 // Points in map cells, every few cells along the way; null if no water joins them. Worked out once for each pair.
-export function seaPath(w:any,a:number,b:number):[number,number][]|null{const key=a<b?a+'/'+b:b+'/'+a,M=(w._seaPath??=new Map());let r=M.get(key);
+/* kept beside the world, never inside it, so it is not written into saves (a saved Map comes back as a plain object) */const SEA_PATHS=new WeakMap<any,Map<string,any>>();export function seaPath(w:any,a:number,b:number):[number,number][]|null{const key=a<b?a+'/'+b:b+'/'+a;let M=SEA_PATHS.get(w);if(!M){M=new Map();SEA_PATHS.set(w,M);}if(w._seaPath)delete w._seaPath;let r=M.get(key);
  if(r===undefined){r=null;const h=w.height,z=w.zones,n=h.length,from=new Int32Array(n).fill(-2),q:number[]=[];
   for(let i=0;i<n;i++)if(z[i]===(a<b?a:b))for(const j of neighbors(i))if(h[j]<=0&&from[j]===-2){from[j]=-1;q.push(j);}
   const goal=a<b?b:a;let end=-1;for(let t=0;t<q.length&&end<0;t++){const u=q[t];for(const j of neighbors(u)){if(z[j]===goal){end=u;break;}if(h[j]<=0&&from[j]===-2){from[j]=u;q.push(j);}}}
