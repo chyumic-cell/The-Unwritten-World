@@ -8,7 +8,7 @@
 // minister makes it stronger: ministers come and go, the offices stay.
 import {clamp} from './core.ts';
 import {MONTH,YEAR} from './sim.ts';
-import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
+import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.ts';
 import {ensureWar,neighboursOfRealm,atWar} from './war.ts';
 import {addOpinion,opinion} from './events.ts';
 import {knows} from './sight.ts';
@@ -22,7 +22,7 @@ export const gripWord=(n:number)=>n<15?'does as it is told':n<40?'set in its way
 export const setupDays=(g:any,key:string)=>gripOf(g,key)<5?0:Math.round(gripOf(g,key)*3);
 export const packDays=(g:any,key:string)=>gripOf(g,key)<15?0:Math.round(gripOf(g,key)*1.5);
 export const skilled=(g:any,key:string)=>1+gripOf(g,key)/250;
-const me=(s:any)=>playerRoot(s.world,s.sim.game)!,nm=(s:any,rt:string)=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const me=(s:any)=>playerRoot(s.world,s.sim.game)!,nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt);
 // What the hold drifts towards: mostly the size of the realm, then the money, the years one minister has sat there, and their loyalty.
 export function pull(s:any,key:string){const x=officers(s.sim.game)[key],n=realm(s.world,me(s)).length;if(n<8)return 0;return clamp(22*Math.log2(n/6)+(x?x.fund*6+Math.min(10,(s.sim.day-x.since)/YEAR*.7)-(loyalty(s,person(s,x.id),x)-50)*.25:8),0,95);}
 export function gripMonth(s:any,key:string){const d=desk(s.sim.game,key),to=pull(s,key);d.grip=clamp(d.grip+clamp(to-d.grip,-.5,.8),0,100);}

@@ -9,7 +9,7 @@ import {judged} from './sight.ts';
 import {rng,clamp} from './core.ts';
 import {addEvent} from './sim.ts';
 import {command} from './politics.ts';
-import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms} from './game.ts';
+import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms,realmName} from './game.ts';
 import {yearlyIncome} from './trade.ts';
 import {declareWar,neighboursOfRealm,ensureWar,atWar,canFight} from './war.ts';
 import {opinion,addOpinion} from './events.ts';
@@ -21,7 +21,7 @@ export type Ward={lord:string;ward:string;since:number;asked?:number};
 export const ensureWards=(g:any)=>(g.wards??=[]) as Ward[];
 export const lordOf=(g:any,rt:string)=>ensureWards(g).find(x=>x.ward===rt)?.lord??null;
 export const wardsOf=(g:any,rt:string)=>ensureWards(g).filter(x=>x.lord===rt).map(x=>x.ward);
-const nm=(s:any,rt:string)=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt);
 const busy=(g:any,rt:string)=>ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt));
 const purse=(s:any,rt:string)=>realm(s.world,rt).reduce((t:number,i:number)=>t+Math.max(0,s.sim.game.treasury[i]),0);
 function pay(s:any,from:string,to:string,sum:number){const w=s.world,g=s.sim.game;if(purse(s,from)<sum)throw Error(`That takes ${fmt(sum)} coin.`);let due=sum;for(const i of [capitalOf(w,g,from),...realm(w,from)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}g.treasury[capitalOf(w,g,to)]+=sum;}

@@ -1,6 +1,6 @@
 // Offer any two unmarried people, one man and one woman, to each other. The other side decides whether it is worth it.
 import {age,addEvent,rulesElsewhere,commoners,barren} from './sim.ts';
-import {realm,playerRoot,sovereign,capitalOf} from './game.ts';
+import {realm,playerRoot,sovereign,capitalOf,realmName} from './game.ts';
 import {ensureWar} from './war.ts';
 import {opinion,addOpinion} from './events.ts';
 import {met} from './sight.ts';
@@ -26,7 +26,7 @@ export function judge(s:any,aId:number,bId:number):Verdict{const w=s.world,g=s.s
  /* no age limit or age gap: a match made for the realm's sake can join any two grown people */const wife=a.s===0?a:b;if(age(sim,wife)>44)why.push(`${full(wife)} is past the age for children: this match will bring no heirs.`);for(const q of [a,b])if(barren(w.settings.seed,q))why.push(`${full(q)} cannot have children: this match will bring no heirs.`);
  /* your own family is yours to marry off wherever they live: only the other person's court has a say */const ruler=sim.leaders[w.provinces[capitalOf(w,g,pr)].id],R=ruler?by(s,ruler.id):null,fam=new Set<number>(R?[R.id,...relatives(sim,R).map((x:any)=>x.q.id)]:[]);const wars=ensureWar(g).wars,foreign=new Set<string>();for(const q of [a,b]){const rt=sovereign(w,q.p);if(rt!==pr&&!fam.has(q.id))foreign.add(rt);}
  if(!foreign.size){cost=homeWedding(s);why.push('No other court needs to agree: both are of your realm or your family.');}
- for(const rt of foreign){if(!met(s,rt))return bad('You have not met that realm.');const name=w.provinces[capitalOf(w,g,rt)].name;
+ for(const rt of foreign){if(!met(s,rt))return bad('You have not met that realm.');const name=realmName(w,g,rt);
   if(wars.some((x:any)=>x.open&&(x.a===pr&&x.b===rt||x.a===rt&&x.b===pr)))return bad(`You are at war with ${name}.`);
   /* the person you are marrying off is your side even when they live abroad, in the same realm as the match */const theirs=sovereign(w,b.p)===rt?b:a,mine=theirs===a?b:a;
   // Their court weighs their person against yours. A ruler's child going to a commoner is a hard sell; the reverse is easy.

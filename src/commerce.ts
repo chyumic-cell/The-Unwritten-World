@@ -17,28 +17,33 @@ export function rights(s:any,host:string,guest:string,extra:Access={}){
  const x=s.sim.game.commercial?.[host]?.[guest],day=s.sim.day;
  return {carriers:!!extra.carriers||x?.carriers>day,freeTrade:!!extra.freeTrade||x?.freeTrade>day};
 }
-// Reuse paths within one simulation day. Keep charges outside the cache
+// Reuse paths within one month. Keep charges outside the cache
 // because they depend on cargo, and never cache a negotiation preview.
-const paths=new WeakMap<object,{stamp:string;entries:Map<string,number[]>}>();
+const paths=new WeakMap<object,{stamp:string;entries:Map<string,number[]>;flags:Map<string,any>;fstamp:string}>();
 export function shipment(s:any,from:string,to:string,value:number,extra:Access={}){
  const w=s.world,g=s.sim.game,adj=routes(w);
  const empty={path:[] as number[],legs:[] as any[],customs:0,shipping:0,total:0,days:0};
  if(from===to||blocked(g,from,to)||!realm(w,from).length||!realm(w,to).length)return empty;
  const start=capitalOf(w,g,from),end=capitalOf(w,g,to);
  const fees=new Map<string,any>();
+ // routes and each country's rights are kept until borders, sanctions or rights change, or a year passes: redrawing thousands each month froze the game
+ const stamp=[Math.floor(s.sim.day/30),w.revision,g.roads?.ver,g.marketRevision,g.trade?.sanctions?.length,Object.keys(g.commercial||{}).length,(g.war?.wars||[]).filter((x:any)=>x.open).length].join('/');/* everything a route depends on, and the month: a game loaded from a save at the month's turn finds the very same routes *//* a route through a land now at war or under sanctions is checked on every use below */
+ let cache=paths.get(g);
+ if(!cache||cache.stamp!==stamp){cache={stamp,entries:new Map(),flags:new Map(),fstamp:''};paths.set(g,cache);}
+ {const fs=[s.sim.day,w.revision].join('/');/* charges follow borders; the road itself is kept */if(cache.fstamp!==fs){cache.fstamp=fs;cache.flags=new Map();}}/* who may pass changes with every war: checked monthly and whenever a war starts or ends */
+ const plain=!extra.carriers&&!extra.freeTrade;
  function quote(host:string){
   if(!fees.has(host)){
-   const flags=rights(s,host,to,host===from?extra:{});
-   const stop=host!==from&&host!==to&&(blocked(g,host,from)||blocked(g,host,to));
+   const fk=host+'>'+from+'>'+to,keep=plain||host!==from;let ff=keep?cache!.flags.get(fk):undefined;
+   if(!ff){ff={flags:rights(s,host,to,host===from?extra:{})};if(keep)cache!.flags.set(fk,ff);}
+   const flags=ff.flags,stop=host!==from&&host!==to&&(blocked(g,host,from)||blocked(g,host,to));/* war changes daily: checked fresh */
    fees.set(host,{host,...flags,stop,customs:flags.freeTrade?0:Math.ceil(value*.04),shipping:flags.carriers?0:Math.ceil(value*.03)});
   }
   return fees.get(host);
  }
- const stamp=[s.sim.day,w.revision,g.roads?.ver,g.marketRevision,g.war?.wars?.length,g.trade?.sanctions?.length].join('/');
- let cache=paths.get(g);
- if(!cache||cache.stamp!==stamp){cache={stamp,entries:new Map()};paths.set(g,cache);}
  const token=from+'>'+to+'@'+start+'/'+end;
  const reusable=!extra.carriers&&!extra.freeTrade;
+ const rk=token+'|'+value;if(reusable){const hit=cache.flags.get(rk);if(hit&&!hit.legs.some((q:any)=>q.host!==from&&q.host!==to&&(blocked(g,q.host,from)||blocked(g,q.host,to))))return hit;}/* the same shipment asked twice in a month is answered from memory: it used to be worked out again thousands of times */
  let path=reusable?cache.entries.get(token):undefined;
  if(!path||path.some(i=>quote(sovereign(w,i)).stop)){
  const cost=new Float64Array(adj.length).fill(Infinity),prev=new Int32Array(adj.length).fill(-1),heap=new Heap();
@@ -64,7 +69,7 @@ export function shipment(s:any,from:string,to:string,value:number,extra:Access={
   if(host===to||seen.has(host))continue;
   seen.add(host);const q=quote(host);legs.push({...q,i});customs+=q.customs;shipping+=q.shipping;
  }
- return {path,legs,customs,shipping,total:customs+shipping,days};
+ const out={path,legs,customs,shipping,total:customs+shipping,days};if(reusable)cache.flags.set(rk,out);return out;
 }
 export function book(s:any,rt:string){
  const g=s.sim.game;
@@ -93,7 +98,7 @@ export function closeCommerce(s:any){
   if(!realm(w,rt).length){delete g.business[rt];continue;}
   const a=book(s,rt),cap=capitalOf(w,g,rt);
   const access=Object.keys(g.commercial||{}).reduce((n,h)=>{
-   if(h===rt||!realm(w,h).length||blocked(g,h,rt))return n;
+   if(h===rt||!g.commercial[h]?.[rt]||!realm(w,h).length||blocked(g,h,rt))return n;/* only hosts that ever granted this court anything */
    const f=rights(s,h,rt);return n+Number(f.carriers)+Number(f.freeTrade);
   },0);
   a.access=access;

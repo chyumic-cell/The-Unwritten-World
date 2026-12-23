@@ -30,12 +30,13 @@ function contactShares(values:number[]){
   else if(second<0||values[k]>values[second]){third=second;second=k;}
   else if(third<0||values[k]>values[third])third=k;
  }
- const out=new Array(20).fill(0);
- out[first]=values[first]||1;
- if(values[second]>.04*out[first])out[second]=values[second];
- if(values[third]>.08*out[first])out[third]=values[third];
+ // Peoples keep to their own lands: the heartland of a people is that people alone, and only where two meet nearly
+ // evenly do towns hold both. Strengths are sharpened, so a neighbour must be nearly as strong to count at all.
+ const out=new Array(20).fill(0),top=values[first]||1,sharp=(v:number)=>Math.pow(Math.max(0,v)/top,4);
+ out[first]=1;const s2=second>=0?sharp(values[second]):0,s3=third>=0?sharp(values[third]):0;
+ if(s2>=.09)out[second]=s2;if(s3>=.25)out[third]=s3;
  const sum=out[first]+out[second]+out[third];
- for(const i of [first,second,third])out[i]/=sum;
+ for(const i of [first,second,third])if(i>=0)out[i]/=sum;
  return out;
 }
 // Place each new homeland where it saves the most population-weighted

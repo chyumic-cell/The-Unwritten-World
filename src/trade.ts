@@ -4,13 +4,13 @@ import {grant,shipment,creditShipment} from './commerce.ts';
 // makes them foolish for the weak. Every rule here is the same for the player and for AI realms.
 import {knows} from './sight.ts';
 import {rng,clamp} from './core.ts';import {addEvent,MONTH,YEAR} from './sim.ts';
-import {realm,sovereign,capitalOf,playerRoot,notify} from './game.ts';
+import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.ts';
 import {neighboursOfRealm,atWar} from './war.ts';import {opinion,addOpinion} from './events.ts';
 export const TRADE_RATE=.003,MAX_PARTNERS=5;
 const fmt=(n:number)=>Math.round(n).toLocaleString('en-US');
 export const ensureTrade=(g:any)=>g.trade??={deals:[],sanctions:[],next:1};
 const pop=(s:any,rt:string)=>realm(s.world,rt).reduce((t:number,i:number)=>t+s.world.provinces[i].population,0);
-const nm=(s:any,rt:string)=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt);
 const roots=(w:any)=>[...new Set(w.provinces.map((_:any,i:number)=>sovereign(w,i)))] as string[];
 const me=(s:any)=>{const g=s.sim.game;return g.player&&!g.player.over?playerRoot(s.world,g):null;};
 // how far trade reaches: across a shared border, or through one realm in between at lower value
@@ -28,7 +28,7 @@ export function pactNet(s:any,buyer:string,seller:string){
 // Trade income is asked for many times a day by prices, gifts and the AI; it is worked out once per court per day, and again
 // whenever the deals, wars or sanctions change.
 const incomeMemo=new WeakMap<any,{key:string;m:Map<string,number>}>();
-export const tradeIncome=(s:any,rt:string)=>{const g=s.sim.game,T=ensureTrade(g),key=s.sim.day+'/'+T.deals.length+'/'+T.sanctions.length+'/'+(g.war?.wars||[]).filter((x:any)=>x.open).length+'/'+(g.goods?.deals?.length||0);let c=incomeMemo.get(g);if(!c||c.key!==key)incomeMemo.set(g,c={key,m:new Map()});
+export const tradeIncome=(s:any,rt:string)=>{const g=s.sim.game,T=ensureTrade(g),key=s.sim.day+'/'+T.deals.length+'/'+T.sanctions.length;/* a month's trade income: deals and wars change it next month */let c=incomeMemo.get(g);if(!c||c.key!==key)incomeMemo.set(g,c={key,m:new Map()});
  let v=c.m.get(rt);if(v===undefined){v=dealsOf(g,rt).reduce((t:number,d:any)=>t+live(s,rt,other(d,rt)),0);c.m.set(rt,v);}return v;};
 export function yearlyIncome(s:any,rt:string){const g=s.sim.game;return Math.max(1,12*(realm(s.world,rt).reduce((t:number,i:number)=>t+(g.last?.[i]?.income||s.world.provinces[i].population*g.tax[i]*.2),0)+tradeIncome(s,rt)));}
 // ---- deals ----------------------------------------------------------------------------------------------------
