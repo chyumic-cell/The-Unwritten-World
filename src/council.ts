@@ -10,7 +10,7 @@ import {surveyMonth} from './charts.ts';
 import {claimWorth,kinWord} from './kin.ts';
 import {rng,clamp} from './core.ts';
 import {age,YEAR,MONTH,addEvent,SKILLS,rulesElsewhere} from './sim.ts';
-import {realm,sovereign,capitalOf,playerRoot,notify} from './game.ts';
+import {realm,sovereign,capitalOf,playerRoot,notify,bigNotice,realmName} from './game.ts';
 import {ensureWar,neighboursOfRealm,atWar} from './war.ts';
 import {opinion,addOpinion} from './events.ts';
 import {bondOf,kinship} from './bonds.ts';
@@ -27,7 +27,7 @@ export const PLACE_LIMIT=2,FUND_MAX=3;
 // ready: the day the work begins; end: the day a recalled team is free; own: the ministry gave itself this work.
 export type Work={host?:string;open?:boolean;n:number;job:string;at:number;since:number;done:number;ready?:number;end?:number;own?:boolean;secret?:boolean;until?:number};
 export type Seat={id:number;works:Work[];fund:number;next:number;since:number;home:number;raise:number};
-const nm=(s:any,rt:string)=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name,full=(q:any)=>`${q.n} ${q.f}`;
+const nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt),full=(q:any)=>`${q.n} ${q.f}`;
 export const person=(s:any,id:number)=>s.sim.people[id-1];
 const alive=(q:any)=>q&&q.d===null&&!q.x,ruler=(s:any,rt:string)=>{const q=person(s,s.sim.leaders[s.world.provinces[capitalOf(s.world,s.sim.game,rt)].id]?.id??0);return alive(q)?q:null;};
 // Campaigns saved before there were ministries gave each seat a single job; it becomes that ministry's first team.
@@ -157,7 +157,7 @@ export function councilMonth(s:any){const g=s.sim.game,sim=s.sim,w=s.world;
    // Say exactly why, and stop the clock: an empty ministry is work left undone until the player picks someone.
    const died=q&&q.d!==null?[...sim.events].reverse().find((e:any)=>e.kind==='death'&&e.people?.includes(q.id)):null,
     m=died?.text.match(/(aged \d+.*?)\.?$/),why=q&&q.d!==null?`has died${m?' '+m[1]:''}`:q?.x?'has been driven out of public life':ruler(s,pr)?.id===q.id?'has become your ruler and gives up the seat':`now lives in ${w.provinces[q.p]?.name||'a foreign land'}, which is no longer part of your realm, and can no longer serve`;
-   say(`${full(q)}, your ${def.title}, ${why}. The seat is empty and its work waits until you choose someone: open the Council to appoint a new ${def.title}.`);g.notices[g.notices.length-1].urgent=true;continue;}
+   say(`${full(q)}, your ${def.title}, ${why}. The seat is empty and its work waits until you choose someone: open the Council to appoint a new ${def.title}.`);bigNotice(g);continue;}
   const loyal=loyalty(s,q,x);if(loyal<40&&r()<(40-loyal)/500){const sum=Math.round(Math.max(0,g.treasury[cap])*.08);g.treasury[cap]-=sum;if(sum>0)say(`${sum.toLocaleString('en-US')} coin is missing from the treasury. People point at ${full(q)}, your ${def.title}, whose loyalty was always in doubt.`);}
   gripMonth(s,key);act(s,key,x,teamsOf(s,key),r,say);
   // extra teams are paid for by the month

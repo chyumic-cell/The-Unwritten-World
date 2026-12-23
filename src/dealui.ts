@@ -5,7 +5,7 @@ import {immediate,landWorth,giveableLand} from './dealscreen.ts';import {aidView
 import {mapQuotes,describeMap} from './charts.ts';
 // The deal screen, drawn: two columns (what you give, what they give), a plain list of what each side can put on the table,
 // their live answer, and buttons that suggest a fair amount.
-import {giftOffer,sendGift} from './game.ts';import {inviteRuler,visitCost} from './council.ts';import {askPassage,ensureWar} from './war.ts';import {neighboursOfRealm} from './war.ts';import {judgeDeal,strikeDeal,limits,luxuriesOf,emptyDeal,suggest,type Deal} from './dealscreen.ts';
+import {giftOffer,sendGift,realmName} from './game.ts';import {inviteRuler,visitCost} from './council.ts';import {askPassage,ensureWar} from './war.ts';import {neighboursOfRealm} from './war.ts';import {judgeDeal,strikeDeal,limits,luxuriesOf,emptyDeal,suggest,type Deal} from './dealscreen.ts';
 import {playerRoot,capitalOf,sovereign,realm} from './game.ts';import {partners} from './matchmaking.ts';import {household,folk} from './people.ts';import {claimsIfWed} from './personpage.ts';import {betrothalOf} from './betrothal.ts';import {age} from './sim.ts';
 import {opinion} from './events.ts';
 export function reviewDeal(name:string,d:Deal){
@@ -19,7 +19,7 @@ export function reviewDeal(name:string,d:Deal){
  return [`Propose this deal to ${name}?`,`You give: ${side(d.mine)}`,`You receive: ${side(d.theirs)}`,...terms].join('\n\n');
 }
 export function openDealScreen(c:{state:()=>any;esc:(t:any)=>string;status:(t:string,e?:boolean)=>void;afterChange:()=>void;war:(f:string)=>void;peace:(f:string)=>void;tab:(t:string)=>void},rt:string){
- const s=c.state(),w=s.world,g=s.sim.game,pr=playerRoot(w,g)!,esc=c.esc,name=esc(w.provinces[capitalOf(w,g,rt)].name);let d:Deal=emptyDeal();
+ const s=c.state(),w=s.world,g=s.sim.game,pr=playerRoot(w,g)!,esc=c.esc,name=esc(realmName(w,g,rt));let d:Deal=emptyDeal();
  const o=document.createElement('div');o.className='askveil';document.body.appendChild(o);
  const mood=(op:number)=>op<=-40?'Hostile':op<=-15?'Cold':op<15?'Neutral':op<40?'Friendly':'Devoted';
 
@@ -60,7 +60,7 @@ export function openDealScreen(c:{state:()=>any;esc:(t:any)=>string;status:(t:st
    <small class="muted">${atWar?'You are at war: peace is the only deal on offer.':'Each side has its own list, so a term can go one way only. Their answer shows at the bottom before you send anything.'}</small>
    <small class="muted">${theirNew.length?'They have luxuries you do not: <b>'+theirNew.map(esc).join(', ')+'</b>.':'They have no luxury you lack.'} ${mineLux.length?'You can offer: '+mineLux.map(esc).join(', ')+'.':'You have no spare luxuries.'}</small>
    ${atWar?'':`<div class="dealgrid">${col('mine','You give',L.mine,mineLux,'Their armies: my')}${col('theirs','They give',L.theirs,theirLux,'Your armies: their')}</div>
-   ${atWar?'':marriageHtml()}<div class="dealboth"><h5>Together</h5><label>Make war together on <select data-joint><option value="">No joint war</option>${foes.map((f:string)=>`<option value="${f}" ${d.joint===f?'selected':''}>${esc(w.provinces[capitalOf(w,g,f)].name)}</option>`).join('')}</select></label><label class="check"><input type="checkbox" data-trade ${d.trade?'checked':''}> Open trade between us: both sides earn coin each month</label><label class="check"><input type="checkbox" data-treaty ${d.treaty?'checked':''}> Friendship treaty for ten years (costs you coin to seal)</label></div>
+   ${atWar?'':marriageHtml()}<div class="dealboth"><h5>Together</h5><label>Make war together on <select data-joint><option value="">No joint war</option>${foes.map((f:string)=>`<option value="${f}" ${d.joint===f?'selected':''}>${esc(realmName(w,g,f))}</option>`).join('')}</select></label><label class="check"><input type="checkbox" data-trade ${d.trade?'checked':''}> Open trade between us: both sides earn coin each month</label><label class="check"><input type="checkbox" data-treaty ${d.treaty?'checked':''}> Friendship treaty for ten years (costs you coin to seal)</label></div>
    <p data-freight style="white-space:pre-line">${esc(routeSummary())}</p><div class="row"><button data-sug="theirs">What would they give for this?</button><button data-sug="mine">What would they want for this?</button></div>`}
    ${atWar?'':`<p class="verdict ${v.ok?'goodtext':v.empty?'muted':'badtext'}"><b>${v.ok?'They accept.':v.empty?'':'They refuse.'}</b> ${v.lines.map(esc).join(' ')}</p>`}</div>
    <div class="askbtns">${atWar?'':`<button data-go class="gold" ${v.ok?'':'disabled'}>Review and propose</button>`}<button data-close>Close</button></div></div>`;

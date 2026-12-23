@@ -302,7 +302,7 @@ Every move of people carries their culture, language and ethnicity: settlers and
 
 ## Resettlement
 
-Choose one of your districts and Resettle people here: pick where they come from and how many, from 2% up to all of them. It costs 0.4 coin a person from the capital, takes 4 stability from the place they leave and 2 from the place they reach, and newcomers unlike the locals stir unrest there for a while. They bring their culture, language and ethnicity and stay, whoever rules the place later. There is no limit on how many or how often: a ruler may build one great city.
+Choose one of your districts and Resettle people here: pick where they come from and how many, from 2% up to all of them, as often as you like. It costs 0.4 coin a person from the capital, takes 4 stability from the place they leave and 2 from the place they reach, and newcomers unlike the locals stir unrest there for a while. They bring their culture, language and ethnicity and stay, whoever rules the place later. There is no limit on how many or how often: a ruler may build one great city.
 
 ## What computer courts do
 
@@ -587,3 +587,32 @@ Each month every province's stability drifts a fifth of the way toward a target.
 ## Events
 
 The deck holds 62 written events and 138 story kits (200 situations). Choices also say what they do to the people's opinion of the ruler. A story kit fills its slots differently each time (about 43,000 versions in all) and each of its three choices leads, some months later, to a follow-up with three more choices (1,242 follow-up choices). Every choice in the newer kits costs something: coin, calm, people, grain or works.
+
+## Feeding hungry towns
+
+A town with less than about five weeks of grain goes hungry. Each of your towns shows its grain in its panel, with two buttons once it holds less than three months: Send grain here carries grain from your towns that hold more than three months (free), and Buy grain pays coin from every treasury in the realm (capital first). The hunger warning offers the same two choices.
+
+
+## Grave news and quiet news
+
+Deaths in the ruler's family or the council, a siege laid to one of your towns, a town lost, war declared on you, a revolt and the like stop the game and wait in the middle of the screen until OK is pressed. Everything else gathers quietly in one news line you can open. Speeds are half a day, a day and a half, three days and six days a second: what a large world can hold without stopping.
+
+
+## A realm keeps its name
+
+A realm is known by the name it first had, even after it loses or moves the town it was named after. A new realm rising in a town another realm is named after is called Free and the town's name. Whoever takes the town a living realm is named after calls itself its true heir: it gains a claim on all that realm's remaining provinces for twenty years. The old realm never accepts it; the claim only makes war on it cost less standing, and computer courts press it.
+
+
+## Two kinds of resettlement
+
+Encouraged resettlement offers land and houses (about 2.5 coin a settler, from the realm's treasuries); only those who want to go move, more when the new town is a better place to live, and nobody is angered. Forced resettlement moves everyone named (0.4 coin each) but citizens driven from their homes resent it: up to about 26 stability lost where they leave and some in the capital, unless the ruler governs by decree. Subjects can be moved with little trouble.
+
+
+## Peoples keep to their own
+
+Where peoples meet, only towns where they are nearly even hold both; the heartlands are one people. Where one people is the majority, others slowly take up its tongue (about half in fifteen years), its customs (twenty) and, through marriage, its blood (about sixty). People moving for a better life strongly prefer towns of their own kind. Everyone judges strangers harshly: rulers of another descent, tongue or customs are disliked far more than before; a half-blood ruler counts only a quarter as one of them; a town split between peoples resents it. These read who lives there now, so resettlement changes them.
+
+
+## Other courts invest
+
+Computer courts fund the same growth programmes as the player (farms, industry, settlers, healers, homes, markets, schools), spending their savings over about four years plus a third of their income.

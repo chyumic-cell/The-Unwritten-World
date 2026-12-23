@@ -1,6 +1,6 @@
 // Computer courts use the same tools the player has: they resettle their own people, help friends at war and stage false flags.
 // Each court weighs each tool once a month at a small chance, so the world changes steadily rather than all at once.
-import {realm,playerRoot,capitalOf,sovereign,notify} from './game.ts';
+import {realm,playerRoot,capitalOf,sovereign,notify,realmName} from './game.ts';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.ts';
 import {opinion,addOpinion,warOnPlayer} from './events.ts';
 import {foesOf} from './aid.ts';
@@ -8,7 +8,7 @@ import {mixIn} from './offices.ts';
 import {rng} from './core.ts';
 import {addEvent,YEAR} from './sim.ts';
 const top=(v:number[]|null|undefined)=>v?v.indexOf(Math.max(...v)):-1;
-const nm=(w:any,g:any,rt:string)=>w.provinces[capitalOf(w,g,rt)].name;
+const nm=(w:any,g:any,rt:string)=>realmName(w,g,rt);
 export function aiCourtsMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,P=w.provinces,pr=g.player&&!g.player.over?playerRoot(w,g):null,r=rng(w.settings.seed+'/aicourts/'+sim.day);
  const roots=[...new Set<string>(P.map((_:any,i:number)=>sovereign(w,i)))].filter(rt=>rt!==pr);
  for(const rt of roots){const R=realm(w,rt);if(!R.length)continue;const cap=capitalOf(w,g,rt),C=P[cap];

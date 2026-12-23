@@ -2,7 +2,7 @@
 import {minority} from './capital.ts';
 import {relatives,closeKin,claimWorth} from './kin.ts';
 import {age,YEAR,addEvent,rulesElsewhere,score} from './sim.ts';
-import {realm,playerRoot,sovereign,capitalOf} from './game.ts';
+import {realm,playerRoot,sovereign,capitalOf,realmName} from './game.ts';
 import {ensureWar} from './war.ts';
 import {opinion} from './events.ts';
 import {chain} from './politics.ts';
@@ -20,7 +20,7 @@ export const homeWedding=(s:any)=>Math.round(s.world.provinces[s.sim.game.player
 export type Suitor={q:any;from:string|null;place:string;cost:number;gain:string;no:string|null;high:boolean};
 // Everyone a member of the family could marry: ruling families you have met first, then people of your own realm.
 export function suitors(s:any,id:number):Suitor[]{const w=s.world,g=s.sim.game,sim=s.sim,l=myRuler(s),kin=household(s),a=kin.find(k=>k.q.id===id)?.q;if(!l||!a||unready(s,a))return [];const pr=playerRoot(w,g)!,mine=new Set<number>(realm(w,pr));if(!mine.has(a.p))return [];const wars=ensureWar(g).wars,out:Suitor[]=[],fits=(b:any)=>alive(b)&&b.sp<0&&b.s!==a.s&&!related(sim,a,b)&&age(sim,b)>=16; // no upper age and no limit on the gap: a political match can join any two adults
- for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)))){if(rt===pr||!met(s,rt))continue;const o=by(s,sim.leaders[w.provinces[capitalOf(w,g,rt)].id]?.id??0);if(!alive(o))continue;const name=w.provinces[capitalOf(w,g,rt)].name,war=wars.some((x:any)=>x.open&&(x.a===pr&&x.b===rt||x.a===rt&&x.b===pr)),op=opinion(g,rt,pr),cost=weddingCost(s,rt),ids=new Set<number>([o.id,...o.ch,...(o.fa>=0?by(s,o.fa)?.ch||[]:[])]);
+ for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)))){if(rt===pr||!met(s,rt))continue;const o=by(s,sim.leaders[w.provinces[capitalOf(w,g,rt)].id]?.id??0);if(!alive(o))continue;const name=realmName(w,g,rt),war=wars.some((x:any)=>x.open&&(x.a===pr&&x.b===rt||x.a===rt&&x.b===pr)),op=opinion(g,rt,pr),cost=weddingCost(s,rt),ids=new Set<number>([o.id,...o.ch,...(o.fa>=0?by(s,o.fa)?.ch||[]:[])]);
   for(const b of [...ids].map(x=>by(s,x)))if(fits(b)&&sovereign(w,b.p)===rt){const need=(b.id===o.id?15:0)-(a.id===l.id?10:0);if(rulesElsewhere(sim,b)&&rulesElsewhere(sim,a)&&b.id!==o.id)continue;out.push({q:b,from:rt,place:`${b.id===o.id?'Ruler':'Ruling family'} of ${name}`,cost,high:true,gain:`Ten years of friendship with ${name}, and they think much better of you.`,no:war?`You are at war with ${name}.`:op<need?`${name} does not like you enough (${Math.round(op)}, needs ${need}). Send a gift first.`:null});}}
  out.sort((x,y)=>Number(!!x.no)-Number(!!y.no)||Math.abs(x.q.b-a.b)-Math.abs(y.q.b-a.b));const own=new Set(kin.map(k=>k.q.id)),cost=homeWedding(s);
  const near=sim.people.filter((b:any)=>mine.has(b.p)&&!own.has(b.id)&&fits(b)&&!(rulesElsewhere(sim,b)&&rulesElsewhere(sim,a))).sort((x:any,y:any)=>(minority(s,pr)?Number((y.home??y.p)===g.player.prov)-Number((x.home??x.p)===g.player.prov):0)||score(y)-score(x)||x.id-y.id).slice(0,6).map((q:any)=>({q,from:null,place:w.provinces[q.p].name,cost,high:false,gain:(q.home??q.p)===g.player.prov&&a.id===l.id&&minority(s,pr)?`The people of ${w.provinces[q.p].name} will accept you far sooner: their anger at a foreign ruler falls by more than half.`:'A quiet match at home. No alliance, but capable parents tend to raise capable children.',no:null}));

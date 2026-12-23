@@ -6,7 +6,7 @@ import {defiance} from './factions.ts';
 import {vigour} from './worn.ts';
 import {judged,insight} from './sight.ts';
 import {rng,clamp} from './core.ts';
-import {realm,sovereign,capitalOf,playerRoot,notify} from './game.ts';
+import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.ts';
 import {declareWar,raiseArmy,maxRaise,neighboursOfRealm,ensureWar,atWar} from './war.ts';
 import {opinion} from './events.ts';
 import {hasDeal,yearlyIncome} from './trade.ts';
@@ -16,7 +16,7 @@ const MONTH=30,YEAR=360;
 export type Rival={sus:number;mood:'calm'|'arming'|'buying time'|'ready to strike';since:number;offerAt?:number;arming?:boolean};
 export type Guard={a:string;b:string;until:number;cover?:string};
 export function ensureRivals(g:any){g.rivals??={};g.guards??=[];return g.rivals as Record<string,Rival>;}
-const nm=(s:any,rt:string)=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt);
 const fmt=(n:number)=>Math.round(n).toLocaleString('en-US');
 const inWar=(g:any,rt:string,except?:string)=>ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
 // People who could still be called up, plus soldiers already standing, who count for more the better they are drilled.
