@@ -9,9 +9,9 @@ import {chartMarkets,mapQuotes} from './charts.ts';
 //  - a court that trusts you may swap maps: you get what it sees, as it was on the day.
 // A sea crossing counts as two provinces. Places the player has once seen are remembered as they were on that day.
 // Judging a rival's strength needs a clear view of its capital or a spy inside; otherwise the guess can be a third off.
-import {rng,clamp,hash} from './core.ts';
+import {rng,clamp,hash,W} from './core.ts';
 import {adjacency} from './sim.ts';
-import {routes,isSea} from './sea.ts';
+import {routes,isSea,seaPath} from './sea.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify} from './game.ts';
 import {ensureWar,pathTo,legDays,atWar,neighboursOfRealm} from './war.ts';
 import {opinion,addOpinion} from './events.ts';
@@ -26,6 +26,9 @@ export const ensureSpies=(g:any)=>{g.nextSpy??=1;return (g.spies??=[]) as Spy[];
 export function spread(w:any,from:number[],max=KNOWN){const d=new Uint8Array(w.provinces.length).fill(99),ring:number[][]=Array.from({length:max+1},()=>[]),adj=routes(w);
  for(const i of from){d[i]=0;ring[0].push(i);}
  for(let k=0;k<=max;k++)for(const i of ring[k]){if(d[i]!==k)continue;for(const j of adj[i]){const n=k+(isSea(w,i,j)?2:1);if(n<=max&&n<d[j]){d[j]=n;ring[n].push(j);}}}return d;}
+// The same distances as spread, from one place and only as far as max, touching only the places within reach.
+export function near(w:any,from:number,max:number){const d=new Map<number,number>([[from,0]]),ring:number[][]=Array.from({length:max+1},()=>[]),adj=routes(w);ring[0].push(from);
+ for(let k=0;k<=max;k++)for(const i of ring[k]){if(d.get(i)!==k)continue;for(const j of adj[i]){const n=k+(isSea(w,i,j)?2:1);if(n<=max&&n<(d.get(j)??99)){d.set(j,n);ring[n].push(j);}}}return d;}
 const far=new WeakMap<any,Map<string,Uint8Array>>();
 export function reachOf(w:any,rt:string){let m=far.get(w);if(!m)far.set(w,m=new Map());let d=m.get(rt);if(!d)m.set(rt,d=spread(w,realm(w,rt)));return d;}
 export const spyIn=(s:any,a:string,b:string)=>((s.sim.game.spies||[]) as Spy[]).some(x=>x.owner===a&&!x.path.length&&sovereign(s.world,x.at)===b);
@@ -41,7 +44,8 @@ export type Memory={cost?:number;o:string;c:number;n:string;d:number};
 export type Sight={lv:Uint8Array;stale:Uint8Array;seen:(Memory|null)[]};
 // Actor-specific charts are updated by simulation/actions, never by painting a map.
 export function directSight(s:any,rt:string):Uint8Array {const w=s.world,g=s.sim.game,n=w.provinces.length,d=reachOf(w,rt),lv=Uint8Array.from(d,x=>x<=CLEAR?2:x<=KNOWN?1:0);
- const eye=(at:number,ring:number)=>{const reach=spread(w,[at],ring+1);for(let i=0;i<n;i++)lv[i]=Math.max(lv[i],reach[i]<=ring?2:reach[i]<=ring+1?1:0);};
+ // what one army, spy or caravan sees: only the few places around it are visited, not the whole map
+ const eye=(at:number,ring:number)=>{for(const [i,d] of near(w,at,ring+1))lv[i]=Math.max(lv[i],d<=ring?2:1);};
  for(const x of embassies(s,rt)){
   const cap=capitalOf(w,g,x.host);
   lv[cap]=2;lv[x.at]=2;
@@ -69,7 +73,10 @@ export function playerSight(s:any):Sight|null {const w=s.world,g=s.sim.game;if(w
 // Where a court's merchants are on the road: every province on the way to each partner they trade with, and the
 // partner's capital, which they see two provinces around. Trade cut off by war or sanctions sees nothing.
 
-export function tradeSight(s:any,rt:string){const w=s.world,g=s.sim.game,out:{at:number;ring:number}[]=[];
+// Worked out at most once a week for each court: trade roads change slowly, and planning every route every day was slow.
+const seenTrade=new WeakMap<any,Map<string,{at:number;ring:number}[]>>();
+export function tradeSight(s:any,rt:string){const tr=s.sim.game.trade,key=rt+'@'+Math.floor(s.sim.day/7)+'/'+(tr?.deals?.length??0)+'/'+(tr?.deals||[]).filter((d:any)=>d.end!==undefined&&d.end!==null).length;/* a new or ended deal is seen at once */let M=seenTrade.get(s.sim.game);if(!M||M.size>4000)seenTrade.set(s.sim.game,M=new Map());const hit=M.get(key);if(hit)return hit;const r=tradeSight0(s,rt);M.set(key,r);return r;}
+function tradeSight0(s:any,rt:string){const w=s.world,g=s.sim.game,out:{at:number;ring:number}[]=[];
  for(const d of g.goods?.deals||[])if((d.from===rt||d.to===rt)&&d.delivered!==undefined&&s.sim.day-d.delivered<30){
   for(const i of shipment(s,d.from,d.to,1).path)out.push({at:i,ring:0});
  }
@@ -116,7 +123,15 @@ export function risk(s:any,x:Spy){const o=sovereign(s.world,x.at);if(o===x.owner
  return watch+clamp(.03+wits(s,o)*.003-(x.who?s.sim.people[x.who-1].sk[3]*1.5:wits(s,x.owner))*.003+(atWar(s.sim.game,o,x.owner)?.02:0),.008,.08)*(x.path.length?.5:1);}
 export function report(s:any,rt:string,i:number){const w=s.world,g=s.sim.game,o=sovereign(w,i),W=ensureWar(g),men=W.armies.filter((a:any)=>a.owner===o).reduce((t:number,a:any)=>t+a.str,0),foes=W.wars.filter((x:any)=>x.open&&(x.a===o||x.b===o)).map((x:any)=>x.a===o?x.b:x.a);
  return {root:o,name:nm(s,o),size:realm(w,o).length,soldiers:men,coin:Math.round(purse(s,o)),foes:foes.map((f:string)=>met(s,f)?nm(s,f):'a realm you do not know'),opinion:Math.round(opinion(g,o,rt)),plots:(g.coalition?.members||[]).includes(o)};}
-export function spiesDay(s:any){const g=s.sim.game;const watchers=[...new Set([...(g.spies||[]).map((x:any)=>x.owner),...(g.war?.armies||[]).filter((x:any)=>x.path.length).map((x:any)=>x.owner)])] as string[];if(watchers.length)recordKnowledge(s,watchers);if(!g.spies?.length)return;const w=s.world,pr=g.player&&!g.player.over?playerRoot(w,g):null;
+// Every court's charts are brought up to date once a month, a thirtieth of the courts each day, so no single day stalls the game.
+const slot=(rt:string)=>{let h=0;for(let k=0;k<rt.length;k++)h=(h*31+rt.charCodeAt(k))|0;return Math.abs(h)%30;};
+// Water the player's people have crossed stays on their map: each fleet's whole voyage, and the sea lanes their trade uses.
+// Kept as a list of water cells (every third cell of each route); the renderer clears the fog a little way around them.
+export function chartWater(s:any,a:number,b:number){const g=s.sim.game,w=s.world;g.wake??=[];g.wakeOf??={};const key=a<b?a+'/'+b:b+'/'+a;if(g.wakeOf[key])return;const p=seaPath(w,a,b);if(!p)return;g.wakeOf[key]=1;for(const [x,y] of p)g.wake.push(y*W+x);}
+function wakeDay(s:any){const g=s.sim.game,w=s.world;if(!g.player||g.player.over)return;const pr=playerRoot(w,g);
+ for(const a of g.war?.armies||[])if(a.owner===pr&&a.path.length&&isSea(w,a.at,a.path[0]))chartWater(s,a.at,a.path[0]);
+ if(s.sim.day%30===0)for(const d of dealsOf(g,pr)){if(blocked(g,d.a,d.b))continue;const A=capitalOf(w,g,d.a),B=capitalOf(w,g,d.b),r=pathTo(w,A,B);if(r){let at=A;for(const nx of r){if(isSea(w,at,nx))chartWater(s,at,nx);at=nx;}}}}
+export function spiesDay(s:any){wakeDay(s);const g=s.sim.game,today=s.sim.day%30;const watchers=[...new Set([...(g.spies||[]).map((x:any)=>x.owner),...(g.war?.armies||[]).filter((x:any)=>x.path.length).map((x:any)=>x.owner),...[...new Set(s.world.provinces.map((_:any,i:number)=>sovereign(s.world,i)))].filter((rt:any)=>slot(rt)===today)])] as string[];if(watchers.length)recordKnowledge(s,watchers);if(!g.spies?.length)return;const w=s.world,pr=g.player&&!g.player.over?playerRoot(w,g):null;
  // eyes on the roads: a watched army that sets out for your land is reported once
  if(pr&&s.sim.day%3===0&&ensureWar(g).armies.some((a:any)=>a.owner!==pr&&a.path.length&&sovereign(w,a.path.at(-1))===pr)){const v=playerSight(s);g.told??={};for(const a of ensureWar(g).armies){const to=a.path.at(-1);if(a.owner===pr||to===undefined||sovereign(w,to)!==pr||!atWar(g,a.owner,pr)||v&&v.lv[a.at]<2||g.told[a.id]===to)continue;g.told[a.id]=to;notify(g,s.sim,'spy',a.at,`Seen on the road at ${w.provinces[a.at].name}: about ${(Math.round(a.str/50)*50).toLocaleString('en-US')} soldiers of ${nm(s,a.owner)}, marching for ${w.provinces[to].name}.`);}}
  for(const x of g.spies as Spy[]){if(!x.path.length||--x.left>0)continue;x.at=x.path.shift()!;if(x.path.length){x.left=days(w,x.at,x.path[0]);continue;}
@@ -134,7 +149,7 @@ export function spiesMonth(s:any){const g=s.sim.game,w=s.world,sim=s.sim,L=ensur
   const near=neighboursOfRealm(w,a).filter(o=>!insight(s,a,o)).sort((x,y)=>realm(w,y).length-realm(w,x).length)[0];let to=near?capitalOf(w,g,near):-1;
   if(to<0){const d=reachOf(w,a),edge=w.provinces.map((_:any,i:number)=>i).filter((i:number)=>d[i]===KNOWN);if(edge.length)to=edge[Math.floor(r()*edge.length)];}
   if(to>=0)try{sendSpy(s,a,to);}catch{}}
- recordKnowledge(s);chartMarkets(s);}
+ chartMarkets(s);}
 export function validateSpies(w:any,g:any){return ((g.spies||[]) as Spy[]).filter(x=>!w.provinces[x.at]||!w.provinces[x.target]).map(x=>'spy place '+x.id);}
 // ---- where a campaign begins ------------------------------------------------------------------------------------------
 // Any independent town with neighbours will do, but never near the places the last few campaigns began. `past` holds

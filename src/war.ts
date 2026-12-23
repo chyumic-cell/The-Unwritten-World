@@ -12,7 +12,7 @@ import {blur} from './sight.ts';
 import {rng,clamp,gap} from './core.ts';
 import {adjacency,addEvent,age,elect,MONTH,YEAR} from './sim.ts';
 import {owners,root,command} from './politics.ts';
-import {routes,isSea,landOf,seas} from './sea.ts';
+import {routes,isSea,landOf,seas,seaPath} from './sea.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms} from './game.ts';
 const UPKEEP=.12,RAISE=.5,SPEED=3.2;       // coin per soldier per month; coin per soldier to raise; map cells per day
 export type Army={way?:number;arms?:number;motor?:boolean;dry?:boolean;training?:boolean;drill?:number;id:number;owner:string;home:number;at:number;str:number;morale:number;cmd:number;path:number[];left:number;siege:number;name:string;kind:string;fought:number};
@@ -63,7 +63,9 @@ export function pathTo(w:any,from:number,to:number,avoid?:(i:number)=>boolean){r
 function route(w:any,from:number,to:number,avoid0:(i:number)=>boolean,sail:boolean){const memo=new Int8Array(w.provinces.length),avoid=(i:number)=>{if(!memo[i])memo[i]=avoid0(i)?2:1;return memo[i]===2;},adj=routes(w),S=sail?seas(w):null,n=adj.length,cost=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Uint8Array(n);cost[from]=0;
  for(;;){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&cost[i]<Infinity&&(u<0||cost[i]<cost[u]))u=i;if(u<0)return null;if(u===to)break;done[u]=1;const next=S?adj[u].concat(S.to[u]):adj[u];for(const v of next){if(v===u||done[v]||v!==to&&avoid(v))continue;const c=cost[u]+legDays(w,u,v);if(c<cost[v]){cost[v]=c;prev[v]=u;}}}
  const out:number[]=[];for(let u=to;u!==from;u=prev[u])out.push(u);return out.reverse();}
-const legFor=(w:any,a:any,to:number,from=a.at)=>isSea(w,from,to)?Math.max(1,Math.round(legDays(w,from,to)*armyWay(a).sea)):Math.max(1,Math.round(legDays(w,from,to)*paceK(a)));
+// a voyage takes as long as the real way through the water, which can be much longer than the line between the two ports
+const voyage=(w:any,a:number,b:number)=>{const P=seaPath(w,a,b);if(!P||P.length<2)return legDays(w,a,b);let d=0;for(let k=1;k<P.length;k++)d+=gap(P[k-1][0],P[k-1][1],P[k][0],P[k][1]);return Math.max(legDays(w,a,b),Math.ceil(d/SPEED)*2+15);};
+const legFor=(w:any,a:any,to:number,from=a.at)=>isSea(w,from,to)?Math.max(1,Math.round(voyage(w,from,to)*armyWay(a).sea)):Math.max(1,Math.round(legDays(w,from,to)*paceK(a)));
 export const legOf=(w:any,a:any)=>a.path.length?legFor(w,a,a.path[0]):0;
 export const etaDays=(w:any,from:number,path:number[],a:any={})=>{let d=0,p=from;for(const n of path){d+=legFor(w,a,n,p);p=n;}return d;};
 // Armies may only cross land that is their own, that of an enemy they are at war with, or that of a realm that has opened its borders:
@@ -137,7 +139,7 @@ export function makePeace(s:any,warId:number,why='peace'){const W=ensureWar(s.si
   if(!crush)text=why==='ceded'&&!taken?`${w.provinces[capitalOf(w,g,wr.a)].name} and ${w.provinces[capitalOf(w,g,wr.b)].name} made peace on agreed terms.`:why==='ceded'?`${w.provinces[capitalOf(w,g,loser)].name} gave up ${taken} province${taken===1?'':'s'} to ${w.provinces[capitalOf(w,g,winner)].name} to end the war while it still had an army.`:why==='stuck'&&!taken?`${w.provinces[capitalOf(w,g,wr.a)].name} could not take ${w.provinces[capitalOf(w,g,wr.b)].name}'s land and pulled its armies back. Both are worn down by the war.`:`${w.provinces[capitalOf(w,g,winner)].name} won the war: ${taken?`${taken} province${taken===1?'':'s'} changed hands`:'no province changed hands'}${paid?`${taken?' and':', but'} ${paid} coin was paid in reparations`:''}.`;}
  else{text='The war ended in a stalemate and both sides went home.';if(sim.day-wr.start<90)for(const i of realm(w,wr.a))g.stab[i]=clamp(g.stab[i]-5,0,100);}
  for(const [p,r] of Object.entries(W.occ))if(r===wr.a||r===wr.b)if(!W.wars.some((x:any)=>x.open&&(x.a===r||x.b===r)))delete W.occ[p];
- for(const a of [...W.armies])if(!atWarAny(g,a.owner)&&a.at!==a.home&&sovereign(w,a.at)!==a.owner){a.path=pathTo(w,a.at,a.home)||[];a.left=1;}
+ for(const a of [...W.armies])if(!atWarAny(g,a.owner)&&a.at!==a.home&&sovereign(w,a.at)!==a.owner){a.path=pathTo(w,a.at,a.home,closedTo(s,a.owner))||pathTo(w,a.at,a.home)||[];a.left=1;} // home by open land or by sea where it can
  if(winner&&loser)conquered(s,lost.filter(x=>x.was===loser&&sovereign(w,x.i)===winner).map(x=>x.i),winner);
  addEvent(sim,sim.day,'peace',capitalOf(w,g,winner||wr.a),[],text);
  for(const r of [wr.a,wr.b])if(g.player&&!g.player.over&&r===playerRoot(w,g))notify(g,sim,'peace',capitalOf(w,g,r),text);return text;}

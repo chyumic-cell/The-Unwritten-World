@@ -2,7 +2,7 @@ import {activeRoutes,shipment} from './commerce.ts';
 import {drawUnitMark} from './unitmarks.ts';
 import {roadList} from './roads.ts';import {drawRoads,ROAD_WIDE,roadUnit,ROAD_BEND,drawFlatRoads} from './roadart.ts';
 import {playerSight,type Sight} from './sight.ts';
-import {seaLanes} from './sea.ts';
+import {seaLanes,alongSea,isSea} from './sea.ts';
 import {LADDER,styleFor,isHigh,borderStyles,simplifyLine,sharedArcs,loopsAround,type Arc,type BorderKind} from './borders.ts';
 const arcMemo=new WeakMap<any,Arc[]>();
 import {W,H,setGrid,setWrap,wrapOf,WRAP,wdx,wdy,clamp,lerp,sample,palette,rgb,nationalColor,neighbors,rng} from './core.ts';
@@ -115,8 +115,9 @@ export class Renderer{
  constructor(canvas:HTMLCanvasElement,state:any){this.canvas=canvas;this.ctx=canvas.getContext('2d')!;this.state=state;this.mini.width=340;this.mini.height=224;}
  sight:Sight|null=null;fogKey='';fogCells:Uint8Array|null=null;
  // How hidden every map cell is, 0 to 255. Sea belongs to the nearest seen shore for a short way out, then to the unknown.
- fogOf(w:any){const v=this.sight=playerSight(this.state);if(!v){this.fogCells=null;this.fogKey='';return;}const key=w.settings.seed+W+v.lv.join('');if(key===this.fogKey&&this.fogCells)return;this.fogKey=key;const n=W*H,a=new Uint8Array(n).fill(255),d=new Int16Array(n).fill(-1);
+ fogOf(w:any){const v=this.sight=playerSight(this.state);if(!v){this.fogCells=null;this.fogKey='';return;}const wake:number[]=this.state.sim?.game?.wake||[],key=w.settings.seed+W+v.lv.join('')+'~'+wake.length;if(key===this.fogKey&&this.fogCells)return;this.fogKey=key;const n=W*H,a=new Uint8Array(n).fill(255),d=new Int16Array(n).fill(-1);
   for(const [want,val,sea] of [[1,118,13],[2,0,9]]){d.fill(-1);const q:number[]=[];for(let i=0;i<n;i++){const z=w.zones[i];if(z>=0&&v.lv[z]>=want){d[i]=0;a[i]=Math.min(a[i],val);q.push(i);}}for(let h=0;h<q.length;h++){const i=q[h];if(d[i]>=sea)continue;for(const j of neighbors(i))if(d[j]<0&&w.zones[j]<0){d[j]=d[i]+1;a[j]=Math.min(a[j],val);q.push(j);}}}
+  /* waters crossed by the player's fleets and sea trade stay charted, a few cells either side of the way */{const d2=new Int16Array(n).fill(-1),q:number[]=[];for(const c of wake)if(c>=0&&c<n&&d2[c]<0){d2[c]=0;a[c]=Math.min(a[c],118);q.push(c);}for(let h=0;h<q.length;h++){const i=q[h];if(d2[i]>=5)continue;for(const j of neighbors(i))if(d2[j]<0&&w.zones[j]<0){d2[j]=d2[i]+1;a[j]=Math.min(a[j],118);q.push(j);}}}
   let s=Float32Array.from(a);for(let p=0;p<2;p++){const t=s.slice();for(let i=0;i<n;i++){let x=s[i]*2,c=2;for(const j of neighbors(i)){x+=s[j];c++;}t[i]=x/c;}s=t;}this.fogCells=Uint8Array.from(s,x=>Math.round(x));}
  // Laid over the finished picture through the pick buffer, so hills in hidden land stay hidden at any tilt.
  paintFog(g:CanvasRenderingContext2D,pick:Int32Array,bw:number,bh:number){const f=this.fogCells,F=styleOfView(this.state.view).fog;if(!f)return;const st=bw>800?4:1,ow=Math.ceil(bw/st),oh=Math.ceil(bh/st),im=new ImageData(ow,oh),D=im.data;
@@ -364,7 +365,9 @@ export class Renderer{
   const clash=new Map<number,{x:number;y:number;n:number;seed:number}>();const hosts=this.markers.filter((m:any)=>m.kind==='army').sort((a:any,b:any)=>(a.to!==undefined?1:0)-(b.to!==undefined?1:0));
   for(const m of hosts){const k=m.to===undefined?(per.get(m.prov)||0):0;if(m.to===undefined)per.set(m.prov,k+1);seen.add(m.armyId);
    const A=siteOf(w,w.provinces[m.prov]);let wx=A.x,wy=A.y,dir=m.dir??1;if(m.fighting&&m.to===undefined)dir=k%2?-1:1; // in a battle the hosts stand facing each other
-   if(m.to!==undefined){const B=siteOf(w,w.provinces[m.to]),bx=wdx(B.x-A.x),by=wdy(B.y-A.y);wx=A.x+bx*m.prog;wy=A.y+by*m.prog;dir=bx>=0?1:-1;} // across a joined edge, the short way
+   if(m.to!==undefined){const B=siteOf(w,w.provinces[m.to]),bx=wdx(B.x-A.x),by=wdy(B.y-A.y);wx=A.x+bx*m.prog;wy=A.y+by*m.prog;dir=bx>=0?1:-1; // across a joined edge, the short way
+    // by sea, the ship follows the water around the land instead of a straight line over it
+    if(isSea(w,m.prov,m.to)){const v=alongSea(w,m.prov,m.to,A,B,m.prog);if(v){wx=v.x;wy=v.y;dir=v.dir;}}}
    wx+=(R*1.2+k*u*2.6)/k3;wy+=u*1.1/k3;
    let at=this.hostAt.get(m.armyId);if(!at||Math.hypot(at[0]-wx,at[1]-wy)>25){at=[wx,wy,dir];this.hostAt.set(m.armyId,at);}
    else{at[0]+=(wx-at[0])*.18;at[1]+=(wy-at[1])*.18;at[2]=dir;}
@@ -422,8 +425,9 @@ export class Renderer{
   this.paintOutlines(c,bf);
   // International borders get a soft dark halo so they read over any terrain; finer lines stay dotted.
   const halo=this.borderPaths.country;if(halo&&!st.flat){c.lineWidth=5.5*bf/this.scale;c.strokeStyle='rgba(10,12,12,.22)';c.setLineDash([]);c.stroke(halo);}
-  for(const [kind] of LADDER){const path=this.borderPaths[kind];if(!path)continue;const style=styleFor(kind,st.border);c.lineWidth=style.width*(kind==='province'?Math.max(bf,.6):bf)/this.scale;if(st.id==='digital'&&kind==='country'){c.save();c.setLineDash([]);c.globalCompositeOperation='lighter';for(const [m,a] of [[9,.1],[5,.2]]){c.lineWidth=m*bf/this.scale;c.strokeStyle=`rgba(60,190,255,${a})`;c.stroke(path);}c.restore();c.lineWidth=style.width*bf/this.scale;}
-   if(!st.flat&&(kind==='state'||kind==='major'||isHigh(kind))){c.save();c.setLineDash([]);c.lineWidth*=kind!=='major'?2.5:2.1;c.strokeStyle=kind!=='major'?'rgba(255,238,190,.5)':'rgba(255,238,190,.26)';c.stroke(path);c.restore();}c.strokeStyle=style.color;c.setLineDash(style.dash.map(n=>n*bf/this.scale));c.stroke(path);}if(this.glowPath){c.setLineDash([]);c.strokeStyle='#fff3c4';c.lineWidth=2.2/this.scale;c.stroke(this.glowPath);}c.restore();}
+  for(const [kind] of LADDER){const path=this.borderPaths[kind];if(!path)continue;const style=styleFor(kind,st.border);const inner=kind==='province'||kind==='internal',lw=inner?Math.max(style.width*bf,kind==='internal'?1.5:1.2):0;if(!st.flat&&inner&&!st.border?.[kind]){c.save();c.setLineDash([]);c.lineWidth=(lw+1.4)/this.scale;c.strokeStyle='rgba(8,10,10,.55)';c.stroke(path);c.restore();} // districts: a soft dark edge under a light dash, so they read on snow and on forest alike
+   /* district lines keep a readable thickness however many provinces share the map */c.lineWidth=(inner?lw:style.width*bf)/this.scale;if(st.id==='digital'&&kind==='country'){c.save();c.setLineDash([]);c.globalCompositeOperation='lighter';for(const [m,a] of [[9,.1],[5,.2]]){c.lineWidth=m*bf/this.scale;c.strokeStyle=`rgba(60,190,255,${a})`;c.stroke(path);}c.restore();c.lineWidth=style.width*bf/this.scale;}
+   if(!st.flat&&(kind==='state'||kind==='major'||isHigh(kind))){c.save();c.setLineDash([]);c.lineWidth*=kind!=='major'?2.5:2.1;c.strokeStyle=kind!=='major'?'rgba(255,238,190,.5)':'rgba(255,238,190,.26)';c.stroke(path);c.restore();}c.strokeStyle=style.color;c.setLineDash(style.dash.map(n=>n*(inner?Math.max(bf,.8):bf)/this.scale));c.stroke(path);}if(this.glowPath){c.setLineDash([]);c.strokeStyle='#fff3c4';c.lineWidth=2.2/this.scale;c.stroke(this.glowPath);}c.restore();}
   const {world:w,view:v}=this.state,shown=(p:any)=>p&&(!this.sight||this.sight.lv[p.index])?p:null,selected=shown(w.provinces.find((p:any)=>p.id===this.state.selected)),home=shown(w.provinces.find((p:any)=>p.id===v.reference)),cell=3*this.scale;
   if(st.flat)drawGrid(this,c,st,width,height);{if(v.names)drawNames(this,c,st,width,height,copies,new Set([selected,home].filter(Boolean)));}
   if(v.mode==='Resources')this.drawGoods(c,width,height,copies);

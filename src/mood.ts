@@ -25,14 +25,18 @@ export function moodBase(s:any,i:number):Record<Mood,{v:number;why:[string,numbe
  mine=realm(w,rt),avgTax=mine.reduce((t:number,k:number)=>t+g.tax[k],0)/Math.max(1,mine.length),sub=subjectOf(w,g,i),kin=cap===i?1:bondOf(w,g,i,sim.day).kin,
  faithOff=g.faith&&g.faith[i]>=0&&g.faith[cap]>=0&&g.faith[i]!==g.faith[cap],reign=ruler?Math.max(0,(sim.day-(ruler.since??sim.leaders[w.provinces[cap].id]?.since??sim.day))/YEAR):0,
  score=(g.war?.wars||[]).filter((x:any)=>x.open&&(x.a===rt||x.b===rt)).reduce((t:number,x:any)=>t+(x.a===rt?1:-1)*(x.score||0),0);
+ // how foreign the rulers are to these people: 0 for the same culture, descent and language as the capital, 1 for none in common
+ const foreign=[0,1,2].map(d=>{if(i===cap)return 0;const x=w.provinces[i].shares[d]||[],y=w.provinces[cap].shares[d]||[];if(!x.length||!y.length)return 0;return clamp(1-x.reduce((t:number,v:number,k:number)=>t+Math.min(v,y[k]||0),0),0,1);});
+ // how much of the ruler's own blood these people share: a ruler with a parent from among them is half theirs
+ const blood=(q:any)=>{if(!q?.c)return 0;const sh=w.provinces[i].shares[0]||[];return clamp(((sh[q.c[0]]||0)+(sh[q.c[1]]||0))/2*1.5,0,1);},near=blood(ruler),govNear=local?blood(local):0;
  const make=(start:number,why:[string,number][])=>({v:Math.round(clamp(start+why.reduce((t,x)=>t+x[1],0),0,100)),why:why.filter(x=>Math.abs(x[1])>=1).map(x=>[x[0],Math.round(x[1])] as [string,number]).sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]))});
  return {
   honest:make(62,[['the ruler\'s reputation',-(corruption(ruler)-3)*3],['the local governor',local?-(corruption(local)-3)*3:0],['taxes taken',-(g.tax[i]-.15)*40]]),
   able:make(40,[['the ruler\'s administration',((ruler?.sk[1]??3)-5)*4],['the local governor',local?((local.sk[1]??3)-5)*2:0],['hunger',-hungry*35],['public works',Math.min(10,(g.works?.[i]||0)*8)]]),
   strong:make(50,[['the ruler\'s soldiering',((ruler?.sk[2]??3)-5)*3],['the war going well or badly',clamp(score/4,-15,15)],['enemy soldiers here',occ?-20:0],['war weariness',-(g.worn?.[i]||0)*.15]]),
-  just:make(55,[['the ruler\'s judgement',((ruler?.sk[9]??3)-5)*3],['taxes higher than elsewhere in the realm',-(g.tax[i]-avgTax)*200],['ruled without citizens\' rights',sub?-18:0],['a different faith from the capital',faithOff?-8:0]]),
+  just:make(55,[['the ruler\'s judgement',((ruler?.sk[9]??3)-5)*3],['governed in a tongue they do not speak',-foreign[2]*10],['taxes higher than elsewhere in the realm',-(g.tax[i]-avgTax)*200],['ruled without citizens\' rights',sub?-18:0],['a different faith from the capital',faithOff?-8:0]]),
   generous:make(55,[['taxes',-(g.tax[i]-.15)*90],['public works',Math.min(12,(g.works?.[i]||0)*8)],['hunger left unrelieved',-hungry*20]]),
-  liked:make(50,[['the ruler\'s charisma',((ruler?.sk[6]??3)-5)*3],['years of steady rule',Math.min(10,reign)],['kinship with the capital',(kin-.5)*20],['ruled by a foreign capital',sub?-10:0]])};}
+  liked:make(50,[['the ruler\'s charisma',((ruler?.sk[6]??3)-5)*3],['years of steady rule',Math.min(10,reign)],['rulers of another descent',-foreign[1]*14*(1-near)],['the ruler has their blood',foreign[1]>.15?near*foreign[1]*8:0],['a governor from among them',local&&foreign[0]>.15?govNear*6:0],['rulers who speak another tongue',-foreign[2]*10],['rulers with other ways and customs',-foreign[0]*10],['ruled by a foreign capital',sub?-10:0]])};}
 
 // Monthly: drift toward the facts. Returns nothing; stability reads the result through moodCalm.
 export function moodMonth(s:any){const w=s.world,g=s.sim.game,M=ensureMood(g,w.provinces.length);
