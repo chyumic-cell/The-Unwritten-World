@@ -1,4 +1,4 @@
-import {aidMonth} from './aid.js';import {draftMonth} from './war.js';import {validateOaths} from './oaths.js';
+import {clearFloor} from './sim.js';import {aiCourtsMonth} from './aicourts.js';import {aidMonth} from './aid.js';import {draftMonth} from './war.js';import {validateOaths} from './oaths.js';
 import {beginCommerce,closeCommerce} from './commerce.js';
 import {resolveSailor} from './charts.js';
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
@@ -280,7 +280,7 @@ function unrest(s    ){let w=s.world;const sim=s.sim,g=sim.game,r=rng(w.settings
 
 // ---- Stepping time -------------------------------------------------------------------------------------------
 // `s` is {world,sim}. The world object is replaced when realms unite, so always read s.world afresh.
-export function advanceGame(s    ,days       ){
+export function advanceGame(s    ,days       ){clearFloor(s.world);
  ensureWar(s.sim.game);ensureFaith(s.sim.game,s.world.provinces.length);ensureRoads(s);if(!s.sim.game.structures)updateBuildings(s);
  for(let d=0;d<days;d++){const sim=s.sim,g=sim.game;
   if(sim.day%MONTH===MONTH-1){economy(s.world,sim,g,Math.floor(sim.day/MONTH));}
@@ -290,7 +290,7 @@ export function advanceGame(s    ,days       ){
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.slice()]));
    stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);growthMonth(s);beginCommerce(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);closeCommerce(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));quietWars(s);rallyMonth(s);governanceMonth(s);moodMonth(s);tradeMingle(s);eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);aidMonth(s);draftMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);
+   betrothalsMonth(s);growthMonth(s);beginCommerce(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);closeCommerce(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));quietWars(s);rallyMonth(s);governanceMonth(s);moodMonth(s);tradeMingle(s);eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);aidMonth(s);draftMonth(s);aiCourtsMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.map((n       ,i       )=>n-before[k][i])]));
    if(g.player?.over)return;}
   else if(sim.day%7===0)expireAndAuto(s);}
