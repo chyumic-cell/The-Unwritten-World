@@ -309,3 +309,10 @@ body:not(.phone) #floaters{left:auto;right:14px;transform:none;width:min(330px,c
 #bigNews .bn{margin:0 0 10px;padding:0 0 10px;border-bottom:1px solid var(--line,#444)}
 #bigNews .bn small{display:block;color:var(--muted);margin-bottom:3px}
 #bigNews .bnOk{display:block;width:100%;padding:10px;font-size:15px;margin-top:6px}
+
+/* Map settings on a phone: the map-style buttons allow for the shortcut row too, like the panels do, so they sit just above the options panel instead of over its title */
+.phone:has(#quickbar:not([hidden])) footer .modes{--nav:calc(98px + env(safe-area-inset-bottom, 0px))}
+/* Desktop too: the map style and colouring buttons live with Map settings, so the map is not fenced in by three rows of buttons */
+body:not(.phone) footer .modes{display:none}
+body:not(.phone):has(#mapOptions:not([hidden])) footer .modes{display:flex}
+body:not(.phone):has(#mapOptions:not([hidden])) #mapOptions{bottom:calc(var(--footH,170px) + 10px)!important;max-height:calc(100dvh - var(--footH,170px) - 140px);overflow:auto}
