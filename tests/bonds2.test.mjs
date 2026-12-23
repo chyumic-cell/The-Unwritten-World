@@ -57,3 +57,7 @@ test('a false flag that holds can set two other courts at war; one found out tur
   for(let k=0;k<5;k++){const v=roots.find(r=>Wr.neighboursOfRealm(w,r).some(o=>o!==pr&&!Wr.atWar(g,r,o)&&F.flagView(s,r,o).ok));if(!v)break;const b=Wr.neighboursOfRealm(w,v).find(o=>o!==pr&&F.flagView(s,v,o).ok);
    s.sim.day+=7+k;const msg=F.stageFlag(s,v,b);if(/caught/.test(msg))caught++;else{held++;if(Wr.atWar(g,v,b)){wars++;assert.match(msg,/declared war/);}}}}
  assert.ok(held>0&&wars>0,`held ${held}, wars ${wars}, caught ${caught}`);assert.ok(wars<held,'not every outrage ends in war');});
+
+test('sea routes still work after a game is saved and loaded (the route memory is not written into the save)',()=>{const s=make('sea-save'),w=s.world;const P=w.provinces;const a=P.findIndex(p=>p.harbor),b=P.findIndex((p,i)=>i!==a&&p.harbor&&p.component!==P[a].component);
+ if(b<0)return;seaPath(w,a,b);const back=JSON.parse(JSON.stringify(w));assert.equal(back._seaPath,undefined);assert.doesNotThrow(()=>seaPath(back,a,b));
+ const old={...back,_seaPath:{}};assert.doesNotThrow(()=>seaPath(old,a,b));});
