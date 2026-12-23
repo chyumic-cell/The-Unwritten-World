@@ -8,7 +8,7 @@
 import {resetStanding} from './citizens.js';import {rng,clamp} from './core.js';
 import {addEvent} from './sim.js';
 import {command} from './politics.js';
-import {realm,sovereign,capitalOf,playerRoot,notify} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.js';
 import {lateAge,declareWar,raiseArmy,maxRaise,ensureWar} from './war.js';
 import {addOpinion} from './events.js';
 import {bondOf} from './bonds.js';
@@ -25,7 +25,7 @@ const RICH                      ={Iron:.5,Minerals:.3,Timber:.2,'Ancient composi
 export const isColonial=(s    ,i       ,cap       )=>{const w=s.world,L=landOf(w);if(L[i]===L[cap])return false;const b=bondOf(w,s.sim.game,i,s.sim.day);return b.kin<.45&&b.bond<.66;};
 export function coloniesOf(s    ,rt       ){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,rt),L=landOf(w),out=new Map                 (),all=realm(w,rt);for(const i of all)if(L[i]!==L[cap]&&isColonial(s,i,cap)){const l=out.get(L[i]);if(l)l.push(i);else out.set(L[i],[i]);}return out;}
 const goodsOf=(s    ,i       ,policy       )=>s.world.provinces[i].population*POLICY[policy].goods*(1+s.world.provinces[i].resources.reduce((t       ,r       )=>t+(RICH[r]||0),0))*clamp(s.sim.game.stab[i]/60,.2,1.2);
-const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 export function coloniesMonth(s    ){const sim=s.sim,g=sim.game,C=ensureColonies(g),r=rng(s.world.settings.seed+'/colonies/'+sim.day),pr=g.player&&!g.player.over?playerRoot(s.world,g):null,seen=new Set        ();
  const roots=[...new Set(s.world.provinces.map((_    ,i       )=>sovereign(s.world,i)))]            ;
  for(const rt of roots){const w=s.world,mine=realm(w,rt);if(mine.length<2)continue;const cap=capitalOf(w,g,rt),ld=sim.people[(sim.leaders[w.provinces[cap].id]?.id??0)-1];

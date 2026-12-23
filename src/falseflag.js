@@ -1,6 +1,6 @@
 // False flag: pay your spymaster to stage an outrage that looks like another court's work. If it holds, the victim turns on the court you framed and a war on
 // the patsy costs you no infamy for a year. If it is found out, the victim turns on you, the framed court never forgives the attempt, and you may be at war.
-import {realm,playerRoot,capitalOf,notify} from './game.js';
+import {realm,playerRoot,capitalOf,notify,realmName} from './game.js';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.js';
 import {opinion,addOpinion,warOnPlayer} from './events.js';
 import {officers,person} from './council.js';
@@ -9,7 +9,7 @@ import {met} from './sight.js';
 import {rng,clamp} from './core.js';
 import {YEAR} from './sim.js';
 export const flagCost=(s    )=>{const pr=playerRoot(s.world,s.sim.game) ;return Math.round(120+yearlyIncome(s,pr)*.15);};
-const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 export function flagView(s    ,victim       ,framed       ){const w=s.world,g=s.sim.game,pr=playerRoot(w,g) ,no=(why       )=>({ok:false,why,risk:0});
  if(!g.player||g.player.over)return no('No campaign.');if(victim===framed||victim===pr||framed===pr)return no('Choose two other courts.');
  const x=officers(g).spymaster;if(!x)return no('You need a Spymaster to stage one.');

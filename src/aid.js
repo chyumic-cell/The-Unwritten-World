@@ -1,14 +1,14 @@
 // Helping a court at war without (or before) joining it: war funds, grain, volunteers, or joining the war on its side.
 // The helped court thinks better of you; every court it is fighting thinks worse. Volunteers fight under its banner and the
 // survivors come home when it is at peace (or after three years), adding to your capital's people.
-import {realm,playerRoot,capitalOf,notify} from './game.js';
+import {realm,playerRoot,capitalOf,notify,realmName} from './game.js';
 import {ensureWar,atWar,declareWar,cameHome} from './war.js';
 import {opinion,addOpinion} from './events.js';
 import {yearlyIncome} from './trade.js';
 import {met} from './sight.js';
 import {clamp} from './core.js';
 import {YEAR} from './sim.js';
-const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 export const foesOf=(g    ,rt       )=>[...new Set        (ensureWar(g).wars.filter((x    )=>x.open&&(x.a===rt||x.b===rt)).map((x    )=>x.a===rt?x.b:x.a))];
 const coinOf=(s    ,rt       )=>realm(s.world,rt).reduce((t       ,i       )=>t+Math.max(0,s.sim.game.treasury[i]||0),0);
 const grainOf=(s    ,rt       )=>realm(s.world,rt).reduce((t       ,i       )=>t+Math.max(0,s.sim.game.food[i]||0),0);

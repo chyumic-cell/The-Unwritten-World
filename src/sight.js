@@ -12,7 +12,7 @@ import {chartMarkets,mapQuotes} from './charts.js';
 import {rng,clamp,hash,W} from './core.js';
 import {adjacency} from './sim.js';
 import {routes,isSea,seaPath} from './sea.js';
-import {realm,sovereign,capitalOf,playerRoot,notify} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.js';
 import {ensureWar,pathTo,legDays,atWar,neighboursOfRealm} from './war.js';
 import {opinion,addOpinion} from './events.js';
 import {warPower} from './rivals.js';
@@ -59,7 +59,7 @@ export function directSight(s    ,rt       )            {const w=s.world,g=s.sim
 }
 export const sharingMaps=(s    ,a       ,b       )=>!!s.sim.game.mapLinks?.some((l    )=>l.a===a&&l.b===b||l.a===b&&l.b===a)&&!atWar(s.sim.game,a,b);
 export function sharedSight(s    ,rt       ){const lv=directSight(s,rt);for(const l of s.sim.game.mapLinks||[]){const other=l.a===rt?l.b:l.b===rt?l.a:null;if(!other||!sharingMaps(s,rt,other)||!realm(s.world,other).length)continue;const eye=directSight(s,other);for(let i=0;i<lv.length;i++)lv[i]=Math.max(lv[i],eye[i]);}return lv;}
-export const memoryAt=(s    ,i       )       =>{const w=s.world,g=s.sim.game,o=sovereign(w,i);return {o,c:w.nodes[o].color,n:w.provinces[capitalOf(w,g,o)].name,d:s.sim.day};};
+export const memoryAt=(s    ,i       )       =>{const w=s.world,g=s.sim.game,o=sovereign(w,i);return {o,c:w.nodes[o].color,n:realmName(w,g,o),d:s.sim.day};};
 export function recordKnowledge(s    ,only          ){const w=s.world,g=s.sim.game,K=g.knowledge??={},ids=only||[...new Set(w.provinces.map((_    ,i       )=>sovereign(w,i)))]            ;
  if(g.player&&g.seen&&!K[playerRoot(w,g) ])K[playerRoot(w,g) ]=Object.fromEntries(g.seen.map((q    ,i       )=>[i,q]).filter((x    )=>x[1]));
  for(const rt of ids){if(!realm(w,rt).length)continue;const chart=K[rt]??={},lv=sharedSight(s,rt);for(let i=0;i<lv.length;i++)if(lv[i]){chart[i]={...memoryAt(s,i),cost:chart[i]?.cost};if(g.fragments?.[i]&&g.player&&rt===playerRoot(w,g))delete g.fragments[i];}}
@@ -75,7 +75,7 @@ export function playerSight(s    )            {const w=s.world,g=s.sim.game;if(w
 
 // Worked out at most once a week for each court: trade roads change slowly, and planning every route every day was slow.
 const seenTrade=new WeakMap                                           ();
-export function tradeSight(s    ,rt       ){const tr=s.sim.game.trade,key=rt+'@'+Math.floor(s.sim.day/7)+'/'+(tr?.deals?.length??0)+'/'+(tr?.deals||[]).filter((d    )=>d.end!==undefined&&d.end!==null).length;/* a new or ended deal is seen at once */let M=seenTrade.get(s.sim.game);if(!M||M.size>4000)seenTrade.set(s.sim.game,M=new Map());const hit=M.get(key);if(hit)return hit;const r=tradeSight0(s,rt);M.set(key,r);return r;}
+export function tradeSight(s    ,rt       ){const tr=s.sim.game.trade,mine=(tr?.deals||[]).filter((d    )=>d.a===rt||d.b===rt),key=rt+'@'+Math.floor(s.sim.day/30)+'/'+mine.length+'/'+mine.filter((d    )=>d.end!==undefined&&d.end!==null).length;/* only this court's own deals matter: any deal anywhere used to throw every court's map away *//* a new or ended deal is seen at once */const mo=Math.floor(s.sim.day/30);let M=seenTrade.get(s.sim.game)       ;if(!M||M.month!==mo){M=new Map();M.month=mo;seenTrade.set(s.sim.game,M);}/* forgotten exactly at each month's turn, so a game loaded from a save sees what an unbroken one sees */const hit=M.get(key);if(hit)return hit;const r=tradeSight0(s,rt);M.set(key,r);return r;}
 function tradeSight0(s    ,rt       ){const w=s.world,g=s.sim.game,out                          =[];
  for(const d of g.goods?.deals||[])if((d.from===rt||d.to===rt)&&d.delivered!==undefined&&s.sim.day-d.delivered<30){
   for(const i of shipment(s,d.from,d.to,1).path)out.push({at:i,ring:0});
@@ -95,7 +95,7 @@ export function swapMaps(s    ,to       ){const w=s.world,g=s.sim.game,pr=player
  for(const [i,q] of Object.entries(b)                     ){if(!A[i]||q.d>A[i].d){if(!A[i])fresh++;A[i]={...q};}}
  for(const [i,q] of Object.entries(a)                     ){if(!B[i]||q.d>B[i].d){if(!B[i])returned++;B[i]={...q};}}
  (g.mapSwaps??={})[[pr,to].sort().join('|')]=s.sim.day;g.mapSwapN=(g.mapSwapN||0)+1;addOpinion(g,to,pr,3);
- const name=w.provinces[capitalOf(w,g,to)].name,msg=`Maps swapped with ${name} (balance ${-net} coin): ${fresh} new places on your chart; ${returned} on theirs. Newer reports replace older ones. This is a snapshot, not live sight.`;notify(g,s.sim,'diplomacy',g.player.prov,msg);return msg;}
+ const name=realmName(w,g,to),msg=`Maps swapped with ${name} (balance ${-net} coin): ${fresh} new places on your chart; ${returned} on theirs. Newer reports replace older ones. This is a snapshot, not live sight.`;notify(g,s.sim,'diplomacy',g.player.prov,msg);return msg;}
 export function shareMaps(s    ,to       ,enable        ){const g=s.sim.game,pr=playerRoot(s.world,g);if(!pr)throw Error('No campaign');
  if(!enable){recordKnowledge(s,[pr,to]);g.mapLinks=(g.mapLinks||[]).filter((l    )=>!([l.a,l.b].includes(pr)&&[l.a,l.b].includes(to)));return 'Live map sharing ended. Your last reports remain on the chart.';}
  if(pr===to||!realm(s.world,to).length)throw Error('Choose another court.');if(atWar(g,pr,to))throw Error('You are at war.');if(!knows(s,pr,to)||opinion(g,to,pr)<20)throw Error('Live sharing needs a known court with opinion 20 or more.');
@@ -104,7 +104,7 @@ export const levelOf=(s    ,i       )=>{const v=playerSight(s);return v?v.lv[i]:
 export const met=(s    ,rt       )=>{const v=playerSight(s);return !v||realm(s.world,rt).some((i       )=>v.lv[i]>0&&!v.stale[i]||v.stale[i]&&v.seen[i] .o===rt);};
 export function mustKnow(s    ,...list         ){for(const rt of list)if(!met(s,rt))throw Error('You have never met that court. Send diplomats or a spy to establish contact.');}
 // ---- spies ----------------------------------------------------------------------------------------------------------
-const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 const wits=(s    ,rt       )=>{const id=s.sim.leaders[s.world.provinces[capitalOf(s.world,s.sim.game,rt)].id]?.id;return s.sim.people[(id??0)-1]?.sk?.[3]??4;};
 export const spyLimit=(s    ,rt       )=>2+Math.floor(wits(s,rt)/3);
 export const spiesOf=(g    ,rt       )=>ensureSpies(g).filter(x=>x.owner===rt&&!x.who); // a spymaster in the field is not one of the paid spies
@@ -131,7 +131,7 @@ export function chartWater(s    ,a       ,b       ){const g=s.sim.game,w=s.world
 function wakeDay(s    ){const g=s.sim.game,w=s.world;if(!g.player||g.player.over)return;const pr=playerRoot(w,g);
  for(const a of g.war?.armies||[])if(a.owner===pr&&a.path.length&&isSea(w,a.at,a.path[0]))chartWater(s,a.at,a.path[0]);
  if(s.sim.day%30===0)for(const d of dealsOf(g,pr)){if(blocked(g,d.a,d.b))continue;const A=capitalOf(w,g,d.a),B=capitalOf(w,g,d.b),r=pathTo(w,A,B);if(r){let at=A;for(const nx of r){if(isSea(w,at,nx))chartWater(s,at,nx);at=nx;}}}}
-export function spiesDay(s    ){wakeDay(s);const g=s.sim.game,today=s.sim.day%30;const watchers=[...new Set([...(g.spies||[]).map((x    )=>x.owner),...(g.war?.armies||[]).filter((x    )=>x.path.length).map((x    )=>x.owner),...[...new Set(s.world.provinces.map((_    ,i       )=>sovereign(s.world,i)))].filter((rt    )=>slot(rt)===today)])]            ;if(watchers.length)recordKnowledge(s,watchers);if(!g.spies?.length)return;const w=s.world,pr=g.player&&!g.player.over?playerRoot(w,g):null;
+export function spiesDay(s    ){wakeDay(s);const g=s.sim.game,today=s.sim.day%30,pr0=g.player&&!g.player.over?playerRoot(s.world,g):null;const watchers=[...new Set([...(g.spies||[]).map((x    )=>x.owner).filter((o       )=>(slot(o)+s.sim.day)%(o===pr0?5:15)===0),...(g.war?.armies||[]).filter((x    )=>x.path.length&&(slot(x.owner)+s.sim.day)%(x.owner===pr0?5:15)===0/* marching armies refresh their court's map every fifth day: daily, it froze the game in wartime */).map((x    )=>x.owner),...[...new Set(s.world.provinces.map((_    ,i       )=>sovereign(s.world,i)))].filter((rt    )=>slot(rt)===today)])]            ;if(watchers.length)recordKnowledge(s,watchers);if(!g.spies?.length)return;const w=s.world,pr=g.player&&!g.player.over?playerRoot(w,g):null;
  // eyes on the roads: a watched army that sets out for your land is reported once
  if(pr&&s.sim.day%3===0&&ensureWar(g).armies.some((a    )=>a.owner!==pr&&a.path.length&&sovereign(w,a.path.at(-1))===pr)){const v=playerSight(s);g.told??={};for(const a of ensureWar(g).armies){const to=a.path.at(-1);if(a.owner===pr||to===undefined||sovereign(w,to)!==pr||!atWar(g,a.owner,pr)||v&&v.lv[a.at]<2||g.told[a.id]===to)continue;g.told[a.id]=to;notify(g,s.sim,'spy',a.at,`Seen on the road at ${w.provinces[a.at].name}: about ${(Math.round(a.str/50)*50).toLocaleString('en-US')} soldiers of ${nm(s,a.owner)}, marching for ${w.provinces[to].name}.`);}}
  for(const x of g.spies         ){if(!x.path.length||--x.left>0)continue;x.at=x.path.shift() ;if(x.path.length){x.left=days(w,x.at,x.path[0]);continue;}

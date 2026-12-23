@@ -99,7 +99,12 @@ export function carryWays(w    ,i       ,j       ,n       ,g     ){const P=w.pro
 // The first maps spread every language thinly over every town (about 3% each, everywhere). Strip that even background once: what is left
 // are the languages really spoken there, and those that people carry from place to place.
 export function clearFloor(w    ){if(w.floorCleared)return;w.floorCleared=true;for(const p of w.provinces)for(const key of ['shares','populationShares']){const S=p[key];if(!S)continue;p[key]=S.map((v    )=>{if(!v||v.filter((x       )=>x>0).length<16)return v;const m=Math.min(...v),o=v.map((x       )=>Math.max(0,x-m)),t=o.reduce((a       ,b       )=>a+b,0);return t>0?o.map((x       )=>x/t):v;});}}
-export function stepQuarter(w    ,sim    ){const adj=adjacency(w),r=rng(w.settings.seed+'/sim/quarter/'+Math.floor(sim.day/90)),L=sim.ledger;
+// Newcomers blend in. Where one people is the majority, the others slowly take up its tongue, then its customs, and
+// last, through marriage over generations, its blood. A quarter at a time: a town that is seven tenths one people loses
+// about half its minority tongue in fifteen years, its minority customs in twenty, its minority descent in sixty.
+const BLEND=[.008,.012,.003];
+export function blendIn(w    ){for(const p of w.provinces)for(const key of ['populationShares','shares'])for(let d=0;d<3;d++){const v=p[key]?.[d];if(!v)continue;let k=0;for(let x=1;x<v.length;x++)if(v[x]>v[k])k=x;if(v[k]<.5||v[k]>=.999)continue;const r=BLEND[d]*(.5+v[k]);let moved=0;for(let x=0;x<v.length;x++)if(x!==k&&v[x]>0){const m=v[x]<.004?v[x]:v[x]*r;v[x]-=m;moved+=m;}v[k]+=moved;}}
+export function stepQuarter(w    ,sim    ){blendIn(w);const adj=adjacency(w),r=rng(w.settings.seed+'/sim/quarter/'+Math.floor(sim.day/90)),L=sim.ledger;
  for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p);if(x<=1.0)continue;
   const dest=adj[i].map(j=>({j,x:w.provinces[j].population/capacity(w.provinces[j])})).filter(d=>d.x<.9).sort((a,b)=>a.x-b.x)[0];if(!dest)continue;
   const n=Math.min(Math.floor((p.population-capacity(p))*.06)+(r()<.5?1:0),Math.floor(p.population*.03));if(n<=0)continue;

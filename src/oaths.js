@@ -6,7 +6,7 @@
 //  - the player, when sworn, is brought into the war at once and the clock stops so the player sees why.
 // A broken oath is remembered for good: every court reads a realm's record (kept against broken) before it swears a
 // pact or a treaty with it, and the abandoned realm hates the oath-breaker for years.
-import {capitalOf,playerRoot,notify} from './game.js';
+import {capitalOf,playerRoot,notify,realmName} from './game.js';
 import {ensureWar,declareWar,atWar} from './war.js';
 import {addOpinion} from './events.js';
 import {guardsOf,warPower} from './rivals.js';
@@ -18,7 +18,7 @@ const rec=(g    ,rt       )=>ensureOaths(g)[rt]??={kept:0,broke:0,last:-1,story:
 // How far a realm's word is believed, 0 to 1. A realm with no record is given the benefit of the doubt (2/3).
 export const credibility=(g    ,rt       )=>{const r=ensureOaths(g)[rt];return r?(r.kept+2)/(r.kept+r.broke+3):2/3;};
 export const credWord=(c       )=>c>=.8?'keeps its word':c>=.6?'mostly keeps its word':c>=.4?'is known to break its word':'cannot be trusted to keep its word';
-const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 const busy=(g    ,rt       ,except       )=>ensureWar(g).wars.some((x    )=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
 
 export function keep(s    ,who       ,victim       ){const g=s.sim.game,r=rec(g,who);r.kept++;r.last=s.sim.day;r.story.push(`kept its oath to ${nm(s,victim)}`);if(r.story.length>6)r.story.shift();addOpinion(g,victim,who,15);}

@@ -6,7 +6,7 @@ import {defiance} from './factions.js';
 import {vigour} from './worn.js';
 import {judged,insight} from './sight.js';
 import {rng,clamp} from './core.js';
-import {realm,sovereign,capitalOf,playerRoot,notify} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.js';
 import {declareWar,raiseArmy,maxRaise,neighboursOfRealm,ensureWar,atWar} from './war.js';
 import {opinion} from './events.js';
 import {hasDeal,yearlyIncome} from './trade.js';
@@ -16,7 +16,7 @@ const MONTH=30,YEAR=360;
                                                                                                                                  
                                                                  
 export function ensureRivals(g    ){g.rivals??={};g.guards??=[];return g.rivals                        ;}
-const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 const fmt=(n       )=>Math.round(n).toLocaleString('en-US');
 const inWar=(g    ,rt       ,except        )=>ensureWar(g).wars.some((x    )=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
 // People who could still be called up, plus soldiers already standing, who count for more the better they are drilled.

@@ -1,7 +1,7 @@
 // What is happening where, as map symbols. Every marker is derived from real simulation state; nothing decorative.
 // `sign` is the short wording written beside a symbol: only things that are yours, or need you, carry one.
 import {playerSight} from './sight.js';
-import {realm,playerRoot,sovereign,capitalOf} from './game.js';
+import {realm,playerRoot,sovereign,capitalOf,realmName} from './game.js';
 import {adjacency} from './sim.js';
 import {nationalColor,clamp} from './core.js';
 import {legOf} from './war.js';import {isSea} from './sea.js';import {wayIndex} from './ways.js';
@@ -25,8 +25,8 @@ export function markersFor(s    )         {
  if(pl)for(const q of placed(s)){const def=SEATS[q.key],where=sight&&!sight.lv[q.at]?'unexplored land':w.provinces[q.at].name;out.push({prov:q.at,kind:q.key,sign:(q.work.own?'Unordered: ':'')+(q.work.end?'Packing up':q.waiting?'Getting ready':q.moving?'Agent on the road':q.job.sign),title:def.ministry+': '+q.job.label.toLowerCase(),detail:`${q.work.at<0?'For the whole realm, from your capital':q.moving?'On the way, now at '+where:'In '+where}. ${q.job.text}${q.work.job==='claim'?` ${Math.round(q.work.done)}% done.`:''} The ministry has ${g.officers[q.key].works.length} of ${teamsOf(s,q.key)} teams at work.`,color:q.work.own?'#ff6b6b':def.color});}
  for(const d of g.decisions){if(d.status!=='open')continue;if(g.player&&!mine.has(d.prov))continue;out.push({prov:d.prov,kind:d.kind==='raid'?'raid':'decision',title:d.kind==='raid'?'Raiders':'Decision waiting',sign:pl?(d.kind==='raid'?'Raiders':'Needs your answer'):undefined,detail:d.text,color:d.kind==='raid'?'#e07a5f':'#f2c14e'});}
  const W=g.war;if(W){const hexOf=(rt       )=>'#'+nationalColor(w.nodes[rt].color).map((v       )=>Math.round(v).toString(16).padStart(2,'0')).join('');
-  for(const a of W.armies){const own=!!pl&&a.owner===playerRoot(w,g);if(!own&&!sees(a.at))continue;const cn=w.provinces[capitalOf(w,g,a.owner)].name,exact=own||!g.player;
+  for(const a of W.armies){const own=!!pl&&a.owner===playerRoot(w,g);if(!own&&!sees(a.at))continue;const cn=realmName(w,g,a.owner),exact=own||!g.player;
    out.push({prov:a.at,kind:'army',armyId:a.id,fighting:!!(W.fights?.[a.at]&&!W.fights[a.at].over&&sim.day-W.fights[a.at].last<=2)||W.battles.some((b    )=>b.prov===a.at&&sim.day-b.day<=1),mine:own,title:a.name,detail:`${exact?a.str:'About '+Math.round(a.str/10)*10} soldiers of ${cn}${a.path.length?', marching':a.siege>0?', besieging':''}.`,color:hexOf(a.owner),count:exact?a.str:'~'+Math.round(a.str/10)*10,way:a.way??wayIndex(w,g,a.owner),str:a.str,motor:!!a.motor&&!a.dry,...(a.path.length?(()=>{const prog=clamp(1-a.left/Math.max(1,legOf(w,a)));return {to:a.path[0],prog,sea:isSea(w,a.at,a.path[0])&&prog>.1&&prog<.95};})():{})});}
   for(const b of W.battles)if(sees(b.prov))out.push({prov:b.prov,kind:'battle',title:'Battle',detail:`A battle was fought at ${w.provinces[b.prov].name}; ${b.dead} soldiers fell.`,color:'#e0505a'});
-  for(const [p,o] of Object.entries(W.occ)){if(sees(Number(p)))out.push({prov:Number(p),kind:'siege',title:'Occupied',sign:mine.has(Number(p))?'Enemy holds it':undefined,detail:`${w.provinces[Number(p)].name} is held by the army of ${w.provinces[capitalOf(w,g,o          )].name}. It passes to the besieger within days.`,color:hexOf(o          )});}}
+  for(const [p,o] of Object.entries(W.occ)){if(sees(Number(p)))out.push({prov:Number(p),kind:'siege',title:'Occupied',sign:mine.has(Number(p))?'Enemy holds it':undefined,detail:`${w.provinces[Number(p)].name} is held by the army of ${realmName(w,g,o          )}. It passes to the besieger within days.`,color:hexOf(o          )});}}
  return out;}

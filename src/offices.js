@@ -6,7 +6,7 @@ import {citShare,carryStanding,resetStanding} from './citizens.js';import {loyal
 import {clamp,rng} from './core.js';
 import {YEAR,MONTH,addEvent,elect,age,TRAITS,adjacency} from './sim.js';
 import {chain,children,childCount,command} from './politics.js';
-import {realm,sovereign,capitalOf,playerRoot,notify} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.js';
 import {levelsFor,mostLevels,LEVEL_NAMES} from './divisions.js';
 import {ensureWar,declareWar,lateAge} from './war.js';
 import {addOpinion} from './events.js';
@@ -152,7 +152,7 @@ export function resolveOffice(s    ,d    ,key       ){const w=s.world,g=s.sim.ga
  if(key==='cut'){s.world=command(w,{type:'halve',id:v.id});for(const i of v.provs)S[i]*=.5;hurt(6);return `${v.name} was cut in two.`;}
  return 'Nothing changed.';}
 // A governor who has gathered everything takes the whole division out, offices and all.
-function breakaway(s    ,rt       ,v    ){const w=s.world,sim=s.sim,g=sim.game,b=boss(w,sim,v.seat),who=b?.q?`${b.q.n} ${b.q.f}, governor of ${v.name},`:`The governor of ${v.name}`,old=w.provinces[capitalOf(w,g,rt)].name,mine=!!g.player&&!g.player.over&&rt===playerRoot(w,g);
+function breakaway(s    ,rt       ,v    ){const w=s.world,sim=s.sim,g=sim.game,b=boss(w,sim,v.seat),who=b?.q?`${b.q.n} ${b.q.f}, governor of ${v.name},`:`The governor of ${v.name}`,old=realmName(w,g,rt),mine=!!g.player&&!g.player.over&&rt===playerRoot(w,g);
  s.world=command(w,{type:'split',id:v.id});const nr=sovereign(s.world,v.seat);g.capital[nr]=v.seat;(g.crackAt??={})[rt]=sim.day;const S=sways(s.world,g);for(const i of v.provs){S[i]=0;g.stab[i]=Math.max(55,g.stab[i]);g.low[i]=0;}
  ensureWar(g);try{declareWar(s,rt,nr,'the breaking away of '+v.name);}catch{}addOpinion(g,nr,rt,-60);
  const text=`${who} broke with ${old} and took ${v.provs.length} districts out of the realm.`;addEvent(sim,sim.day,'secession',v.seat,b?.q?[b.q.id]:[],text);if(mine)notify(g,sim,'secession',v.seat,text);}

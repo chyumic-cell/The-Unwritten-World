@@ -8,7 +8,7 @@ import {shipment,creditShipment,book,canContract} from './commerce.js';
 import {rng,noise,clamp,W} from './core.js';
 import {AGES} from './maps.js';
 import {addEvent,MONTH,YEAR} from './sim.js';
-import {realm,sovereign,capitalOf,playerRoot,notify} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.js';
 import {knows} from './sight.js';
 import {blocked,yearlyIncome} from './trade.js';
 import {neighboursOfRealm,ensureWar,atWar} from './war.js';
@@ -75,7 +75,7 @@ export const priceOf=(s    ,to       ,good       ,qty       )=>{const k=key(good
 export function contractRefusal(s    ,from       ,to       ,good       )            {const g=s.sim.game,w=s.world,G=ensureGoods(g,w);if(from===to)return 'That is your own realm.';if(importClosed(s,to,good))return `You have closed your ports to ${isStrategic(good)?'strategic goods':'luxuries'}. Open them in the trade window first.`;if(!knows(s,from,to)||!knows(s,to,from))return 'Your two courts have never met.';if(atWar(g,from,to))return 'You are at war with them.';if(blocked(g,from,to))return 'Sanctions stand between you.';
  if(G.deals.some(d=>d.from===from&&d.to===to&&d.good===good))return 'There is already a contract for that.';if(key(good)?spare(s,from,good)<5:spare(s,from,good)<1)return `There is no ${good.toLowerCase()} to spare.`;
  if(!key(good)&&kindsOf(s,to).has(good))return `There is already ${good.toLowerCase()} enough.`;if(!shipment(s,from,to,1).path.length)return "No safe commercial route.";return null;}
-const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 // Would this other realm agree? Fuel and iron arm whoever gets them, so those are not sold to people one fears.
 function willing(s    ,ai       ,other       ,good       ,selling        ){const op=opinion(s.sim.game,ai,other),need=selling&&key(good)?0:-25;return op<need?`They do not trust you enough (opinion ${Math.round(op)}, needs ${need}).`:null;}
 // What a shipment is worth to the realm that receives it, in coin a month.

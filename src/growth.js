@@ -1,3 +1,4 @@
+import {kinship} from './bonds.js';
 // Making a place grow. Farming and industry can be subsidised, settlers can be offered incentives, and every province has a
 // "Quality of life" score that decides whether people move in or out: jobs, food, order, cost of living and safety.
 // War is the heaviest weight on that score. People are only ever moved between provinces, never created or lost.
@@ -31,7 +32,7 @@ const atWar=(s    ,rt       )=>ensureWar(s.sim.game).wars.some((x    )=>x.open&&
                                          
 // Quality of life for one province, 0 to 100, with every reason as a signed number. Reads the world; changes nothing.
 export function qolOf(s    ,i       ){const w=s.world,g=s.sim.game,G=ensureGrowth(s),p=w.provinces[i],x=p.population/Math.max(1,capacity(p)),rt=sovereign(w,i),W=ensureWar(g);
- const need=Math.max(1,p.population),months=g.food[i]/need,unfed=g.last?.[i]?.unfed||0,pl       =rt===playerRoot(w,g)?G.policy:{farm:0,industry:0,settlers:0};
+ const need=Math.max(1,p.population),months=g.food[i]/need,unfed=g.last?.[i]?.unfed||0,pl       =rt===playerRoot(w,g)?G.policy:G.ai?.[rt]||{farm:0,industry:0,settlers:0};
  const war=atWar(s,rt),occupied=W.occ[i]!==undefined,siege=W.armies.some((a    )=>a.at===i&&a.siege>0),fighting=W.armies.some((a    )=>a.at===i&&a.owner!==rt&&W.wars.some((z    )=>z.open&&(z.a===a.owner&&z.b===rt||z.b===a.owner&&z.a===rt)));
  const col=Math.round(78+clamp(x,0,1.6)*28+g.tax[i]*90+(war?10:0)+(unfed>0?14:0)+(occupied?12:0)-G.farmland[i]*12);
  const company=g.business?.[rt],commercial=Math.min(10,(company?.lux||0)*2+Math.min(2,Math.max(0,(company?.imports||0)-(company?.lux||0)))+Math.floor((company?.firms||0)/3));
@@ -47,15 +48,22 @@ export function qolOf(s    ,i       ){const w=s.world,g=s.sim.game,G=ensureGrowt
  return {score,col,parts,war:war||occupied};}
 export const qolWord=(n       )=>n>=80?'Excellent':n>=65?'Good':n>=50?'Fair':n>=35?'Poor':'Grim';
 // One month: pay the subsidies, let farms and industry grow, then let people move toward better places.
+// Other courts fund the same programmes. A court that sits on coin spends it down over about four years, with a third of
+// what it takes in each month; the more it can afford, the more programmes it runs and the higher their level.
+const AI_ORDER=['farm','industry','settlers','health','housing','markets','schools'];
+export function aiGrowthPolicy(s    ,rt       )       {const w=s.world,g=s.sim.game,R=realm(w,rt),pop=R.reduce((t       ,i       )=>t+w.provinces[i].population,0)||1,purse=R.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0),income=R.reduce((t       ,i       )=>t+Math.max(0,g.last?.[i]?.income||0),0);
+ const budget=(purse/48+income/3)/pop,pol       ={};for(const k of KEYS)pol[k]=0;
+ for(let level=1;level<=3;level++)for(const k of AI_ORDER){const old=pol[k];pol[k]=level;if(unitCost(pol)>budget){pol[k]=old;return pol;}}return pol;}
 export function growthMonth(s    ){const w=s.world,g=s.sim.game,sim=s.sim,G=ensureGrowth(s),pr=playerRoot(w,g),adj=adjacency(w),n=w.provinces.length;let lapsed=false;
  const mine=pr?new Set        (realm(w,pr)):new Set        ();
- for(let i=0;i<n;i++){const pop=w.provinces[i].population,on=mine.has(i)?G.policy:null;let f=0,d=0;
-  if(on){const cost=Math.round(pop*unitCost(on));if(cost>0){if(g.treasury[i]>=cost){g.treasury[i]-=cost;f=on.farm||0;d=on.industry||0;if(g.last?.[i]){g.last[i].works=(g.last[i].works||0)+cost;g.last[i].close=g.treasury[i];}}else lapsed=true;}}
+ G.ai={};for(const rt of new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i))))if(rt!==pr&&!(g.player&&!g.player.over&&rt===pr))G.ai[rt]=aiGrowthPolicy(s,rt);
+ for(let i=0;i<n;i++){const pop=w.provinces[i].population,on=mine.has(i)?G.policy:G.ai[sovereign(w,i)]||null;let f=0,d=0;
+  if(on){const cost=Math.round(pop*unitCost(on));if(cost>0){const k=!mine.has(i)&&g.treasury[i]<cost?capitalOf(w,g,sovereign(w,i)):i;/* other courts pay from the capital's chest where a district has none */if(g.treasury[k]>=cost){g.treasury[k]-=cost;f=on.farm||0;d=on.industry||0;if(g.last?.[k]){g.last[k].works=(g.last[k].works||0)+cost;g.last[k].close-=cost;}/* the ledger of whichever town paid */}else if(mine.has(i))lapsed=true;}}
   G.farmland[i]=clamp(G.farmland[i]+.01*f-.002,0,1);G.industry[i]=clamp(G.industry[i]+.01*d-.002,0,1);/* trade builds workshops by itself, up to half the way */{const tj=Math.min(.5,(g.tradeSum?.[i]||0)*.06);if(G.industry[i]<tj)G.industry[i]=Math.min(tj,G.industry[i]+.004);}}
  G.lapsed=lapsed;
  for(let i=0;i<n;i++)G.qol[i]=qolOf(s,i).score;
  const L=sim.ledger,net=new Array(n).fill(0);
- for(let i=0;i<n;i++){const p=w.provinces[i];let best=-1,gap=0;for(const j of adj[i]){const q=w.provinces[j],d=G.qol[j]-G.qol[i];if(d<8||d<=gap)continue;
+ for(let i=0;i<n;i++){const p=w.provinces[i];let best=-1,gap=0;for(const j of adj[i]){const q=w.provinces[j],kin=kinship(w,g,i,j),d=(G.qol[j]-G.qol[i])*(.25+.75*kin)-(1-kin)*12;/* people go where their own kind live: a better life among strangers draws few */if(d<8||d<=gap)continue;
    const ri=sovereign(w,i),rj=sovereign(w,j);if(ri!==rj&&ensureWar(g).wars.some((x    )=>x.open&&(x.a===ri&&x.b===rj||x.a===rj&&x.b===ri)))continue; // no one walks into the enemy's land
    if(q.population>=capacity(q)*1.05)continue;best=j;gap=d;}
   if(best<0)continue;const mv=Math.min(Math.floor(p.population*.004*Math.min(7,1+(gap-8)/6)),Math.floor(p.population*.05));if(mv<=0)continue;
