@@ -2,7 +2,7 @@
 // "Quality of life" score that decides whether people move in or out: jobs, food, order, cost of living and safety.
 // War is the heaviest weight on that score. People are only ever moved between provinces, never created or lost.
 import {clamp} from './core.ts';
-import {adjacency,addEvent,capacity} from './sim.ts';
+import {adjacency,addEvent,capacity,carryWays} from './sim.ts';
 import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
 import {ensureWar,neighboursOfRealm} from './war.ts';
 export const LEVELS=['None','Light','Standard','Heavy'];
@@ -58,7 +58,7 @@ export function growthMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,G=ensu
    const ri=sovereign(w,i),rj=sovereign(w,j);if(ri!==rj&&ensureWar(g).wars.some((x:any)=>x.open&&(x.a===ri&&x.b===rj||x.a===rj&&x.b===ri)))continue; // no one walks into the enemy's land
    if(q.population>=capacity(q)*1.05)continue;best=j;gap=d;}
   if(best<0)continue;const mv=Math.min(Math.floor(p.population*.004*Math.min(7,1+(gap-8)/6)),Math.floor(p.population*.05));if(mv<=0)continue;
-  p.population-=mv;w.provinces[best].population+=mv;L.moveOut[i]+=mv;L.moveIn[best]+=mv;net[i]-=mv;net[best]+=mv;
+  carryWays(w,i,best,mv);p.population-=mv;w.provinces[best].population+=mv;L.moveOut[i]+=mv;L.moveIn[best]+=mv;net[i]-=mv;net[best]+=mv;
   if(mv>=15&&(mine.has(i)||mine.has(best)))addEvent(sim,sim.day,'migration',i,[],`${mv} people left ${p.name} for ${w.provinces[best].name}, drawn by a better life there.`);}
  for(let i=0;i<n;i++)G.flow[i]=G.flow[i]*11/12+net[i];}
 // What the realm screen shows.

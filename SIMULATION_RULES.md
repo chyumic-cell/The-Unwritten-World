@@ -296,6 +296,22 @@ Each month people move both ways between capitals that trade with each other, an
 
 Where the throne goes to the ablest kin, the ruler may name the heir among their children, brothers and sisters and spouse (Family, "Who rules after you"). The named heir inherits if alive and at least 16; otherwise the ablest does. Naming anyone but the ablest adult costs 2 stability in the capital. Your own family may be married off wherever they live: only the other person's court is asked, and your kin are ranked by your throne, not by the place they live. The match list can be limited to people living in one of your districts. Only notable folk are tracked by name, so when you look for a match ordinary people step forward too, in the district you choose (or else your capital and the person's home): up to one unmarried adult of each sex per 200 residents (at most 8 a district), aged 18 to 32, of the district's main culture. They appear only in the match list, not among your notable people, unless they marry.
 
+## People carry their ways
+
+Every move of people carries their culture, language and ethnicity: settlers and the capital's exchange with its colonies, traders, refugees, people leaving for a better life, and people leaving crowded towns. The place they settle shifts toward theirs by the movers' share of its new population. The town panel shows who lives there now, not the map's starting pattern. The first maps spread every language thinly over every town (about 3% each); that even background is removed once when a game runs, leaving the languages really spoken there.
+
+## Resettlement
+
+Choose one of your districts and Resettle people here: pick where they come from and how many, from 2% up to all of them. It costs 0.4 coin a person from the capital, takes 4 stability from the place they leave and 2 from the place they reach, and newcomers unlike the locals stir unrest there for a while. They bring their culture, language and ethnicity and stay, whoever rules the place later. There is no limit on how many or how often: a ruler may build one great city.
+
+## What computer courts do
+
+Each month every computer court may, at small chances: resettle 3 to 8% of its capital into its least like-minded district (3%); send 8% of its capital's coin as war funds to a court it likes (opinion 40+) fighting someone it does not (5%); stage a false flag setting a neighbour against a court it hates (0.4%), found out three times in ten. Courts winning a war demand land, as they do of you.
+
+## A person's heritage
+
+A person's culture and ethnicity are half the father's and half the mother's, back through the family. Someone whose parents are unknown takes their culture from the two lines they carry and their ethnicity from the people of their birthplace. Their native language is the main tongue of their birthplace; if they live somewhere with another main tongue they speak that too. Births are recorded from now on; for older people the mother's home stands in for their birthplace.
+
 ## Paying armies
 
 Each month an army costs 0.12 coin a soldier (more while training or overseas). It is paid from its home district's coin, then the capital's, then the realm's other districts, richest first. Only when the whole realm cannot pay does it go unpaid: morale falls 12 and 6% of the men leave, with a warning that pauses the game; at morale 0 it dissolves and the men go home.

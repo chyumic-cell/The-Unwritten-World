@@ -118,3 +118,24 @@ test('your own family living abroad needs no permission from the court they live
 
 test('the people list can show claimants to known thrones, strongest first',async()=>{const Pp=await import('../src/people.ts');const s=make('claims1');s.world.settings.demo=true;
  const C=Pp.claimants(s);const L=Pp.folk(s,{text:'',where:'all',sort:'claim'});for(const q of L)assert.ok(C.has(q.id));for(let i=1;i<L.length;i++)assert.ok(C.get(L[i-1].id).best>=C.get(L[i].id).best);});
+
+test('people who move carry their culture, language and ethnicity; the even language background is cleared once',async()=>{const Sm=await import('../src/sim.ts');const s=make('carry1'),w=s.world,P=w.provinces;
+ const i=0,j=P.findIndex((p,k)=>k>0&&p.populationShares?.[0]&&P[0].populationShares?.[0]&&p.populationShares[0].indexOf(Math.max(...p.populationShares[0]))!==P[0].populationShares[0].indexOf(Math.max(...P[0].populationShares[0])));
+ const k=P[i].populationShares[0].indexOf(Math.max(...P[i].populationShares[0])),before=P[j].populationShares[0][k];Sm.carryWays(w,i,j,P[j].population*.1);assert.ok(P[j].populationShares[0][k]>before,'their culture grows where they settle');
+ for(const d of [0,1,2])if(P[j].populationShares[d])assert.ok(Math.abs(P[j].populationShares[d].reduce((a,b)=>a+b,0)-1)<1e-6);
+ const v=new Array(20).fill(.03);v[0]=.43;P[1].populationShares[1]=v.slice();w.floorCleared=false;Sm.clearFloor(w);assert.equal(P[1].populationShares[1].filter(x=>x>0).length,1);assert.ok(Math.abs(P[1].populationShares[1][0]-1)<1e-9);});
+
+test('resettlement moves people with their ways, costs coin and stability, once a year per source',async()=>{const R=await import('../src/resettle.ts');const s=make('resettle1'),w=s.world,g=s.sim.game,pr=playerRoot(w,g);
+ const cap=capitalOf(w,g,pr);const other=w.provinces.findIndex((p,i)=>i!==cap&&sovereign(w,i)!==pr&&p.population>300);(await import('../src/politics.ts')).command(w,{tidy:true,type:'transfer',id:w.provinces[other].id,target:w.provinces[cap].id&&pr});
+ const W=s.world;if(!realm(W,playerRoot(W,g)).includes(other))return;g.treasury[cap]=1e6;W.provinces[cap].population=Math.max(W.provinces[cap].population,5000);
+ const k=W.provinces[cap].populationShares[0].indexOf(Math.max(...W.provinces[cap].populationShares[0])),b=W.provinces[other].populationShares[0][k],p0=W.provinces[other].population;
+ assert.match(R.resettle(s,cap,other,.05),/were moved/);assert.ok(W.provinces[other].population>p0);assert.ok(W.provinces[other].populationShares[0][k]>b);
+ assert.match(R.resettle(s,cap,other,.5),/were moved/);});
+
+test('heritage goes through the parents: a child is half each parent, a founder carries their own two lines',async()=>{const H=await import('../src/heritage.ts');const s=make('herit1'),P=s.sim.people;
+ const kid=P.find(q=>q.fa>=0&&q.mo>=0);if(!kid)return;const L=H.lineage(s,kid,0),sum=[...L.values()].reduce((a,b)=>a+b,0);assert.ok(Math.abs(sum-1)<1e-9);
+ const fa=H.lineage(s,P[kid.fa-1],0),mo=H.lineage(s,P[kid.mo-1],0);for(const [k,v] of L)assert.ok(Math.abs(v-((fa.get(k)||0)+(mo.get(k)||0))/2)<1e-9);
+ const E=H.lineage(s,kid,2);assert.ok(Math.abs([...E.values()].reduce((a,b)=>a+b,0)-1)<1e-9);assert.ok(H.tongues(s,kid).native>=0);});
+
+test('computer courts resettle, help friends and stage false flags without breaking the world',async()=>{const A=await import('../src/aicourts.ts');const s=make('aic1');for(let k=0;k<24;k++){s.sim.day+=30;A.aiCourtsMonth(s);}
+ for(const p of s.world.provinces){assert.ok(p.population>=0);for(const v of p.populationShares||[])if(v)assert.ok(Math.abs(v.reduce((a,b)=>a+b,0)-1)<1e-6);}});

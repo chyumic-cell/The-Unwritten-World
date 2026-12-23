@@ -6,7 +6,7 @@ import {sovereign,capitalOf,successionOutlook} from './game.ts';
 import {kinWord,blood,claimWorth} from './kin.ts';
 import {betrothalOf} from './betrothal.ts';
 import {faceSvg} from './face.ts';
-import {identityNames} from './naming.ts';import {loyaltyWhy} from './council.ts';
+import {identityNames} from './naming.ts';import {lineage,tongues,birthplace} from './heritage.ts';import {loyaltyWhy} from './council.ts';
 const esc=(t:any)=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c] as string));
 export type Ruling={root:string;prov:number;realm:string;person:any};
 // Every realm's ruler right now, from the realm's capital.
@@ -32,10 +32,11 @@ export function personFacts(s:any,id:number){const sim=s.sim,w=s.world,g=sim.gam
 function thinksPart(s:any,q:any){const g=s.sim.game;if(!g.player||g.player.over||q.d!==null)return '';const x=loyaltyWhy(s,q);if(x.v===100&&x.why[0]?.[0]==='this is you')return '';
  const word=x.v>=75?'devoted to you':x.v>=60?'warm toward you':x.v>=40?'wary of you':x.v>=25?'cold toward you':'hostile to you';
  return `<h4>What they think of you</h4><div class="warbar f"><i style="width:${x.v}%"></i></div><small><b>${x.v} / 100: ${word}.</b></small><ul>${x.why.map(([t,v])=>`<li><small>${esc(t)}: ${v>0?'+':''}${v}</small></li>`).join('')}</ul>`;}
+function heritageHtml(s:any,q:any){const w=s.world,row=(d:0|2,title:string)=>{const L=[...lineage(s,q,d)].filter(([k,v])=>k>=0&&v>=.005).sort((a,b)=>b[1]-a[1]);return L.length?`<div><b>${title}</b> ${L.map(([k,v])=>`${esc(identityNames(w,d)[k]||'?')} ${Math.round(v*1000)/10}%`).join(' · ')}</div>`:'';},t=tongues(s,q),ln=identityNames(w,1);return `<div class="heritage"><small>${row(0,'Culture')}${row(2,'Ethnicity')}${t.native>=0?`<div><b>Language</b> ${esc(ln[t.native]||'?')} from birth${t.also>=0?`; also ${esc(ln[t.also]||'?')}, spoken where they live`:''}</div>`:''}<span class="muted">Culture and ethnicity come half from each parent, back through the family.</span></small></div>`;}
 export function personHtml(s:any,id:number){const f=personFacts(s,id);if(!f)return '<p>No such person.</p>';const {q,role,claims,marriage,sp,bt}=f,sim=s.sim,w=s.world;
  const a=age(sim,q),list=(L:string[])=>L.map(x=>`<li>${esc(x)}</li>`).join('');
  const other=sp||(bt?sim.people[(bt.a===q.id?bt.b:bt.a)-1]:null);
- return `<div class="personpage"><div class="armyHead"><span class="face big">${faceSvg(q,a,{size:120,dead:q.d!==null})}</span><div><h3>${esc(q.n+' '+q.f)} ${q.s?'♂':'♀'}</h3><small>${q.d===null?'Age '+Math.floor(a):'Died aged '+Math.floor(a)+', '+esc(dateText(q.d))}<br>Born in ${esc(w.provinces[q.p].name)} · heritage ${esc(identityNames(w,0)[q.c[0]])} / ${esc(identityNames(w,0)[q.c[1]])}</small></div></div>
+ return `<div class="personpage"><div class="armyHead"><span class="face big">${faceSvg(q,a,{size:120,dead:q.d!==null})}</span><div><h3>${esc(q.n+' '+q.f)} ${q.s?'♂':'♀'}</h3><small>${q.d===null?'Age '+Math.floor(a):'Died aged '+Math.floor(a)+', '+esc(dateText(q.d))}<br>Born in ${esc(w.provinces[birthplace(q,sim)].name)}${birthplace(q,sim)!==q.p?' · lives in '+esc(w.provinces[q.p].name):''}</small></div></div>${heritageHtml(s,q)}
  ${thinksPart(s,q)}<h4>Place in the realm</h4>${role.length?`<ul>${list(role)}</ul>`:'<p class="muted"><small>Holds no throne and is not a ruler\'s child.</small></p>'}
  <h4>Marriage</h4><ul>${list(marriage)}</ul>${other?`<small>Partner: ${link(s,other.id)}</small>`:''}
  <h4>Claim to a throne</h4>${claims.length?`<ul>${list(claims)}</ul>`:role.some(r=>/^Ruler of/.test(r))?'<p class="muted"><small>Holds a throne already.</small></p>':'<p class="muted"><small>No claim to any throne: no blood tie close enough to a living ruler.</small></p>'}
