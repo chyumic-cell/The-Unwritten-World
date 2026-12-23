@@ -1,3 +1,4 @@
+import {faithPaint} from './faith.js';
 import {activeRoutes,shipment} from './commerce.js';
 import {drawUnitMark} from './unitmarks.js';
 import {roadList} from './roads.js';import {drawRoads,ROAD_WIDE,roadUnit,ROAD_BEND,drawFlatRoads} from './roadart.js';
@@ -143,11 +144,11 @@ export class Renderer{
   // Keep at least a fifth of the world in view so the map can never be lost off-screen.
   const cx=wrap?ox:clamp(ox,width*.2-cw,width*.8),cy=WRAP.y?oy:clamp(oy,height*.2-ch,height*.8);cam.panX+=cx-ox;cam.panY+=cy-oy;this.ox=cx;this.oy=cy;}
  colorGrid(){
-  const {world:w,view:v}=this.state,ordersKey=v.mode==='Ministries'?placed(this.state).map(q=>q.key+q.work.at).join():'',key=JSON.stringify([ordersKey,v.style,v.woods,['Population','Contentment','Regard'].includes(v.mode)?Math.floor((this.state.sim?.day||0)/30):0,v.mode==='Regard'?this.state.selected:0,v.mode,v.opacity,v.reference,v.scope,v.factor,v.depth,v.parent,v.mode==='Religion'?this.state.sim?.game?.faith:0,['Political','Administration'].includes(v.mode)&&this.sight?this.sight.seen.map((q    ,i       )=>this.sight .stale[i]?q.c:0).join():0]);if(this.colorWorld===w&&this.colorKey===key)return false;this.colorWorld=w;this.colorKey=key;
+  const {world:w,view:v}=this.state,ordersKey=v.mode==='Ministries'?placed(this.state).map(q=>q.key+q.work.at).join():'',key=JSON.stringify([ordersKey,v.style,v.woods,['Population','Contentment','Regard'].includes(v.mode)?Math.floor((this.state.sim?.day||0)/30):0,v.mode==='Regard'?this.state.selected:0,v.mode,v.opacity,v.reference,v.scope,v.factor,v.depth,v.parent,v.mode==='Religion'?[this.state.sim?.game?.rel?.ver,(v       ).faithView,(v       ).faithSel,this.state.sim?.game?.faith]:0,['Political','Administration'].includes(v.mode)&&this.sight?this.sight.seen.map((q    ,i       )=>this.sight .stale[i]?q.c:0).join():0]);if(this.colorWorld===w&&this.colorKey===key)return false;this.colorWorld=w;this.colorKey=key;
   const colors=this.colors,dim=['Culture','Language','Ethnicity','Religion'].indexOf(v.mode),pal=palette.map(rgb),home=referencePopulation(w,v.reference,v.scope),
   political=w.provinces.map((p    )=>{const ancestors=chain(w,p.id).reverse();let id=root(w,p.id);if(v.mode==='Provinces')return nationalColor(p.index);if(this.sight?.stale[p.index])return nationalColor(this.sight.seen[p.index] .c);if(v.mode==='Administration'){const parent=v.parent,at=parent?ancestors.indexOf(parent):-1;id=at>=0?ancestors[at+1]||parent:ancestors[Math.min(v.depth,ancestors.length-1)];}const sovereign=root(w,p.id),color=nationalColor(w.nodes[sovereign].color);if(v.mode==='Administration'){let c=color            ;const lv=ancestors.slice(1,-1),TINT=[[214,96,74],[84,150,196],[222,176,72],[112,170,104],[164,112,186],[70,164,158]];lv.slice(0,parentDepth(v)).forEach((u       ,k       )=>{const q=w.nodes[u].color%6;if(k===0)c=c.map((n,j)=>n*.5+TINT[q][j]*.5);else{const d=[-24,16,-8,28,2,-34][q]/k;c=c.map((n,j)=>clamp(n+d+(j===q%3?14/k:0),0,255));}});return c;}void id;return color;});
   const bcol=styleOfView(v).flat?landTints(styleOfView(v),w,v.woods!==false):biomeColors(w),blend=(a         ,b         ,t       )=>a.map((c,i)=>lerp(c,b[i],t));
-  const gm=this.state.sim?.game,faithCol=v.mode==='Religion'&&gm&&gm.faith?w.provinces.map((_    ,k       )=>gm.faith[k]>=0?pal[gm.faiths[gm.faith[k]].color%20]:null):null;
+  const gm=this.state.sim?.game,faithCol=v.mode==='Religion'&&gm&&gm.rel?faithPaint(this.state,(v       ).faithView||'denom',(v       ).faithSel??-1,pal):null;
   // One figure for each district, spread over the colours of the map in use: people to the land, or how content they are.
   const st=styleOfView(v),known=(k       )=>!this.sight||this.sight.lv[k]>0&&!this.sight.stale[k];let scaleOf                            =null;
   if(v.mode==='Population'){const d=w.provinces.map((p    )=>p.population/Math.max(1,p.footprint.length)),top=d.slice().sort((a       ,b       )=>a-b)[Math.floor(d.length*.96)]||1;scaleOf=k=>ramp(st.people,Math.sqrt(d[k]/top));}
@@ -160,7 +161,7 @@ export class Renderer{
    const z=w.zones[i];let c=[bcol[i*3],bcol[i*3+1],bcol[i*3+2]];
    if(area)c=blend(c,toned[z],st.flat?clamp(edgeWeight(st,deep [i])*(.45+v.opacity*.8)):v.opacity);
    else if(scaleOf){if(z>=0&&known(z))c=blend(c,scaleOf(z),st.flat?(v.mode==='Ministries'?(st.id==='digital'?.42:.62)*Math.min(1,.35+deep [i]*.22):.9):Math.max(v.opacity,.78));}
-   else if(v.mode==='Religion'&&faithCol){const fc=faithCol[w.zones[i]];if(fc)c=blend(c,tone(st,fc),clamp(v.opacity*(.45+.65*gm.devout[w.zones[i]]),0,.92));}
+   else if(v.mode==='Religion'&&faithCol){const fc=faithCol[w.zones[i]];if(fc)c=blend(c,tone(st,fc.c),clamp(.35+.6*fc.a,0,.9));}
    else if(dim>=0&&w.fields[dim]){const shares=localShares(w,x,y,dim) ,mix=[0,0,0];for(let k=0;k<20;k++)for(let d=0;d<3;d++)mix[d]+=shares[k]*palT[k][d];c=blend(c,mix,st.id==='digital'?v.opacity*.55:v.opacity);}
    else if(v.mode==='Connections'){const shares=[0,1,2,3].map(d=>localShares(w,x,y,d)),score=similarity(shares,home.shares,v.factor).value;if(score!==null){c=blend(c,ramp(st.near,score),st.flat?.9:v.opacity);}}
    if(st.id==='medieval'||st.id==='digital'){colors[i*3]=c[0];colors[i*3+1]=c[1];colors[i*3+2]=c[2];continue;}
