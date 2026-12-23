@@ -4,7 +4,7 @@
 import {mixIn} from './offices.js';
 import {realm,playerRoot,capitalOf} from './game.js';
 import {addEvent} from './sim.js';
-import {updateBuildings} from './cities.js';
+import {updateBuildings} from './cities.js';import {citShare} from './citizens.js';
 export const RESETTLE_SHARES=[.02,.05,.1,.25,.5,.75,1];
 export function resettleCost(n       ){return Math.round(n*.4);}
 export function resettleSources(s    ,to       ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g),R=realm(w,rt),last=g.resettled||{};
@@ -17,4 +17,4 @@ export function resettle(s    ,from       ,to       ,share       ){const w=s.wor
  g.treasury[cap]-=cost;mixIn(w,g,from,to,n);P[from].population-=n;P[to].population+=n;sim.ledger.moveOut[from]+=n;sim.ledger.moveIn[to]+=n;last[from]=sim.day;
  g.stab[from]=Math.max(0,g.stab[from]-4);g.stab[to]=Math.max(0,g.stab[to]-2);updateBuildings(s);/* the newcomers' houses go up at once, not at the month's end */
  addEvent(sim,sim.day,'migration',to,[],`By order of the court, ${n.toLocaleString()} people of ${P[from].name} were resettled in ${P[to].name}.`);
- return `${n.toLocaleString()} people of ${P[from].name} were moved to ${P[to].name} (${cost.toLocaleString()} coin). They bring their ways with them. ${P[from].name} −4 stability, ${P[to].name} −2, and newcomers unlike the locals stir unrest there for a while.`;}
+ const cs=(i       )=>Math.round(citShare(w,g,i)*100);return `${n.toLocaleString()} people of ${P[from].name} were moved to ${P[to].name} (${cost.toLocaleString()} coin). They bring their ways with them, and keep their standing: ${P[to].name} is now ${cs(to)}% citizens, ${100-cs(to)}% subjects. ${P[from].name} −4 stability, ${P[to].name} −2, and newcomers unlike the locals stir unrest there for a while.`;}
