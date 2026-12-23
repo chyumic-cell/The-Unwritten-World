@@ -62,7 +62,7 @@ export function loyalty(s    ,q    ,x      ){return loyaltyWhy(s,q,x).v;}
 // Every minister dismissed in the last three years makes the others more careful of the ruler (-5 loyalty each, at most -15).
 const purges=(g    ,day       )=>Math.min(3,(g.purged||[]).filter((d       )=>day-d<YEAR*3).length);
 export function candidates(s    ,seat       ){const w=s.world,rt=me(s),k=SEATS[seat].skill,mine=new Set(realm(w,rt)),l=ruler(s,rt),taken=new Set(Object.values(officers(s.sim.game)).map(x=>x?.id)),great=greatProvinces(s,rt),
- all=s.sim.people.filter((q    )=>alive(q)&&mine.has(q.p)&&q.id!==l?.id&&!taken.has(q.id)&&age(s.sim,q)>=20&&age(s.sim,q)<=72).sort((a    ,b    )=>b.sk[k]-a.sk[k]||a.id-b.id),out=all.slice(0,6);
+ all=s.sim.people.filter((q    )=>alive(q)&&!(q.cm&&q.sp<0)&&mine.has(q.p)&&q.id!==l?.id&&!taken.has(q.id)&&age(s.sim,q)>=20&&age(s.sim,q)<=72).sort((a    ,b    )=>b.sk[k]-a.sk[k]||a.id-b.id),out=all.slice(0,6);
  for(const i of great){const q=all.find((q    )=>q.p===i);if(q&&!out.includes(q))out.push(q);}
  return out.map((q    )=>({q,skill:q.sk[k],loyal:loyalty(s,q),great:great.includes(q.p),home:w.provinces[q.p].name}));}
 export function appoint(s    ,seat       ,id       ){const g=s.sim.game,def=SEATS[seat];if(!def)throw Error('No such seat');const c=candidates(s,seat).find((c    )=>c.q.id===id);if(!c)throw Error('That person cannot take this seat.');if(officers(g)[seat])dismiss(s,seat);
