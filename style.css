@@ -89,7 +89,7 @@ aside#realm{top:150px;right:300px;bottom:auto;width:330px;max-height:calc(100vh 
 #floaters{position:fixed;z-index:16;left:50%;bottom:122px;transform:translateX(-50%);display:flex;flex-direction:column-reverse;gap:6px;width:min(420px,calc(100vw - 24px));pointer-events:none}
 .floater{pointer-events:auto;padding:8px 12px;font-size:13px;background:#1d1b17f0;border:1px solid #7f7465;border-left:4px solid var(--gold);border-radius:8px;box-shadow:0 5px 18px #0009;animation:pop .35s ease-out;transition:opacity .8s}.floater.bad{border-left-color:#e07a5f}.floater.good{border-left-color:#6cdfd2}.floater.fade{opacity:0}.floater small{display:block;color:var(--muted);font-size:10px;letter-spacing:.6px}.floater a{font-size:11px;margin-left:6px}
 @keyframes pop{from{transform:translateY(14px) scale(.96);opacity:0}to{transform:none;opacity:1}}
-#decisionPop{top:150px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));padding:14px 16px;border-color:var(--gold);animation:pop .3s ease-out}#decisionPop[hidden]{display:none}#decisionPop .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px}#decisionPop .opt span{display:block;font-size:11px;color:var(--muted);margin-top:2px}#decisionPop p{margin:6px 0 8px}
+#decisionPop{top:150px;left:50%;transform:translateX(-50%);width:min(430px,calc(100vw - 24px));padding:14px 16px;border-color:var(--gold);animation:fadeIn .12s ease-out}#decisionPop[hidden]{display:none}#decisionPop .opt{display:block;width:100%;text-align:left;margin:6px 0;padding:8px 10px}#decisionPop .opt span{display:block;font-size:11px;color:var(--muted);margin-top:2px}#decisionPop p{margin:6px 0 8px}
 @media(max-width:700px){#me{top:auto;bottom:130px;right:8px;width:230px}aside#realm{right:8px;left:8px;width:auto}}
 
 .face{display:inline-block;width:44px;height:44px;border-radius:50%;overflow:hidden;border:2px solid var(--gold);vertical-align:middle;flex:none;background:#26231e}.face.big{width:58px;height:58px;float:right;margin:0 0 6px 8px}.face.tiny{width:20px;height:20px;border-width:1px;margin-right:4px}
@@ -289,3 +289,16 @@ body:not(.phone) #guide{max-width:calc(100vw - 356px)}
 .official{background:#ffffff08;border:1px solid var(--line);border-radius:8px;padding:6px 8px;margin:4px 0 6px}
 .ostats{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:center;margin:4px 0}
 .minibar{display:block;height:6px;background:#ffffff14;border-radius:3px;overflow:hidden}.minibar i{display:block;height:100%;background:var(--teal)}.minibar.bad i{background:#d0674f}
+
+/* Decisions appear where they stay: a fade, never a slide (the old pop animation overrode the centring transform). Messages stay small and to the side. */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+#floaters .floater{animation:fadeIn .2s ease-out}
+body:not(.phone) #floaters{left:auto;right:14px;transform:none;width:min(330px,calc(100vw - 24px))}
+.floater{font-size:12px;line-height:1.3}
+.floater:not(.digest){display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.floater.digest{border-left-color:#8a8070;padding:4px 40px 4px 8px}
+.digestHead{background:none;border:0;padding:4px 2px;color:var(--muted);font-size:12px;cursor:pointer;min-height:0}
+.digestList{max-height:min(40vh,calc(100vh - 520px));min-height:90px;overflow-y:auto;display:flex;flex-direction:column;gap:4px;margin-top:4px}
+.digestList a{display:block;margin:0;padding:4px 6px;border-left:3px solid var(--gold);color:inherit;text-decoration:none;font-size:12px}
+.digestList a.bad{border-left-color:#e07a5f}.digestList a.good{border-left-color:#6cdfd2}
+.digestList small{display:block;color:var(--muted);font-size:10px}
