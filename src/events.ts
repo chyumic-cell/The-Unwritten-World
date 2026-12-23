@@ -2,7 +2,7 @@ import {identityNames,newFaithName} from './naming.ts';import {KITS1} from './ki
 // The event deck, faith and relations. Every event is built from live state (who lives here, what they believe, who
 // borders you, who hates whom) and every option states its cost. AI realms draw from the same deck and answer by the
 // ruler's character, so a world keeps producing trouble and opportunity whether or not the player is looking.
-import {blood,kinWord} from './kin.ts';
+import {blood,kinWord} from './kin.ts';import {eventFaith} from './faith.ts';
 import {rng,clamp,names} from './core.ts';
 import {localShares} from './world.ts';
 import {adjacency,addEvent,age,elect,MONTH} from './sim.ts';
@@ -41,13 +41,7 @@ function act(s:any,i:number,a:string,r:()=>number,x:any):string{const w=s.world,
  if(a==='betroth'&&x.other)return betroth(s,i,x.other,(j:number)=>sovereign(w,j),(r:string)=>realm(w,r),(r:string)=>capitalOf(w,g,r));
  if(a==='whitepeace'&&x.other){const wr=warOf(g,x.root,x.other);if(wr){wr.score=0;makePeace(s,wr.id);return 'peace was bought';}return '';}
  if(a==='war'&&x.other){const g=s.sim.game,pr=g.player&&!g.player.over?playerRoot(s.world,g):null;if(x.other===pr&&s.sim.day<360*8)return 'their council chose not to march yet';try{declareWar(s,x.root,x.other,'border');return 'war was declared';}catch{return '';}}
- if(a==='found'){const id=g.faiths.length,r2=rng(w.settings.seed+'/faith/'+id+sim.day),tenets=[...Object.keys(TENETS)].sort(()=>r2()-.5).slice(0,2);
-  g.faiths.push({id,name:uniqueFaith(w,g,i,id),founder:x.person?`${x.person.n} ${x.person.f}`:'a wandering preacher',home:i,day:sim.day,tenets,color:id%20});g.faith[i]=id;g.devout[i]=.45;
-  addEvent(sim,sim.day,'faith',i,x.person?[x.person.id]:[],`${g.faiths[id].name} was founded in ${p.name} by ${g.faiths[id].founder}.`);return `${g.faiths[id].name} took root (${tenets.join(', ')})`;}
- if(a==='adopt'){const adj=adjacency(w)[i].map((j:number)=>g.faith[j]).filter((f:number)=>f>=0);if(adj.length){g.faith[i]=adj[0];g.devout[i]=Math.max(g.devout[i],.35);return `${g.faiths[adj[0]].name} was accepted`;}return '';}
- if(a==='purge'){const f=g.faith[i];if(f>=0){g.devout[i]=Math.max(0,g.devout[i]-.3);if(g.devout[i]<.08)g.faith[i]=-1;}return 'the faithful were scattered';}
- if(a==='fervour'){g.devout[i]=clamp(g.devout[i]+.2,0,1);return 'the faithful grew more devout';}
- if(a==='schism'){const f=g.faith[i];if(f>=0&&g.faith.filter((q:number)=>q===f).length<3){g.devout[i]=clamp(g.devout[i]+.1,0,1);return 'the faithful argued but held together';}if(f>=0){const id=g.faiths.length,r2=rng(w.settings.seed+'/schism/'+id+sim.day);g.faiths.push({id,name:uniqueFaith(w,g,i,id,g.faiths[f].name),parent:f,founder:`a breakaway from ${g.faiths[f].name}`,home:i,day:sim.day,tenets:[g.faiths[f].tenets[0],Object.keys(TENETS)[Math.floor(r2()*5)]],color:id%20});g.faith[i]=id;g.devout[i]=.5;return `a new creed, ${g.faiths[id].name}, split away`;}return '';}
+ if(a==='found'||a==='adopt'||a==='purge'||a==='fervour'||a==='schism')return eventFaith(s,i,a,a==='found'&&x.person?`${x.person.n} ${x.person.f}`:'');
  if(a==='rivalry'&&x.person&&x.person2){g.bonds.push({a:x.person.id,b:x.person2.id,kind:'feud',day:sim.day,prov:i});if(g.bonds.length>60)g.bonds.shift();return 'the quarrel hardened into a feud';}
  if(a==='friend'&&x.person){g.bonds.push({a:g.player?sim.leaders[w.provinces[g.player.prov].id]?.id:-1,b:x.person.id,kind:'friend',day:sim.day,prov:i});if(g.bonds.length>60)g.bonds.shift();return `${x.person.n} ${x.person.f} became a friend of the court`;}
  if(a==='coup'){const l=sim.leaders[p.id];if(l){const o=sim.people[l.id-1];o.x=sim.day;addEvent(sim,sim.day,'revolt',i,[o.id],`${o.n} ${o.f} was overthrown by a palace plot in ${p.name}.`);elect(w,sim,i,false,'after the plot');}return 'the ruler was overthrown';}
@@ -176,8 +170,7 @@ export function eventsMonth(s:any,month:number){const w=s.world,sim=s.sim,g=sim.
   else{const k=aiPick(ev,ev.ctx);const dd:any={id:g.nextDecision++,kind:'event',cat:ev.cat,evId:ev.id,prov:i,place,day:sim.day,deadline:sim.day,text:ev.text,options:ev.options,status:'open',...(ev.extra||{})};g.decisions.push(dd);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}}
  // faith: devotion drifts, faiths spread to neighbours, tenets pay out
  const adj=adjacency(w);for(let i=0;i<n;i++){const f=g.faith[i];if(f<0)continue;const fa=g.faiths[f];g.devout[i]=clamp(g.devout[i]+(g.devout[i]<.5?.004:-.002),0,1);
-  for(const j of adj[i])if(g.faith[j]<0&&r()<.012*g.devout[i]){g.faith[j]=f;g.devout[j]=.2;addEvent(sim,sim.day,'faith',j,[],`${fa.name} spread to ${w.provinces[j].name}.`);}
-  const p=w.provinces[i];if(fa.tenets.includes('Harvest'))g.food[i]+=Math.round(p.population*.02*g.devout[i]);if(fa.tenets.includes('Trade'))g.treasury[i]+=Math.round(p.population*.01*g.devout[i]);if(fa.tenets.includes('Charity'))g.stab[i]=clamp(g.stab[i]+.6*g.devout[i],0,100);}
+  const p=w.provinces[i],sh=g.rel?.f?.[i]?.[f]??1;if(fa.tenets.includes('Harvest'))g.food[i]+=Math.round(p.population*.02*g.devout[i]*sh);if(fa.tenets.includes('Trade'))g.treasury[i]+=Math.round(p.population*.01*g.devout[i]*sh);if(fa.tenets.includes('Charity'))g.stab[i]=clamp(g.stab[i]+.6*g.devout[i]*sh,0,100);}
  // opinions fade toward neutral; wars sour them
  if(month%12===0)for(const k of Object.keys(g.opin)){g.opin[k]=Math.round(g.opin[k]*.85);if(!g.opin[k])delete g.opin[k];}
  for(const wr of ensureWar(g).wars)if(wr.open&&month%3===0)addOpinion(g,wr.a,wr.b,-4);}
