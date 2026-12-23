@@ -44,8 +44,8 @@ export function garrison(w    ,g    ,i       ){const rt=sovereign(w,i);let n=0;f
 // their customs, language, looks and faith. They grow and earn more, and old and new residents quarrel for a generation.
 export const strainOfMixing=(g    ,i       )=>g.mixing?.[i]||0;
 // `n` people of district i join district j: its customs shift a little towards theirs, and tension rises if they differ.
-export function mixIn(w    ,g    ,i       ,j       ,n       ){const P=w.provinces,f=n/(P[j].population+n),unlike=1-kinship(w,g,i,j);for(const key of ['shares','populationShares'])P[j][key]=P[j][key].map((m    ,d       )=>m&&P[i][key][d]?m.map((v       ,k       )=>v+(P[i][key][d][k]-v)*f):m);
- if(unlike>.12){g.mixing??={};g.mixing[j]=Math.min(100,(g.mixing[j]||0)+f*unlike*900);}}
+export function mixIn(w    ,g    ,i       ,j       ,n       ,calm=false){const P=w.provinces,f=n/(P[j].population+n),unlike=1-kinship(w,g,i,j);for(const key of ['shares','populationShares'])P[j][key]=P[j][key].map((m    ,d       )=>m&&P[i][key][d]?m.map((v       ,k       )=>v+(P[i][key][d][k]-v)*f):m);
+ if(unlike>.12&&!calm){g.mixing??={};g.mixing[j]=Math.min(100,(g.mixing[j]||0)+f*unlike*900);}}
 // Trade carries people too: merchants, sailors and their families settle in each other's capitals, both ways, a few each
 // month for every standing trade deal, and with them a little of their descent, tongue and ways.
 export function tradeMingle(s    ){const w=s.world,g=s.sim.game,L=s.sim.ledger,P=w.provinces;
@@ -57,12 +57,15 @@ function mingle(s    ,rt       ,mine         ){const w=s.world,g=s.sim.game,L=s.
  // Conquered subjects drift too, if far more slowly: servants, traders, soldiers' wives and hostages carry their tongue,
  // looks and faith to the capital. And any newly joined land spills over a little into the districts of the realm next to it.
  const colonial=new Set([...coloniesOf(s,rt).values()].flat());
- if(!shut)for(const i of mine){if(i===cap||P[i].population<400)continue;const sub=subjectOf(w,g,i)||colonial.has(i)&&g.citizenSince?.[i]===undefined,cit=g.citizenSince?.[i]!==undefined;if(!sub&&!cit)continue;
-  if(sub){const n=Math.min(Math.floor(P[i].population*.0004),Math.floor(P[cap].population*.0006));if(n>=1){mixIn(w,g,i,cap,n);P[i].population-=n;P[cap].population+=n;L.moveOut[i]+=n;L.moveIn[cap]+=n;}}
-  // and the other way: the rulers' own people (officials, settlers, garrison families, merchants) arrive in the held place.
-  // Before its people are citizens this flow is the larger one, so the rulers' descent, tongue and ways spread there faster
-  // than the held people's reach the capital; once they are citizens people move both ways about equally.
-  {const n=Math.min(P[cap].population*(sub?.0005:.0007),P[i].population*(sub?.0009:.0008));if(n>=.05&&P[cap].population>800){mixIn(w,g,cap,i,n);const m=Math.floor(n);if(m){P[cap].population-=m;P[i].population+=m;L.moveOut[cap]+=m;L.moveIn[i]+=m;}}}
+ if(!shut)for(const i of mine){if(i===cap||P[i].population<50)continue;const sub=subjectOf(w,g,i)||colonial.has(i)&&g.citizenSince?.[i]===undefined,cit=g.citizenSince?.[i]!==undefined;
+  // every held place trades people with the capital each month, steadily. The rulers' people (officials, settlers, garrison
+  // families, merchants, drawn from the whole home realm, not only the capital town) arrive at 0.19% of the place's size a
+  // month while its people are not citizens: about a fifth of a colony after ten years. Citizens and land long joined
+  // take 0.12% a month; new citizens move fastest of all, both ways (0.28% in, 0.15% out). The place's own people reach
+  // the capital more slowly. A mixed place sends its whole mix.
+  const move=(x       ,y       ,n       ,body       )=>{if(n<.05)return;mixIn(w,g,x,y,n,true);const m=Math.floor(Math.min(n,body));if(m&&P[x].population>m+50){P[x].population-=m;P[y].population+=m;L.moveOut[x]+=m;L.moveIn[y]+=m;}};
+  move(i,cap,Math.min(P[i].population*(sub?.0007:cit?.0015:.0008),P[cap].population*.0012),P[cap].population*.0006);
+  move(cap,i,P[i].population*(sub?.0019:cit?.0028:.0012),P[cap].population*.0005);
   for(const j of adj[i]){if(!own.has(j)||j===cap||subjectOf(w,g,j))continue;const n=Math.min(Math.floor(P[i].population*.0003),Math.floor(P[j].population*.0005));if(n<1)continue;mixIn(w,g,i,j,n);P[i].population-=n;P[j].population+=n;L.moveOut[i]+=n;L.moveIn[j]+=n;}}
  if(!g.citizenSince)return;
  for(const i of mine){const at=g.citizenSince[i];if(at===undefined)continue;if(day-at>YEAR*60){delete g.citizenSince[i];continue;}if(shut||i===cap)continue;
