@@ -63,7 +63,7 @@ function mingle(s:any,rt:string,mine:number[]){const w=s.world,g=s.sim.game,L=s.
   // month while its people are not citizens: about a fifth of a colony after ten years. Citizens and land long joined
   // take 0.12% a month; new citizens move fastest of all, both ways (0.28% in, 0.15% out). The place's own people reach
   // the capital more slowly. A mixed place sends its whole mix.
-  const move=(x:number,y:number,n:number,body:number)=>{if(n<.05)return;mixIn(w,g,x,y,n,true);const m=Math.floor(Math.min(n,body));if(m&&P[x].population>m+50){P[x].population-=m;P[y].population+=m;L.moveOut[x]+=m;L.moveIn[y]+=m;}};
+  /* fractions carry over month to month, so even a small colony gets a settler every few months */const C=(g.flowCarry??={}),move=(x:number,y:number,n:number,body:number)=>{if(n<.05)return;mixIn(w,g,x,y,n,true);const k=x+'>'+y,due=Math.min(n,body)+(C[k]||0),m=Math.floor(due);C[k]=due-m;if(m&&P[x].population>m+50){P[x].population-=m;P[y].population+=m;L.moveOut[x]+=m;L.moveIn[y]+=m;}};
   move(i,cap,Math.min(P[i].population*(sub?.0007:cit?.0015:.0008),P[cap].population*.0012),P[cap].population*.0006);
   move(cap,i,P[i].population*(sub?.0019:cit?.0028:.0012),P[cap].population*.0005);
   for(const j of adj[i]){if(!own.has(j)||j===cap||subjectOf(w,g,j))continue;const n=Math.min(Math.floor(P[i].population*.0003),Math.floor(P[j].population*.0005));if(n<1)continue;mixIn(w,g,i,j,n);P[i].population-=n;P[j].population+=n;L.moveOut[i]+=n;L.moveIn[j]+=n;}}

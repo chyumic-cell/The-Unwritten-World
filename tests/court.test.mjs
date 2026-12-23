@@ -17,12 +17,12 @@ test('dismissing a minister makes the others warier, and a loyal able one leaves
  const other=keys[1],q=s.sim.people[officers(g)[other].id-1],before=loyalty(s,q,officers(g)[other]);
  assert.match(dismiss(s,keys[0]),/wonder who is next/);assert.equal(loyalty(s,q,officers(g)[other]),Math.max(0,before-5));clean(s);});
 
-test('political matches: no upper age and no limit on the gap',()=>{let old=0,gap=0,seen=0;for(const seed of ['wed1','wed2']){const s=make(seed);advanceGame(s,360*4);if(s.sim.game.player.over)continue;
+test('political matches: no upper age and no limit on the gap',()=>{let old=0,gap=0,seen=0;for(const seed of ['wed1','wed2','wed3','wed4','wed5']){const s=make(seed);advanceGame(s,360*4);if(s.sim.game.player.over)continue;
  for(const n of neighboursOfRealm(s.world,playerRoot(s.world,s.sim.game)))for(const m of matches(s,n)){seen++;const a=age(s.sim,m.a),b=age(s.sim,m.b);assert.ok(a>=16&&b>=16);if(Math.max(a,b)>50)old++;if(Math.abs(a-b)>14)gap++;}}
  assert.ok(seen>0,'some matches are offered');assert.ok(old+gap>0,'older people and wide age gaps are offered too');});
 
 test('the event deck: every story kit has three choices, each with a cost somewhere',()=>{assert.ok(KITS.length>=69);
- for(const k of KITS.slice(-69)){assert.equal(k.o.length,3);for(const o of k.o)assert.match(o[2],/-/,`${k.id}: "${o[0]}" costs nothing`);}});
+ for(const k of KITS.slice(-119)){assert.equal(k.o.length,3);for(const o of k.o)assert.match(o[2],/-/,`${k.id}: "${o[0]}" costs nothing`);}});
 
 test('public opinion of the ruler: six measures with reasons, moved by events, pulled back by the facts, and part of stability',()=>{const s=make('mood1'),g=s.sim.game,i=g.player.prov;advanceGame(s,31);
  const v=moodView(s,i);assert.equal(v.length,6);for(const m of v){assert.ok(m.v>=0&&m.v<=100);assert.ok(m.base>=0&&m.base<=100);}
