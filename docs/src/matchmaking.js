@@ -1,5 +1,5 @@
 // Offer any two unmarried people, one man and one woman, to each other. The other side decides whether it is worth it.
-import {age,addEvent,rulesElsewhere,commoners} from './sim.js';
+import {age,addEvent,rulesElsewhere,commoners,barren} from './sim.js';
 import {realm,playerRoot,sovereign,capitalOf} from './game.js';
 import {ensureWar} from './war.js';
 import {opinion,addOpinion} from './events.js';
@@ -23,7 +23,7 @@ export function judge(s    ,aId       ,bId       )        {const w=s.world,g=s.s
  if(a.s===b.s)return bad('A match must be between a man and a woman.');
  for(const q of [a,b]){if(q.sp>=0)return bad(`${full(q)} is married already.`);if(betrothalOf(g,q.id))return bad(`${full(q)} is already betrothed.`);}
  if(related(sim,a,b))return bad('They are too closely related.');
- /* no age limit or age gap: a match made for the realm's sake can join any two grown people */const wife=a.s===0?a:b;if(age(sim,wife)>44)why.push(`${full(wife)} is past the age for children: this match will bring no heirs.`);
+ /* no age limit or age gap: a match made for the realm's sake can join any two grown people */const wife=a.s===0?a:b;if(age(sim,wife)>44)why.push(`${full(wife)} is past the age for children: this match will bring no heirs.`);for(const q of [a,b])if(barren(w.settings.seed,q))why.push(`${full(q)} cannot have children: this match will bring no heirs.`);
  /* your own family is yours to marry off wherever they live: only the other person's court has a say */const ruler=sim.leaders[w.provinces[capitalOf(w,g,pr)].id],R=ruler?by(s,ruler.id):null,fam=new Set        (R?[R.id,...relatives(sim,R).map((x    )=>x.q.id)]:[]);const wars=ensureWar(g).wars,foreign=new Set        ();for(const q of [a,b]){const rt=sovereign(w,q.p);if(rt!==pr&&!fam.has(q.id))foreign.add(rt);}
  if(!foreign.size){cost=homeWedding(s);why.push('No other court needs to agree: both are of your realm or your family.');}
  for(const rt of foreign){if(!met(s,rt))return bad('You have not met that realm.');const name=w.provinces[capitalOf(w,g,rt)].name;

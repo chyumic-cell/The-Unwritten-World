@@ -1,7 +1,7 @@
 import {pts,rarity,rareTag} from './core.js';
 // A person's page: who they are, whom they are married or betrothed to, whether they rule, are a ruler's child, or can
 // truly claim a throne by blood. Everything here is read from the world as it is; no claim is ever made up.
-import {age,dateText,SKILLS,TRAITS} from './sim.js';
+import {age,dateText,SKILLS,TRAITS,barren} from './sim.js';
 import {sovereign,capitalOf,successionOutlook} from './game.js';
 import {kinWord,blood,claimWorth} from './kin.js';
 import {betrothalOf} from './betrothal.js';
@@ -36,7 +36,7 @@ function heritageHtml(s    ,q    ){const w=s.world,row=(d    ,title       )=>{co
 export function personHtml(s    ,id       ){const f=personFacts(s,id);if(!f)return '<p>No such person.</p>';const {q,role,claims,marriage,sp,bt}=f,sim=s.sim,w=s.world;
  const a=age(sim,q),list=(L         )=>L.map(x=>`<li>${esc(x)}</li>`).join('');
  const other=sp||(bt?sim.people[(bt.a===q.id?bt.b:bt.a)-1]:null);
- return `<div class="personpage"><div class="armyHead"><span class="face big">${faceSvg(q,a,{size:120,dead:q.d!==null})}</span><div><h3>${esc(q.n+' '+q.f)} ${q.s?'♂':'♀'}</h3><small>${q.d===null?'Age '+Math.floor(a):'Died aged '+Math.floor(a)+', '+esc(dateText(q.d))}<br>Born in ${esc(w.provinces[birthplace(q,sim)].name)}${birthplace(q,sim)!==q.p?' · lives in '+esc(w.provinces[q.p].name):''}</small></div></div>${heritageHtml(s,q)}
+ return `<div class="personpage"><div class="armyHead"><span class="face big">${faceSvg(q,a,{size:120,dead:q.d!==null})}</span><div><h3>${esc(q.n+' '+q.f)} ${q.s?'♂':'♀'}</h3><small>${q.d===null?'Age '+Math.floor(a):'Died aged '+Math.floor(a)+', '+esc(dateText(q.d))}<br>Born in ${esc(w.provinces[birthplace(q,sim)].name)}${birthplace(q,sim)!==q.p?' · lives in '+esc(w.provinces[q.p].name):''}${barren(w.settings.seed,q)?'<br><b>Cannot have children.</b>':''}</small></div></div>${heritageHtml(s,q)}
  ${thinksPart(s,q)}<h4>Place in the realm</h4>${role.length?`<ul>${list(role)}</ul>`:'<p class="muted"><small>Holds no throne and is not a ruler\'s child.</small></p>'}
  <h4>Marriage</h4><ul>${list(marriage)}</ul>${other?`<small>Partner: ${link(s,other.id)}</small>`:''}
  <h4>Claim to a throne</h4>${claims.length?`<ul>${list(claims)}</ul>`:role.some(r=>/^Ruler of/.test(r))?'<p class="muted"><small>Holds a throne already.</small></p>':'<p class="muted"><small>No claim to any throne: no blood tie close enough to a living ruler.</small></p>'}

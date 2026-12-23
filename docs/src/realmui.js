@@ -19,7 +19,7 @@ import {factionView,RIVAL,dominion,coalitionView} from './factions.js';
 import {initWarUi,opinionWord} from './warui.js';
 import {opinion,faithName} from './events.js';
 import {adjacency as adjacencyCache,capacity} from './sim.js';
-import {openDealScreen} from './dealui.js';import {PROGRAMMES,growthView,setGrowthPolicy,LEVELS,qolWord} from './growth.js';import {initPeopleUi} from './peopleui.js';import {household,unready} from './people.js';
+import {openDealScreen} from './dealui.js';import {PROGRAMMES,growthView,setGrowthPolicy,LEVELS,qolWord} from './growth.js';import {CUSTOMS,customsOf,setCustoms} from './citytrade.js';import {initPeopleUi} from './peopleui.js';import {household,unready} from './people.js';
 import {regardSummary,regardWord} from './regions.js';
 import {ownRules,setLocalPolicy,followRealm,calmWhy} from './game.js';import {moodView} from './mood.js';
 import {tree as officeTree,investigate,investigateCost,dismiss as dismissGov} from './governance.js';
@@ -82,6 +82,7 @@ export function initRealmUi(c    ){
   return `<h4>Growth and quality of life</h4><div class="card"><b>Quality of life: ${v.avg}/100 · ${qolWord(v.avg)}</b> <small class="muted">cost of living ${v.col} (100 is ordinary)</small><br><small>${v.flow>=0?'People are arriving: about '+n0(v.flow)+' more than leave.':'People are leaving: about '+n0(-v.flow)+' more than arrive.'} War anywhere on your land weighs heavily: people flee fighting, and do not settle in it.</small></div>
   ${PROGRAMMES.map(q=>`<label title="${esc(q.note)}">${q.label} <select data-prog="${q.key}">${q.levels.map((l       ,n       )=>`<option value="${n}" ${(v.policy       )[q.key]===n?'selected':''}>${l}${q.cost[n]?' ('+Math.round(q.cost[n]*1000)/10+' per 100 a month)':''}</option>`).join('')}</select></label>`).join('')}
   <small class="muted">${PROGRAMMES.map(q=>esc(q.label)+': '+esc(q.note)).join(' ')}</small>
+  <label title="What foreign traders pay to bring goods into your towns. More coin for the crown, less trade: towns that lose trade become poorer places to live and people drift away.">Customs on foreign trade <select data-customs="1">${CUSTOMS.map(r=>`<option value="${r}" ${customsOf(G(),playerRoot(S().world,G()) )===r?'selected':''}>${r===0?'None (free trade)':Math.round(r*100)+'%'+(r===.1?' (usual)':r>=.35?' (prohibitive)':'')}</option>`).join('')}</select></label>
   <small class="muted">Monthly cost: ${n0(v.cost)} coin${v.lapsed?' (some places could not pay and went without this month)':''}. Farms are at ${v.farmland}% and industry at ${v.industry}% of their best: they build slowly over years, and fade if you stop. Better farms feed more people; industry brings jobs and raises tax receipts. Lower taxes and cheaper bread lower the cost of living.</small>
   ${populationPanel(v.cap.i)}<small>Births and deaths are counted monthly. People may move to a neighbouring place at least 8 quality points better if it has room and the two sides are at peace. Other migration and refugee movements also count.</small>
   <table class="ledger"><tr><td colspan="2"><b>Why people come or go in ${esc(S().world.provinces[v.cap.i].name)}</b> (${v.cap.score}/100)</td></tr>${why}</table>
@@ -261,6 +262,7 @@ export function initRealmUi(c    ){
   const la=$('localAt')       ;if(la)la.onchange=()=>{localAt=Number(la.value);paint();};
   b.querySelectorAll('[data-localat]').forEach((x    )=>x.onclick=(e    )=>{e.preventDefault();localAt=Number(x.dataset.localat);paint();});
   const lf=$('localFollow');if(lf)lf.onclick=()=>{try{followRealm(S(),localAt);c.status(`${S().world.provinces[localAt].name} follows the realm-wide policy again.`);}catch(e    ){c.status(e.message,true);}paint();c.autosave();};
+  document.querySelectorAll('[data-customs]').forEach((el    )=>el.onchange=()=>{try{c.status(setCustoms(S(),Number(el.value)));c.autosave();paint();}catch(e    ){c.status(e.message,true);}});
   document.querySelectorAll('[data-prog]').forEach((el    )=>el.onchange=()=>{try{setGrowthPolicy(S(),{[el.dataset.prog]:Number(el.value)});c.autosave();paint();}catch(e    ){c.status(e.message,true);}});
 }
  function update(){c.markers();statsUi();paint();unionButton();popDecision();meCard();}

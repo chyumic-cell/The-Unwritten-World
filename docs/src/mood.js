@@ -3,7 +3,7 @@
 // Each has a level the facts would give it (the ruler's own qualities, the governor, hunger, taxes, war, rights) and drifts
 // back toward it a tenth of the way each month, so events push it away and the facts slowly pull it home. A new ruler
 // starts mostly afresh. Together with quality of life, the economy and war weariness they set stability.
-import {clamp} from './core.js';
+import {citShare} from './citizens.js';import {clamp} from './core.js';
 import {realm,sovereign,capitalOf} from './game.js';
 import {corruption,subjectOf} from './offices.js';
 import {bondOf} from './bonds.js';
@@ -34,7 +34,7 @@ export function moodBase(s    ,i       )                                        
   honest:make(62,[['the ruler\'s reputation',-(corruption(ruler)-3)*3],['the local governor',local?-(corruption(local)-3)*3:0],['taxes taken',-(g.tax[i]-.15)*40]]),
   able:make(40,[['the ruler\'s administration',((ruler?.sk[1]??3)-5)*4],['the local governor',local?((local.sk[1]??3)-5)*2:0],['hunger',-hungry*35],['public works',Math.min(10,(g.works?.[i]||0)*8)]]),
   strong:make(50,[['the ruler\'s soldiering',((ruler?.sk[2]??3)-5)*3],['the war going well or badly',clamp(score/4,-15,15)],['enemy soldiers here',occ?-20:0],['war weariness',-(g.worn?.[i]||0)*.15]]),
-  just:make(55,[['the ruler\'s judgement',((ruler?.sk[9]??3)-5)*3],['governed in a tongue they do not speak',-foreign[2]*10],['taxes higher than elsewhere in the realm',-(g.tax[i]-avgTax)*200],['ruled without citizens\' rights',sub?-18:0],['a different faith from the capital',faithOff?-8:0]]),
+  just:make(55,[['the ruler\'s judgement',((ruler?.sk[9]??3)-5)*3],['governed in a tongue they do not speak',-foreign[2]*10],['taxes higher than elsewhere in the realm',-(g.tax[i]-avgTax)*200],['ruled without citizens\' rights',-18*(1-citShare(w,g,i))],['a different faith from the capital',faithOff?-8:0]]),
   generous:make(55,[['taxes',-(g.tax[i]-.15)*90],['public works',Math.min(12,(g.works?.[i]||0)*8)],['hunger left unrelieved',-hungry*20]]),
   liked:make(50,[['the ruler\'s charisma',((ruler?.sk[6]??3)-5)*3],['years of steady rule',Math.min(10,reign)],['rulers of another descent',-foreign[1]*14*(1-near)],['the ruler has their blood',foreign[1]>.15?near*foreign[1]*8:0],['a governor from among them',local&&foreign[0]>.15?govNear*6:0],['rulers who speak another tongue',-foreign[2]*10],['rulers with other ways and customs',-foreign[0]*10],['ruled by a foreign capital',sub?-10:0]])};}
 

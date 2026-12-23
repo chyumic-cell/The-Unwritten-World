@@ -2,7 +2,7 @@
 // Nothing here is free. Rule everyone yourself and work piles up: coin goes uncollected and people grow restless.
 // Add a level and that ends, but its officials keep a cut and their governors gather power of their own.
 // Hold them loosely and the land is content but governors grow; hold them tightly and coin comes in but people resent it.
-import {loyaltyWhy} from './council.js';import {farness,minority} from './capital.js';
+import {citShare,carryStanding,resetStanding} from './citizens.js';import {loyaltyWhy} from './council.js';import {farness,minority} from './capital.js';
 import {clamp,rng} from './core.js';
 import {YEAR,MONTH,addEvent,elect,age,TRAITS,adjacency} from './sim.js';
 import {chain,children,childCount,command} from './politics.js';
@@ -36,7 +36,7 @@ export function governors(w    ,g    ,rt       ){const cap=capitalOf(w,g,rt),S=s
 export const SUBJECT_COIN=1.2,READY=.55;
 export const subjectOf=(w    ,g    ,i       )=>{const x=g.subject?.[i];return x&&x.of===sovereign(w,i)?x:null;};
 export const resentment=(day       ,x    )=>6+Math.min(14,Math.max(0,(day-x.since)/YEAR-10)*.4);
-export function conquered(s    ,provs         ,rt       ){const g=s.sim.game;for(const i of provs)(g.subject??={})[i]={of:rt,since:s.sim.day};}
+export function conquered(s    ,provs         ,rt       ){const g=s.sim.game;for(const i of provs){(g.subject??={})[i]={of:rt,since:s.sim.day};resetStanding(g,i);}}
 // ---- Soldiers in the streets. Subjects stay quiet while enough of your soldiers stand among them; citizens hate the sight.
 export const garrisonNeed=(w    ,i       )=>Math.max(20,Math.round(w.provinces[i].population*.03));
 export function garrison(w    ,g    ,i       ){const rt=sovereign(w,i);let n=0;for(const a of g.war?.armies||[])if(a.at===i&&a.owner===rt&&!a.path.length)n+=a.str;return Math.min(1,n/garrisonNeed(w,i));}
@@ -44,7 +44,7 @@ export function garrison(w    ,g    ,i       ){const rt=sovereign(w,i);let n=0;f
 // their customs, language, looks and faith. They grow and earn more, and old and new residents quarrel for a generation.
 export const strainOfMixing=(g    ,i       )=>g.mixing?.[i]||0;
 // `n` people of district i join district j: its customs shift a little towards theirs, and tension rises if they differ.
-export function mixIn(w    ,g    ,i       ,j       ,n       ,calm=false){const P=w.provinces,f=n/(P[j].population+n),unlike=1-kinship(w,g,i,j);for(const key of ['shares','populationShares'])P[j][key]=P[j][key].map((m    ,d       )=>m&&P[i][key][d]?m.map((v       ,k       )=>v+(P[i][key][d][k]-v)*f):m);
+export function mixIn(w    ,g    ,i       ,j       ,n       ,calm=false){carryStanding(w,g,i,j,n);const P=w.provinces,f=n/(P[j].population+n),unlike=1-kinship(w,g,i,j);for(const key of ['shares','populationShares'])P[j][key]=P[j][key].map((m    ,d       )=>m&&P[i][key][d]?m.map((v       ,k       )=>v+(P[i][key][d][k]-v)*f):m);
  if(unlike>.12&&!calm){g.mixing??={};g.mixing[j]=Math.min(100,(g.mixing[j]||0)+f*unlike*900);}}
 // Trade carries people too: merchants, sailors and their families settle in each other's capitals, both ways, a few each
 // month for every standing trade deal, and with them a little of their descent, tongue and ways.
@@ -78,7 +78,7 @@ function askMixing(s    ,rt       ,i       ){const w=s.world,name=w.provinces[i]
   {key:'leave',label:'Let them sort it out',detail:'The town grows and pays more tax, but it stays restless for as long as people keep coming.'}],{unit:i});}
 export function grantView(s    ,rt       ,i       ){const w=s.world,g=s.sim.game,day=s.sim.day,x=subjectOf(w,g,i) ,bond=bondOf(w,g,i,day),ready=bond.bond>=READY,core=realm(w,rt).filter((k       )=>!subjectOf(w,g,k)).length;return {wish:wishText(wishOf(s,rt,[i])),bond:bond.bond,ready,years:(day-x.since)/YEAR,resent:resentment(day,x),
   anger:Math.round((1-bond.kin)*8*Math.min(1,3/Math.max(1,core)+.35))};}
-export function grant(s    ,rt       ,i       ){const w=s.world,g=s.sim.game;if(!subjectOf(w,g,i))throw Error('They are citizens already.');const v=grantView(s,rt,i),S=sways(w,g),name=w.provinces[i].name;delete g.subject[i];(g.citizenSince??={})[i]=s.sim.day;const l=s.sim.leaders[w.provinces[i].id];if(l&&!isDecree(g,rt))delete l.placed;
+export function grant(s    ,rt       ,i       ){const w=s.world,g=s.sim.game;if(!subjectOf(w,g,i))throw Error('They are citizens already.');resetStanding(g,i);const v=grantView(s,rt,i),S=sways(w,g),name=w.provinces[i].name;delete g.subject[i];(g.citizenSince??={})[i]=s.sim.day;const l=s.sim.leaders[w.provinces[i].id];if(l&&!isDecree(g,rt))delete l.placed;
  for(const k of realm(w,rt))if(k!==i&&!subjectOf(w,g,k))g.stab[k]=clamp(g.stab[k]-v.anger,0,100);
  if(v.ready){g.stab[i]=clamp(g.stab[i]+14,0,100);(g.thanks??={})[i]=s.sim.day;return `${name} received citizenship, and its people are proud of it.`;}
  g.stab[i]=clamp(g.stab[i]+5,0,100);for(const v2 of governors(w,g,rt))if(v2.provs.includes(i))for(const k of v2.provs)S[k]=clamp(S[k]+15,0,99);(g.early??={})[i]=s.sim.day;return `${name} received citizenship, but its people do not feel part of your realm. They will use their new rights against you.`;}
@@ -114,7 +114,7 @@ export function officeEffects(w    ,g    ,_sim     ){const S=sways(w,g),sim=_sim
  // a ruler who is a stranger in their own capital
  const odd=new Map            (),strangers=(i       )=>{if(!sim)return 0;const rt=sovereign(w,i);if(!odd.has(rt))odd.set(rt,minority({world:w,sim},rt));const m=odd.get(rt);return m?i===m.cap?m.here:m.wide:0;};
  return w.provinces.map((p    ,i       )=>{const key=w.nodes[p.id].parent;let m=memo.get(key);if(!m){m={over:overload(w,g,i),depth:depthOf(w,i),grip:gripOf(g,sovereign(w,i))};memo.set(key,m);}
-  const held=m.depth?.25*Math.max(0,S[i]-40)/60:0;return {strain:m.over*.12,coin:farness(w,g,i,m.depth).coin*GRIP[m.grip].coin*(1-LEVEL_CUT*m.depth)*(1-Math.min(.45,m.over*.02))*(1-held)*theft[i]*(subjectOf(w,g,i)?SUBJECT_COIN:1),calm:-farness(w,g,i,m.depth).calm-strangers(i)-anger[i]-(subjectOf(w,g,i)&&sim?(5+resentment(sim.day,subjectOf(w,g,i)))*(1-.6*garrison(w,g,i)):sim&&g.war?.armies?.length&&i!==capitalOf(w,g,sovereign(w,i))&&!g.war.wars.some((x    )=>x.open)?3*garrison(w,g,i):0)-Math.min(12,strainOfMixing(g,i)*.14)+(sim&&g.thanks?.[i]!==undefined&&sim.day-g.thanks[i]<YEAR*20?4:0)-(isDecree(g,sovereign(w,i))?5:0)+GRIP[m.grip].calm+(m.depth&&S[i]<40?2:0)};});}
+  const held=m.depth?.25*Math.max(0,S[i]-40)/60:0;return {strain:m.over*.12,coin:farness(w,g,i,m.depth).coin*GRIP[m.grip].coin*(1-LEVEL_CUT*m.depth)*(1-Math.min(.45,m.over*.02))*(1-held)*theft[i]*(1+(SUBJECT_COIN-1)*(1-citShare(w,g,i)))/* subjects pay a fifth more, in proportion to how many live there */,calm:-farness(w,g,i,m.depth).calm-strangers(i)-anger[i]-(sim&&citShare(w,g,i)<.999?(5+resentment(sim.day,subjectOf(w,g,i)||{since:sim.day}))*(1-citShare(w,g,i))*(1-.6*garrison(w,g,i)):sim&&g.war?.armies?.length&&i!==capitalOf(w,g,sovereign(w,i))&&!g.war.wars.some((x    )=>x.open)?3*garrison(w,g,i):0)-Math.min(12,strainOfMixing(g,i)*.14)+(sim&&g.thanks?.[i]!==undefined&&sim.day-g.thanks[i]<YEAR*20?4:0)-(isDecree(g,sovereign(w,i))?5:0)+GRIP[m.grip].calm+(m.depth&&S[i]<40?2:0)};});}
 const lead=(s    ,i       )=>{const l=s.sim.leaders[s.world.provinces[i].id];return l?s.sim.people[l.id-1]:null;};
 const purse=(s    ,rt       )=>realm(s.world,rt).reduce((t       ,i       )=>t+Math.max(0,s.sim.game.treasury[i]),0);
 function spend(s    ,rt       ,cost       ){const g=s.sim.game,cap=capitalOf(s.world,g,rt);let due=cost;for(const i of [cap,...realm(s.world,rt).filter((q       )=>q!==cap)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}}

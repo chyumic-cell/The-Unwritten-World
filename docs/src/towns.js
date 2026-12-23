@@ -15,7 +15,7 @@ export function centrality(s    ){const w=s.world,g=s.sim.game,adj=adjacency(w),
  for(let i=0;i<n;i++){const p=w.provinces[i],rt=sovereign(w,i),size=realm(w,rt).length,cap=capitalOf(w,g,rt),c=w.provinces[cap],why         =[];let v=.95;const add=(d       ,t       )=>{v+=d;if(Math.abs(d)>=.05)why.push(t);};
   if(i===cap){if(size>1)add(Math.min(2.2,.22*Math.sqrt(size-1)),`seat of a realm of ${size}`);}else{if(seats.has(i))add(Math.min(.6,.13*Math.sqrt(seats.get(i) )),'seat of a governor');const far=gap(p.x,p.y,c.x,c.y);add(clamp(.12-far/160*.25,-.22,.12),far<77?'close to the capital':'far from the capital');}
   add(clamp((adj[i].length/mean-1)*.3,-.15,.2),adj[i].length>mean?'many roads meet here':'few roads lead here');if(port[i])add(Math.min(.24,port[i]*.08),'port');
-  const d=deals.get(rt)||0;if(d&&(i===cap||port[i]))add(Math.min(.3,d*.07),'trade treaties');if(g.stab[i]<35)add(-.15,'unrest');if(g.war?.occ?.[i]!==undefined)add(-.3,'occupied by an enemy');
+  const d=deals.get(rt)||0;if(d&&(i===cap||port[i]))add(Math.min(.3,d*.07),'trade treaties');{const tr=g.tradeSum?.[i]||0;if(tr>0)add(Math.min(.6,tr*.06),'trade with nearby towns: imported food and work feed more people');}if(g.stab[i]<35)add(-.15,'unrest');if(g.war?.occ?.[i]!==undefined)add(-.3,'occupied by an enemy');
   out.push({value:clamp(v,.55,3.4),why});}
  return out;}
 export function townsMonth(s    ){const c=centrality(s);s.world.provinces.forEach((p    ,i       )=>{const now=centreOf(p);p.pull=now+(c[i].value-now)*.004;});spillMonth(s);}
