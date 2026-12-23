@@ -1,4 +1,4 @@
-import {identityNames,newFaithName} from './naming.js';import {KITS1} from './kits1.js';import {KITS2} from './kits2.js';import {KITS3} from './kits3.js';import {KITS4} from './kits4.js';import {KITS5} from './kits5.js';import {KITS6} from './kits6.js';import {shiftMood,toneMood,MOOD_WORDS} from './mood.js';import {makeStory,variantsOf,        } from './stories.js';import {betroth} from './betrothal.js';
+import {identityNames,newFaithName} from './naming.js';import {KITS1} from './kits1.js';import {KITS2} from './kits2.js';import {KITS3} from './kits3.js';import {KITS4} from './kits4.js';import {KITS5} from './kits5.js';import {KITS6} from './kits6.js';import {KITS7} from './kits7.js';import {shiftMood,toneMood,MOOD_WORDS} from './mood.js';import {makeStory,variantsOf,        } from './stories.js';import {betroth} from './betrothal.js';
 // The event deck, faith and relations. Every event is built from live state (who lives here, what they believe, who
 // borders you, who hates whom) and every option states its cost. AI realms draw from the same deck and answer by the
 // ruler's character, so a world keeps producing trouble and opportunity whether or not the player is looking.
@@ -131,7 +131,7 @@ const DECK                                                                      
  {id:'spyring',cat:'Diplomacy',w:c=>c.neigh.length?.3:0,make:c=>{const o=pick(c.neigh,c.r)          ;const n=c.w.provinces[capitalOf(c.w,c.g,o)].name;return {text:`Your steward offers to plant spies in the court of ${n}.`,extra:{other:o},options:[O('plant','Plant the spies',`Costs ${fmt(c.pop*.04)} coin; reports in a few months.`,{coin:-c.pop*.04,next:{id:'spy2',months:4},risk:{p:.2,fx:{op:-20},text:'One was caught and talked.'}},'bold'),O('no','Leave them be','Clean hands.',{},'cautious')]};}},
 ];
 // ---- generated stories: every kit is one deck entry that tells a different version each time it is drawn ----
-export const KITS      =[...KITS1,...KITS2,...KITS3,...KITS4,...KITS5,...KITS6];
+export const KITS      =[...KITS1,...KITS2,...KITS3,...KITS4,...KITS5,...KITS6,...KITS7];
 const KW                               ={'':()=>1,peace:c=>c.atWar?0:1,war:c=>c.atWar?1:0,hungry:c=>c.hungry?2.5:.25,faith:c=>c.faith>=0?1.4:.1,armies:c=>c.armies>0?1.2:0};
 for(const k of KITS)DECK.push({id:'s:'+k.id,cat:k.cat,w:c=>c.chain?1:k.w*(KW[k.when||'']?.(c)??1),make:c=>{const g=c.g;g.storySeen??={};const seen         =g.storySeen[c.root]??=[];
  const made    =makeStory(k,c,c.chain,(n       )=>{let v=Math.floor(c.r()*n);for(let t=0;t<14&&seen.includes(k.id+':'+v);t++)v=Math.floor(c.r()*n);seen.push(k.id+':'+v);if(seen.length>600)seen.splice(0,seen.length-600);return v;});return made;}});

@@ -34,6 +34,7 @@ export function divisionsOf(s    ){const w=s.world,g=s.sim.game,rt=playerRoot(w,
                                                
 export function folk(s    ,o                                     ){const w=s.world,g=s.sim.game,sim=s.sim,rt=playerRoot(w,g) ,mine=new Set(realm(w,rt));let ok                    ;
  if(o.where==='mine')ok=i=>mine.has(i);else if(o.where==='all')ok=i=>mine.has(i)||levelOf(s,i)===2;else if(o.where.startsWith('d:')){const d=new Set(divisionsOf(s).find(x=>x.id===o.where.slice(2))?.provs||[]);ok=i=>d.has(i);}else{const n=Number(o.where);ok=i=>i===n&&(mine.has(i)||levelOf(s,i)===2);}
+ /* one answer per district, not per person: in a large world this check ran 20,000 times and froze the marriage search */const seen=new Map                (),inside=ok;ok=i=>{let v=seen.get(i);if(v===undefined){v=inside(i);seen.set(i,v);}return v;};
  const t=o.text.trim().toLowerCase(),L=sim.people.filter((q    )=>alive(q)&&ok(q.p)&&(!t||`${q.n} ${q.f}`.toLowerCase().includes(t))&&(o.sort!=='single'||q.sp<0&&age(sim,q)>=18));
  return L.sort((a    ,b    )=>o.sort==='old'?a.b-b.b:o.sort==='young'?b.b-a.b:(age(sim,b)>=16?1:0)-(age(sim,a)>=16?1:0)||score(b)-score(a)||a.id-b.id);}
 export function roleOf(s    ,q    ){const w=s.world,g=s.sim.game,r         =[],k=household(s).find(k=>k.q.id===q.id);if(k)r.push(k.rel);for(const [key,x] of Object.entries     (officers(g)))if(x?.id===q.id)r.push('Your '+SEATS[key].title);
