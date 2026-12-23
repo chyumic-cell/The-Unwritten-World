@@ -66,3 +66,21 @@ test('a match can be judged when both people live in the same foreign realm',asy
  const roots=[...new Set(w.provinces.map((_,i)=>sovereign(w,i)))].filter(r=>r!==pr);w.settings.demo=true;const rt=roots[0],home=w.provinces.findIndex((_,i)=>sovereign(w,i)===rt);
  const P=s.sim.people.filter(q=>q.d===null&&q.sp<0&&age(s.sim,q)>=16);const a=P.find(q=>q.s===0),b=P.find(q=>q.s===1);a.p=home;b.p=home;
  assert.doesNotThrow(()=>judge(s,a.id,b.id));});
+
+test('helping a court at war: funds, grain, volunteers who come home, and joining as its defender without infamy',async()=>{const Aid=await import('../src/aid.ts');const Wr=await import('../src/war.ts');const E=await import('../src/events.ts');
+ const s=make('aid1'),w=s.world,g=s.sim.game,pr=playerRoot(w,g);w.settings.demo=true;for(let i=0;i<w.provinces.length;i++){g.treasury[i]=2000;g.food[i]=2000;}
+ const roots=[...new Set(w.provinces.map((_,i)=>sovereign(w,i)))].filter(r=>r!==pr);const attacker=roots.find(r=>Wr.neighboursOfRealm(w,r).some(o=>o!==pr));const victim=Wr.neighboursOfRealm(w,attacker).find(o=>o!==pr);
+ assert.equal(Aid.aidView(s,victim).ok,false);Wr.declareWar(s,attacker,victim,'ambition');const v=Aid.aidView(s,victim);assert.ok(v.ok,v.why);assert.deepEqual(v.foes,[attacker]);
+ const op0=E.opinion(g,victim,pr),foe0=E.opinion(g,attacker,pr);assert.match(Aid.sendFunds(s,victim,300),/coin went/);assert.ok(E.opinion(g,victim,pr)>op0);assert.ok(E.opinion(g,attacker,pr)<foe0);
+ assert.throws(()=>Aid.sendGrain(s,victim,100),/recently/);s.sim.day+=61;assert.match(Aid.sendGrain(s,victim,100),/grain went/);
+ const a=Wr.raiseArmy(s,capitalOf(w,g,pr),100);assert.match(Aid.sendVolunteers(s,victim,a.id,50),/volunteers set out/);const lent=g.volunteers[0];const b=g.war.armies.find(x=>x.id===lent.army);assert.equal(b.owner,victim);assert.equal(a.str,50);
+ const home=capitalOf(w,g,pr),pop=w.provinces[home].population;Wr.disband(s,b.id,true);assert.equal(w.provinces[home].population,pop+50);assert.equal(g.volunteers.length,0);
+ const inf=g.player.infamy||0;assert.match(Aid.joinTheirWar(s,victim,attacker),/defence of an ally/);assert.ok(Wr.atWar(g,pr,attacker));assert.equal(g.player.infamy||0,inf);});
+
+test('dead is dead: soldiers lost in war cannot be drafted again until the young come of age; those who come home free their places',async()=>{const Wr=await import('../src/war.ts');
+ const s=make('draft1'),w=s.world,g=s.sim.game,pr=playerRoot(w,g),cap=capitalOf(w,g,pr);for(let i=0;i<w.provinces.length;i++)g.treasury[i]=50000;
+ const full=Wr.maxRaise(w,g,s.sim,cap);assert.ok(full>=40,`pool ${full}`);const a=Wr.raiseArmy(s,cap,full);assert.ok(Wr.maxRaise(w,g,s.sim,cap)<20);
+ g.war.armies.splice(g.war.armies.indexOf(a),1);/* wiped out in battle */assert.ok(Wr.maxRaise(w,g,s.sim,cap)<20,'the dead do not free their places at once');assert.ok(Wr.fallenFrom(w,g,cap)>=full-1);
+ const dead0=Wr.fallenFrom(w,g,cap);for(let m=0;m<12;m++)Wr.draftMonth(s);const dead1=Wr.fallenFrom(w,g,cap);assert.ok(dead1<dead0&&dead1>dead0*.85,`a year frees only the newly grown: ${dead0} -> ${dead1}`);
+ for(let m=0;m<12*40;m++)Wr.draftMonth(s);assert.equal(Wr.fallenFrom(w,g,cap),0,'a generation later the dead are replaced');const pool=Wr.maxRaise(w,g,s.sim,cap);assert.ok(pool>=Math.floor(Wr.raisePool(w,g,s.sim,cap))-1);
+ const b=Wr.raiseArmy(s,cap,Math.floor(Wr.maxRaise(w,g,s.sim,cap)));Wr.disband(s,b.id,true);assert.ok(Wr.maxRaise(w,g,s.sim,cap)>=pool-2,'soldiers who come home alive can be drafted again');});
