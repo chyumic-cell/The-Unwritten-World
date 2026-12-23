@@ -1,3 +1,6 @@
+import {shipment} from './commerce.ts';
+import {embassies} from './missions.ts';
+import {chartMarkets,mapQuotes} from './charts.ts';
 // What each court can see. One rule for everyone, player and AI alike:
 //  - two provinces out from your own land you see clearly;
 //  - up to four out you know what is there, but not what is happening (fog of war);
@@ -27,18 +30,23 @@ const far=new WeakMap<any,Map<string,Uint8Array>>();
 export function reachOf(w:any,rt:string){let m=far.get(w);if(!m)far.set(w,m=new Map());let d=m.get(rt);if(!d)m.set(rt,d=spread(w,realm(w,rt)));return d;}
 export const spyIn=(s:any,a:string,b:string)=>((s.sim.game.spies||[]) as Spy[]).some(x=>x.owner===a&&!x.path.length&&sovereign(s.world,x.at)===b);
 // Does a clear view of b's court exist for a?
-export const insight=(s:any,a:string,b:string)=>a===b||reachOf(s.world,a)[capitalOf(s.world,s.sim.game,b)]<=CLEAR||spyIn(s,a,b)||(s.sim.game.visits?.[b]||0)>s.sim.day&&!!s.sim.game.player&&playerRoot(s.world,s.sim.game)===a;
+export const insight=(s:any,a:string,b:string)=>a===b||embassies(s,a).some((x:any)=>x.host===b)||reachOf(s.world,a)[capitalOf(s.world,s.sim.game,b)]<=CLEAR||spyIn(s,a,b)||(s.sim.game.visits?.[b]||0)>s.sim.day&&!!s.sim.game.player&&playerRoot(s.world,s.sim.game)===a;
 // Has a ever heard of b? Realms further than four provinces away are only known through spies.
 export const knows=(s:any,a:string,b:string)=>{if(a===b)return true;const w=s.world,d=reachOf(w,a);if(realm(w,b).some((i:number)=>d[i]<=KNOWN)||spyIn(s,a,b))return true;const g=s.sim.game;if(realm(w,b).some((i:number)=>g.knowledge?.[a]?.[i]?.o===b))return true;return !!g.player&&!g.player.over&&playerRoot(w,g)===a&&met(s,b);};
 // The error in a's guess about b: steady for a year, up to 30% either way.
 export const blur=(s:any,a:string,b:string)=>insight(s,a,b)?1:.7+.6*hash(`${s.world.settings.seed}/${a}/${b}/${Math.floor(s.sim.day/YEAR)}`)/4294967296;
 export const judged=(s:any,a:string,b:string)=>warPower(s,b)*blur(s,a,b);
 // ---- the player's map -----------------------------------------------------------------------------------------------
-export type Memory={o:string;c:number;n:string;d:number};
+export type Memory={cost?:number;o:string;c:number;n:string;d:number};
 export type Sight={lv:Uint8Array;stale:Uint8Array;seen:(Memory|null)[]};
 // Actor-specific charts are updated by simulation/actions, never by painting a map.
 export function directSight(s:any,rt:string):Uint8Array {const w=s.world,g=s.sim.game,n=w.provinces.length,d=reachOf(w,rt),lv=Uint8Array.from(d,x=>x<=CLEAR?2:x<=KNOWN?1:0);
  const eye=(at:number,ring:number)=>{const reach=spread(w,[at],ring+1);for(let i=0;i<n;i++)lv[i]=Math.max(lv[i],reach[i]<=ring?2:reach[i]<=ring+1?1:0);};
+ for(const x of embassies(s,rt)){
+  const cap=capitalOf(w,g,x.host);
+  lv[cap]=2;lv[x.at]=2;
+  for(const i of adjacency(w)[cap])if(sovereign(w,i)===x.host)lv[i]=Math.max(lv[i],1);
+ }
  for(const a of g.war?.armies||[])if(a.owner===rt)eye(a.at,1);
  for(const x of g.spies||[])if(x.owner===rt)eye(x.at,x.path.length?0:1);
  for(const o of wardsOf(g,rt))for(const i of realm(w,o))lv[i]=2;
@@ -46,41 +54,48 @@ export function directSight(s:any,rt:string):Uint8Array {const w=s.world,g=s.sim
  return lv;
 }
 export const sharingMaps=(s:any,a:string,b:string)=>!!s.sim.game.mapLinks?.some((l:any)=>l.a===a&&l.b===b||l.a===b&&l.b===a)&&!atWar(s.sim.game,a,b);
-function sharedSight(s:any,rt:string){const lv=directSight(s,rt);for(const l of s.sim.game.mapLinks||[]){const other=l.a===rt?l.b:l.b===rt?l.a:null;if(!other||!sharingMaps(s,rt,other)||!realm(s.world,other).length)continue;const eye=directSight(s,other);for(let i=0;i<lv.length;i++)lv[i]=Math.max(lv[i],eye[i]);}return lv;}
-const memoryAt=(s:any,i:number):Memory=>{const w=s.world,g=s.sim.game,o=sovereign(w,i);return {o,c:w.nodes[o].color,n:w.provinces[capitalOf(w,g,o)].name,d:s.sim.day};};
+export function sharedSight(s:any,rt:string){const lv=directSight(s,rt);for(const l of s.sim.game.mapLinks||[]){const other=l.a===rt?l.b:l.b===rt?l.a:null;if(!other||!sharingMaps(s,rt,other)||!realm(s.world,other).length)continue;const eye=directSight(s,other);for(let i=0;i<lv.length;i++)lv[i]=Math.max(lv[i],eye[i]);}return lv;}
+export const memoryAt=(s:any,i:number):Memory=>{const w=s.world,g=s.sim.game,o=sovereign(w,i);return {o,c:w.nodes[o].color,n:w.provinces[capitalOf(w,g,o)].name,d:s.sim.day};};
 export function recordKnowledge(s:any,only?:string[]){const w=s.world,g=s.sim.game,K=g.knowledge??={},ids=only||[...new Set(w.provinces.map((_:any,i:number)=>sovereign(w,i)))] as string[];
  if(g.player&&g.seen&&!K[playerRoot(w,g)!])K[playerRoot(w,g)!]=Object.fromEntries(g.seen.map((q:any,i:number)=>[i,q]).filter((x:any)=>x[1]));
- for(const rt of ids){if(!realm(w,rt).length)continue;const chart=K[rt]??={},lv=sharedSight(s,rt);for(let i=0;i<lv.length;i++)if(lv[i])chart[i]=memoryAt(s,i);}
+ for(const rt of ids){if(!realm(w,rt).length)continue;const chart=K[rt]??={},lv=sharedSight(s,rt);for(let i=0;i<lv.length;i++)if(lv[i]){chart[i]={...memoryAt(s,i),cost:chart[i]?.cost};if(g.fragments?.[i]&&g.player&&rt===playerRoot(w,g))delete g.fragments[i];}}
  g.mapLinks=(g.mapLinks||[]).filter((l:any)=>realm(w,l.a).length&&realm(w,l.b).length&&!atWar(g,l.a,l.b));
 }
 export function playerSight(s:any):Sight|null {const w=s.world,g=s.sim.game;if(w.settings.demo||g.player?.over||!g.player&&g.start===undefined)return null;
  const rt=g.player?playerRoot(w,g):null,lv=rt?sharedSight(s,rt):Uint8Array.from(spread(w,[g.start]),d=>d<=CLEAR?2:d<=KNOWN?1:0),stale=new Uint8Array(lv.length),seen:(Memory|null)[]=new Array(lv.length).fill(null),chart=rt?g.knowledge?.[rt]:null;
- for(let i=0;i<lv.length;i++){const old=chart?.[i]||g.seen?.[i];if(lv[i])seen[i]=memoryAt(s,i);else if(old){lv[i]=1;stale[i]=1;seen[i]=old;}}
+ for(let i=0;i<lv.length;i++){const old=chart?.[i]||g.seen?.[i]||g.fragments?.[i];if(lv[i])seen[i]=memoryAt(s,i);else if(old){lv[i]=1;stale[i]=1;seen[i]=old;}}
  return {lv,stale,seen};
 }
 // Where a court's merchants are on the road: every province on the way to each partner they trade with, and the
 // partner's capital, which they see two provinces around. Trade cut off by war or sanctions sees nothing.
-const routeMemo=new WeakMap<any,Map<string,number[]>>();
-export function tradeSight(s:any,rt:string){const w=s.world,g=s.sim.game,out:{at:number;ring:number}[]=[],home=capitalOf(w,g,rt);let M=routeMemo.get(g);if(!M)routeMemo.set(g,M=new Map());
- for(const d of dealsOf(g,rt)){const o=d.a===rt?d.b:d.a;if(blocked(g,rt,o))continue;const cap=capitalOf(w,g,o),k=home+'>'+cap+'@'+Math.floor(s.sim.day/MONTH)+'/'+w.revision+'/'+(g.roads?.ver||0);let p=M.get(k);if(!p){p=pathTo(w,home,cap)||[];M.set(k,p);}
+
+export function tradeSight(s:any,rt:string){const w=s.world,g=s.sim.game,out:{at:number;ring:number}[]=[];
+ for(const d of g.goods?.deals||[])if((d.from===rt||d.to===rt)&&d.delivered!==undefined&&s.sim.day-d.delivered<30){
+  for(const i of shipment(s,d.from,d.to,1).path)out.push({at:i,ring:0});
+ }
+ for(const d of dealsOf(g,rt)){const o=d.a===rt?d.b:d.a;if(blocked(g,rt,o))continue;const cap=capitalOf(w,g,o),p=shipment(s,o,rt,1).path;if(!p.length)continue;
   for(const i of p)out.push({at:i,ring:0});out.push({at:cap,ring:2});}return out;}
 // Swapping maps: they must trust you a little, not be at war with you, and not have swapped in the last three years.
 export function mapRefusal(s:any,from:string,to:string):string|null{const g=s.sim.game;if(from===to)return 'Choose another court.';if(atWar(g,from,to))return 'You are at war with them.';if(!knows(s,from,to))return 'Your two courts have never met.';
  const last=g.mapSwaps?.[[from,to].sort().join('|')];if(last!==undefined&&s.sim.day-last<YEAR*3)return `You swapped maps with them ${Math.max(1,Math.round((s.sim.day-last)/YEAR))} year${Math.round((s.sim.day-last)/YEAR)===1?'':'s'} ago; they will not again for three years.`;
  const op=opinion(g,to,from);if(op<0)return `They do not trust you enough to show you their maps (opinion ${Math.round(op)}, needs 0).`;return null;}
 export function swapMaps(s:any,to:string){const w=s.world,g=s.sim.game,pr=playerRoot(w,g);if(!pr)throw Error('No campaign');const no=mapRefusal(s,pr,to);if(no)throw Error(no);
+ const {out,incoming}=mapQuotes(s,pr,to),net=incoming.coin-out.coin;
+ if(!incoming.coin&&!out.coin)throw Error("Neither court has new places to exchange.");
+ if(net&&!pay(s,net>0?pr:to,Math.abs(net)))throw Error(net>0?'You cannot afford this exchange.':'They cannot afford this exchange.');
+ if(net)g.treasury[capitalOf(w,g,net>0?to:pr)]+=Math.abs(net);
  recordKnowledge(s,[pr,to]);const A=g.knowledge[pr],B=g.knowledge[to],a=structuredClone(A),b=structuredClone(B);let fresh=0,returned=0;
  for(const [i,q] of Object.entries(b) as [string,Memory][]){if(!A[i]||q.d>A[i].d){if(!A[i])fresh++;A[i]={...q};}}
  for(const [i,q] of Object.entries(a) as [string,Memory][]){if(!B[i]||q.d>B[i].d){if(!B[i])returned++;B[i]={...q};}}
  (g.mapSwaps??={})[[pr,to].sort().join('|')]=s.sim.day;g.mapSwapN=(g.mapSwapN||0)+1;addOpinion(g,to,pr,3);
- const name=w.provinces[capitalOf(w,g,to)].name,msg=`Maps swapped with ${name}: ${fresh} new places on your chart; ${returned} on theirs. Newer reports replace older ones. This is a snapshot, not live sight.`;notify(g,s.sim,'diplomacy',g.player.prov,msg);return msg;}
+ const name=w.provinces[capitalOf(w,g,to)].name,msg=`Maps swapped with ${name} (balance ${-net} coin): ${fresh} new places on your chart; ${returned} on theirs. Newer reports replace older ones. This is a snapshot, not live sight.`;notify(g,s.sim,'diplomacy',g.player.prov,msg);return msg;}
 export function shareMaps(s:any,to:string,enable:boolean){const g=s.sim.game,pr=playerRoot(s.world,g);if(!pr)throw Error('No campaign');
  if(!enable){recordKnowledge(s,[pr,to]);g.mapLinks=(g.mapLinks||[]).filter((l:any)=>!([l.a,l.b].includes(pr)&&[l.a,l.b].includes(to)));return 'Live map sharing ended. Your last reports remain on the chart.';}
  if(pr===to||!realm(s.world,to).length)throw Error('Choose another court.');if(atWar(g,pr,to))throw Error('You are at war.');if(!knows(s,pr,to)||opinion(g,to,pr)<20)throw Error('Live sharing needs a known court with opinion 20 or more.');
  if(!sharingMaps(s,pr,to))(g.mapLinks??=[]).push({a:pr,b:to,since:s.sim.day});recordKnowledge(s,[pr,to]);return 'Live map sharing agreed. Both courts see each other’s current reports until either ends it or war breaks out.';}
 export const levelOf=(s:any,i:number)=>{const v=playerSight(s);return v?v.lv[i]:2;};
 export const met=(s:any,rt:string)=>{const v=playerSight(s);return !v||realm(s.world,rt).some((i:number)=>v.lv[i]>0&&!v.stale[i]||v.stale[i]&&v.seen[i]!.o===rt);};
-export function mustKnow(s:any,...list:string[]){for(const rt of list)if(!met(s,rt))throw Error('You have never met that court. Send a spy to find out who lives there.');}
+export function mustKnow(s:any,...list:string[]){for(const rt of list)if(!met(s,rt))throw Error('You have never met that court. Send diplomats or a spy to establish contact.');}
 // ---- spies ----------------------------------------------------------------------------------------------------------
 const nm=(s:any,rt:string)=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
 const wits=(s:any,rt:string)=>{const id=s.sim.leaders[s.world.provinces[capitalOf(s.world,s.sim.game,rt)].id]?.id;return s.sim.people[(id??0)-1]?.sk?.[3]??4;};
@@ -88,8 +103,8 @@ export const spyLimit=(s:any,rt:string)=>2+Math.floor(wits(s,rt)/3);
 export const spiesOf=(g:any,rt:string)=>ensureSpies(g).filter(x=>x.owner===rt&&!x.who); // a spymaster in the field is not one of the paid spies
 const days=(w:any,a:number,b:number)=>Math.max(1,Math.round(legDays(w,a,b)*.6));
 const trip=(w:any,from:number,path:number[])=>{let t=0,p=from;for(const q of path){t+=days(w,p,q);p=q;}return t;};
-const purse=(s:any,rt:string)=>realm(s.world,rt).reduce((t:number,i:number)=>t+Math.max(0,s.sim.game.treasury[i]),0);
-function pay(s:any,rt:string,sum:number){const g=s.sim.game,w=s.world;if(purse(s,rt)<sum)return false;let due=sum;for(const i of [capitalOf(w,g,rt),...realm(w,rt)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}return true;}
+export const purse=(s:any,rt:string)=>realm(s.world,rt).reduce((t:number,i:number)=>t+Math.max(0,s.sim.game.treasury[i]),0);
+export function pay(s:any,rt:string,sum:number){const g=s.sim.game,w=s.world;if(purse(s,rt)<sum)return false;let due=sum;for(const i of [capitalOf(w,g,rt),...realm(w,rt)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}return true;}
 export function spyOffer(s:any,rt:string,to:number,from?:number){const w=s.world,at=from??capitalOf(w,s.sim.game,rt),path=pathTo(w,at,to);if(!path)return null;return {path,days:trip(w,at,path),cost:from===undefined?40+path.length*6:0,upkeep:UPKEEP};}
 export function sendSpy(s:any,rt:string,to:number){const g=s.sim.game,w=s.world,L=ensureSpies(g);if(!w.provinces[to])throw Error('No such place');if(sovereign(w,to)===rt)throw Error('That is your own land.');
  if(spiesOf(g,rt).length>=spyLimit(s,rt))throw Error(`Your ruler's intelligence allows ${spyLimit(s,rt)} spies. Recall one first.`);const q=spyOffer(s,rt,to);if(!q||!q.path.length)throw Error('There is no way to get there.');if(!pay(s,rt,q.cost))throw Error(`Sending a spy there costs ${q.cost} coin.`);
@@ -119,7 +134,7 @@ export function spiesMonth(s:any){const g=s.sim.game,w=s.world,sim=s.sim,L=ensur
   const near=neighboursOfRealm(w,a).filter(o=>!insight(s,a,o)).sort((x,y)=>realm(w,y).length-realm(w,x).length)[0];let to=near?capitalOf(w,g,near):-1;
   if(to<0){const d=reachOf(w,a),edge=w.provinces.map((_:any,i:number)=>i).filter((i:number)=>d[i]===KNOWN);if(edge.length)to=edge[Math.floor(r()*edge.length)];}
   if(to>=0)try{sendSpy(s,a,to);}catch{}}
- recordKnowledge(s);}
+ recordKnowledge(s);chartMarkets(s);}
 export function validateSpies(w:any,g:any){return ((g.spies||[]) as Spy[]).filter(x=>!w.provinces[x.at]||!w.provinces[x.target]).map(x=>'spy place '+x.id);}
 // ---- where a campaign begins ------------------------------------------------------------------------------------------
 // Any independent town with neighbours will do, but never near the places the last few campaigns began. `past` holds

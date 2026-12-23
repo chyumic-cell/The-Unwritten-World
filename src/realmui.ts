@@ -1,3 +1,7 @@
+import {routeText,shipment} from './commerce.ts';
+import {dealValue} from './trade.ts';
+import {worth} from './goods.ts';
+import {qolOf} from './growth.ts';
 import {pts} from './core.ts';import {reform,reformPlan,REFORM_YEARS} from './reform.ts';
 import {minority,danger,meanReach,movePlan,moveCapital,bestSeats,NEAR} from './capital.ts';
 import {GRIP,divide,setGrip,officeView,levelsLabel,setDecree,place,appointees,leaderView,removable,grant,strip,subjectOf} from './offices.ts';import {LEVEL_NAMES} from './divisions.ts';
@@ -76,6 +80,7 @@ export function initRealmUi(c:Ctx){
   ${PROGRAMMES.map(q=>`<label title="${esc(q.note)}">${q.label} <select data-prog="${q.key}">${q.levels.map((l:string,n:number)=>`<option value="${n}" ${(v.policy as any)[q.key]===n?'selected':''}>${l}${q.cost[n]?' ('+Math.round(q.cost[n]*1000)/10+' per 100 a month)':''}</option>`).join('')}</select></label>`).join('')}
   <small class="muted">${PROGRAMMES.map(q=>esc(q.label)+': '+esc(q.note)).join(' ')}</small>
   <small class="muted">Monthly cost: ${n0(v.cost)} coin${v.lapsed?' (some places could not pay and went without this month)':''}. Farms are at ${v.farmland}% and industry at ${v.industry}% of their best: they build slowly over years, and fade if you stop. Better farms feed more people; industry brings jobs and raises tax receipts. Lower taxes and cheaper bread lower the cost of living.</small>
+  ${populationPanel(v.cap.i)}<small>Births and deaths are counted monthly. People may move to a neighbouring place at least 8 quality points better if it has room and the two sides are at peace. Other migration and refugee movements also count.</small>
   <table class="ledger"><tr><td colspan="2"><b>Why people come or go in ${esc(S().world.provinces[v.cap.i].name)}</b> (${v.cap.score}/100)</td></tr>${why}</table>
   ${v.rivals.length?`<table class="ledger"><tr><td colspan="3"><b>How you compare with neighbours</b></td></tr>${v.rivals.map((r:any)=>`<tr><td>${esc(r.name)}${r.war?' (at war)':''}</td><td>${r.score}/100</td><td>cost ${r.col}</td></tr>`).join('')}</table>`:''}`;}
  function governmentHtml(){const s=S(),w=s.world,g=G(),pl=g.player,st=realmStats()!,cap=pl.prov,ch=s.sim.charters[w.provinces[cap].id],L=g.last[cap];
@@ -117,16 +122,43 @@ export function initRealmUi(c:Ctx){
   ${W.provinces.some((_:any,i:number)=>removable(S(),v.rt,i))?`<label>Replace the leader of <select id="swapSelect"><option value="-1">choose a district</option>${realm(W,v.rt).filter((i:number)=>removable(S(),v.rt,i)).map((i:number)=>`<option value="${i}" ${i===swapAt?'selected':''}>${esc(W.provinces[i].name)}</option>`).join('')}</select></label>`:''}
   ${swapAt>=0?`<div class="card">In charge of ${esc(W.provinces[swapAt].name)} now: ${person(leaderView(S(),swapAt))}${v.decree&&!subjectOf(W,G(),swapAt)?'<br><button data-strip="1" title="-18 stability there, -2 everywhere else. They pay a fifth more and give half the soldiers.">Take away their citizenship</button>':''}</div><small class="muted">A stranger angers people but builds no following there, so the land is harder to lose to a governor. A local calms people but can win them over. Corrupt leaders steal.</small>`+appointees(S(),v.rt,swapAt).map((x:any)=>`<button class="opt" data-place="${x.q.id}"><b>${esc(x.q.n+' '+x.q.f)}</b><span>${pc(x.fit)}% one of them (about -${Math.round((1-x.fit)*14)} stability) · corruption ${x.corrupt}/10 · administration ${x.skill}/10${x.loyal?' · loyal':''}</span></button>`).join(''):''}
   ${v.governors.length?`<h4>Governors</h4><small class="muted">Above 40 a governor keeps back taxes. At 100 they leave with all their land. Small divisions are safer than big ones.</small>`+v.governors.map((q:any)=>`<div class="card"><b>${esc(q.name)}</b> <small class="muted">${q.provs.length} districts${q.crown?' · your own seat, always loyal':''}</small><br>${q.crown?'':person(q)}${removable(S(),v.rt,q.seat)?`<button data-swap="${q.seat}">Replace</button>`:''}${q.crown?'':`<div class="warbar f"><i style="width:${Math.round(q.sway)}%"></i></div><small>Power ${Math.round(q.sway)} / 100</small>`}</div>`).join(''):''}`;}
+ function populationPanel(i:number){
+  const s=S(),g=G(),m=g.populationMonth,p=s.world.provinces[i],v=qolOf(s,i);
+  const net=m?m.births[i]-m.deaths[i]+m.moveIn[i]-m.moveOut[i]:0;
+  const part=v.parts.find(q=>q.label==='Imported goods and company jobs');
+  return `<div class="card"><b>${esc(p.name)} · ${n0(p.population)} residents</b><br>
+   ${m?`Last month <b>${net>0?'+':''}${n0(net)}</b><br><small>${n0(m.births[i])} births · ${n0(m.deaths[i])} deaths · ${n0(m.moveIn[i])} arrived · ${n0(m.moveOut[i])} left</small>`:'Population changes appear at month end.'}
+   <br><small>Quality of life ${v.score}/100 · Trade and jobs +${part?.v||0} · Local tax income ${n0(g.last?.[i]?.income||0)}</small></div>`;
+ }
+ function freight(from:string,to:string,good:string,qty:number,price:number){
+  const s=S(),value=Math.max(price,Math.round(worth(s,to,good,isStrategic(good)?Math.max(5,qty):1)));
+  const r=shipment(s,from,to,value);
+  return `<div style="white-space:pre-line;overflow-wrap:anywhere"><small>${esc(routeText(s,r))}${r.path.length?`\nDelivered cost ${n0(price+r.total)} coin/month · goods ${n0(price)} + customs ${r.customs} + shipping ${r.shipping}`:''}</small></div>`;
+ }
+ function commercePanel(rt:string){
+  const s=S(),g=G(),a=g.business?.[rt],show=s.view.freight;
+  const display=(id:string)=>`<button data-freightmap="${id}">${show===id?'Hide route':'Show route'}</button>`;
+  const pacts=(g.trade?.deals||[]).filter((d:any)=>d.a===rt||d.b===rt).map((d:any)=>{
+   const f=d.a===rt?d.b:d.a,gross=dealValue(s,rt,f),r=shipment(s,f,rt,gross),their=shipment(s,rt,f,gross);
+   return `<div class="card"><b>${esc(s.world.provinces[capitalOf(s.world,g,f)].name)} · trade pact</b> ${display('p'+f)}<br>
+   <small style="white-space:pre-line">Inbound · ${esc(routeText(s,r))}\nOutbound · ${esc(routeText(s,their))}\nYour gross ${gross} · net ${r.path.length?Math.max(0,gross-r.total):0} coin/month</small></div>`;
+  }).join('');
+  return `<h4>Trade routes</h4><button data-freightmap="all">${show?'Hide routes':'Show all routes on map'}</button>
+   <p><small>Gold routes bring goods in. Blue routes carry goods out. Uncharted segments appear as merchants report back. Each foreign country including the seller charges 4% customs and 3% shipping on the higher of market value and price, rounded up separately. Travel days describe the route. Payments and deliveries settle monthly. Negotiate free trade and commercial open borders in Talk to them.</small></p>
+   ${pacts}<h4>Domestic companies</h4><div class="card"><b>${a?.firms||1} trading firms · ${n0(a?.balance??40)} private coin</b><br>
+   <small>Last month · Revenue ${n0(a?.revenue||0)} · Business tax ${n0(a?.tax||0)} · Customs received ${n0(a?.customs||0)} · Delivery fees paid ${n0(a?.fees||0)}<br>
+   Firms can arrange one privately funded luxury contract at a time with a trade partner. Access abroad and local business attract more firms. Revenue is taxed at the capital’s rate.</small></div>${populationPanel(capitalOf(s.world,g,rt))}`;
+ }
  function goodsHtml(){const v=goodsView(S()),dot=(k:string)=>`<i class="good" style="background:${COLOURS[k]}"></i>${esc(k)}`,net=v.fuel.dig-v.fuel.burn;
-  return `<p class="muted">What your land holds is fixed. What it lacks you must buy, or take. War and sanctions cut every contract between the two sides.</p>
+  return `${commercePanel(v.rt)}<p class="muted">What your land holds is fixed. What it lacks you must buy, or take. War and sanctions cut every contract between the two sides.</p>
   <h4>Your trade policy</h4><label class="check"><input type="checkbox" id="impStrat" ${v.imports.strategic?'checked':''}> Allow imports of strategic goods (iron, fuel)</label><label class="check"><input type="checkbox" id="impLux" ${v.imports.luxury?'checked':''}> Allow imports of luxuries</label><small class="muted">Closing a door ends the contracts that use it. Strategic goods arm whoever holds them; luxuries keep your people content. The busier your contracts, the better the roads between you.</small>
   <div class="row"><button id="newAgreement" class="gold">Draw up an agreement…</button></div><small class="muted">Choose what is traded for what, at what price, and for how many years. Goods can be swapped for goods.</small>
   <h4>For the army</h4><div class="card"><b>${dot('Iron')}</b> <small>${n0(v.iron.stock)} in store · ${n0(v.iron.dig)} dug a month</small><br><small class="muted">Ten soldiers need one iron when they are raised. Without it they fight a fifth worse. Vehicles take one iron for every five.</small></div>
   <div class="card"><b>${dot('Fuel')}</b> <small>${n0(v.fuel.stock)} in store · ${n0(v.fuel.dig)} pumped a month · ${n0(v.fuel.burn)} burned</small>${net<0?`<br><small class="badtext">At this rate it lasts ${Math.max(0,Math.floor(v.fuel.stock/-net))} months.</small>`:''}<br><small class="muted">Only vehicles use it. Without fuel they do not move, and slow the army that has them.</small></div>
   <h4>For the people</h4><p><small>A realm of your size expects ${v.wanted} kind${v.wanted===1?'':'s'} of luxuries; you have ${v.kinds.length}. Contentment ${v.calm>=0?'+':''}${v.calm.toFixed(1)} everywhere.</small></p>${v.kinds.map((k:any)=>`<div class="card"><b>${dot(k.good)}</b> <small class="muted">${k.from==='own land'?`your own land${k.spare>1?`, ${k.spare-1} to spare`:''}`:'bought from '+esc(k.from)}</small></div>`).join('')||'<p class="muted">None yet.</p>'}
-  <h4>Contracts</h4>${v.deals.map((d:any)=>`<div class="card">${d.selling?'You sell':'You buy'} <b>${dot(d.good)}</b>${d.qty>1?` ${d.qty} a month`:''} ${d.selling?'to':'from'} ${esc(d.name)} <small>${d.selling?'+':'−'}${n0(d.price)} coin a month · ${d.years} year${d.years===1?'':'s'} left</small> <button data-endgood="${d.id}">End</button></div>`).join('')||'<p class="muted">None.</p>'}
-  ${v.buy.length?'<h4>You could buy</h4>'+v.buy.map((o:any)=>`<div class="card"><b>${dot(o.good)}</b>${o.qty>1?` ${o.qty} a month`:''} from ${esc(o.name)} <small>${n0(o.price)} coin a month</small> ${o.no?`<br><small class="muted">${esc(o.no)}</small>`:`<button data-buy="${o.good}" data-with="${o.root}" data-qty="${o.qty}">Buy</button>`}</div>`).join(''):''}
-  ${v.sell.length?'<h4>You could sell</h4>'+v.sell.map((o:any)=>`<div class="card"><b>${dot(o.good)}</b>${o.qty>1?` ${o.qty} a month`:''} to ${esc(o.name)} <small>${n0(o.price)} coin a month</small> ${o.no?`<br><small class="muted">${esc(o.no)}</small>`:`<button data-sell="${o.good}" data-with="${o.root}" data-qty="${o.qty}">Sell</button>`}</div>`).join(''):''}`;}
+  <h4>Contracts</h4>${v.deals.map((d:any)=>`<div class="card">${d.selling?'You sell':'You buy'} <b>${dot(d.good)}</b>${d.qty>1?` ${d.qty} a month`:''} ${d.selling?'to':'from'} ${esc(d.name)} <small>${d.selling?'+':'−'}${n0(d.price)} coin a month · ${d.years} year${d.years===1?'':'s'} left</small> ${d.private?'<small>Private contract · company funds</small>':''}${freight(d.from,d.to,d.good,d.qty,d.price)} <button data-freightmap="g${d.id}">${S().view.freight==='g'+d.id?'Hide route':'Show route'}</button> <button data-endgood="${d.id}">End</button></div>`).join('')||'<p class="muted">None.</p>'}
+  ${v.buy.length?'<h4>You could buy</h4>'+v.buy.map((o:any)=>`<div class="card"><b>${dot(o.good)}</b>${o.qty>1?` ${o.qty} a month`:''} from ${esc(o.name)} <small>${n0(o.price)} coin a month</small> ${o.no?`<br><small class="muted">${esc(o.no)}</small>`:`${freight(o.root,v.rt,o.good,o.qty,o.price)}<button data-buy="${o.good}" data-with="${o.root}" data-qty="${o.qty}">Buy</button>`}</div>`).join(''):''}
+  ${v.sell.length?'<h4>You could sell</h4>'+v.sell.map((o:any)=>`<div class="card"><b>${dot(o.good)}</b>${o.qty>1?` ${o.qty} a month`:''} to ${esc(o.name)} <small>${n0(o.price)} coin a month</small> ${o.no?`<br><small class="muted">${esc(o.no)}</small>`:`${freight(v.rt,o.root,o.good,o.qty,o.price)}<button data-sell="${o.good}" data-with="${o.root}" data-qty="${o.qty}">Sell</button>`}</div>`).join(''):''}`;}
  // The form for your own terms: what for what, at what price, for how long.
  function agreementDialog(){const s=S(),v=goodsView(s);if(!v.partners.length){c.status('No court you know is within reach of your markets yet.',true);return;}
   const sel=(id:string,opts:string[][],extra='')=>`<select id="${id}" ${extra}>${opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`,goods=v.goodsList.map((x:string)=>[x,x+(isStrategic(x)?' (strategic)':' (luxury)')]);
@@ -134,11 +166,14 @@ export function initRealmUi(c:Ctx){
    <label>With ${sel('agWith',v.partners.map((p:any)=>[p.root,p.name]))}</label><br><label>You ${sel('agDir',[['buy','buy from them'],['sell','sell to them']])}</label><br><label>Good ${sel('agGood',goods)}</label> <label>a month <input id="agQty" type="number" min="5" max="500" value="20" style="width:64px"></label><br>
    <label>Price, coin a month <input id="agPrice" type="number" min="0" max="100000" value="0" style="width:84px"></label> <button id="agFair" type="button">Suggest a fair price</button><br><label>For <input id="agYears" type="number" min="1" max="30" value="10" style="width:52px"> years</label><br>
    <label>In return, goods instead of coin: ${sel('agGive',[['','none (coin only)'],...goods])}</label> <label><input id="agGiveQty" type="number" min="5" max="500" value="20" style="width:64px"> a month</label>
-   <p id="agMsg" class="muted"><small></small></p></div><div class="askbtns"><button id="agGo" class="gold">Propose</button><button id="agNo">Cancel</button></div></div>`;document.body.appendChild(o);
+   <div id="agRoute"></div><p id="agMsg" class="muted"><small></small></p></div><div class="askbtns"><button id="agGo" class="gold">Propose</button><button id="agNo">Cancel</button></div></div>`;document.body.appendChild(o);
   const q=(id:string)=>o.querySelector('#'+id) as any,msg=(t:string,bad=false)=>{q('agMsg').innerHTML=`<small class="${bad?'badtext':''}">${esc(t)}</small>`;},
    offer=()=>({with:q('agWith').value,good:q('agGood').value,qty:Number(q('agQty').value),price:Number(q('agPrice').value),years:Number(q('agYears').value),selling:q('agDir').value==='sell',give:q('agGive').value?{good:q('agGive').value,qty:Number(q('agGiveQty').value)}:undefined});
-  const sync=()=>{const st=isStrategic(q('agGood').value);q('agQty').disabled=!st;const gv=q('agGive').value;q('agGiveQty').disabled=!gv||!isStrategic(gv);};['agGood','agGive'].forEach(i=>q(i).onchange=sync);sync();
-  q('agFair').onclick=()=>{const r=offerCheck(s,{...offer(),price:0});if(r.fair){q('agPrice').value=String(r.fair);msg(`About ${r.fair} coin a month in all is fair.`);}else msg(r.why||'No fair price can be worked out.',true);};
+  const sync=()=>{const st=isStrategic(q('agGood').value);q('agQty').disabled=!st;const gv=q('agGive').value;q('agGiveQty').disabled=!gv||!isStrategic(gv);
+   const a=offer(),from=a.selling?v.rt:a.with,to=a.selling?a.with:v.rt;
+   q('agRoute').innerHTML=freight(from,to,a.good,a.qty,Math.max(0,Math.round(a.price)))+(a.give&&a.give.good!==a.good?freight(to,from,a.give.good,a.give.qty,0):'');
+  };o.oninput=sync;o.onchange=sync;sync();
+  q('agFair').onclick=()=>{const r=offerCheck(s,{...offer(),price:0});if(r.fair){q('agPrice').value=String(r.fair);sync();msg(`About ${r.fair} coin a month in all is fair.`);}else msg(r.why||'No fair price can be worked out.',true);};
   q('agNo').onclick=()=>o.remove();o.onclick=e=>{if(e.target===o)o.remove();};
   q('agGo').onclick=()=>{try{const t=playerOffer(s,offer());o.remove();c.status(t);c.refresh();update();c.autosave();}catch(e:any){msg(e.message,true);}};}
  function coloniesHtml(){const L=colonyView(S());if(!L.length)return '';return '<h4>Colonies</h4><small class="muted">Land across the sea, held among a different people. Goods go to your capital each month. At 100 the wish for independence becomes a rising.</small>'+L.map((c:any)=>`<div class="card"><b>${esc(c.name)}</b> <small class="muted">${c.provs.length} province${c.provs.length===1?'':'s'} · held ${Math.floor(c.years)} years · sends ${n0(c.goods)} coin a month · bond ${Math.round(c.bond*100)}%</small><br><small>Wish for independence ${Math.round(c.pull)} / 100</small><div class="warbar f"><i style="width:${Math.round(c.pull)}%"></i></div><div class="row">${Object.entries(POLICY).map(([k,p]:any)=>`<button data-colony="${c.key}" data-policy="${k}" class="${c.policy===k?'gold':''}" title="${esc(p.text)}">${p.label}</button>`).join('')}<button data-free="${c.key}" title="They become an independent friend with a twenty-year treaty.">Set free</button></div><small class="muted">${esc(POLICY[c.policy].text)}</small></div>`).join('');}
@@ -165,6 +200,10 @@ export function initRealmUi(c:Ctx){
   b.querySelectorAll('[data-free]').forEach((x:any)=>x.onclick=()=>{try{c.status(freeColony(S(),x.dataset.free));}catch(e:any){c.status(e.message,true);}c.refresh();update();c.autosave();});
   const imp=(id:string,k:'strategic'|'luxury')=>{const x=b.querySelector('#'+id) as HTMLInputElement|null;if(x)x.onchange=()=>{importPolicy(G())[k]=x.checked;c.status(x.checked?'Imports allowed.':'Imports closed. Contracts that use them will end.');c.autosave();};};imp('impStrat','strategic');imp('impLux','luxury');
   const ag=b.querySelector('#newAgreement') as HTMLElement|null;if(ag)ag.onclick=()=>agreementDialog();
+  b.querySelectorAll('[data-freightmap]').forEach((x:any)=>x.onclick=()=>{
+   const v=S().view,k=x.dataset.freightmap;v.freight=v.freight===k||k==='all'&&v.freight?null:k;
+   if(v.freight)showRealm(false);else paint();c.refresh();c.autosave();
+  });
   b.querySelectorAll('[data-buy],[data-sell],[data-endgood]').forEach((x:any)=>x.onclick=()=>{const d=x.dataset;try{c.status(d.endgood?endContract(S(),Number(d.endgood)):d.buy?playerBuy(S(),d.with,d.buy,Number(d.qty)):playerSell(S(),d.with,d.sell,Number(d.qty)));}catch(e:any){c.status(e.message,true);}c.refresh();update();c.autosave();});
   if(tab==='family'||tab==='people')pu.bind(b);if(tab==='council')cu.bind(b);if(tab==='war')war.bindWar(b);if(tab==='diplomacy')war.bindDiplo(b);
   b.querySelectorAll('[data-dec]').forEach((x:any)=>x.onclick=()=>{try{const r=resolve(S(),Number(x.dataset.dec),x.dataset.key);c.status(r);}catch(e:any){c.status(e.message,true);}c.refresh();update();c.autosave();});
@@ -220,7 +259,7 @@ export function initRealmUi(c:Ctx){
   rows+='</div>';
   const who=ld&&(exact||est)?`<div class="leaderrow"><span class="face">${faceSvg(ld,age(s.sim,ld))}</span><p>Realm ruler: <b>${esc(ld.n+' '+ld.f)}</b> <small>age ${Math.floor(age(s.sim,ld))}</small><br><small>${esc(LEADERSHIP[ch.lead])}${ch.lead==='council'?'':' · '+esc(SUCCESSION[ch.succ])} · ${esc(DEFENSE[ch.defense])}</small></p></div>`:`<p class="muted">${exact||est?'No ruler is seated.':'You have no reliable information about this realm: its lands are beyond your neighbours.'}</p>`;
   const op=g.player&&!g.player.over&&!own?opinion(g,playerRoot(w,g),root):0,fth=faithName(g,i),extra=(exact||est)?`<div class="facts"><div><b>${esc(fth||'none')}</b><span>FAITH${fth?' · '+Math.round(g.devout[i]*100)+'% DEVOUT':''}</span></div>${g.player&&!g.player.over&&!own?`<div><b>${opinionWord(op)}</b><span>OPINION OF YOU</span></div>`:''}</div>`:'';
-  return `<h3>Government & condition</h3>${rows}${who}${extra}<small class="muted">${inside?'Exact figures, from your spy in this realm.':exact?'Exact figures: you govern or observe this place.':est?'Estimates from traders and travellers.':'Distance hides this realm from you.'}</small>`;}
+  return `${own?populationPanel(i):''}<h3>Government & condition</h3>${rows}${who}${extra}<small class="muted">${inside?'Exact figures, from your spy in this realm.':exact?'Exact figures: you govern or observe this place.':est?'Estimates from traders and travellers.':'Distance hides this realm from you.'}</small>`;}
  function adjacencyOf(w:any,i:number){return adjacencyCache(w)[i];}
  function unionButton(){const b=$('proposeUnion'),g=G(),s=S(),w=s.world;if(!b)return;const p=c.current(),i=p.index;
   if(!g.player||g.player.over){b.hidden=true;return;}b.hidden=false;const mine=realm(w,playerRoot(w,g)).includes(i);

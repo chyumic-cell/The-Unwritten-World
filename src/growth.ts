@@ -34,7 +34,8 @@ export function qolOf(s:any,i:number){const w=s.world,g=s.sim.game,G=ensureGrowt
  const need=Math.max(1,p.population),months=g.food[i]/need,unfed=g.last?.[i]?.unfed||0,pl:Policy=rt===playerRoot(w,g)?G.policy:{farm:0,industry:0,settlers:0};
  const war=atWar(s,rt),occupied=W.occ[i]!==undefined,siege=W.armies.some((a:any)=>a.at===i&&a.siege>0),fighting=W.armies.some((a:any)=>a.at===i&&a.owner!==rt&&W.wars.some((z:any)=>z.open&&(z.a===a.owner&&z.b===rt||z.b===a.owner&&z.a===rt)));
  const col=Math.round(78+clamp(x,0,1.6)*28+g.tax[i]*90+(war?10:0)+(unfed>0?14:0)+(occupied?12:0)-G.farmland[i]*12);
- const parts:Part[]=[{label:'Jobs and industry',v:Math.round(G.industry[i]*16)},
+ const company=g.business?.[rt],commercial=Math.min(10,(company?.lux||0)*2+Math.min(2,Math.max(0,(company?.imports||0)-(company?.lux||0)))+Math.floor((company?.firms||0)/3));
+ const parts:Part[]=[{label:'Imported goods and company jobs',v:commercial},{label:'Jobs and industry',v:Math.round(G.industry[i]*16)},
   {label:'Food',v:Math.round(clamp((months-2)*2,-6,6)-unfed/need*60)},
   {label:'Law and order',v:Math.round((g.stab[i]-50)*.25)},
   {label:'Cost of living',v:Math.round(-(col-100)*.35)},

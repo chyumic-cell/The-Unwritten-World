@@ -4,7 +4,155 @@ import {FIXTURES,CLIMATE,AGES} from './maps.ts';
 import {makeField,weather,biomeAt} from './land.ts';
 import {initPolitics,demonstrate,root} from './politics.ts';
 export function components(height:Float32Array,land=true){const ids=new Int32Array(W*H).fill(-1),groups:number[][]=[];for(let i=0;i<ids.length;i++){if(ids[i]>=0||(height[i]>0)!==land)continue;const q=[i],id=groups.length;ids[i]=id;for(let j=0;j<q.length;j++)for(const n of neighbors(q[j]))if(ids[n]<0&&(height[n]>0)===land){ids[n]=id;q.push(n);}groups.push(q);}return {ids,groups};}
-export function localShares(world:any,x:number,y:number,d:number){const field=world.fields[d];if(!field)return null;const out:number[]=[];let sum=0;for(let k=0;k<20;k++){const v=sample(field.subarray(k*FW*FH,(k+1)*FW*FH),x/4,y/4,FW,FH);out.push(v);sum+=v;}return out.map(v=>v/(sum||1));}
+// Size and continuous dry land define mainlands. A strait of any width
+// separates them. Only satellite islands use proximity to choose a mainland.
+function originRegions(order:{id:number,g:number[]}[],zones:Int32Array,total:number){
+ const region:number[]=[],main=order.filter((c,i)=>!i||c.g.length>=total*.05);
+ const shore=(cells:number[])=>cells.filter(i=>neighbors(i).some(j=>zones[j]<0));
+ const coasts=main.map(c=>shore(c.g));
+ main.forEach((c,i)=>region[c.id]=i);
+ for(const {id,g} of order.slice(main.length)){
+  let best=Infinity,near=0;
+  if(main.length>1)for(const a of shore(g))for(let r=0;r<coasts.length;r++)for(const b of coasts[r]){
+   const dist=(a%W-b%W)**2+((a/W|0)-(b/W|0))**2;
+   if(dist<best){best=dist;near=r;}
+  }
+  region[id]=near;
+ }
+ return region;
+}
+// Keep the strongest three influences in contact zones. Suppress the
+// Gaussian tails so an interior settlement has a single local majority.
+function contactShares(values:number[]){
+ let first=0,second=-1,third=-1;
+ for(let k=1;k<values.length;k++){
+  if(values[k]>values[first]){third=second;second=first;first=k;}
+  else if(second<0||values[k]>values[second]){third=second;second=k;}
+  else if(third<0||values[k]>values[third])third=k;
+ }
+ const out=new Array(20).fill(0);
+ out[first]=values[first]||1;
+ if(values[second]>.04*out[first])out[second]=values[second];
+ if(values[third]>.08*out[first])out[third]=values[third];
+ const sum=out[first]+out[second]+out[third];
+ for(const i of [first,second,third])out[i]/=sum;
+ return out;
+}
+// Place each new homeland where it saves the most population-weighted
+// travel. Only actual neighbours connect over land. A satellite has a
+// single historical crossing to its own mainland, never to another pool.
+function planCentres(towns:any[],edges:Iterable<any>,height:Float32Array){
+ const links=towns.map(()=>[] as [number,number][]);
+ const gap=(a:any,b:any)=>Math.hypot(a.x-b.x,a.y-b.y);
+ const connect=(i:number,j:number,cost:number)=>{
+  links[i].push([j,cost]);links[j].push([i,cost]);
+ };
+ for(const {a,b,segments} of edges){
+  const u=towns[a],v=towns[b];
+  let pass=Infinity;
+  for(const [x,y,X,Y] of segments){
+   const cell=Math.round((x+X)/2)+W*Math.round((y+Y)/2);
+   pass=Math.min(pass,height[cell]);
+  }
+  const climb=Math.max(0,pass-height[u.cell])+Math.max(0,pass-height[v.cell]);
+  connect(a,b,gap(u,v)*(1+Math.min(2,climb*3)));
+ }
+ const islands=new Map<number,[number,number,number]>();
+ for(const a of towns)if(!a.mainland)for(const b of towns)if(b.mainland&&a.origin===b.origin){
+  const d=gap(a,b);
+  if(d<(islands.get(a.component)?.[2]??Infinity))islands.set(a.component,[a.index,b.index,d]);
+ }
+ for(const [a,b,d] of islands.values())connect(a,b,1.6*d);
+ const times=towns.map(({index})=>{
+  const t=new Float64Array(towns.length).fill(Infinity),heap=new Heap();
+  t[index]=0;heap.push([0,index]);
+  while(heap.length){
+   const [cost,i]=heap.pop();if(t[i]!==cost)continue;
+   for(const [j,step] of links[i])if(cost+step<t[j]){
+    t[j]=cost+step;heap.push([t[j],j]);
+   }
+  }
+  return t;
+ });
+ const chosen:any[]=[],nearest=new Float64Array(towns.length).fill(Infinity);
+ const add=(p:any)=>{
+  chosen.push(p);
+  for(const q of towns)nearest[q.index]=Math.min(nearest[q.index],times[p.index][q.index]);
+ };
+ // Start each mainland at its population-weighted travel centre.
+ for(const r of new Set(towns.map(p=>p.origin))){
+  const local=towns.filter(p=>p.origin===r);
+  const burden=(p:any)=>local.reduce((sum,q)=>sum+q.population*times[p.index][q.index],0);
+  add(local.filter(p=>p.mainland).reduce((a,b)=>burden(a)<=burden(b)?a:b));
+ }
+ // Diminishing returns prevent a cluster of cores around one big city.
+ while(chosen.length<20){
+  let best=-1,next;
+  for(const p of towns){
+   if(!nearest[p.index])continue;
+   let gain=0;
+   for(const q of towns)if(q.origin===p.origin){
+    const saved=nearest[q.index]-times[p.index][q.index];
+    if(saved>0)gain+=saved*Math.sqrt(q.population);
+   }
+   if(gain>best){best=gain;next=p;}
+  }
+  add(next);
+ }
+ return chosen;
+}
+// Preserve regional cores. Along a contact line, neighbouring valleys can
+// have alternating majorities, while individual trading towns can be mixed.
+function borderVillages(w:any){
+ const P=w.provinces,roll=rng(w.settings.seed+'/valleys'),core=new Set(w.originCentres);
+ const adj:number[][]=P.map(()=>[]),rough=P.map((p:any)=>{
+  let low=Infinity,high=0;
+  for(const i of p.footprint){low=Math.min(low,w.height[i]);high=Math.max(high,w.height[i]);}
+  return Math.min(1,(high-low)*3+high);
+ });
+ const top=P.map((p:any)=>p.shares.map((s:number[])=>s&&s.indexOf(Math.max(...s))));
+ const borders=[];
+ for(const {a,b} of w.edges){
+  adj[a].push(b);adj[b].push(a);
+  if(top[a][1]!==top[b][1])borders.push({a,b,rank:rough[a]+rough[b]+roll()});
+ }
+ borders.sort((u,v)=>v.rank-u.rank);
+ const used=new Set<number>();
+ const set=(i:number,j:number,mixed:boolean)=>{
+  const p=P[i];p.valley=[];
+  for(const d of [1,0,2]){
+   const home=top[i][d],other=top[j][d];
+   if(home===other||d!==1&&roll()>(d===0?.75:.6))continue;
+   const local=mixed?.44+roll()*.12:.05+roll()*.045;
+   const shares=new Array(20).fill(0);
+   shares[home]=local;shares[other]=1-local;
+   p.valley[d]=shares;p.shares[d]=shares;
+  }
+  used.add(i);
+ };
+ let pairs=0;
+ for(const {a,b} of borders){
+  if(pairs>=Math.ceil(P.length*.04))break;
+  if([a,b].some(i=>used.has(i)||core.has(i)))continue;
+  // A-A-B-B becomes A-B-A-B. Keep the two outside settlements intact.
+  const flank=(i:number)=>adj[i].find(j=>!used.has(j)&&top[j][1]===top[i][1]);
+  const left=flank(a),right=flank(b);
+  if(left===undefined||right===undefined)continue;
+  used.add(left);used.add(right);set(a,b,false);set(b,a,false);pairs++;
+ }
+ // Other contact towns retain two substantial communities.
+ let mixed=0;
+ for(const {a,b} of borders){
+  if(mixed>=Math.ceil(P.length*.05))break;
+  const i=used.has(a)||core.has(a)?b:a;
+  if(used.has(i)||core.has(i))continue;
+  set(i,i===a?b:a,true);mixed++;
+ }
+}
+export function localShares(world:any,x:number,y:number,d:number){const field=world.fields[d];if(!field)return null;const out:number[]=[];
+ const pools=world.originPools?.[d],town=pools?world.provinces[world.zones[Math.round(y)*W+Math.round(x)]]:undefined,region=town?.origin;
+ if(town?.valley?.[d])return town.valley[d];
+ let sum=0;for(let k=0;k<20;k++){const v=region!==undefined&&pools[k]!==region?0:sample(field.subarray(k*FW*FH,(k+1)*FW*FH),x/4,y/4,FW,FH);out.push(v);sum+=v;}return region!==undefined?contactShares(out):out.map(v=>v/(sum||1));}
 export function overlap(a:number[]|null,b:number[]|null){if(!a||!b)return null;return a.reduce((s,v,k)=>s+Math.min(v,b[k]||0),0);}
 export function similarity(a:any,b:any,factor=-1){const scores=a.map((v:any,d:number)=>overlap(v,b[d]));const valid=scores.filter((v:any,d:number)=>v!==null&&(factor<0||factor===d));return {scores,value:valid.length?valid.reduce((s:number,v:number)=>s+v,0)/valid.length:null};}
 export function aggregatePopulation(provinces:any[]){const total=provinces.reduce((s,p)=>s+p.population,0);return [0,1,2,3].map(d=>{if(!total||provinces.every(p=>!(p.populationShares||p.shares)[d]))return null;const shares=new Array(20).fill(0);let known=0;for(const p of provinces){const src=(p.populationShares||p.shares)[d];if(!src)continue;known+=p.population;for(let k=0;k<20;k++)shares[k]+=src[k]*p.population;}return shares.map(n=>n/known);});}
@@ -72,29 +220,60 @@ export function generate(input:Partial<Settings>={}){
  const edgeMap=new Map(),coast:number[][]=[];
  function edge(a:number,b:number,seg:number[]){if(a===b)return;if(a<0||b<0){coast.push(seg);return;}const key=[Math.min(a,b),Math.max(a,b)].join(':');if(!edgeMap.has(key))edgeMap.set(key,{a:Math.min(a,b),b:Math.max(a,b),segments:[]});edgeMap.get(key).segments.push(seg);}
  for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const i=y*W+x;edge(zones[i],zones[i+1],[x+.5,y-.5,x+.5,y+.5]);edge(zones[i],zones[i+W],[x-.5,y+.5,x+.5,y+.5]);}
+ const regions=originRegions(order,zones,total),originPools:number[][]=[];
+ for(const p of towns){p.origin=regions[p.component];p.mainland=p.component===order[0].id||land.groups[p.component].length>=total*.05;}
+ // One set of regional centres, with separate identities and slightly
+ // displaced boundaries for language, culture and ethnicity.
+ for(const p of towns)p.footprint=[];
+ for(let i=0;i<zones.length;i++)if(zones[i]>=0)towns[zones[i]].footprint.push(i);
+ const pr=rng(seed+'/population');for(const p of towns){let fertile=0;for(const i of p.footprint)fertile+=.3+rain[i];p.population=Math.max(40,Math.round((60+fertile*(9+pr()*5))*(1+settings.variation*(pr()-.5))));}
+ const centres=settings.demo?[]:planCentres(towns,edgeMap.values(),h);
  const homelands:number[][]=[],fields:any[]=[],dr=rng(seed+'/demographics');
  for(let d=0;d<(settings.demo?4:3);d++){
-  // Each people has one homeland somewhere at random. In most worlds a few of the twenty also live in a second place,
-  // far from the first (never more than two), so you may meet your own tongue or customs on the other side of the map.
-  const field=new Float32Array(FW*FH*20),spot=()=>towns[Math.floor(dr()*towns.length)],cores=Array.from({length:20},()=>{const p=spot();return [p.x,p.y];}),second:(number[]|null)[]=new Array(20).fill(null);
-  for(let q=Math.floor(dr()*4);q>0;q--){const k=Math.floor(dr()*20);for(let t=0;t<40;t++){const p=spot();if(Math.hypot((p.x-cores[k][0])/W,(p.y-cores[k][1])/H)>.45){second[k]=[p.x,p.y];break;}}}
+  const field=new Float32Array(FW*FH*20),spot=()=>towns[Math.floor(dr()*towns.length)];
+  const seeds=Array.from({length:20},spot),second:(number[]|null)[]=new Array(20).fill(null);
+  if(!settings.demo){
+   const ranked=centres.slice();
+   for(let i=19;i>0;i--){const j=Math.floor(dr()*(i+1));[ranked[i],ranked[j]]=[ranked[j],ranked[i]];}
+   seeds.splice(0,20,...ranked);
+   originPools[d]=seeds.map(p=>p.origin);
+  }
+  const cores=seeds.map(p=>{
+   if(settings.demo||d===2)return [p.x,p.y];
+   // Offset within the same settlement territory, never out to sea.
+   const dx=(dr()-.5)*10*W/360,dy=(dr()-.5)*10*W/360;
+   for(let scale=1;scale>.01;scale/=2){
+    const x=p.x+scale*dx,y=p.y+scale*dy;
+    if(x>=0&&x<W-1&&y>=0&&y<H-1&&zones[Math.round(x)+W*Math.round(y)]===p.index)return [x,y];
+   }
+   return [p.x,p.y];
+  });
+  if(settings.demo)for(let q=Math.floor(dr()*4);q>0;q--){const k=Math.floor(dr()*20);for(let t=0;t<40;t++){const p=spot();if(Math.hypot((p.x-cores[k][0])/W,(p.y-cores[k][1])/H)>.45){second[k]=[p.x,p.y];break;}}}
   for(let y=0;y<FH;y++)for(let x=0;x<FW;x++){
-   const px=x*4+8*n(x/13+d*28,y/13),py=y*4+8*n(x/13,y/13+d*31);let sum=0;const near=(q:number[])=>Math.exp(-((px-q[0])**2+(py-q[1])**2)/1700),vals=cores.map((q,k)=>.00001+near(q)+(second[k]?near(second[k]!):0));
+   const warp=settings.demo?8:3,px=x*4+warp*n(x/13+d*28,y/13),py=y*4+warp*n(x/13,y/13+d*31);let sum=0;const near=(q:number[])=>Math.exp(-((px-q[0])**2+(py-q[1])**2)/1700),vals=!settings.demo?new Array<number>(20):cores.map((q,k)=>.00001+near(q)+(second[k]?near(second[k]!):0));
+   if(!settings.demo){
+    const pool=originPools[d],best=regions.map(()=>Infinity);
+    for(let k=0;k<20;k++){
+     vals[k]=(px-cores[k][0])**2+(py-cores[k][1])**2;
+     best[pool[k]]=Math.min(best[pool[k]],vals[k]);
+    }
+    // Compare each core only to its own mainland. Scale with map size.
+    for(let k=0;k<20;k++)vals[k]=Math.exp((best[pool[k]]-vals[k])/(125*(W/360)**2));
+   }
    sum=vals.reduce((a,b)=>a+b);for(let k=0;k<20;k++)field[k*FW*FH+y*FW+x]=vals[k]/sum;
   }fields.push(field);homelands.push(second.map(q=>q?2:1));
  }
  fields.length=4;fields[3]??=null;
- const world:any={homelands,version:VERSION,grid:[W,H],settings,height:h,rain,biome,zones,fields,provinces:towns,edges:[...edgeMap.values()],coast,day:0,history:[],nodes:{},revision:0,orders:[],events:[],randomState:{seed,streams:'geography/towns/demographics/resources'},rivers:[],trees:[],ruins:[]};
+ const world:any={originCentres:centres.map(p=>p.index),originPools,homelands,version:VERSION,grid:[W,H],settings,height:h,rain,biome,zones,fields,provinces:towns,edges:[...edgeMap.values()],coast,day:0,history:[],nodes:{},revision:0,orders:[],events:[],randomState:{seed,streams:'geography/towns/demographics/resources'},rivers:[],trees:[],ruins:[]};
  if(settings.demo&&seed==='connections-832'){
   const home=towns[0],remote=towns.reduce((a,b)=>Math.hypot(b.x-home.x,b.y-home.y)>Math.hypot(a.x-home.x,a.y-home.y)?b:a,home);
   for(const d of [0,1,3]){const src=localShares(world,home.x,home.y,d)!;for(let y=0;y<FH;y++)for(let x=0;x<FW;x++){const strength=.88*Math.exp(-((x*4-remote.x)**2+(y*4-remote.y)**2)/500);for(let k=0;k<20;k++){const i=k*FW*FH+y*FW+x;fields[d][i]=lerp(fields[d][i],src[k],strength);}}}world.distantFixture=remote.id;
  }
- for(const p of towns){p.shares=[0,1,2,3].map(d=>localShares(world,p.x,p.y,d));p.footprint=[];p.membership=[];p.sovereignty=null;p.militaryControl=null;p.occupation=null;p.claims=[];p.allegiance={};}
- for(let i=0;i<zones.length;i++)if(zones[i]>=0)towns[zones[i]].footprint.push(i);
- const pr=rng(seed+'/population');for(const p of towns){let fertile=0;for(const i of p.footprint)fertile+=.3+rain[i];p.population=Math.max(40,Math.round((60+fertile*(9+pr()*5))*(1+settings.variation*(pr()-.5))));}
+ for(const p of towns){p.shares=[0,1,2,3].map(d=>localShares(world,p.x,p.y,d));p.membership=[];p.sovereignty=null;p.militaryControl=null;p.occupation=null;p.claims=[];p.allegiance={};}
+ if(!settings.demo)borderVillages(world);
  // Distributed residents are denser on fertile land. Their provincial distribution
  // is distinct from the settlement's point sample; larger references weight people.
- for(const p of towns){const sums=[0,1,2,3].map(d=>fields[d]?new Array(20).fill(0):null);let weight=0;for(const i of p.footprint){const density=.3+rain[i];weight+=density;for(let d=0;d<4;d++){if(!sums[d])continue;const shares=localShares(world,i%W,i/W|0,d)!;for(let k=0;k<20;k++)sums[d][k]+=shares[k]*density;}}p.populationShares=sums.map(s=>s&&s.map(n=>n/weight));}
+ for(const p of towns){const sums=[0,1,2,3].map(d=>fields[d]?new Array(20).fill(0):null);let weight=0;for(const i of p.footprint){const density=.3+rain[i];weight+=density;for(let d=0;d<4;d++){if(!sums[d])continue;const shares=localShares(world,i%W,i/W|0,d)!;for(let k=0;k<20;k++)sums[d][k]+=shares[k]*density;}}p.populationShares=sums.map((s,d)=>s&&(originPools[d]?contactShares(s.map((n,k)=>.75*p.shares[d][k]+.25*n/weight)):s.map(n=>n/weight)));}
  // Drainage follows a priority flood: every channel reaches coast or an explicit lake.
  const drainage=new Int32Array(W*H).fill(-1),seen=new Uint8Array(W*H),flood=new Heap(),sequence:number[]=[];
  for(let i=0;i<h.length;i++)if(h[i]<=0){seen[i]=1;flood.push([0,i]);}

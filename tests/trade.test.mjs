@@ -13,9 +13,12 @@ test('a realm that annexes another keeps its reputation, treaties, truces, trade
  addOpinion(g,a,pr(s),-60);g.treaties={[c]:s.sim.day+3600};openDeal(s,pr(s),c);const wr=declareWar(s,a,pr(s),'border'),old=pr(s);
  joinRealms(s,capitalOf(s.world,g,b),0,'test');assert.notEqual(pr(s),old,'the id did change');assert.equal(opinion(g,a,pr(s)),-60);assert(hasDeal(g,pr(s),c));assert.equal(warOf(g,a,pr(s))?.id,wr.id);assert.equal(g.treaties[c],s.sim.day+3600);assert.deepEqual(clean(s),[]);});
 
-test('trade pays both sides equally, so the smaller realm depends on it more; the player is never signed up unasked',()=>{const s=make(),g=s.sim.game;grow(s,12);const b=nbs(s).sort((x,y)=>realm(s.world,x).length-realm(s.world,y).length)[0];
+import {shipment} from '../src/commerce.ts';
+test('trade pays gross income less delivery fees and credits customs to hosts; the player is never signed up unasked',()=>{const s=make(),g=s.sim.game;grow(s,12);const b=nbs(s).sort((x,y)=>realm(s.world,x).length-realm(s.world,y).length)[0];
  proposeDeal(s,b);assert.throws(()=>proposeDeal(s,b),/already trade/);const v=dealValue(s,pr(s),b);assert(v>0);assert(v*12/yearlyIncome(s,b)>v*12/yearlyIncome(s,pr(s))*2);
- const c0=g.treasury[0],c1=g.treasury[capitalOf(s.world,g,b)];s.sim.day=30;tradeMonth(s);assert.equal(g.treasury[0],c0+v);assert.equal(g.treasury[capitalOf(s.world,g,b)],c1+v);
+ const c0=g.treasury[0],c1=g.treasury[capitalOf(s.world,g,b)];s.sim.day=30;tradeMonth(s);const incoming=shipment(s,b,pr(s),v),outgoing=shipment(s,pr(s),b,v);
+ const net=r=>Math.max(0,v-r.total),customs=r=>net(r)?r.legs[0].customs:0;
+ assert.equal(g.treasury[0],c0+net(incoming)+customs(outgoing));assert.equal(g.treasury[capitalOf(s.world,g,b)],c1+net(outgoing)+customs(incoming));
  const t=make('tr2');for(let y=0;y<4;y++)advanceGame(t,360);for(const d of ensureTrade(t.sim.game).deals)if(d.a===pr(t)||d.b===pr(t))assert(t.sim.game.decisions.some(q=>['trade','event'].includes(q.kind)&&['accept','pact'].includes(q.chosen)),'only by the player\'s own yes');});
 
 test('others follow sanctions only when it is worth substantially more than it costs; a weak realm only hurts itself',()=>{const s=make(),g=s.sim.game;

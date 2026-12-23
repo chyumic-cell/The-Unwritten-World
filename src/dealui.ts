@@ -1,8 +1,23 @@
+import {rights,shipment,routeText} from './commerce.ts';
+import {worth} from './goods.ts';
+import {dealValue} from './trade.ts';
+import {immediate} from './dealscreen.ts';
+import {mapQuotes,describeMap} from './charts.ts';
 // The deal screen, drawn: two columns (what you give, what they give), a plain list of what each side can put on the table,
 // their live answer, and buttons that suggest a fair amount.
 import {giftOffer,sendGift} from './game.ts';import {inviteRuler,visitCost} from './council.ts';import {askPassage,ensureWar} from './war.ts';import {neighboursOfRealm} from './war.ts';import {judgeDeal,strikeDeal,limits,luxuriesOf,emptyDeal,suggest,type Deal} from './dealscreen.ts';
 import {playerRoot,capitalOf,sovereign,realm} from './game.ts';import {partners} from './matchmaking.ts';import {household,folk} from './people.ts';import {claimsIfWed} from './personpage.ts';import {betrothalOf} from './betrothal.ts';import {age} from './sim.ts';
 import {opinion} from './events.ts';
+export function reviewDeal(name:string,d:Deal){
+ const side=(x:Deal['mine'])=>[
+  x.coin.toLocaleString('en-US')+' coin now',
+  x.tribute&&x.tribute.toLocaleString('en-US')+' coin each year for 10 years',
+  x.iron&&x.iron+' iron',x.fuel&&x.fuel+' fuel',...x.lux,
+  x.carriers&&'commercial open borders (5 years)',x.freeTrade&&'customs waiver (5 years)',x.maps&&'map copy',x.passage&&'passage',x.warpass&&'wartime passage',x.defend&&'defence oath'
+ ].filter(Boolean).join(', ');
+ const terms=[d.trade&&'Trade pact',d.treaty&&'Friendship treaty',d.joint&&'Joint war',d.marriage&&'Marriage'].filter(Boolean);
+ return [`Propose this deal to ${name}?`,`You give: ${side(d.mine)}`,`You receive: ${side(d.theirs)}`,...terms].join('\n\n');
+}
 export function openDealScreen(c:{state:()=>any;esc:(t:any)=>string;status:(t:string,e?:boolean)=>void;afterChange:()=>void;war:(f:string)=>void;peace:(f:string)=>void;tab:(t:string)=>void},rt:string){
  const s=c.state(),w=s.world,g=s.sim.game,pr=playerRoot(w,g)!,esc=c.esc,name=esc(w.provinces[capitalOf(w,g,rt)].name);let d:Deal=emptyDeal();
  const o=document.createElement('div');o.className='askveil';document.body.appendChild(o);
@@ -16,25 +31,51 @@ export function openDealScreen(c:{state:()=>any;esc:(t:any)=>string;status:(t:st
   const opt=(q:any,sel:number)=>`<option value="${q.id}" ${q.id===sel?'selected':''}>${esc(q.n+' '+q.f)}, ${Math.floor(age(s.sim,q))}</option>`;
   const person=(id:number,other:number,label:string)=>id&&other?`<div class="dealcol"><b>${label}</b><br><small class="muted">Claims ${esc(s.sim.people[id-1].n)} would carry:<br>${claimLines(id,other)}</small></div>`:'';
   return `<div class="dealmarry"><h4>Marriage <small class="muted">(optional)</small></h4><div class="dealgrid"><label>Someone of yours <select data-wa><option value="0">No marriage</option>${A.map(q=>opt(q,a)).join('')}</select></label><label>Someone of theirs <select data-wb ${a?'':'disabled'}><option value="0">${a?(B.length?'Choose':'No one fits'):'Choose yours first'}</option>${B.map((q:any)=>opt(q,cur?.b??0)).join('')}</select></label></div>${cur?`<div class="dealgrid">${person(cur.a,cur.b,'Your side')}${person(cur.b,cur.a,'Their side')}</div>`:''}</div>`;};
- const draw=()=>{const L=limits(s,rt),op=Math.round(opinion(g,rt,pr)),atWar=ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt&&x.b===pr||x.a===pr&&x.b===rt)),mineLux=luxuriesOf(s,pr),theirLux=luxuriesOf(s,rt);
-  const col=(side:'mine'|'theirs',title:string,lim:any,lux:string[],who:string)=>{const x=d[side];const sl=(k:'coin'|'tribute'|'iron'|'fuel',label:string)=>lim[k]>0?`<label>${label} <b data-out="${side}:${k}">${x[k]}</b><input type="range" data-side="${side}" data-k="${k}" min="0" max="${lim[k]}" value="${x[k]}"></label>`:`<small class="muted">${label}: none to spare</small><br>`;
+ const routeSummary=()=>{
+  const lines:string[]=[];
+  for(const [from,to,x] of [[pr,rt,d.mine],[rt,pr,d.theirs]] as const){
+   const cargo=immediate(s,from,to,x),dir=to===pr?'Inbound':'Outbound';
+   if(cargo)lines.push(dir+' shipment · '+routeText(s,cargo));
+   for(const good of x.lux)lines.push(dir+' '+good+' per month · '+routeText(s,shipment(s,from,to,Math.round(worth(s,to,good,1)),x)));
+   if(d.trade){
+    const gross=dealValue(s,from,to),r=shipment(s,from,to,gross,x);
+    lines.push(dir+' trade pact · '+routeText(s,r)+' · net '+(r.path.length?Math.max(0,gross-r.total):0)+' coin/month');
+   }
+  }
+  return lines.join('\n');
+ };
+ const draw=()=>{const quotes=mapQuotes(s,pr,rt),L=limits(s,rt),op=Math.round(opinion(g,rt,pr)),atWar=ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt&&x.b===pr||x.a===pr&&x.b===rt)),mineLux=luxuriesOf(s,pr),theirLux=luxuriesOf(s,rt);
+  const col=(side:'mine'|'theirs',title:string,lim:any,lux:string[],who:string)=>{const x=d[side];const sl=(k:'coin'|'tribute'|'iron'|'fuel',label:string)=>lim[k]>0?`<label style="display:block;margin:8px 0">${label} <small>· max ${lim[k].toLocaleString('en-US')}</small><input style="display:block;width:100%;min-height:42px;font-size:16px;touch-action:pan-y" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]*" data-side="${side}" data-k="${k}" value="${x[k]}"></label>`:`<small class="muted">${label}: none to spare</small><br>`;
    const ck=(k:string,label:string,hint:string)=>`<label class="check" title="${esc(hint)}"><input type="checkbox" data-side="${side}" data-flag="${k}" ${(x as any)[k]?'checked':''}> ${label}</label>`;
    return `<div class="dealcol"><h4>${title}</h4><h5>Money</h5>${sl('coin','Coin now')}${sl('tribute','Coin every year, for ten years')}<h5>Goods</h5>${sl('iron','Iron')}${sl('fuel','Fuel')}
     <h5>Luxuries <small class="muted">five years of supply</small></h5>${lux.length?lux.map(l=>`<label class="check"><input type="checkbox" data-side="${side}" data-lux="${esc(l)}" ${x.lux.includes(l)?'checked':''}> ${esc(l)}</label>`).join(''):'<small class="muted">None to spare yet.</small>'}
-    <h5>Armies and borders</h5>${ck('passage',side==='mine'?'You open your borders to their armies (5 years)':'They open their borders to your armies (5 years)','Armies may cross at any time, in peace or war.')}${ck('warpass',side==='mine'?'Their armies may cross your land to fight a war (1 year)':'Your armies may cross their land to fight a war (1 year)','A shorter, narrower permission.')}
-    <h5>Knowledge and promises</h5>${ck('maps',side==='mine'?'You show them your maps':'They show you their maps','A one-time copy of what the court knows.')}${ck('defend',side==='mine'?'You swear to defend them (10 years)':'They swear to defend you (10 years)','If the other side is attacked, the oath-giver is called to join the war.')}</div>`;};
+    <h5>Commerce · five years</h5>${rights(s,side==='mine'?pr:rt,side==='mine'?rt:pr).carriers?'Commercial borders open':ck('carriers',side==='mine'?'Allow their carriers':'Allow our carriers','Waives local shipping fees. No military access.')}<br>${rights(s,side==='mine'?pr:rt,side==='mine'?rt:pr).freeTrade?'Customs waived':ck('freeTrade',side==='mine'?'Waive our customs':'Waive their customs','Free trade removes customs in the granting country.')}<small>Commercial open borders remove local shipping fees. Free trade removes customs.</small>
+    <h5>Military passage</h5>${ck('passage',side==='mine'?'You open your borders to their armies (5 years)':'They open their borders to your armies (5 years)','Armies may cross at any time, in peace or war.')}${ck('warpass',side==='mine'?'Their armies may cross your land to fight a war (1 year)':'Your armies may cross their land to fight a war (1 year)','A shorter, narrower permission.')}
+    <h5>Knowledge and promises</h5>${ck('maps',side==='mine'?'You show them your maps':'They show you their maps','A one-time copy of what the court knows.')}<small>${describeMap(side==='mine'?quotes.out:quotes.incoming)}. Common knowledge is cheaper. Overlap adds no value.</small>${ck('defend',side==='mine'?'You swear to defend them (10 years)':'They swear to defend you (10 years)','If the other side is attacked, the oath-giver is called to join the war.')}</div>`;};
   const foes=neighboursOfRealm(w,rt).filter((f:string)=>f!==pr&&neighboursOfRealm(w,pr).includes(f));
   const theirNew=theirLux.filter(l=>!mineLux.includes(l)),v=judgeDeal(s,rt,d);
+  const scroll=(o.querySelector('.askbody') as HTMLElement)?.scrollTop||0;
   o.innerHTML=`<div class="askbox dealbox"><h3>Talk to ${name}</h3><div class="askbody"><p><b class="${atWar||op<-15?'badtext':op>=15?'goodtext':''}">${atWar?'At war':mood(op)}</b> <small class="muted">(they think of you at ${op})</small></p>
    <div class="talkbar">${atWar?`<button data-act="peace">Make peace…</button>`:`<button data-act="gift">Send a gift (${giftOffer(s,rt,'token').cost} coin)</button><button data-act="visit">Invite their ruler (${visitCost(s,rt)} coin)</button><button data-act="passage">Ask for passage</button><button data-act="war">Declare war…</button>`}<button data-act="more">All diplomacy…</button></div>
    <small class="muted">${atWar?'You are at war: peace is the only deal on offer.':'Each side has its own list, so a term can go one way only. Their answer shows at the bottom before you send anything.'}</small>
    <small class="muted">${theirNew.length?'They have luxuries you do not: <b>'+theirNew.map(esc).join(', ')+'</b>.':'They have no luxury you lack.'} ${mineLux.length?'You can offer: '+mineLux.map(esc).join(', ')+'.':'You have no spare luxuries.'}</small>
    ${atWar?'':`<div class="dealgrid">${col('mine','You give',L.mine,mineLux,'Their armies: my')}${col('theirs','They give',L.theirs,theirLux,'Your armies: their')}</div>
    ${atWar?'':marriageHtml()}<div class="dealboth"><h5>Together</h5><label>Make war together on <select data-joint><option value="">No joint war</option>${foes.map((f:string)=>`<option value="${f}" ${d.joint===f?'selected':''}>${esc(w.provinces[capitalOf(w,g,f)].name)}</option>`).join('')}</select></label><label class="check"><input type="checkbox" data-trade ${d.trade?'checked':''}> Open trade between us: both sides earn coin each month</label><label class="check"><input type="checkbox" data-treaty ${d.treaty?'checked':''}> Friendship treaty for ten years (costs you coin to seal)</label></div>
-   <div class="row"><button data-sug="theirs">What would they give for this?</button><button data-sug="mine">What would they want for this?</button></div>`}
+   <p data-freight style="white-space:pre-line">${esc(routeSummary())}</p><div class="row"><button data-sug="theirs">What would they give for this?</button><button data-sug="mine">What would they want for this?</button></div>`}
    ${atWar?'':`<p class="verdict ${v.ok?'goodtext':v.empty?'muted':'badtext'}"><b>${v.ok?'They accept.':v.empty?'':'They refuse.'}</b> ${v.lines.map(esc).join(' ')}</p>`}</div>
-   <div class="askbtns">${atWar?'':`<button data-go class="gold" ${v.ok?'':'disabled'}>Propose this deal</button>`}<button data-close>Close</button></div></div>`;
-  o.querySelectorAll('input[type=range]').forEach((x:any)=>x.oninput=()=>{(d as any)[x.dataset.side][x.dataset.k]=Number(x.value);const t=o.querySelector(`[data-out="${x.dataset.side}:${x.dataset.k}"]`);if(t)t.textContent=x.value;verdict();});
+   <div class="askbtns">${atWar?'':`<button data-go class="gold" ${v.ok?'':'disabled'}>Review and propose</button>`}<button data-close>Close</button></div></div>`;
+  const body=o.querySelector('.askbody') as HTMLElement;
+  if(body)body.scrollTop=scroll;
+  o.querySelectorAll('input[data-k]').forEach((x:any)=>{
+   x.onfocus=()=>x.select();
+   x.oninput=()=>{
+    const valid=/^[0-9]*$/.test(x.value)&&Number.isSafeInteger(Number(x.value));
+    x.setCustomValidity(valid?'':'Use whole numbers only.');
+    (d as any)[x.dataset.side][x.dataset.k]=valid?Number(x.value):0;
+    verdict();
+   };
+   x.onblur=()=>{if(!x.value)x.value='0';};
+  });
   o.querySelectorAll('input[data-lux]').forEach((x:any)=>x.onchange=()=>{const arr=(d as any)[x.dataset.side].lux as string[];(d as any)[x.dataset.side].lux=x.checked?[...arr,x.dataset.lux]:arr.filter(q=>q!==x.dataset.lux);verdict();});
   o.querySelectorAll('input[data-flag]').forEach((x:any)=>x.onchange=()=>{(d as any)[x.dataset.side][x.dataset.flag]=x.checked;verdict();});
   const jt=o.querySelector('[data-joint]') as any;if(jt)jt.onchange=()=>{d.joint=jt.value||null;verdict();};
@@ -42,8 +83,13 @@ export function openDealScreen(c:{state:()=>any;esc:(t:any)=>string;status:(t:st
   const tr=o.querySelector('[data-trade]') as any,tt=o.querySelector('[data-treaty]') as any;if(tr)tr.onchange=(e:any)=>{d.trade=e.target.checked;verdict();};if(tt)tt.onchange=(e:any)=>{d.treaty=e.target.checked;verdict();};
   o.querySelectorAll('[data-sug]').forEach((x:any)=>x.onclick=()=>{d=suggest(s,rt,d,x.dataset.sug);draw();});
   (o.querySelector('[data-close]') as any).onclick=()=>o.remove();
-  const go=o.querySelector('[data-go]') as any;if(go)go.onclick=()=>{try{c.status(strikeDeal(s,rt,d));o.remove();c.afterChange();}catch(e:any){c.status(e.message,true);draw();}};
+  const go=o.querySelector('[data-go]') as any;if(go)go.onclick=()=>{try{
+   if(o.querySelector('input:invalid')||!judgeDeal(s,rt,d).ok){verdict();return;}
+   if(!confirm(reviewDeal(name,d)+"\n"+routeSummary()))return;
+   c.status(strikeDeal(s,rt,d));o.remove();c.afterChange();}catch(e:any){c.status(e.message,true);draw();}};
   o.querySelectorAll('[data-act]').forEach((x:any)=>x.onclick=()=>{const k=x.dataset.act;if(k==='peace'){o.remove();c.peace(rt);return;}if(k==='war'){o.remove();c.war(rt);return;}if(k==='more'){o.remove();c.tab('diplomacy');return;}try{c.status(k==='gift'?sendGift(s,rt,'token'):k==='visit'?inviteRuler(s,rt):askPassage(s,rt));c.afterChange();}catch(e:any){c.status(e.message,true);}draw();});};
- // sliders keep their focus: only the answer is redrawn while they move
- const verdict=()=>{const v=judgeDeal(s,rt,d),p=o.querySelector('.verdict') as HTMLElement,go=o.querySelector('[data-go]') as any;if(!p||!go)return;p.className='verdict '+(v.ok?'goodtext':v.empty?'muted':'badtext');p.innerHTML=`<b>${v.ok?'They accept.':v.empty?'':'They refuse.'}</b> ${v.lines.map(esc).join(' ')}`;go.disabled=!v.ok;};
+ // Amount fields keep their focus: only the answer is redrawn while they move
+ const verdict=()=>{const route=o.querySelector('[data-freight]');if(route)route.textContent=routeSummary();const v=judgeDeal(s,rt,d),p=o.querySelector('.verdict') as HTMLElement,go=o.querySelector('[data-go]') as any;if(!p||!go)return;p.className='verdict '+(v.ok?'goodtext':v.empty?'muted':'badtext');p.innerHTML=`<b>${v.ok?'They accept.':v.empty?'':'They refuse.'}</b> ${v.lines.map(esc).join(' ')}`;const bad=o.querySelector('input:invalid');
+  if(bad)p.textContent='Amounts must be whole numbers.';
+  go.disabled=!!bad||!v.ok;};
  o.onclick=(e:any)=>{if(e.target===o)o.remove();};draw();}

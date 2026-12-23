@@ -1,3 +1,6 @@
+import {validateOaths} from './oaths.ts';
+import {beginCommerce,closeCommerce} from './commerce.ts';
+import {resolveSailor} from './charts.ts';
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.ts';
@@ -122,6 +125,7 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
  else if(d.kind==='marriage'||d.kind==='poach'){result=resolveCourt(s,d,key);}
  else if(d.kind==='flight'){result=resolveFlight(s,d,key);}
  else if(d.kind==='colony'){result=resolveColony(s,d,key);}
+ else if(d.kind==='sailor'){result=resolveSailor(s,d,key);}
  else if(d.kind==='terms'){result=resolveTerms(s,d,key);}
  else if(d.kind==='event'){result=applyEvent(s,d,key);}
  else throw Error('Unknown decision kind');
@@ -271,8 +275,12 @@ export function advanceGame(s:any,days:number){
  for(let d=0;d<days;d++){const sim=s.sim,g=sim.game;
   if(sim.day%MONTH===MONTH-1){economy(s.world,sim,g,Math.floor(sim.day/MONTH));}
   sim.day++;warDay(s);spiesDay(s);
-  if(sim.day%MONTH===0){const w=s.world;stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);growthMonth(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);if(g.player?.over)return;}
+  if(sim.day%MONTH===0){const w=s.world;
+   const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.slice()]));
+   stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
+   betrothalsMonth(s);growthMonth(s);beginCommerce(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);closeCommerce(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);
+   g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.map((n:number,i:number)=>n-before[k][i])]));
+   if(g.player?.over)return;}
   else if(sim.day%7===0)expireAndAuto(s);}
 }
 
@@ -352,7 +360,7 @@ export function validateGame(w:any,sim:any){const g=sim.game,errors:string[]=[];
   if(g.tax[i]<0||g.tax[i]>.4)errors.push('tax range '+p.id);const a=g.alloc[i];if(a.granary+a.works>1.0001)errors.push('allocation '+p.id);});
  const ids=new Set<number>();for(const d of g.decisions){if(ids.has(d.id))errors.push('duplicate decision');ids.add(d.id);}
  if(g.player&&!g.player.over&&!lead(sim,w,g.player.prov))errors.push('player seat empty while playing');
- errors.push(...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g));
+ errors.push(...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateOaths(sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g));
  return errors;}
 
 void [children,simAdvance,capacity];

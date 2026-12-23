@@ -1,3 +1,4 @@
+import {activeRoutes,shipment} from './commerce.ts';
 import {drawUnitMark} from './unitmarks.ts';
 import {roadList} from './roads.ts';import {drawRoads,ROAD_WIDE,roadUnit,ROAD_BEND,drawFlatRoads} from './roadart.ts';
 import {playerSight,type Sight} from './sight.ts';
@@ -293,6 +294,27 @@ export class Renderer{
     else{c.moveTo(x,y-q);c.lineTo(x+q,y-q*.1);c.lineTo(x,y+q*1.1);c.lineTo(x-q,y-q*.1);c.closePath();}c.fill();
     if(R>8){c.font=`700 ${Math.round(R*.85)}px Georgia`;c.lineWidth=3;c.strokeStyle='#14110e';c.strokeText(String(n),x+R*.8,y+R*.85);c.fillStyle='#fff';c.fillText(String(n),x+R*.8,y+R*.85);}});}
   c.restore();}
+ drawFreight(c:CanvasRenderingContext2D,copies:number[]){const w=this.state.world;
+  if(this.state.view.freight){
+   const s=this.state,pr=playerRoot(w,s.sim.game);
+   c.save();c.lineCap='round';
+   for(const item of activeRoutes(s)){
+    if(s.view.freight!=='all'&&item.id!==s.view.freight)continue;
+    const path=shipment(s,item.from,item.to,1).path;
+    for(const kc of copies)for(let j=1;j<path.length;j++){
+     const a=path[j-1],b=path[j];if(this.sight&&(!this.sight.lv[a]||!this.sight.lv[b]))continue;
+     const pt=(i:number)=>{const p=siteOf(w,w.provinces[i]),[x,y]=this.screen(p.x,p.y);return [x+kc*W*3*this.scale,y];};
+     const [x,y]=pt(a),[u,v]=pt(b),angle=Math.atan2(v-y,u-x);
+     c.save();c.translate(x,y);c.rotate(angle);const len=Math.hypot(u-x,v-y),dy=3;
+     c.strokeStyle='#1b2029';c.lineWidth=5;c.beginPath();c.moveTo(0,dy);c.lineTo(len,dy);c.stroke();
+     c.strokeStyle=item.to===pr?'#ffd475':'#71d6ed';c.lineWidth=2.5;c.stroke();
+     if(len>20){c.fillStyle=c.strokeStyle;c.beginPath();c.moveTo(len*.6+5,dy);c.lineTo(len*.6-4,dy-4);c.lineTo(len*.6-4,dy+4);c.fill();}
+     c.restore();
+    }
+   }
+   c.restore();
+  }
+ }
  drawMarkers(c:CanvasRenderingContext2D,width:number,height:number,copies:number[]){const w=this.state.world,cell=3*this.scale,sizeK=Math.max(.72,Math.min(1.3,cell/7)),R=11*sizeK,lift=(24+10*this.angle)*sizeK,sparse=cell<4,boxes:any[]=[];
   // sea lanes: the crossings merchants and armies can use
   {c.save();c.strokeStyle='rgba(226,238,240,.42)';c.lineWidth=1.6;c.setLineDash([3,7]);c.lineCap='round';for(const l of seaLanes(w)){if(this.sight&&(!this.sight.lv[l.a]||!this.sight.lv[l.b]))continue;const A=w.provinces[l.a],B=w.provinces[l.b];for(const kc of copies){const o=kc*W*3*this.scale,[x0,y0]=this.screen(A.x,A.y),[x1,y1]=this.screen(B.x,B.y),bend=Math.hypot(x1-x0,y1-y0)*.12;c.beginPath();c.moveTo(x0+o,y0);c.quadraticCurveTo((x0+x1)/2+o,(y0+y1)/2-bend,x1+o,y1);c.stroke();}}c.restore();}
@@ -376,7 +398,7 @@ export class Renderer{
   const {world:w,view:v}=this.state,shown=(p:any)=>p&&(!this.sight||this.sight.lv[p.index])?p:null,selected=shown(w.provinces.find((p:any)=>p.id===this.state.selected)),home=shown(w.provinces.find((p:any)=>p.id===v.reference)),cell=3*this.scale;
   if(st.flat)drawGrid(this,c,st,width,height);{if(v.names)drawNames(this,c,st,width,height,copies,new Set([selected,home].filter(Boolean)));}
   if(v.mode==='Resources')this.drawGoods(c,width,height,copies);
-  this.drawPings(c,width,height,copies);if(v.symbols!==false)this.drawMarkers(c,width,height,copies);else this.markerBoxes=[];
+  this.drawPings(c,width,height,copies);this.drawFreight(c,copies);if(v.symbols!==false)this.drawMarkers(c,width,height,copies);else this.markerBoxes=[];
   for(const kc of copies)for(const p of [selected,home].filter(Boolean)){const at=siteOf(w,p),[x0,y]=this.screen(at.x,at.y),x=x0+kc*W*3*this.scale;if(x<0||y<0||x>width||y>height)continue;
    if(!v.names){c.font='600 14px Georgia';c.textAlign='center';const label=p.name+(p.id===this.state.home?' ★':'');c.lineWidth=3;c.strokeStyle='#0e2935e8';c.strokeText(label,x,y-18);c.fillStyle='#ffe6ad';c.fillText(label,x,y-18);}}
   const readout=document.getElementById('cameraReadout');if(readout)readout.textContent=`${Math.round(cam.zoom*100)}% · tilt ${Math.round(this.tilt)}° · 1 map unit ≈ ${w.settings.size} km`;this.minimap(width,height);this.frames.push(performance.now()-start);if(this.frames.length>100)this.frames.shift();
