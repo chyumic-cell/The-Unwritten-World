@@ -102,3 +102,16 @@ test('an enemy winning against you demands land for peace, and handing it over e
  if(realm(s.world,me).length<2){assert.equal(want,null);return;}assert.ok(want&&want.length>=1);assert.ok(!want.includes(capitalOf(s.world,g,me)));
  T.termsMonth(Object.assign(s,{}));s.sim.day=Math.ceil(s.sim.day/90)*90;T.termsMonth(s);const d=g.decisions.find(x=>x.kind==='landdemand'&&x.status==='open');assert.ok(d,'the demand reaches you');
  const msg=T.resolveLandDemand(s,d,'yield');assert.ok(!Wr.atWar(g,me,foe),msg);for(const k of d.offer)assert.notEqual(sovereign(s.world,k),me);});
+
+test('under ablest-kin succession the ruler can name the heir among close kin, and the named heir inherits',async()=>{const Pp=await import('../src/people.ts');const Sm=await import('../src/sim.ts');
+ const s=make('heir1'),g=s.sim.game,sim=s.sim,w=s.world;const id=w.provinces[g.player.prov].id;sim.charters[id].succ='ability';const L=Pp.heirChoices(s);
+ const adults=L.filter(x=>age(sim,x.q)>=16);if(adults.length<2)return;const ruler=sim.people[sim.leaders[id].id-1];const before=Sm.heirs(sim,ruler,'ability',g.player.prov);
+ const pick=adults.find(x=>x.q.id!==before[0].id);assert.match(Pp.nameHeir(s,pick.q.id),/is now your heir/);assert.equal(Sm.heirs(sim,ruler,'ability',g.player.prov)[0].id,pick.q.id);
+ assert.throws(()=>Pp.nameHeir(s,999999),/Choose one of/);Pp.nameHeir(s,null);assert.equal(Sm.heirs(sim,ruler,'ability',g.player.prov)[0].id,before[0].id);
+ sim.charters[id].succ='eldest';assert.throws(()=>Pp.nameHeir(s,pick.q.id),/ablest kin/);});
+
+test('your own family living abroad needs no permission from the court they live in',async()=>{const s=make('kinabroad'),w=s.world,g=s.sim.game,sim=s.sim,pr=playerRoot(w,g);w.settings.demo=true;
+ const ruler=sim.people[sim.leaders[w.provinces[capitalOf(w,g,pr)].id].id-1];const R=(await import('../src/kin.ts')).relatives(sim,ruler).map(x=>x.q).filter(q=>q.d===null&&q.sp<0&&age(sim,q)>=16);if(!R.length)return;
+ const kin=R[0];const away=w.provinces.findIndex((_,i)=>sovereign(w,i)!==pr);kin.p=away;const host=sovereign(w,away);
+ const other=sim.people.find(q=>q.d===null&&q.sp<0&&q.s!==kin.s&&age(sim,q)>=16&&sovereign(w,q.p)===pr&&!q.ch.length);if(!other)return;
+ const v=judge(s,kin.id,other.id);assert.ok(!v.sides.some(x=>x.realm===host),'the host court is not asked');});
