@@ -294,7 +294,7 @@ Each month people move both ways between capitals that trade with each other, an
 
 ## Naming an heir
 
-Where the throne goes to the ablest kin, the ruler may name the heir among their children, brothers and sisters and spouse (Family, "Who rules after you"). The named heir inherits if alive and at least 16; otherwise the ablest does. Naming anyone but the ablest adult costs 2 stability in the capital. Your own family may be married off wherever they live: only the other person's court is asked, and your kin are ranked by your throne, not by the place they live. The match list can be limited to people living in one of your districts.
+Where the throne goes to the ablest kin, the ruler may name the heir among their children, brothers and sisters and spouse (Family, "Who rules after you"). The named heir inherits if alive and at least 16; otherwise the ablest does. Naming anyone but the ablest adult costs 2 stability in the capital. Your own family may be married off wherever they live: only the other person's court is asked, and your kin are ranked by your throne, not by the place they live. The match list can be limited to people living in one of your districts. Only notable folk are tracked by name, so when you look for a match your districts' ordinary people step forward too: up to one unmarried adult of each sex per 120 residents (at most 12 a district), aged 18 to 32, of the district's main culture.
 
 ## The draft
 
