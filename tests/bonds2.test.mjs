@@ -84,3 +84,21 @@ test('dead is dead: soldiers lost in war cannot be drafted again until the young
  const dead0=Wr.fallenFrom(w,g,cap);for(let m=0;m<12;m++)Wr.draftMonth(s);const dead1=Wr.fallenFrom(w,g,cap);assert.ok(dead1<dead0&&dead1>dead0*.85,`a year frees only the newly grown: ${dead0} -> ${dead1}`);
  for(let m=0;m<12*40;m++)Wr.draftMonth(s);assert.equal(Wr.fallenFrom(w,g,cap),0,'a generation later the dead are replaced');const pool=Wr.maxRaise(w,g,s.sim,cap);assert.ok(pool>=Math.floor(Wr.raisePool(w,g,s.sim,cap))-1);
  const b=Wr.raiseArmy(s,cap,Math.floor(Wr.maxRaise(w,g,s.sim,cap)));Wr.disband(s,b.id,true);assert.ok(Wr.maxRaise(w,g,s.sim,cap)>=pool-2,'soldiers who come home alive can be drafted again');});
+
+test('land in deals: you can give a district, buying theirs costs three times its worth, capitals are never on the table',async()=>{const D=await import('../src/dealscreen.ts');const E=await import('../src/events.ts');
+ const s=make('landdeal'),w=s.world,g=s.sim.game,pr=playerRoot(w,g);w.settings.demo=true;for(let i=0;i<w.provinces.length;i++)g.treasury[i]=90000;
+ const Gm=await import('../src/game.ts');const Wr=await import('../src/war.ts');const rt0=[...new Set(w.provinces.map((_,i)=>sovereign(w,i)))].find(r=>r!==pr&&Wr.neighboursOfRealm(w,r).some(o=>o!==pr));const other=Wr.neighboursOfRealm(w,rt0).find(o=>o!==pr);Gm.joinRealms(s,capitalOf(w,g,other),capitalOf(w,g,rt0),'test');const W2=s.world,rt=sovereign(W2,capitalOf(W2,g,rt0));assert.ok(realm(W2,rt).length>=2);E.addOpinion(g,rt,pr,40);
+ const theirs=D.giveableLand(s,rt);assert.ok(theirs.length&&!theirs.includes(capitalOf(s.world,g,rt)));const i=theirs[0];
+ const d=D.emptyDeal();d.theirs.land=[i];d.mine.coin=Math.floor(D.landWorth(s,rt,i)*2);assert.equal(D.judgeDeal(s,rt,d).ok,false,'twice its worth is not enough');
+ d.mine.coin=Math.ceil(D.landWorth(s,rt,i)*3.4);const v=D.judgeDeal(s,rt,d);assert.ok(v.ok,v.lines.join(' '));D.strikeDeal(s,rt,d);assert.equal(sovereign(s.world,i),pr);
+ const d2=D.emptyDeal();d2.theirs.land=[capitalOf(s.world,s.sim.game,rt)];assert.equal(D.judgeDeal(s,rt,d2).ok,false);
+ const d3=D.emptyDeal();d3.mine.land=[i];assert.ok(D.judgeDeal(s,rt,d3).ok,'a gift of land is accepted');D.strikeDeal(s,rt,d3);assert.equal(sovereign(s.world,i),rt);});
+
+test('an enemy winning against you demands land for peace, and handing it over ends the war',async()=>{const T=await import('../src/terms.ts');const Wr=await import('../src/war.ts');const Gm=await import('../src/game.ts');
+ const s=make('landdemand'),w=s.world,g=s.sim.game,pr=playerRoot(w,g);w.settings.demo=true;const cap=capitalOf(w,g,pr);
+ const foe=Wr.neighboursOfRealm(w,pr)[0];const near=w.provinces.findIndex((p,k)=>k!==cap&&sovereign(w,k)!==pr&&sovereign(w,k)!==foe&&sovereign(w,k)!==Gm.sovereign(w,capitalOf(w,g,foe)));
+ for(const r of Wr.neighboursOfRealm(w,pr))if(r!==foe&&realm(s.world,pr).length<4&&realm(s.world,r).length)Gm.joinRealms(s,capitalOf(s.world,g,r),cap,'test');
+ const me=playerRoot(s.world,g);const wr=Wr.declareWar(s,foe,me,'ambition');wr.score=(wr.a===foe?1:-1)*80;s.sim.day+=200;const want=T.landDemand(s,wr);
+ if(realm(s.world,me).length<2){assert.equal(want,null);return;}assert.ok(want&&want.length>=1);assert.ok(!want.includes(capitalOf(s.world,g,me)));
+ T.termsMonth(Object.assign(s,{}));s.sim.day=Math.ceil(s.sim.day/90)*90;T.termsMonth(s);const d=g.decisions.find(x=>x.kind==='landdemand'&&x.status==='open');assert.ok(d,'the demand reaches you');
+ const msg=T.resolveLandDemand(s,d,'yield');assert.ok(!Wr.atWar(g,me,foe),msg);for(const k of d.offer)assert.notEqual(sovereign(s.world,k),me);});

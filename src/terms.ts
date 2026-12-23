@@ -28,11 +28,26 @@ export function cede(s:any,wr:any,t:Terms){const g=s.sim.game,W=ensureWar(g),fro
  for(const [p,o] of Object.entries(W.occ))if(o===t.winner&&!t.offer.includes(Number(p))&&sovereign(s.world,Number(p))===t.loser)delete W.occ[p];
  const text=makePeace(s,wr.id,'ceded');(g.revenge??={})[from]={to:t.offer[0],until:s.sim.day+YEAR*40};if(!t.offer.length)delete g.revenge[from];return text;}
 export function termsMonth(s:any){const g=s.sim.game,W=ensureWar(g),day=s.sim.day,pr=g.player&&!g.player.over?playerRoot(s.world,g):null;if(day%YEAR===0&&g.levies?.length)collect(s,pr);if(day%(MONTH*3)!==0)return;
- for(const wr of [...W.wars]){if(!wr.open||day-wr.start<MONTH*6)continue;const t=weighTerms(s,wr);if(!t||t.loser===pr)continue;
+ for(const wr of [...W.wars]){if(!wr.open||day-wr.start<MONTH*6)continue;const t=weighTerms(s,wr);if(!t)continue;if(t.loser===pr){demandLand(s,wr);continue;}
   if(t.winner!==pr){if(t.agreed)cede(s,wr,t);continue;}
   // the player hears the offer and decides
   if(!t.offer.length||t.cost>=t.fightOn||g.decisions.some((d:any)=>d.status==='open'&&d.kind==='cession')||day-(wr.asked??-1e9)<YEAR)continue;wr.asked=day;const nm=(i:number)=>s.world.provinces[i].name,who=nm(capitalOf(s.world,g,t.loser));
   g.decisions.push({id:g.nextDecision++,kind:'cession',prov:g.player.prov,day,deadline:day+MONTH*2,status:'open',war:wr.id,offer:t.offer,text:`${who} would rather lose a limb than its life. It offers ${t.offer.map(nm).join(' and ')} if you end the war now.`,options:[{key:'accept',label:'Take the land and make peace',detail:'They keep their army, and may come back for it when they are strong again.'},{key:'decline',label:'Fight on',detail:'You may win more, or wear yourself out trying.'}]});}}
+// A court that is winning against the player names its price: the land it already holds, then border districts, until it has what
+// it hopes for. Once a year at most, and not while another of its demands is open.
+export function landDemand(s:any,wr:any){const w=s.world,g=s.sim.game,me=playerRoot(w,g);if(!me)return null;const foe=wr.a===me?wr.b:wr.a,lead=(wr.a===foe?1:-1)*wr.score;if(lead<20)return null;
+ const {mine,size,cap,held,hope}=stakes(s,wr,me);if(size<2)return null;const occ=ensureWar(g).occ,adj=routes(w);
+ const border=mine.filter((i:number)=>i!==cap&&occ[i]!==foe&&adj[i].some((j:number)=>sovereign(w,j)===foe)).sort((a:number,b:number)=>w.provinces[a].population-w.provinces[b].population);
+ const all=[...held,...border].slice(0,size-1),k=clamp(Math.max(held.length,Math.ceil(hope)),1,Math.max(1,Math.min(all.length,Math.ceil(size*.4))));return all.length?all.slice(0,k):null;}
+function demandLand(s:any,wr:any){const w=s.world,g=s.sim.game,day=s.sim.day;if(day-(wr.demanded??-1e9)<YEAR||g.decisions.some((d:any)=>d.status==='open'&&d.kind==='landdemand'))return;const want=landDemand(s,wr);if(!want)return;
+ wr.demanded=day;const me=playerRoot(w,g)!,foe=wr.a===me?wr.b:wr.a,nm=(i:number)=>w.provinces[i].name,who=nm(capitalOf(w,g,foe));
+ g.decisions.push({id:g.nextDecision++,kind:'landdemand',prov:g.player.prov,day,deadline:day+MONTH*2,status:'open',war:wr.id,offer:want,urgent:true,
+  text:`${who} is winning the war and names its price for peace: ${want.map(nm).join(', ')}. You can also open Peace terms in Diplomacy and offer something else instead.`,
+  options:[{key:'yield',label:`Hand over ${want.length===1?nm(want[0]):want.length+' districts'} and make peace`,detail:'The war ends now. Your people think less of you (−6 stability in the capital), and you may want it back one day.'},{key:'refuse',label:'Refuse and fight on',detail:'They will ask again in a year, probably for more if they keep winning.'}]});
+ notify(g,s.sim,'war',g.player.prov,`${who} demands ${want.map(nm).join(', ')} for peace.`);}
+export function resolveLandDemand(s:any,d:any,key:string){const g=s.sim.game,wr=ensureWar(g).wars.find((x:any)=>x.id===d.war);if(!wr||!wr.open)return 'That war is already over.';if(key!=='yield')return 'You refused, and the war goes on.';
+ const me=playerRoot(s.world,g)!,foe=wr.a===me?wr.b:wr.a,offer=d.offer.filter((i:number)=>sovereign(s.world,i)===me);if(!offer.length)return 'Those districts are no longer yours to give.';
+ const cap=capitalOf(s.world,g,me);g.stab[cap]=clamp(g.stab[cap]-6,0,100);return cede(s,wr,{loser:me,winner:foe,risk:0,fightOn:0,hope:0,offer,cost:0,agreed:true});}
 export function resolveCession(s:any,d:any,key:string){const wr=ensureWar(s.sim.game).wars.find((x:any)=>x.id===d.war);if(!wr||!wr.open)return 'That war is already over.';if(key!=='accept')return 'You fight on.';const me=playerRoot(s.world,s.sim.game)!,foe=wr.a===me?wr.b:wr.a,offer=d.offer.filter((i:number)=>sovereign(s.world,i)===foe);if(!offer.length)return 'They no longer hold what they offered.';return cede(s,wr,{loser:foe,winner:me,risk:0,fightOn:0,hope:0,offer,cost:0,agreed:true});}
 
 // ---- the player's peace table ---------------------------------------------------------------------------------------

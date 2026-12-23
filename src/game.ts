@@ -27,7 +27,7 @@ import {governanceMonth,validateOfficials} from './governance.ts';
 import {dealsMonth,resolveDeal,resolveRally,rallyMonth,validateDeals} from './deals.ts';
 import {tradeMonth,resolveTrade,resolveSanction,resolveTerms,yearlyIncome,validateTrade} from './trade.ts';
 import {bondsMonth,bondOf} from './bonds.ts';
-import {termsMonth,resolveCession} from './terms.ts';
+import {termsMonth,resolveCession,resolveLandDemand} from './terms.ts';
 
 export const GUARD_COST:Record<string,number>={militia:.002,levy:.006,guard:.012};
 export const DEFENSE_POWER:Record<string,number>={militia:.5,levy:.75,guard:1.1};
@@ -125,7 +125,7 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
  else if(d.kind==='goods'){result=resolveGoods(s,d,key);}
  else if(d.kind==='sanction'){result=resolveSanction(s,d,key);}
  else if(d.kind==='bargain'){result=resolveBargain(s,d,key);}
- else if(d.kind==='cession'){result=resolveCession(s,d,key);}
+ else if(d.kind==='cession'){result=resolveCession(s,d,key);}else if(d.kind==='landdemand'){result=resolveLandDemand(s,d,key);}
  else if(d.kind==='homage'){const alive=w.provinces.some((_:any,i:number)=>sovereign(w,i)===d.from);result=key!=='accept'?'They remain free, for now.':!alive?'That court no longer exists.':joinRealms(s,capitalOf(w,g,d.from),g.player.prov,`${w.provinces[capitalOf(w,g,d.from)].name} bowed to ${w.provinces[g.player.prov].name}`);}
  else if(['honour','join','protection','jointwar'].includes(d.kind)){result=resolveDeal(s,d,key);}
  else if(d.kind==='rally'){result=resolveRally(s,d,key);}
@@ -221,7 +221,7 @@ function aiChoose(s:any,d:any){const w=s.world,sim=s.sim,g=sim.game,i=d.prov,p=w
  if(d.kind==='raid'){const def=DEFENSE_POWER[sim.charters[p.id].defense]*(g.paid?.[i]===false?.5:1);return def>d.strength*1.15||(bold&&def>d.strength*.9)?'fight':cautious||g.treasury[i]>p.population*.5?'pay':ruthless?'fight':'hide';}
  if(d.kind==='union')return unionAppraisal(s,d.from,i).ok?'accept':'decline';
  if(d.kind==='faction')return 'ignore';
- if(d.kind==='ultimatum')return 'refuse';if(d.kind==='cession')return 'decline';
+ if(d.kind==='ultimatum')return 'refuse';if(d.kind==='cession')return 'decline';if(d.kind==='landdemand')return 'refuse';
  if(d.kind==='event')return aiPick(d,{ld,g,i});
  return d.options[0].key;}
 
