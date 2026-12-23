@@ -115,3 +115,6 @@ test('your own family living abroad needs no permission from the court they live
  const kin=R[0];const away=w.provinces.findIndex((_,i)=>sovereign(w,i)!==pr);kin.p=away;const host=sovereign(w,away);
  const other=sim.people.find(q=>q.d===null&&q.sp<0&&q.s!==kin.s&&age(sim,q)>=16&&sovereign(w,q.p)===pr&&!q.ch.length);if(!other)return;
  const v=judge(s,kin.id,other.id);assert.ok(!v.sides.some(x=>x.realm===host),'the host court is not asked');});
+
+test('the people list can show claimants to known thrones, strongest first',async()=>{const Pp=await import('../src/people.ts');const s=make('claims1');s.world.settings.demo=true;
+ const C=Pp.claimants(s);const L=Pp.folk(s,{text:'',where:'all',sort:'claim'});for(const q of L)assert.ok(C.has(q.id));for(let i=1;i<L.length;i++)assert.ok(C.get(L[i-1].id).best>=C.get(L[i].id).best);});

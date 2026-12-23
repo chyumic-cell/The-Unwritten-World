@@ -1,6 +1,6 @@
 // The people of the world as the player meets them: who is in the family, whom they can marry, and who lives where.
 import {minority} from './capital.ts';
-import {relatives,closeKin} from './kin.ts';
+import {relatives,closeKin,claimWorth} from './kin.ts';
 import {age,YEAR,addEvent,rulesElsewhere,score} from './sim.ts';
 import {realm,playerRoot,sovereign,capitalOf} from './game.ts';
 import {ensureWar} from './war.ts';
@@ -31,12 +31,14 @@ export function wed(s:any,aId:number,bId:number){const w=s.world,g=s.sim.game,m=
  b.home??=b.p;a.sp=b.id;b.sp=a.id;if(rulesElsewhere(s.sim,b))a.p=b.p;else b.p=a.p;const text=`${a.n} ${a.f} married ${b.n} ${b.f} of ${m.place}.`;addEvent(s.sim,s.sim.day,'marriage',g.player.prov,[a.id,b.id],text);return text;}
 // ---- Who lives where. Only places you can see: your own land, and foreign land in sight.
 export function divisionsOf(s:any){const w=s.world,g=s.sim.game,rt=playerRoot(w,g)!,at=new Map<string,number[]>();for(const i of realm(w,rt))for(const id of chain(w,w.provinces[i].id).slice(1,-1)){const l=at.get(id);if(l)l.push(i);else at.set(id,[i]);}return [...at].map(([id,provs])=>({id,name:w.nodes[id].name as string,provs})).sort((a,b)=>b.provs.length-a.provs.length||a.name.localeCompare(b.name));}
-export type Sort='able'|'old'|'young'|'single';
+export type Sort='able'|'old'|'young'|'single'|'claim';
+// Who has a claim to a throne you know of: the kin of each ruler, valued as the royal-blood line on a person's card (half under elected rule).
+const CLAIMS=new WeakMap<any,{day:number,root:any,map:Map<number,any>}>();export function claimants(s:any){const w=s.world,g=s.sim.game,sim=s.sim,me=playerRoot(w,g),c=CLAIMS.get(sim);if(c&&c.day===sim.day&&c.root===me)return c.map;const out=new Map<number,{best:number,list:{name:string,v:number,mine:boolean}[]}>();CLAIMS.set(sim,{day:sim.day,root:me,map:out});for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)))){if(rt!==me&&!met(s,rt))continue;const cap=capitalOf(w,g,rt),id=w.provinces[cap].id,l=sim.leaders[id],o=l?sim.people[l.id-1]:null;if(!o)continue;const k=sim.charters[id]?.lead==='dynasty'?1:.5;for(const x of relatives(sim,o)){const q=x.q;if(!q||q.d!==null||q.id===o.id)continue;const v=Math.round(claimWorth(sim,q,o)*k);if(v<20)continue;let e=out.get(q.id);if(!e){e={best:0,list:[]};out.set(q.id,e);}e.list.push({name:w.provinces[cap].name,v,mine:rt===me});e.best=Math.max(e.best,v);}}for(const e of out.values())e.list.sort((a,b)=>b.v-a.v);return out;}
 export function folk(s:any,o:{text:string;where:string;sort:Sort}){const w=s.world,g=s.sim.game,sim=s.sim,rt=playerRoot(w,g)!,mine=new Set(realm(w,rt));let ok:(i:number)=>boolean;
  if(o.where==='mine')ok=i=>mine.has(i);else if(o.where==='all')ok=i=>mine.has(i)||levelOf(s,i)===2;else if(o.where.startsWith('d:')){const d=new Set(divisionsOf(s).find(x=>x.id===o.where.slice(2))?.provs||[]);ok=i=>d.has(i);}else{const n=Number(o.where);ok=i=>i===n&&(mine.has(i)||levelOf(s,i)===2);}
  /* one answer per district, not per person: in a large world this check ran 20,000 times and froze the marriage search */const seen=new Map<number,boolean>(),inside=ok;ok=i=>{let v=seen.get(i);if(v===undefined){v=inside(i);seen.set(i,v);}return v;};
- const t=o.text.trim().toLowerCase(),L=sim.people.filter((q:any)=>alive(q)&&ok(q.p)&&(!t||`${q.n} ${q.f}`.toLowerCase().includes(t))&&(o.sort!=='single'||q.sp<0&&age(sim,q)>=18));
- return L.sort((a:any,b:any)=>o.sort==='old'?a.b-b.b:o.sort==='young'?b.b-a.b:(age(sim,b)>=16?1:0)-(age(sim,a)>=16?1:0)||score(b)-score(a)||a.id-b.id);}
+ const CL=o.sort==='claim'?claimants(s):null;const t=o.text.trim().toLowerCase(),L=sim.people.filter((q:any)=>alive(q)&&ok(q.p)&&(!t||`${q.n} ${q.f}`.toLowerCase().includes(t))&&(o.sort!=='single'||q.sp<0&&age(sim,q)>=18)&&(o.sort!=='claim'||CL!.has(q.id)));
+ return L.sort((a:any,b:any)=>CL?CL.get(b.id)!.best-CL.get(a.id)!.best||a.id-b.id:o.sort==='old'?a.b-b.b:o.sort==='young'?b.b-a.b:(age(sim,b)>=16?1:0)-(age(sim,a)>=16?1:0)||score(b)-score(a)||a.id-b.id);}
 export function roleOf(s:any,q:any){const w=s.world,g=s.sim.game,r:string[]=[],k=household(s).find(k=>k.q.id===q.id);if(k)r.push(k.rel);for(const [key,x] of Object.entries<any>(officers(g)))if(x?.id===q.id)r.push('Your '+SEATS[key].title);
  if(!k||!k.rel.startsWith('You,'))for(const [pid,l] of Object.entries<any>(s.sim.leaders))if(l?.id===q.id){const i=w.provinces.findIndex((p:any)=>p.id===pid);r.push((capitalOf(w,g,sovereign(w,i))===i?'Ruler of ':'Mayor of ')+w.provinces[i].name);}return r.join(' · ');}
 // ---- How the next ruler is found, said plainly, with the name of whoever would win today.
