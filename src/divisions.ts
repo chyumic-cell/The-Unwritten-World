@@ -1,6 +1,7 @@
 // How a large realm divides itself. Districts (the permanent provinces of the map) are gathered into regions, regions
 // into provinces, provinces into states, and so on up to the country: at most ten levels, districts and country included.
 // Divisions are compact and follow the land; an island joins the nearest part.
+import {gap} from './core.ts';
 export type Plan={kind:number;name:string;seat:number;items:(Plan|number)[]};
 export const LEVEL_NAMES=['District','Region','Province','State','Territory','Dominion','Viceroyalty','Federation','Commonwealth'];
 export const MAX_DIVISIONS=8;
@@ -23,6 +24,6 @@ export function cut(w:any,set:number[],k:number):number[][]{const P=w.provinces,
 // With many levels every cut counts, and a lone island must not use one up: the mainland is cut first and each island
 // then joins the part nearest to it.
 function cutWhole(w:any,set:number[],k:number){const adj=neighbours(w),left=new Set(set),lands:number[][]=[];while(left.size){const q=[left.values().next().value as number];left.delete(q[0]);for(let n=0;n<q.length;n++)for(const j of adj[q[n]])if(left.delete(j))q.push(j);lands.push(q);}
- lands.sort((a,b)=>b.length-a.length);if(lands.length<2||lands[0].length<Math.max(k*2,set.length*.6))return cut(w,set,k);const P=w.provinces,parts=cut(w,lands[0].sort((a,b)=>a-b),k);for(const l of lands.slice(1)){let best=0,bd=Infinity;parts.forEach((p,n)=>{for(const a of p)for(const b of l){const d=(P[a].x-P[b].x)**2+(P[a].y-P[b].y)**2;if(d<bd){bd=d;best=n;}}});parts[best]=[...parts[best],...l];}return parts;}
+ lands.sort((a,b)=>b.length-a.length);if(lands.length<2||lands[0].length<Math.max(k*2,set.length*.6))return cut(w,set,k);const P=w.provinces,parts=cut(w,lands[0].sort((a,b)=>a-b),k);for(const l of lands.slice(1)){let best=0,bd=Infinity;parts.forEach((p,n)=>{for(const a of p)for(const b of l){const d=gap(P[a].x,P[a].y,P[b].x,P[b].y)**2;if(d<bd){bd=d;best=n;}}});parts[best]=[...parts[best],...l];}return parts;}
 export function planFor(w:any,set:number[],levels=levelsFor(set.length),deep=levels>levelsFor(set.length)):(Plan|number)[]{if(levels<=0||set.length<(deep?3:4))return set.slice();const k=Math.max(2,Math.min(6,Math.round(set.length**(1/(levels+1)))));
  return (deep?cutWhole(w,set,k):cut(w,set,k)).map(part=>{if(part.length<2)return part[0];const seat=part.reduce((a,b)=>w.provinces[b].population>w.provinces[a].population?b:a);return {kind:levels,name:`${w.provinces[seat].name} ${LEVEL_NAMES[Math.min(MAX_DIVISIONS,levels)]}`,seat,items:planFor(w,part,levels-1,deep)};});}

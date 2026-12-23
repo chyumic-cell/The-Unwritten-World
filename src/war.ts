@@ -9,15 +9,15 @@ import {wayOf,fightK,paceK,armyWay,wayIndex,biomeAt} from './ways.ts';
 import {roadPace,recordRoadPassage} from './roads.ts';
 import {hasClaim,bloodClaim} from './council.ts';
 import {blur} from './sight.ts';
-import {rng,clamp} from './core.ts';
+import {rng,clamp,gap} from './core.ts';
 import {adjacency,addEvent,age,elect,MONTH,YEAR} from './sim.ts';
 import {owners,root,command} from './politics.ts';
-import {routes,isSea,landOf} from './sea.ts';
+import {routes,isSea,landOf,seas} from './sea.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms} from './game.ts';
 const UPKEEP=.12,RAISE=.5,SPEED=3.2;       // coin per soldier per month; coin per soldier to raise; map cells per day
 export type Army={way?:number;arms?:number;motor?:boolean;dry?:boolean;training?:boolean;drill?:number;id:number;owner:string;home:number;at:number;str:number;morale:number;cmd:number;path:number[];left:number;siege:number;name:string;kind:string;fought:number};
 export const ensureWar=(g:any)=>{if(!g.war)g.war={armies:[],wars:[],battles:[],occ:{},nextArmy:1,nextWar:1,raised:0,returned:0,fallen:0,sieges:{}};return g.war;};
-const dist=(w:any,a:number,b:number)=>Math.hypot(w.provinces[a].x-w.provinces[b].x,w.provinces[a].y-w.provinces[b].y);
+const dist=(w:any,a:number,b:number)=>gap(w.provinces[a].x,w.provinces[a].y,w.provinces[b].x,w.provinces[b].y);
 const cap=(w:any,p:number)=>Math.round(w.provinces[p].population*.2);
 export const maxRaise=(w:any,g:any,sim:any,p:number)=>{const ch=sim.charters[w.provinces[p].id],k={militia:.1,levy:.15,guard:.2}[ch.defense as 'militia']||.1,own=sovereign(w,p);return Math.max(0,Math.floor(w.provinces[p].population*k*(subjectOf(w,g,p)?.5:1)*vigour(g,p)*wayOf(w,g,own).raise)-ensureWar(g).armies.filter((a:Army)=>a.home===p&&a.owner===own).reduce((t:number,a:Army)=>t+a.str,0));};
 export const armiesFrom=(g:any,p:number)=>ensureWar(g).armies.filter((a:Army)=>a.home===p).reduce((t:number,a:Army)=>t+a.str,0);
@@ -38,8 +38,30 @@ export function disband(s:any,id:number,quiet=false){const g=s.sim.game,W=ensure
 function goHome(s:any,a:Army,n:number){if(n<=0)return;const W=s.sim.game.war;s.world.provinces[a.home].population+=n;s.sim.ledger.moveIn[a.home]+=n;W.returned+=n;a.str-=n;}
 // Days for one step. A sea crossing takes twice as long, plus a fortnight to find ships and load them.
 export const legDays=(w:any,a:number,b:number)=>{if(isSea(w,a,b))return Math.max(1,Math.ceil(dist(w,a,b)/SPEED))*2+15;return Math.max(1,Math.ceil(dist(w,a,b)/SPEED*roadPace(w,a,b)));}; // roads make a march by land quicker
-export function pathTo(w:any,from:number,to:number,avoid:(i:number)=>boolean=()=>false){const adj=routes(w),n=adj.length,cost=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Uint8Array(n);cost[from]=0;
- for(;;){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&cost[i]<Infinity&&(u<0||cost[i]<cost[u]))u=i;if(u<0)return null;if(u===to)break;done[u]=1;for(const v of adj[u]){if(done[v]||v!==to&&avoid(v))continue;const c=cost[u]+legDays(w,u,v);if(c<cost[v]){cost[v]=c;prev[v]=u;}}}
+// A route that respects closed borders. If land and the usual lanes cannot get there, the army takes ship: from any harbour
+// it may use to any harbour on the same sea, so a realm that bars the road can never bar the sea.
+// A realm can make war on its neighbours, and on anyone whose coast its ships can reach from a coast of its own: colonies are taken by sea.
+export function canFight(w:any,a:string,b:string){if(neighboursOfRealm(w,a).includes(b))return true;const S=seas(w),theirs=new Set(realm(w,b));return realm(w,a).some((i:number)=>S.to[i].some((j:number)=>theirs.has(j)));}
+// A war in which neither side can reach the other, by land or by ship, is not ended: it is simply ignored. After six months
+// with no battle it goes quiet: no one is worn by it, no peace is signed, and it stays declared. If either side later finds a
+// way to reach the other (a new coast, a conquest, a wrapped edge), the war wakes up again.
+// The enemy of my enemy: when a realm goes to war with someone, every court at war with that same foe, or that loathes it,
+// thinks better of the attacker, and a little more with every battle won against it. The player hears who approves.
+export function cheered(s:any,doer:string,foe:string,amount:number,announce:boolean){const w=s.world,g=s.sim.game,sim=s.sim,glad:string[]=[];
+ const roots=new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)));
+ for(const z of roots){if(z===doer||z===foe)continue;const op=opinion(g,z,foe),war=atWar(g,z,foe);if(!war&&op>-40)continue;
+  const d=Math.round(amount*(war?2:Math.min(2,-op/50)));if(d<1)continue;addOpinion(g,z,doer,d);glad.push(z);}
+ const pr=g.player&&!g.player.over?playerRoot(w,g):null;
+ if(announce&&pr===doer&&glad.length){const names=glad.slice(0,4).map(z=>w.provinces[capitalOf(w,g,z)].name);notify(g,sim,'treaty',capitalOf(w,g,pr),`Your war on ${w.provinces[capitalOf(w,g,foe)].name} pleases its enemies: ${names.join(', ')}${glad.length>4?` and ${glad.length-4} more`:''} think better of you.`);}
+ return glad;}
+export function quietWars(s:any){const W=s.sim.game.war;if(!W)return;const w=s.world,sim=s.sim,g=sim.game,pr=g.player&&!g.player.over?playerRoot(w,g):null;
+ for(const wr of W.wars){if(!wr.open)continue;const reach=canFight(w,wr.a,wr.b)||canFight(w,wr.b,wr.a);
+  const say=(text:string)=>{if(pr===wr.a||pr===wr.b){const o=pr===wr.a?wr.b:wr.a;notify(g,sim,'war',capitalOf(w,g,pr),text.replace('{o}',w.provinces[capitalOf(w,g,o)].name));}};
+  if(wr.quiet){if(reach){wr.quiet=false;wr.start=sim.day;say('The quiet war with {o} has woken: there is now a way to reach each other, by land or sea.');}continue;}
+  if(!reach&&sim.day-wr.start>=6*MONTH&&!(wr.battlesA||0)&&!(wr.battlesB||0)){wr.quiet=true;say('The war with {o} has gone quiet: neither side can reach the other by land or sea, so both courts simply ignore it. No peace is signed and the war still stands, but it costs nobody anything.');}}}
+export function pathTo(w:any,from:number,to:number,avoid?:(i:number)=>boolean){return route(w,from,to,avoid||(()=>false),false)??(avoid?route(w,from,to,avoid,true):null);}
+function route(w:any,from:number,to:number,avoid0:(i:number)=>boolean,sail:boolean){const memo=new Int8Array(w.provinces.length),avoid=(i:number)=>{if(!memo[i])memo[i]=avoid0(i)?2:1;return memo[i]===2;},adj=routes(w),S=sail?seas(w):null,n=adj.length,cost=new Array(n).fill(Infinity),prev=new Array(n).fill(-1),done=new Uint8Array(n);cost[from]=0;
+ for(;;){let u=-1;for(let i=0;i<n;i++)if(!done[i]&&cost[i]<Infinity&&(u<0||cost[i]<cost[u]))u=i;if(u<0)return null;if(u===to)break;done[u]=1;const next=S?adj[u].concat(S.to[u]):adj[u];for(const v of next){if(v===u||done[v]||v!==to&&avoid(v))continue;const c=cost[u]+legDays(w,u,v);if(c<cost[v]){cost[v]=c;prev[v]=u;}}}
  const out:number[]=[];for(let u=to;u!==from;u=prev[u])out.push(u);return out.reverse();}
 const legFor=(w:any,a:any,to:number,from=a.at)=>isSea(w,from,to)?Math.max(1,Math.round(legDays(w,from,to)*armyWay(a).sea)):Math.max(1,Math.round(legDays(w,from,to)*paceK(a)));
 export const legOf=(w:any,a:any)=>a.path.length?legFor(w,a,a.path[0]):0;
@@ -63,11 +85,15 @@ export function neighboursOfRealm(w:any,rootId:string){const near=owners(w).near
 // A great war is one between two empires, each with a tenth of the world: it is fought to a decision, not for a border village.
 export const isGreat=(w:any,rt:string)=>{const n=realm(w,rt).length;return n>=8&&n>=w.provinces.length*.1;};
 export function declareWar(s:any,aRoot:string,bRoot:string,why:string,viaAlly=false){const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g);
- if(aRoot===bRoot)throw Error('A realm cannot fight itself');if(atWar(g,aRoot,bRoot))throw Error('Already at war');if(!viaAlly&&!neighboursOfRealm(w,aRoot).includes(bRoot))throw Error('Only a neighbouring realm can be fought');
- {const last=W.wars.filter((x:any)=>!x.open&&x.end!==undefined&&(x.a===aRoot&&x.b===bRoot||x.a===bRoot&&x.b===aRoot)).sort((x:any,y:any)=>y.end-x.end)[0];if(last&&sim.day-last.end<YEAR*5)throw Error(`A truce with ${w.provinces[capitalOf(w,g,bRoot)].name} holds until year ${1+Math.floor((last.end+YEAR*5)/YEAR)}.`);}
+ if(aRoot===bRoot)throw Error('A realm cannot fight itself');if(atWar(g,aRoot,bRoot))throw Error('Already at war');
+ // A truce does not stop a war: it makes breaking it costly. The oath-breaker's word is worth less from then on (fewer
+ // treaties and pacts), the victim and every court that watched think worse of it, and its own people dislike an unjust war.
+ {const last=W.wars.filter((x:any)=>!x.open&&x.end!==undefined&&(x.a===aRoot&&x.b===bRoot||x.a===bRoot&&x.b===aRoot)).sort((x:any,y:any)=>y.end-x.end)[0];
+  if(last&&sim.day-last.end<YEAR*5&&!viaAlly){breakOath(s,aRoot,bRoot,'broke a truce');for(const o of new Set([...neighboursOfRealm(w,aRoot),...neighboursOfRealm(w,bRoot)]))if(o!==aRoot&&o!==bRoot)addOpinion(g,o,aRoot,-12);
+   for(const i of realm(w,aRoot))g.stab[i]=clamp(g.stab[i]-4,0,100);if(g.player&&!g.player.over&&aRoot===playerRoot(w,g)){g.player.infamy=(g.player.infamy||0)+20;notify(g,sim,'treaty',capitalOf(w,g,aRoot),`You broke the truce with ${w.provinces[capitalOf(w,g,bRoot)].name} before it ended. Your word is worth less now: other courts are slower to sign treaties and pacts with you, and your own people call it an unjust war (-4 stability).`);}}}
  if(g.player&&!g.player.over&&aRoot===playerRoot(w,g)){g.treaties??={};if((g.treaties[bRoot]||0)>sim.day){delete g.treaties[bRoot];g.player.infamy=(g.player.infamy||0)+25;for(const o of neighboursOfRealm(w,aRoot))addOpinion(g,o,aRoot,-15);notify(g,sim,'treaty',capitalOf(w,g,aRoot),'You broke your treaty of friendship. Every neighbouring court thinks less of your word.');}}
  if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why==='claim'&&!hasClaim(s,bRoot))throw Error('You have no claim to any of their land.');outrage(s,bRoot,why==='agreed'||why==='claim');}
- const wr={id:W.nextWar++,a:aRoot,b:bRoot,start:sim.day,why,score:0,open:true,warscore:0,battlesA:0,battlesB:0,great:isGreat(w,aRoot)&&isGreat(w,bRoot)};W.wars.push(wr);
+ const wr={id:W.nextWar++,a:aRoot,b:bRoot,start:sim.day,why,score:0,open:true,warscore:0,battlesA:0,battlesB:0,great:isGreat(w,aRoot)&&isGreat(w,bRoot)};W.wars.push(wr);cheered(s,aRoot,bRoot,6,true);
  const ca=capitalOf(w,g,aRoot),cb=capitalOf(w,g,bRoot);addEvent(sim,sim.day,'war',ca,[],`${w.provinces[ca].name} declared war on ${w.provinces[cb].name} over ${CAUSES[why]||why}.`);
  for(const r of [aRoot,bRoot]){const c=capitalOf(w,g,r);if(g.player&&!g.player.over&&r===playerRoot(w,g)){notify(g,sim,'war',c,`${w.provinces[ca].name} is at war with ${w.provinces[cb].name} over ${CAUSES[why]||why}.`);if(r===bRoot&&aRoot!==bRoot)g.notices[g.notices.length-1].urgent=true;}}
  if(g.player&&!g.player.over&&bRoot===playerRoot(w,g))warOnPlayerLater(s,aRoot,CAUSES[why]||why);
@@ -75,7 +101,7 @@ export function declareWar(s:any,aRoot:string,bRoot:string,why:string,viaAlly=fa
  if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why!=='agreed'&&!(g.falseFlags||[]).some((f:any)=>f.framed===bRoot&&f.until>sim.day))g.player.infamy=(g.player.infamy||0)+(why==='claim'?1:4);}if(!viaAlly||lordOf(g,bRoot)===aRoot)callLord(s,aRoot,bRoot);return wr;}
 const peaceCost=(w:any,wr:any)=>0;void peaceCost;
 import {warOnPlayer,addOpinion,opinion} from './events.ts';
-import {honourOaths} from './oaths.ts';
+import {honourOaths,breakOath} from './oaths.ts';
 import {callLord,lordOf} from './deals.ts';
 import {outrage,defiance} from './factions.ts';
 const warOnPlayerLater=(s:any,a:string,why:string)=>warOnPlayer(s,a,why);
@@ -171,8 +197,8 @@ function battle(s:any,prov:number,A:Army[],B:Army[],r:()=>number){const w=s.worl
  for(const a of [...A,...B])if(a.str<10){W.fallen+=a.str;a.str=0;}
  for(const a of broken)if(a.str>0){addEvent(sim,sim.day,'army',a.at,[],`${a.name} was beaten and broke. The survivors went home.`);if(g.player&&!g.player.over&&a.owner===playerRoot(w,g))notify(g,sim,'battle',a.at,`${a.name} was beaten. The survivors went home and that army is gone. ${w.provinces[a.home].name} must raise a new one.`);disband(s,a.id,true);}
  W.armies=W.armies.filter((a:Army)=>a.str>0);
- const wr=warOf(g,A[0].owner,B[0].owner);if(wr){wr.score+=(aWins===(wr.a===A[0].owner)?1:-1)*(8+Math.round(10*ratio));}
- const WN=W2[0].name,LN=L2[0].name;W.battles.push({day:sim.day,prov,winner:W2[0].owner,loser:L2[0].owner,dead});
+ const wr=warOf(g,A[0].owner,B[0].owner);if(wr){if(wr.a===A[0].owner)wr.battlesA=(wr.battlesA||0)+1;else wr.battlesB=(wr.battlesB||0)+1;wr.score+=(aWins===(wr.a===A[0].owner)?1:-1)*(8+Math.round(10*ratio));}
+ const WN=W2[0].name,LN=L2[0].name;W.battles.push({day:sim.day,prov,winner:W2[0].owner,loser:L2[0].owner,dead});cheered(s,W2[0].owner,L2[0].owner,2,false);
  const text=`${WN} defeated ${LN} at ${pr.name}; ${dead} soldiers fell. ${vW.win} ${vL.lose}`;addEvent(sim,sim.day,'battle',prov,[],text);
  for(const rr of new Set([A[0].owner,B[0].owner]))if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'battle',prov,text);}
 function upkeep(s:any){const w=s.world,sim=s.sim,g=sim.game,W=g.war;
@@ -183,7 +209,7 @@ function upkeep(s:any){const w=s.world,sim=s.sim,g=sim.game,W=g.war;
   if(g.treasury[h]>=cost){g.treasury[h]-=cost;}else{a.morale=clamp(a.morale-12,0,100);goHome(s,a,Math.round(a.str*.06));if(a.morale<=0||a.str<10){addEvent(sim,sim.day,'army',a.home,[],`${a.name} dissolved, unpaid. The men went home.`);goHome(s,a,a.str);}}}
  W.armies=W.armies.filter((a:Army)=>a.str>0);
  // war weariness and the end of wars
- for(const wr of W.wars){if(!wr.open)continue;const months=(sim.day-wr.start)/MONTH;
+ for(const wr of W.wars){if(!wr.open||wr.quiet)continue;const months=(sim.day-wr.start)/MONTH; // a quiet war is ignored by both sides
   for(const r of [wr.a,wr.b])for(const i of realm(w,r)){g.stab[i]=clamp(g.stab[i]-.4,0,100);wear(g,i,W.occ[i]!==undefined?1.6:.55);}
   const playerIn=g.player&&!g.player.over&&[wr.a,wr.b].includes(playerRoot(w,g));
   const loserNow=wr.score>=0?wr.b:wr.a,winNow=wr.score>=0?wr.a:wr.b,ls=realm(w,loserNow),fallen=wr.great&&Math.abs(wr.score)>=60&&W.occ[capitalOf(w,g,loserNow)]===winNow&&ls.filter((i:number)=>W.occ[i]===winNow).length>=ls.length*fallShare(sim.day),span=wr.great?clamp(ls.length/20,1,3)*(1-.5*endAge(sim.day)):1; // it takes longer to march through a larger empire
@@ -192,7 +218,8 @@ function upkeep(s:any){const w=s.world,sim=s.sim,g=sim.game,W=g.war;
   const stuck=!playerIn&&(sim.day-(wr.gain??wr.start))/MONTH>=(wr.great?36:18);if(stuck&&!force){makePeace(s,wr.id,'stuck');continue;}
   const tired=wr.great?months>=42*span:Math.abs(wr.score)>=40||months>=14;if(tired||force)makePeace(s,wr.id);}}
 // ---- AI ---------------------------------------------------------------------------------------------------------------
-export function aiWar(s:any,month:number){const closed=(()=>{const g0=s.sim.game,p0=g0.player&&!g0.player.over?playerRoot(s.world,g0):null;return !!p0&&realm(s.world,p0).length>=s.world.provinces.length*.3;})();const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g),r=rng(w.settings.seed+'/war/ai/'+month),adj=adjacency(w);void adj;
+// `only`: run the commanders of one realm alone, between the monthly turns (the player's general, who looks again every few days).
+export function aiWar(s:any,month:number,only?:string){const closed=(()=>{const g0=s.sim.game,p0=g0.player&&!g0.player.over?playerRoot(s.world,g0):null;return !!p0&&realm(s.world,p0).length>=s.world.provinces.length*.3;})();const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g),r=rng(w.settings.seed+'/war/ai/'+month),adj=adjacency(w);void adj;
  const roots=[...new Set(w.provinces.map((_:any,i:number)=>sovereign(w,i)))] as string[];
  const strength=(rt:string)=>realm(w,rt).reduce((t:number,i:number)=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)*(risen(s,rt)?1.3:1);
  const tiredness=new Map<string,number>(),worn=(rt:string)=>{let v=tiredness.get(rt);if(v===undefined)tiredness.set(rt,v=wornOf(s,rt));return v;};
@@ -201,7 +228,7 @@ export function aiWar(s:any,month:number){const closed=(()=>{const g0=s.sim.game
  // land signed away is not forgotten: a court that has recovered comes back for it
  const wants=(a:string,b:string)=>{const v=g.revenge?.[capitalOf(w,g,a)];return !!v&&v.until>sim.day&&sovereign(w,v.to)===b&&worn(a)<20;};
  const guess=(a:string,b:string)=>strength(b)*blur(s,a,b); // what a believes about b
- for(const rt of roots){const isPlayer=g.player&&!g.player.over&&rt===playerRoot(w,g),capP=capitalOf(w,g,rt),ld=sim.people[(sim.leaders[w.provinces[capP].id]?.id??0)-1];
+ for(const rt of only?[only]:roots){const isPlayer=g.player&&!g.player.over&&rt===playerRoot(w,g),capP=capitalOf(w,g,rt),ld=sim.people[(sim.leaders[w.provinces[capP].id]?.id??0)-1];
   // defend: raise a host when an enemy army is next door or the realm is at war
   const mine=W.armies.filter((a:Army)=>a.owner===rt),war=atWarAny(g,rt);
   // a realm at war raises from every province it holds, paid from the whole realm's treasury: big realms field big hosts
@@ -249,6 +276,14 @@ export function mergeHost(s:any,id:number){const g=s.sim.game,W=ensureWar(g),a=W
  const all=[a,...rest],n=all.reduce((t:number,b:Army)=>t+b.str,0),mean=(f:(b:Army)=>number)=>all.reduce((t:number,b:Army)=>t+f(b)*b.str,0)/n;
  const biggest=all.reduce((x:Army,y:Army)=>y.str>x.str?y:x);a.morale=mean(b=>b.morale);a.drill=mean(b=>b.drill??10);a.arms=mean(b=>b.arms??1);a.motor=all.every(b=>b.motor);a.dry=all.some(b=>b.dry);a.siege=Math.max(...all.map(b=>b.siege));a.training=all.every(b=>b.training);a.cmd=biggest.cmd;a.fought=Math.max(...all.map(b=>b.fought||0));
  a.str=n;a.name=biggest.name;for(const b of rest)W.armies.splice(W.armies.indexOf(b),1);return {merged:all.length,str:n};}
+// Split off `n` soldiers as a new army standing in the same place, with the same training, arms and spirit, to send to another
+// front. The new army needs a commander: the realm's next officer if there is one, otherwise it is led by its captains (weaker).
+export function splitHost(s:any,id:number,n:number){const g=s.sim.game,W=ensureWar(g),a=W.armies.find((x:Army)=>x.id===id);if(!a)throw Error('No such army');
+ if(a.path.length)throw Error('Halt the army first; only an army standing still can divide.');if(a.kind&&a.kind!=='army')throw Error('Only a land army can be divided.');
+ n=Math.floor(n);if(!(n>=1)||n>a.str-1)throw Error(`Choose between 1 and ${Math.max(1,a.str-1)} soldiers to split off.`);
+ const used=new Set(W.armies.map((x:Army)=>x.cmd)),cmd=commanderFor(s.sim,s.world,a.at);
+ const b:Army={...a,id:W.nextArmy++,str:n,path:[],left:0,cmd:cmd>0&&!used.has(cmd)?cmd:0,name:`${a.name.replace(/ \(detachment( \d+)?\)$/,'')} (detachment${W.armies.filter((x:Army)=>x.owner===a.owner&&x.name.startsWith(a.name.replace(/ \(detachment( \d+)?\)$/,'')+' (detachment')).length?' '+(W.armies.filter((x:Army)=>x.owner===a.owner&&x.name.startsWith(a.name.replace(/ \(detachment( \d+)?\)$/,'')+' (detachment')).length+1):''})`};
+ delete (b as any).siegeOf;a.str-=n;W.armies.push(b);return b;}
 export function hostAt(g:any,a:Army){return ensureWar(g).armies.filter((b:Army)=>b.owner===a.owner&&b.at===a.at);}
 export function musterHost(s:any,to:number,share:number){const w=s.world,g=s.sim.game,rt=playerRoot(w,g)!;if(!(share>0&&share<=1))throw Error('Choose a share between 1% and 100%');if(sovereign(w,to)!==rt)throw Error('Muster in one of your own provinces');let n=0,k=0,why='';
  for(const p of realm(w,rt)){const size=Math.floor(maxRaise(w,g,s.sim,p)*share);if(size<20)continue;try{const a=raiseArmy(s,p,size);n+=size;k++;if(p!==to)orderMove(s,a.id,to);}catch(e:any){why=e.message;}}

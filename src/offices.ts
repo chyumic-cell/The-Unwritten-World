@@ -4,14 +4,14 @@
 // Hold them loosely and the land is content but governors grow; hold them tightly and coin comes in but people resent it.
 import {farness,minority} from './capital.ts';
 import {clamp,rng} from './core.ts';
-import {YEAR,MONTH,addEvent,elect,age,TRAITS} from './sim.ts';
+import {YEAR,MONTH,addEvent,elect,age,TRAITS,adjacency} from './sim.ts';
 import {chain,children,childCount,command} from './politics.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify} from './game.ts';
 import {levelsFor,mostLevels,LEVEL_NAMES} from './divisions.ts';
 import {ensureWar,declareWar,lateAge} from './war.ts';
 import {addOpinion} from './events.ts';
 import {coloniesOf} from './colonies.ts';
-import {bondOf,kinship} from './bonds.ts';
+import {bondOf,kinship} from './bonds.ts';import {wishOf,wishText} from './wishes.ts';import {loyaltyOf} from './governance.ts';
 export type Grip='loose'|'shared'|'tight';
 export const GRIP:Record<Grip,{label:string;text:string;coin:number;calm:number;sway:number;desk:number}>={
  loose:{label:'Let them run themselves',text:'People are calmer (+6 stability). You collect 12% less coin, and governors gain power quickly.',coin:.88,calm:6,sway:.45,desk:8},
@@ -48,7 +48,14 @@ export function mixIn(w:any,g:any,i:number,j:number,n:number){const P=w.province
  if(unlike>.12){g.mixing??={};g.mixing[j]=Math.min(100,(g.mixing[j]||0)+f*unlike*900);}}
 function mingle(s:any,rt:string,mine:number[]){const w=s.world,g=s.sim.game,L=s.sim.ledger,day=s.sim.day,P=w.provinces;
  for(const i of mine)if(strainOfMixing(g,i)>0){g.mixing[i]=Math.max(0,g.mixing[i]*.996-.01);if(!g.mixing[i])delete g.mixing[i];}
- if(!g.citizenSince)return;const cap=capitalOf(w,g,rt),shut=day<(g.gates?.[rt]??-1);
+ const cap=capitalOf(w,g,rt),shut=day<(g.gates?.[rt]??-1),adj=adjacency(w),own=new Set(mine);
+ // Conquered subjects drift too, if far more slowly: servants, traders, soldiers' wives and hostages carry their tongue,
+ // looks and faith to the capital. And any newly joined land spills over a little into the districts of the realm next to it.
+ const colonial=new Set([...coloniesOf(s,rt).values()].flat());
+ if(!shut)for(const i of mine){if(i===cap||P[i].population<400)continue;const sub=subjectOf(w,g,i)||colonial.has(i)&&g.citizenSince?.[i]===undefined,cit=g.citizenSince?.[i]!==undefined;if(!sub&&!cit)continue;
+  if(sub){const n=Math.min(Math.floor(P[i].population*.0004),Math.floor(P[cap].population*.0006));if(n>=1){mixIn(w,g,i,cap,n);P[i].population-=n;P[cap].population+=n;L.moveOut[i]+=n;L.moveIn[cap]+=n;}}
+  for(const j of adj[i]){if(!own.has(j)||j===cap||subjectOf(w,g,j))continue;const n=Math.min(Math.floor(P[i].population*.0003),Math.floor(P[j].population*.0005));if(n<1)continue;mixIn(w,g,i,j,n);P[i].population-=n;P[j].population+=n;L.moveOut[i]+=n;L.moveIn[j]+=n;}}
+ if(!g.citizenSince)return;
  for(const i of mine){const at=g.citizenSince[i];if(at===undefined)continue;if(day-at>YEAR*60){delete g.citizenSince[i];continue;}if(shut||i===cap)continue;
   // to the capital and the largest towns, in proportion to their size
   const to=[cap,...mine.filter(k=>k!==i&&k!==cap&&!subjectOf(w,g,k)&&!g.citizenSince[k]).sort((a,b)=>P[b].population-P[a].population).slice(0,2)];
@@ -57,14 +64,14 @@ function askMixing(s:any,rt:string,i:number){const w=s.world,name=w.provinces[i]
   {key:'settle',label:'Spend coin to settle them well',detail:`Costs ${fmt(w.provinces[i].population*.12)} coin. Tension falls by half, and people keep coming.`},
   {key:'shut',label:'Close the gates for ten years',detail:'Nobody new arrives, so the tension fades. Every newly made citizen feels cheated: -8 stability in their homelands.'},
   {key:'leave',label:'Let them sort it out',detail:'The town grows and pays more tax, but it stays restless for as long as people keep coming.'}],{unit:i});}
-export function grantView(s:any,rt:string,i:number){const w=s.world,g=s.sim.game,day=s.sim.day,x=subjectOf(w,g,i)!,bond=bondOf(w,g,i,day),ready=bond.bond>=READY,core=realm(w,rt).filter((k:number)=>!subjectOf(w,g,k)).length;return {bond:bond.bond,ready,years:(day-x.since)/YEAR,resent:resentment(day,x),
+export function grantView(s:any,rt:string,i:number){const w=s.world,g=s.sim.game,day=s.sim.day,x=subjectOf(w,g,i)!,bond=bondOf(w,g,i,day),ready=bond.bond>=READY,core=realm(w,rt).filter((k:number)=>!subjectOf(w,g,k)).length;return {wish:wishText(wishOf(s,rt,[i])),bond:bond.bond,ready,years:(day-x.since)/YEAR,resent:resentment(day,x),
   anger:Math.round((1-bond.kin)*8*Math.min(1,3/Math.max(1,core)+.35))};}
 export function grant(s:any,rt:string,i:number){const w=s.world,g=s.sim.game;if(!subjectOf(w,g,i))throw Error('They are citizens already.');const v=grantView(s,rt,i),S=sways(w,g),name=w.provinces[i].name;delete g.subject[i];(g.citizenSince??={})[i]=s.sim.day;const l=s.sim.leaders[w.provinces[i].id];if(l&&!isDecree(g,rt))delete l.placed;
  for(const k of realm(w,rt))if(k!==i&&!subjectOf(w,g,k))g.stab[k]=clamp(g.stab[k]-v.anger,0,100);
  if(v.ready){g.stab[i]=clamp(g.stab[i]+14,0,100);(g.thanks??={})[i]=s.sim.day;return `${name} received citizenship, and its people are proud of it.`;}
  g.stab[i]=clamp(g.stab[i]+5,0,100);for(const v2 of governors(w,g,rt))if(v2.provs.includes(i))for(const k of v2.provs)S[k]=clamp(S[k]+15,0,99);(g.early??={})[i]=s.sim.day;return `${name} received citizenship, but its people do not feel part of your realm. They will use their new rights against you.`;}
 export function strip(s:any,rt:string,i:number){const w=s.world,g=s.sim.game;if(!isDecree(g,rt))throw Error('Only a dictator can take citizenship away.');if(subjectOf(w,g,i)||i===capitalOf(w,g,rt))throw Error('You cannot do that here.');conquered(s,[i],rt);g.stab[i]=clamp(g.stab[i]-18,0,100);for(const k of realm(w,rt))if(k!==i)g.stab[k]=clamp(g.stab[k]-2,0,100);return `${w.provinces[i].name} lost its citizenship.`;}
-function askRights(s:any,rt:string,i:number){const w=s.world,v=grantView(s,rt,i),name=w.provinces[i].name,out=!v.ready&&(v.bond<.4||v.years>25);ask(s,'rights',out?`The people of ${name} have lived under you for ${Math.floor(v.years)} years without rights, and never came to feel at home. They demand independence, or at the least citizenship.`:`The people of ${name} have been your subjects for ${Math.floor(v.years)} years and ask for citizenship. ${v.ready?'They have come to feel part of your realm.':'Few of them feel part of your realm yet.'}`,[
+function askRights(s:any,rt:string,i:number){const w=s.world,v=grantView(s,rt,i),name=w.provinces[i].name,wi=wishOf(s,rt,[i]),out=wi.want==='free';ask(s,'rights',(out?`The people of ${name} have lived under you for ${Math.floor(v.years)} years without rights. They demand independence, or at the least citizenship.`:`The people of ${name} have been your subjects for ${Math.floor(v.years)} years and ask for citizenship. ${v.ready?'They have come to feel part of your realm.':'Few of them feel part of your realm yet.'}`)+' '+wishText(wi),[
   {key:'grant',label:'Make them citizens',detail:`${v.ready?'They grow much calmer':'They grow a little calmer, but use their rights to organise against you'}. They give full numbers of soldiers and choose their own leader. You lose the extra fifth of their taxes${v.anger?`, and your old citizens resent it (-${v.anger} stability)`:''}. Many will move to your great towns, which grow, change, and grow tense.`},
   ...(out?[{key:'free',label:'Let them go',detail:`${name} becomes independent, and a grateful friend. You lose its land and taxes, and your other subjects take heart (-4 stability among them).`}]:[]),
   {key:'promise',label:'Promise it for later',detail:'Buys five quiet years (+4 stability there). If you still have not granted it by then, they are angrier than before (-12).'},
@@ -91,7 +98,7 @@ export function setDecree(s:any,rt:string,on:boolean){const w=s.world,sim=s.sim,
 // What each district brings in, and how content it is, because of how it is governed. Same rule for every realm.
 export function officeEffects(w:any,g:any,_sim?:any){const S=sways(w,g),sim=_sim,memo=new Map<string,{over:number;depth:number;grip:Grip}>(),anger=new Array(w.provinces.length).fill(0),theft=new Array(w.provinces.length).fill(1);
  if(sim){const put=(at:number,provs:number[],weight:number)=>{const b=boss(w,sim,at);if(!b?.q)return;const c=corruption(b.q),a=(b.placed?(1-fitOf(w,g,b.q,at,sim.day))*14:0)+Math.max(0,c-4)*.6;for(const i of provs){anger[i]=Math.max(anger[i],a);theft[i]*=1-.008*c*weight;}};
-  for(let i=0;i<w.provinces.length;i++)put(i,[i],1);for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i))))for(const v of governors(w,g,rt))if(!v.crown)put(v.seat,v.provs,1);}
+  for(let i=0;i<w.provinces.length;i++)put(i,[i],1);for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i))))for(const v of governors(w,g,rt))if(!v.crown){put(v.seat,v.provs,1);const b=boss(w,sim,v.seat);if(b?.q){const short=1-.002*Math.max(0,50-loyaltyOf(g,b.q));for(const i of v.provs)theft[i]*=short;}}} // a disloyal governor hands over less
  // a ruler who is a stranger in their own capital
  const odd=new Map<string,any>(),strangers=(i:number)=>{if(!sim)return 0;const rt=sovereign(w,i);if(!odd.has(rt))odd.set(rt,minority({world:w,sim},rt));const m=odd.get(rt);return m?i===m.cap?m.here:m.wide:0;};
  return w.provinces.map((p:any,i:number)=>{const key=w.nodes[p.id].parent;let m=memo.get(key);if(!m){m={over:overload(w,g,i),depth:depthOf(w,i),grip:gripOf(g,sovereign(w,i))};memo.set(key,m);}
@@ -128,7 +135,7 @@ export function resolveOffice(s:any,d:any,key:string){const w=s.world,g=s.sim.ga
  if(key==='leave')return d.kind==='desk'?'You kept the work in your own hands.':'The governor was left alone.';
  try{if(key==='divide')return divide(s,rt,d.levels);if(key==='loose'||key==='tight')return setGrip(s,rt,key,true);}catch(e:any){return e.message;}
  const v=governors(w,g,rt).find(q=>q.id===d.unit);if(!v)return 'That office no longer exists.';const S=sways(w,g),hurt=(n:number)=>{for(const i of v.provs)g.stab[i]=clamp(g.stab[i]-n,0,100);};
- if(key==='recall'){const ruler=lead(s,capitalOf(w,g,rt)),ok=isDecree(g,rt)||rng(w.settings.seed+'/governor/'+d.id)()<.35+(ruler?.sk?.[3]??5)*.05;for(const i of v.provs)S[i]=ok?15:clamp(S[i]+15,0,99);if(!ok)return `${v.name} refused to give up its governor, who is stronger for it.`;elect(w,s.sim,v.seat,false,'after the governor was recalled');return `The governor of ${v.name} was recalled and a new one took office.`;}
+ if(key==='recall'){const ruler=lead(s,capitalOf(w,g,rt)),ok=isDecree(g,rt)||rng(w.settings.seed+'/governor/'+d.id)()<.35+(ruler?.sk?.[3]??5)*.05;for(const i of v.provs)S[i]=ok?15:clamp(S[i]+15,0,99);if(!ok)return `${v.name} refused to give up its governor, who is stronger for it.`;{const old=lead(s,v.seat),home=old?.p;if(old)old.p=-1;elect(w,s.sim,v.seat,false,'after the governor was recalled');if(old)old.p=home;}return `The governor of ${v.name} was recalled and a new one took office.`;}
  if(key==='abolish'){s.world=command(w,{type:'dissolve',id:v.id});for(const i of v.provs)S[i]=0;hurt(8);return `${v.name} was abolished.`;}
  if(key==='cut'){s.world=command(w,{type:'halve',id:v.id});for(const i of v.provs)S[i]*=.5;hurt(6);return `${v.name} was cut in two.`;}
  return 'Nothing changed.';}
@@ -140,7 +147,7 @@ function breakaway(s:any,rt:string,v:any){const w=s.world,sim=s.sim,g=sim.game,b
 export function officesMonth(s:any){const sim=s.sim,g=sim.game;sways(s.world,g);const live=g.player&&!g.player.over,pr=live?playerRoot(s.world,g):null,late=lateAge(sim.day);
  for(const rt of new Set<string>(s.world.provinces.map((_:any,i:number)=>sovereign(s.world,i)))){const w=s.world,S=sways(w,g),mine=realm(w,rt);if(mine.length<2){S[mine[0]]=0;continue;}
   mingle(s,rt,mine);const gov=governors(w,g,rt),grip=gripOf(g,rt),inside=new Set(gov.flatMap(v=>v.crown?[]:v.provs)),ruler=lead(s,capitalOf(w,g,rt));for(const i of mine)if(!inside.has(i))S[i]=Math.max(0,S[i]-1);
-  let top:any=null;for(const v of gov){if(v.crown)continue;const bond=v.provs.reduce((t:number,i:number)=>t+bondOf(w,g,i,sim.day).bond,0)/v.provs.length,d=GRIP[grip].sway+v.provs.length/mine.length*.6-bond*.15-((ruler?.sk?.[1]??5)-5)*.02+(()=>{const b=boss(w,sim,v.seat);if(!b?.q)return 0;return (b.q.tr.includes(0)?.12:0)-(b.q.tr.includes(2)?.14:0)+(corruption(b.q)-3)*.015-(b.placed?.15+.45*(1-fitOf(w,g,b.q,v.seat,sim.day)):0);})()-(isDecree(g,rt)?.1:0);for(const i of v.provs)S[i]=clamp(S[i]+d,0,100);v.sway=clamp(v.sway+d,0,100);if(!top||v.sway>top.sway)top=v;}
+  let top:any=null;for(const v of gov){if(v.crown)continue;const bond=v.provs.reduce((t:number,i:number)=>t+bondOf(w,g,i,sim.day).bond,0)/v.provs.length,d=GRIP[grip].sway+v.provs.length/mine.length*.6-bond*.15-((ruler?.sk?.[1]??5)-5)*.02+(()=>{const b=boss(w,sim,v.seat);if(!b?.q)return 0;return (b.q.tr.includes(0)?.12:0)-(b.q.tr.includes(2)?.14:0)-(loyaltyOf(g,b.q)-50)*.004+(corruption(b.q)-3)*.015-(b.placed?.15+.45*(1-fitOf(w,g,b.q,v.seat,sim.day)):0);})()-(isDecree(g,rt)?.1:0);for(const i of v.provs)S[i]=clamp(S[i]+d,0,100);v.sway=clamp(v.sway+d,0,100);if(!top||v.sway>top.sway)top=v;}
   // fear dies with the ruler who inspired it
   if(isDecree(g,rt)&&ruler&&g.decree[rt]!==ruler.id){g.decree[rt]=ruler.id;for(const i of mine){if(inside.has(i))S[i]=clamp(S[i]+12,0,99);g.stab[i]=clamp(g.stab[i]-6,0,100);}if(rt===pr)notify(g,sim,'faction',capitalOf(w,g,rt),'The dictator everyone feared is dead. Governors are testing how strong the new ruler is.');}
   if(top&&top.sway>=99.5){if(sim.day-(g.crackAt?.[rt]??-1e9)<YEAR*20)for(const i of top.provs)S[i]=90;else{try{breakaway(s,rt,top);}catch{for(const i of top.provs)S[i]=80;}continue;}}
@@ -150,12 +157,12 @@ export function officesMonth(s:any){const sim=s.sim,g=sim.game;sways(s.world,g);
    const open=(k:string)=>g.decisions.some((d:any)=>d.status==='open'&&d.kind===k),A=g.officeAsk??={};
    if(!open('desk')&&mine.length>=4&&sim.day-(A.desk??-1e9)>=YEAR*3&&mine.some((i:number)=>overload(w,g,i)>0)){A.desk=sim.day;askDesk(s,rt);}
    if(!open('mixing')&&sim.day-(A.mixing??-1e9)>=YEAR*6){const j=mine.filter((i:number)=>strainOfMixing(g,i)>=35).sort((a:number,b:number)=>g.mixing[b]-g.mixing[a])[0];if(j!==undefined){A.mixing=sim.day;askMixing(s,rt,j);}}
-   if(!open('rights')&&sim.day-(A.rights??-1e9)>=YEAR*2){const L=mine.filter((i:number)=>{const x=subjectOf(w,g,i);return x&&x.promised===undefined&&sim.day-x.since>=YEAR*8&&sim.day-(x.asked??-1e9)>=YEAR*7;}).sort((a:number,b:number)=>subjectOf(w,g,a).since-subjectOf(w,g,b).since);if(L.length){A.rights=sim.day;subjectOf(w,g,L[0]).asked=sim.day;askRights(s,rt,L[0]);}}
+   if(!open('rights')&&sim.day-(A.rights??-1e9)>=YEAR*2){const L=mine.filter((i:number)=>{const x=subjectOf(w,g,i);return x&&x.promised===undefined&&sim.day-x.since>=YEAR*5&&sim.day-(x.asked??-1e9)>=YEAR*5&&wishOf(s,rt,[i]).want!=='stay';}) /* a people content as they are does not ask */.sort((a:number,b:number)=>subjectOf(w,g,a).since-subjectOf(w,g,b).since);if(L.length){A.rights=sim.day;subjectOf(w,g,L[0]).asked=sim.day;askRights(s,rt,L[0]);}}
    if(top&&top.sway>=60&&!open('governor')&&sim.day-(A.governor??-1e9)>=YEAR*2){A.governor=sim.day;askGovernor(s,rt,top);}
    if(top&&top.sway>=85&&sim.day-(A.warned??-1e9)>=YEAR){A.warned=sim.day;notify(g,sim,'faction',top.seat,`${top.name} is close to leaving your realm. Its governor's power is ${Math.round(top.sway)} out of 100.`);}
    continue;}
   // other rulers face the same choices once a year
-  if(sim.day%YEAR!==0)continue;for(const i of mine){const x=subjectOf(w,g,i);if(x&&(i===capitalOf(w,g,rt)||bondOf(w,g,i,sim.day).bond>=READY||g.stab[i]<35&&sim.day-x.since>YEAR*15))grant(s,rt,i);}const calm=mine.reduce((t:number,i:number)=>t+g.stab[i],0)/mine.length;
+  if(sim.day%YEAR!==0)continue;for(const i of mine){const x=subjectOf(w,g,i);if(x&&(i===capitalOf(w,g,rt)||bondOf(w,g,i,sim.day).bond>=READY||g.stab[i]<35&&sim.day-x.since>YEAR*15||sim.day-x.since>YEAR*6&&wishOf(s,rt,[i]).want==='citizens'))grant(s,rt,i);}const calm=mine.reduce((t:number,i:number)=>t+g.stab[i],0)/mine.length;
   if(mine.length>=7&&mine.some((i:number)=>overload(w,g,i)>0)&&levelsNow(w,rt)<=levelsAdvised(w,rt)&&sim.day-((g.officeAt??={})[rt]??-1e9)>=YEAR*3)try{divide(s,rt,Math.max(1,levelsAdvised(w,rt)));g.officeAt[rt]=sim.day;}catch{}
   if(top&&top.sway>=60&&ruler?.tr.includes(3)&&!isDecree(g,rt))try{setDecree(s,rt,true);}catch{}
   if(top&&top.sway>=60&&removable(s,rt,top.seat)){const c=appointees(s,rt,top.seat).sort((a:any,b:any)=>(b.loyal?2:0)+b.fit*3-(a.loyal?2:0)-a.fit*3)[0];if(c)try{place(s,rt,top.seat,c.q.id);continue;}catch{}}

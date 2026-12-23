@@ -41,16 +41,18 @@ function drum(m:Mesh,x:number,y:number,z:number,r:number,len:number,c:number[],l
  xf(m,from,p=>lying?[x+p[0],y+p[2],z+p[1]]:[x+p[0],y+p[1],z+p[2]+len/2]);}
 const ball=(m:Mesh,x:number,y:number,z:number,r:number,c:number[],squash=1)=>{const n=8;cone(m,x,y,z,r*.75,r*.55*squash,c,n,r);cone(m,x,y,z+r*.55*squash,r,r*.55*squash,c,n,r*.7);cone(m,x,y,z+r*1.1*squash,r*.7,r*.35*squash,c,n,.001);};
 // One soldier, facing +x, feet at the origin, one unit tall. `step` is the walk phase; 0 is standing.
-function soldierMesh(m:Mesh,L:Look,col:number[],step:number,seated=false){const dark=mul(col,.55),pants=L.cloak?mul(hexRgb(L.cloak),.8):mul(col,.42),skin=SKIN[L.skin]||SKIN[0],sw=Math.sin(step)*.42;
+const GUNS=['rifle','longrifle','scope','smg'];
+function soldierMesh(m:Mesh,L:Look,col:number[],step:number,seated=false,aim=false){aim=aim&&GUNS.includes(L.arm);const dark=mul(col,.55),pants=L.cloak?mul(hexRgb(L.cloak),.8):mul(col,.42),skin=SKIN[L.skin]||SKIN[0],sw=Math.sin(step)*.42;
  if(!seated)for(const [y,s] of [[-.055,sw],[.055,-sw]]){const f=m.vertices.length;blk(m,0,y,.06,.085,.085,.38,pants);blk(m,.02,y,0,.13,.09,.07,BOOT);xf(m,f,swing(s,0,.44));}
  else for(const y of [-.06,.06]){blk(m,.1,y,.36,.22,.09,.08,pants);blk(m,.2,y,.12,.08,.09,.26,pants);}
  const z0=seated?.4:.44;
  if(L.cloak){blk(m,-.08,0,z0-.1,.05,.22,.42,hexRgb(L.cloak));}
  blk(m,0,0,z0,.15,.21,.32,col);blk(m,0,0,z0-.02,.16,.22,.05,dark);blk(m,.075,0,z0+.06,.02,.12,.18,mul(col,1.15)); // torso, belt, chest
- for(const [y,s] of [[-.13,-sw*.7],[.13,sw*.7]]){const f=m.vertices.length;blk(m,0,y,z0+.04,.07,.06,.27,mul(col,.9));blk(m,0,y,z0+.0,.065,.055,.05,skin);xf(m,f,swing(s,0,z0+.3));}
+ for(const [y,s] of aim?[[-.13,-1.25],[.13,-1.45]]:[[-.13,-sw*.7],[.13,sw*.7]]){const f=m.vertices.length;blk(m,0,y,z0+.04,.07,.06,.27,mul(col,.9));blk(m,0,y,z0+.0,.065,.055,.05,skin);xf(m,f,swing(s,0,z0+.3));}
  blk(m,0,0,z0+.32,.07,.08,.04,skin);ball(m,.0,0,z0+.34,.095,skin);
  const hz=z0+.33;hat(m,L.head,col,hz);
- weaponMesh(m,L.arm,col,z0,step);}
+ if(aim){const f=m.vertices.length;blk(m,0,.04,0,.045,.045,.5,[58,58,58]);blk(m,0,.04,-.12,.06,.06,.16,WOOD);xf(m,f,p=>[-.06+p[2],p[1],z0+.27+p[0]]);} // the rifle levelled at the shoulder
+ else weaponMesh(m,L.arm,col,z0,step);}
 function hat(m:Mesh,h:string,col:number[],z:number){const H=(c:number[],r=.112,t=.09)=>{cone(m,0,0,z+.1,r,t,c,9,r*.6);cone(m,0,0,z+.1+t,r*.6,.04,c,9,.001);};
  switch(h){
   case 'goggles':H([92,74,56]);blk(m,.09,0,z+.1,.03,.16,.045,[140,220,255]);break;
@@ -131,7 +133,7 @@ function sprite(key:string,px:number,build:(m:Mesh)=>void):Sprite|null{if(typeof
  const g=cv.getContext('2d')!,tmp=document.createElement('canvas');tmp.width=tmp.height=size;tmp.getContext('2d')!.putImageData(new ImageData(r.rgba as any,size,size),0,0);g.putImageData(new ImageData(rim,size,size),0,0);g.drawImage(tmp,0,0);
  s={c:cv,ax:r.anchor[0],ay:r.anchor[1],s:size};if(cache.size>1400)cache.clear();cache.set(k,s);return s;}
 const put=(c:CanvasRenderingContext2D,s:Sprite|null,x:number,y:number,dir:number,scale:number)=>{if(!s)return;c.save();c.translate(x,y);c.scale(dir/scale,1/scale);c.drawImage(s.c,-s.ax,-s.ay);c.restore();};
-export type HostOpts={n:number;moving:boolean;t:number;dir:number;motor?:boolean;sea?:boolean;seed:number;still?:boolean;tilt?:number};
+export type HostOpts={n:number;moving:boolean;t:number;dir:number;motor?:boolean;sea?:boolean;seed:number;still?:boolean;tilt?:number;fight?:boolean;dead?:number;since?:number};
 // Draws a host standing or marching with its feet around (x,y). u is a figure's height in pixels. Returns its half-width.
 export function drawHost(c:CanvasRenderingContext2D,x:number,y:number,u:number,L:Look,color:string,o:HostOpts){
  renderTilt=Math.round((o.tilt??35)/3)*3;
@@ -148,7 +150,23 @@ export function drawHost(c:CanvasRenderingContext2D,x:number,y:number,u:number,L
  // the banner, carried at the head of the host
  {const lead=spots.reduce((a,b)=>Math.abs(b.fy)<Math.abs(a.fy)||Math.abs(b.fy)===Math.abs(a.fy)&&b.fx*o.dir<a.fx*o.dir?b:a,spots[0]),bx=x+(lead.fx*o.dir-.16*o.dir)*u,by=y+lead.fy*u;c.save();c.translate(bx,by);c.scale(u,u);c.strokeStyle='#0b1c24';c.lineWidth=.07;c.beginPath();c.moveTo(0,-.2);c.lineTo(0,-1.62);c.stroke();c.strokeStyle='#d8c79a';c.lineWidth=.035;c.stroke();
   const wave=o.moving?Math.sin(o.t*5)*.05:0,d=o.dir;c.fillStyle=color;c.strokeStyle='#0b1c24';c.lineWidth=.05;c.beginPath();c.moveTo(0,-1.62);c.quadraticCurveTo(-.25*d,-1.62+wave,-.5*d,-1.58);c.lineTo(-.44*d,-1.4);c.lineTo(-.5*d,-1.24);c.quadraticCurveTo(-.25*d,-1.28-wave,0,-1.26);c.closePath();c.fill();c.stroke();c.restore();}
- for(const s of spots){const frame=o.moving?Math.floor((o.t*9+s.i*1.3)%8):-1,step=frame<0?0:Math.sin(frame*Math.PI/4)*.8,car=wheeled&&vk&&(L.form==='guns'?s.i%2===0:s.i%3===0),sx=x+s.fx*o.dir*u,sy=y+s.fy*u;
+ // In battle every figure fights: each fires in its own time (a blast at the muzzle, a kick back, a puff of smoke), and
+ // the men the host has really lost lie where they fell.
+ const gun=GUNS.includes(L.arm),hash=(k:number)=>{const v=Math.sin(o.seed*78.233+k*12.9898)*43758.5453;return v-Math.floor(v);};
+ for(const s of spots){const frame=o.moving?Math.floor((o.t*9+s.i*1.3)%8):-1,step=frame<0?0:Math.sin(frame*Math.PI/4)*.8,car=wheeled&&vk&&(L.form==='guns'?s.i%2===0:s.i%3===0);let sx=x+s.fx*o.dir*u,sy=y+s.fy*u;
+  if(o.fight&&!car){const cyc=(o.t*(gun?1.1:1.3)+hash(s.i))%1;
+   // the last `dead` figures stand for the men this host has lost in this battle: they fall and stay down. A host wiped out
+   // (o.since given) loses them one after another on the spot instead of vanishing.
+   const lost=(o.dead||0)>0&&s.i>=o.n-(o.dead||0),fall=!lost?0:o.since===undefined?1:Math.max(0,Math.min(1,(o.since-(o.n-1-s.i)*.45)*3));
+   if(fall>0){const sp=sprite('s'+ck+'-1',px,m=>soldierMesh(m,L,col,0));if(sp){c.save();c.translate(sx,sy);c.rotate(-o.dir*fall*1.4);c.scale(o.dir/k,1/k);c.drawImage(sp.c,-sp.ax,-sp.ay);c.restore();}
+    if(fall<1){c.save();c.fillStyle=`rgba(150,120,90,${.6*(1-fall)})`;c.beginPath();c.ellipse(sx-o.dir*u*.2,sy-u*.1,u*(.25-fall*.1),u*.12,0,0,7);c.fill();c.restore();}continue;}
+   if(gun){const kick=cyc<.1?(1-cyc/.1)*u*.06:0;sx-=o.dir*kick;put(c,sprite('a'+ck,px,m=>soldierMesh(m,L,col,0,false,true)),sx,sy,o.dir,k);
+    const mx=sx+o.dir*u*.42,my=sy-u*.66;
+    if(cyc<.14){const f=1-cyc/.14;c.save();c.globalCompositeOperation='lighter';c.fillStyle=`rgba(255,170,60,${.85*f})`;c.beginPath();c.moveTo(mx,my-u*.13);c.lineTo(mx+o.dir*u*.55,my);c.lineTo(mx,my+u*.13);c.closePath();c.fill();c.fillStyle=`rgba(255,250,215,${f})`;c.beginPath();c.arc(mx+o.dir*u*.06,my,u*.12,0,7);c.fill();c.restore();}
+    else if(cyc<.6){const q=(cyc-.14)/.46;c.save();c.fillStyle=`rgba(232,230,222,${.5*(1-q)})`;c.beginPath();c.ellipse(mx+o.dir*u*(.08+q*.2),my-q*u*.35,u*(.06+q*.2),u*(.05+q*.14),0,0,7);c.fill();c.restore();}
+    continue;}
+   sx+=o.dir*Math.max(0,Math.sin(o.t*7+s.i*1.7))*u*.12;} // hand to hand: they surge forward and back
+
   if(car)put(c,sprite('v'+vk+color,px,m=>vehicleMesh(m,vk,col)),sx,sy,o.dir,k);
   else if(L.ride==='bike'&&s.i%2===0)put(c,sprite('r'+ck,px,m=>{vehicleMesh(m,'bike',col);const f=m.vertices.length;soldierMesh(m,L,col,0,true);xf(m,f,p=>[p[0]-.04,p[1],p[2]+.06]);}),sx,sy,o.dir,k);
   else put(c,sprite('s'+ck+frame,px,m=>{soldierMesh(m,L,col,step);if(L.ride==='skis')for(const yy of [-.06,.06])blk(m,.04,yy,0,.7,.05,.02,[107,74,42]);}),sx,sy,o.dir,k);}

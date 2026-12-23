@@ -13,13 +13,13 @@ import {lateAge,declareWar,raiseArmy,maxRaise,ensureWar} from './war.ts';
 import {addOpinion} from './events.ts';
 import {bondOf} from './bonds.ts';
 import {landOf} from './sea.ts';
-import {openDeal,dealRefusal} from './trade.ts';
+import {openDeal,dealRefusal} from './trade.ts';import {wishOf,wishText} from './wishes.ts';
 const MONTH=30,YEAR=360,fmt=(n:number)=>Math.round(n).toLocaleString('en-US');
 export const POLICY:Record<string,{label:string;goods:number;drift:number;text:string}>={
  extract:{label:'Extract',goods:.05,drift:.42,text:'Most goods go home. Resentment grows fast.'},
  develop:{label:'Develop',goods:.022,drift:.1,text:'Half the goods. Works and order improve, and in time they may become one people with you.'},
  selfrule:{label:'Self-rule',goods:.008,drift:-.35,text:'A small tribute. The wish for independence fades.'}};
-export type Colony={policy:string;pull:number;since:number;asked?:number;goods:number};
+export type Colony={policy:string;pull:number;since:number;asked?:number;goods:number;citizens?:boolean;want?:string};
 export const ensureColonies=(g:any)=>(g.colonies??={}) as Record<string,Colony>;
 const RICH:Record<string,number>={Iron:.5,Minerals:.3,Timber:.2,'Ancient composite':1.2};
 export const isColonial=(s:any,i:number,cap:number)=>{const w=s.world,L=landOf(w);if(L[i]===L[cap])return false;const b=bondOf(w,s.sim.game,i,s.sim.day);return b.kin<.45&&b.bond<.66;};
@@ -36,10 +36,19 @@ export function coloniesMonth(s:any){const sim=s.sim,g=sim.game,C=ensureColonies
    // the drift: how foreign they are, how big they have grown beside the homeland, and how long they have been ruled from afar
    const kin=provs.reduce((t,i)=>t+bondOf(w,g,i,sim.day).bond,0)/provs.length,pop=(l:number[])=>l.reduce((t,i)=>t+w.provinces[i].population,0),share=pop(provs)/Math.max(1,pop(mine)),years=(sim.day-c.since)/YEAR;
    const troops=ensureWar(g).armies.filter((a:any)=>a.owner===rt&&provs.includes(a.at)).reduce((t:number,a:any)=>t+a.str,0),watch=clamp(troops/Math.max(1,pop(provs)*.05),0,1);
-   c.pull=clamp(c.pull+(P.drift>0?P.drift*(1.3-kin)*(.7+share)*(1+Math.min(1,years/60))*(1-.6*watch):P.drift),0,100);
+   // what they want shapes how fast the wish grows: content people drift slowly, citizens slower still
+   const wi=wishOf(s,rt,provs,{colony:true,policy:c.policy,since:c.since});c.want=wi.want;const mood=(wi.want==='free'?1.3:wi.want==='stay'?.5:.8)*(c.citizens?.4:1);
+   c.pull=clamp(c.pull+(P.drift>0?P.drift*(1.3-kin)*(.7+share)*(1+Math.min(1,years/60))*(1-.6*watch)*mood:P.drift-(wi.want==='stay'?.1:0)),0,100);
+   // a colony that has come to want citizenship asks for it, without waiting to be angry
+   if(wi.want==='citizens'&&!c.citizens&&c.pull<60&&(c.asked===undefined||sim.day-c.asked>=YEAR*6)&&sim.day-c.since>=YEAR*5){c.asked=sim.day;
+    if(rt===pr)g.decisions.push({id:g.nextDecision++,kind:'colony',prov:cap,day:sim.day,deadline:sim.day+MONTH*2,status:'open',colony:key,text:`The colony of ${w.provinces[provs[0]].name} asks to be made citizens of your realm. ${wishText(wi)}`,options:[
+      {key:'citizens',label:'Make them citizens',detail:'They vote, pay the same as everyone and move freely to your towns. The wish for independence falls by 30 and grows far more slowly; your old citizens grumble a little.'},
+      {key:'selfrule',label:'Offer self-rule instead',detail:'They govern themselves inside your realm and send only a small tribute. They stay foreigners.'},
+      {key:'refuse',label:'Refuse',detail:'Nothing is granted. Their wish for independence rises by 12.'}]});
+    else makeCitizens(s,rt,c,provs);}
    if(c.pull>=60&&(c.asked===undefined||sim.day-c.asked>=YEAR*6)&&c.policy!=='selfrule'){c.asked=sim.day;const names=provs.slice(0,3).map(i=>w.provinces[i].name).join(', ')+(provs.length>3?` and ${provs.length-3} more`:'');
-    if(rt===pr)g.decisions.push({id:g.nextDecision++,kind:'colony',prov:cap,day:sim.day,deadline:sim.day+MONTH*2,status:'open',colony:key,text:`The colony of ${names} asks to govern itself. It sends you ${fmt(c.goods)} coin a month. Its wish for independence stands at ${Math.round(c.pull)} of 100; at 100 it will rise.`,options:[
-      {key:'selfrule',label:'Grant self-rule',detail:'They stay in your realm. Goods fall to a small tribute and the wish for independence fades.'},{key:'free',label:'Set them free',detail:'They become an independent friend: +60 opinion, a twenty-year treaty and a trade deal. Your infamy falls by 15.'},{key:'refuse',label:'Refuse',detail:'Nothing is granted. Their wish for independence rises by 12.'}]});
+    if(rt===pr)g.decisions.push({id:g.nextDecision++,kind:'colony',prov:cap,day:sim.day,deadline:sim.day+MONTH*2,status:'open',colony:key,text:`The colony of ${names} asks to govern itself. ${wishText(wi)} It sends you ${fmt(c.goods)} coin a month. Its wish for independence stands at ${Math.round(c.pull)} of 100; at 100 it will rise.`,options:[
+      {key:'selfrule',label:'Grant self-rule',detail:'They stay in your realm. Goods fall to a small tribute and the wish for independence fades.'},{key:'free',label:'Set them free',detail:'They become an independent friend: +60 opinion, a twenty-year treaty and a trade deal. Your infamy falls by 15.'},...(c.citizens?[]:[{key:'citizens',label:'Make them citizens',detail:'They vote, pay the same as everyone and move freely to your towns. The wish for independence falls by 30 and grows far more slowly; your old citizens grumble a little.'}]),{key:'refuse',label:'Refuse',detail:'Nothing is granted. Their wish for independence rises by 12.'}]});
     else if(ld?.tr?.some((t:number)=>[1,8].includes(t))||r()<.35+.65*lateAge(sim.day)){c.policy='selfrule';addEvent(sim,sim.day,'colony',provs[0],[],`${nm(s,rt)} granted self-rule to its colony at ${w.provinces[provs[0]].name}.`);}else c.pull=clamp(c.pull+12,0,100);}
    if(c.pull>=90&&c.pull-P.drift<90&&rt===pr)notify(g,sim,'colony',provs[0],`The colony at ${w.provinces[provs[0]].name} is arming. Unless you grant something, or garrison it, it will rise against you soon.`);
    if(c.pull>=100){breakFree(s,rt,provs,true);delete C[key];}}}
@@ -55,9 +64,16 @@ export function breakFree(s:any,rt:string,provs:number[],war:boolean){const sim=
  return nr;}
 export function resolveColony(s:any,d:any,key:string){const g=s.sim.game,c=ensureColonies(g)[d.colony],rt=playerRoot(s.world,g)!,land=Number(d.colony.split('@')[1]),provs=coloniesOf(s,rt).get(land);if(!c||!provs)return 'The colony is no longer yours to decide about.';
  if(key==='selfrule'){c.policy='selfrule';return 'The colony will govern itself inside your realm.';}
+ if(key==='citizens')return makeCitizens(s,rt,c,provs);
  if(key==='free'){delete ensureColonies(g)[d.colony];breakFree(s,rt,provs,false);return 'You let them go. They parted as friends.';}
  c.pull=clamp(c.pull+12,0,99);return 'You refused. They will not forget it.';}
 export function setColonyPolicy(s:any,key:string,policy:string){const g=s.sim.game,C=ensureColonies(g),rt=g.player?playerRoot(s.world,g)!:'';if(!rt||![...coloniesOf(s,rt).keys()].some(l=>rt+'@'+l===key))throw Error('Not your colony');const c=C[key]??={policy:'develop',pull:10,since:s.sim.day,goods:0} as any;if(!POLICY[policy])throw Error('No such policy');c.policy=policy;return POLICY[policy].text;}
+// Citizenship for a colony: its people vote, pay like everyone, and may move anywhere in the realm. The wish to leave falls.
+function makeCitizens(s:any,rt:string,c:Colony,provs:number[]){const g=s.sim.game,w=s.world,day=s.sim.day;if(c.citizens)return 'They are citizens already.';c.citizens=true;c.pull=clamp(c.pull-30,0,100);
+ for(const i of provs){if(g.subject?.[i])delete g.subject[i];(g.citizenSince??={})[i]=day;g.stab[i]=clamp(g.stab[i]+8,0,100);}
+ const kin=provs.reduce((t,i)=>t+bondOf(w,g,i,day).kin,0)/provs.length;for(const k of realm(w,rt))if(!provs.includes(k))g.stab[k]=clamp(g.stab[k]-(1-kin)*3,0,100);
+ return `The people of ${w.provinces[provs[0]].name} are now citizens. Many will move to your great towns, and the wish to leave falls.`;}
+export function citizenColony(s:any,key:string){const g=s.sim.game,rt=g.player?playerRoot(s.world,g)!:'',land=Number(key.split('@')[1]),provs=coloniesOf(s,rt).get(land),c=ensureColonies(g)[key];if(!provs||!c)throw Error('Not your colony');return makeCitizens(s,rt,c,provs);}
 export function freeColony(s:any,key:string){const g=s.sim.game;if(!g.player||!key.startsWith(playerRoot(s.world,g)+'@'))throw Error('Not your colony');return resolveColony(s,{colony:key},'free');}
-export function colonyView(s:any){const g=s.sim.game;if(!g.player||g.player.over)return [];const rt=playerRoot(s.world,g)!;return [...coloniesOf(s,rt)].map(([land,provs])=>{const key=rt+'@'+land,c=ensureColonies(g)[key]||{policy:'develop',pull:10,since:s.sim.day,goods:0};return {key,...c,provs,name:s.world.provinces[provs.slice().sort((a,b)=>s.world.provinces[b].population-s.world.provinces[a].population)[0]].name,years:(s.sim.day-c.since)/YEAR,bond:provs.reduce((t,i)=>t+bondOf(s.world,g,i,s.sim.day).bond,0)/provs.length};});}
+export function colonyView(s:any){const g=s.sim.game;if(!g.player||g.player.over)return [];const rt=playerRoot(s.world,g)!;return [...coloniesOf(s,rt)].map(([land,provs])=>{const key=rt+'@'+land,c=ensureColonies(g)[key]||{policy:'develop',pull:10,since:s.sim.day,goods:0};return {key,...c,wish:wishText(wishOf(s,rt,provs,{colony:true,policy:c.policy,since:c.since})),provs,name:s.world.provinces[provs.slice().sort((a,b)=>s.world.provinces[b].population-s.world.provinces[a].population)[0]].name,years:(s.sim.day-c.since)/YEAR,bond:provs.reduce((t,i)=>t+bondOf(s.world,g,i,s.sim.day).bond,0)/provs.length};});}
 export function validateColonies(g:any){const e:string[]=[];for(const [k,c] of Object.entries(g.colonies||{}) as any)if(!POLICY[c.policy]||!(c.pull>=0&&c.pull<=100))e.push('colony '+k);return e;}

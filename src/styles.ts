@@ -46,12 +46,12 @@ export function borderDepth(w:any,owner:any[]){const d=new Uint8Array(W*H).fill(
  for(let k=0;k<q.length;k++){const i=q[k];if(d[i]>=4)continue;for(const j of neighbors(i))if(z[j]>=0&&d[j]===9&&owner[z[j]]===owner[z[i]]){d[j]=d[i]+1;q.push(j);}}return d;}
 export const edgeWeight=(st:Style,d:number)=>lerp(st.edge,st.fill,clamp(d/3.2));
 // ---- painting ------------------------------------------------------------------------------------------------------
-type Paint={width:number;height:number;ox:number;oy:number;scale:number;wrap:boolean;data:Uint8ClampedArray;pick:Int32Array|null;angle:number};
+type Paint={width:number;height:number;ox:number;oy:number;scale:number;wrap:boolean;wrapY?:boolean;data:Uint8ClampedArray;pick:Int32Array|null;angle:number};
 // Which cells carry a kind of wild land: 1 woods, 2 jungle, 3 pines, 4 marsh, 5 desert.
 const WILD:Record<number,number>={1:1,9:2,6:3,11:4,2:5,8:5};
 const GREEN:Record<number,C>={1:[40,210,120],2:[20,255,140],3:[60,190,160],4:[40,200,210],5:[255,176,70]};
-export function paintFlat(w:any,st:Style,lc:Float32Array,P:Paint,grain:(u:number,v:number)=>number){const {width:bw,height:bh,ox,oy,scale,wrap,data,pick,angle}=P,hh=ground(w),cell=3*scale,wide=Math.max(1,Math.round(st.coastWidth*(bw>600?1.3:.6))),ink=rgb(st.coast),med=st.id==='medieval',dig=st.id==='digital',hs=new Float32Array(bw*bh);
- for(let sy=0;sy<bh;sy++){const y=((sy+.5-oy)/scale-90)/(3*angle),yc=clamp(y,0,H-1.001),iy=yc|0,fy=yc-iy;for(let sx=0;sx<bw;sx++){const x=(sx+.5-ox)/cell,xs=wrap?((x%W)+W)%W:x,xc=clamp(xs,0,W-1.001),ix=xc|0,fx=xc-ix,i0=iy*W+ix,k=sy*bw+sx,gx=1-fx,gy=1-fy;
+export function paintFlat(w:any,st:Style,lc:Float32Array,P:Paint,grain:(u:number,v:number)=>number){const {width:bw,height:bh,ox,oy,scale,wrap,wrapY,data,pick,angle}=P,hh=ground(w),cell=3*scale,wide=Math.max(1,Math.round(st.coastWidth*(bw>600?1.3:.6))),ink=rgb(st.coast),med=st.id==='medieval',dig=st.id==='digital',hs=new Float32Array(bw*bh);
+ for(let sy=0;sy<bh;sy++){const y=((sy+.5-oy)/scale-90)/(3*angle),yc=clamp(wrapY?((y%H)+H)%H:y,0,H-1.001),iy=yc|0,fy=yc-iy;for(let sx=0;sx<bw;sx++){const x=(sx+.5-ox)/cell,xs=wrap?((x%W)+W)%W:x,xc=clamp(xs,0,W-1.001),ix=xc|0,fx=xc-ix,i0=iy*W+ix,k=sy*bw+sx,gx=1-fx,gy=1-fy;
    const h=shoreLift((hh[i0]*gx+hh[i0+1]*fx)*gy+(hh[i0+W]*gx+hh[i0+W+1]*fx)*fy,xc,yc,grain);hs[k]=h;let r:number,g:number,b:number;
    if(h<=0){if(med){const n=grain(x*.5,y*.5),m=grain(x*3,y*3)*Math.min(1,cell/12),sh=clamp(1+h*22);r=lerp(203,176,sh)+n*12+m*5;g=lerp(205,192,sh)+n*12+m*5;b=lerp(180,180,sh)+n*9+m*5;
      // the engraver's strokes along the shore
@@ -61,7 +61,7 @@ export function paintFlat(w:any,st:Style,lc:Float32Array,P:Paint,grain:(u:number
    else{const a=i0*3,c=a+W*3;r=(lc[a]*gx+lc[a+3]*fx)*gy+(lc[c]*gx+lc[c+3]*fx)*fy;g=(lc[a+1]*gx+lc[a+4]*fx)*gy+(lc[c+1]*gx+lc[c+4]*fx)*fy;b=(lc[a+2]*gx+lc[a+5]*fx)*gy+(lc[c+2]*gx+lc[c+5]*fx)*fy;
     if(med){const n=.93+grain(x*.4,y*.4)*.09+grain(x*4,y*4)*.05;r*=n;g*=n;b*=n*.99;}else if(dig&&sy%3===0){r*=.82;g*=.82;b*=.82;}
     if(dig&&sx&&sy){const q=(h/.045)|0;if(q!==((hs[k-1]/.045)|0)||q!==((hs[k-bw]/.045)|0)){r+=6;g+=30;b+=40;}}}
-   const d=k*4;data[d]=r;data[d+1]=g;data[d+2]=b;data[d+3]=255;if(pick)pick[k]=(wrap||x>=0&&x<=W-1)&&y>=0&&y<=H-1?Math.round(yc)*W+Math.min(W-1,Math.round(xc)):-1;}}
+   const d=k*4;data[d]=r;data[d+1]=g;data[d+2]=b;data[d+3]=255;if(pick)pick[k]=(wrap||x>=0&&x<=W-1)&&(wrapY||y>=0&&y<=H-1)?Math.round(yc)*W+Math.min(W-1,Math.round(xc)):-1;}}
  // the shoreline, cut from the picture itself so it fits it exactly
  for(let y=0;y<bh-wide;y++)for(let x=0;x<bw-wide;x++){const k=y*bw+x,s=hs[k]>0;if((hs[k+1]>0)===s&&(hs[k+bw]>0)===s)continue;for(let v=0;v<wide;v++)for(let u=0;u<wide;u++){const d=(k+v*bw+u)*4;data[d]=ink[0];data[d+1]=ink[1];data[d+2]=ink[2];}}}
 // Wild land as marked-out areas: angular outlines, one list for each kind.

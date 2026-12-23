@@ -201,3 +201,79 @@ My realm, Government, "Change how you rule". The ruler stays in place.
 - Every town starts under a ruling family, and the founding charter offers that first. Where a family dies out, the town chooses a chief for life within a year. The player is the exception: with no heir, the campaign ends.
 - Who inherits, within a ruling family: 3 and 1. Both need 30% stability in the capital and can be changed once in five years.
 - Defence can change at any time: a levy costs 0.02 coin per resident to set up, a paid guard 0.05.
+
+## A world that wraps around (src/core.ts, src/world.ts, src/sea.ts)
+Chosen once, on the new-world screen ("Does the world wrap around?"), and never changed in play: no wrap, east and west joined (like a globe; the default for new worlds), north and south joined, or both. Older saves keep flat edges.
+- A joined edge is real. Neighbouring cells, province borders, distances, sea lanes, marches, trade routes and the map view all go the short way across it, so two lands at opposite ends of the map can be close neighbours across the water.
+- The generator keeps open sea along a joined edge, so no continent is cut in two by it; the water on either side eases to one depth so the join does not show.
+- With both edges joined the world is shaped like a ring doughnut, not a ball: a flat map cannot close both ways like a true globe.
+
+## Sailing past closed borders (src/war.ts, src/sea.ts)
+Closed borders bar marching, never sailing. If no route by land and the usual sea lanes avoids closed land, the army takes ship from any coast it may use to any coast on the same stretch of water, and lands only where it may go. Sea legs are slow, as before.
+
+## Empty council seats (src/council.ts)
+When a minister dies, is driven out, becomes ruler, or finds their home no longer in your realm, the notice says which (for a death: the age and the cause), that the ministry's work waits, and that a new minister can be appointed in the Council. The game pauses at any speed.
+
+## Wars across the water, and wars nobody can fight
+
+A realm may declare war on anyone. A neighbour, or a realm whose coast its ships can reach from a coast of its own, can be fought: that is how colonies are taken. If neither side can reach the other by land or by sea, the war is not ended but ignored: after six months with no battle it goes quiet. No peace is signed and it still stands, but it wears no one down. If either side later finds a way to reach the other, it wakes up.
+
+## The enemy of my enemy
+
+When a realm goes to war, every court already at war with the same foe, or that loathes it (opinion -40 or worse), thinks better of the attacker, and a little more with every battle won against that foe. The player is told who approves.
+
+## Rallying others to a war
+
+Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically.
+
+## Splitting armies
+
+An army standing still can split off any number of its soldiers as a new army with the same training, arms and spirit, to send to another front. Armies standing together can still be merged.
+
+## What held peoples want
+
+Conquered subjects and colonies weigh three choices: citizenship (worth it when they feel part of the realm, it is doing well, and subject taxes weigh on them), independence (worth it when they are many beside the realm, far from its heart, angry and lightly watched) and staying as they are (worth it when the realm shields them from a much stronger neighbour, treats them lightly, and they are too few to stand alone). The weighing decides whether a subject people asks for rights at all, what a colony asks for, how fast a colony's wish for independence grows, and when other rulers grant citizenship. Colonies can be made citizens. Conquered and colonised people drift slowly to the capital and spill into neighbouring districts of the realm, carrying their language, looks and faith; citizens move faster.
+
+## What regions think of each other
+
+Every region has a view of every other, from hostile to brotherly, made of reasons: shared or foreign ways, a different faith next door, living under the same crown (and for how long), resentment of a capital that rules without granting rights, envy of a richer place, tension over newcomers, and war or occupation between their realms. The Views map colours the whole world by what the chosen region thinks; the province panel lists who it is warm and cold towards, and why.
+
+## Rules for single places
+
+Tax, grain purchases and public works can be set for one place. Such a place keeps its own rules when the realm-wide sliders change, until it is told to follow the realm again. The Government page lists what each place needs (restless, short of grain, ready to grow, tense with newcomers).
+
+## Governors as political actors
+
+The leader of each division's seat is its governor, a real person. Besides the power the division builds up, each governor has ability, loyalty, popularity, ambition, and corruption both as it truly is and as the court believes it to be. Loyalty drifts each month with the ruler's charm, how tightly the realm is held, the governor's own power and traits, and how other officials were treated. Disloyal governors gather power faster and hand over less tax; true corruption takes coin whatever the court believes. Inspectors (for coin) reveal the truth. Dismissal goes through the realm's recall and can fail. What follows depends on the case: removing someone believed corrupt pleases people; removing someone believed honest and able frightens every other official; a popular governor leaves an angry land; a powerful one keeps stirring their old land for years. Disloyal, powerful and ambitious governors are reported as plotting. Other rulers dismiss governors by the same rules. The Government page shows the whole tree of offices, opened and closed level by level.
+
+## Deaths in the ruler's family
+
+The death of the ruler's spouse, child, parent or heir pauses the game, says who they were to the ruler and what it means: who is heir now, or that no heir remains. When a ruler dies, the succession notice lists each minister's loyalty to the new ruler and who may turn against them. News reaches the court on the day it happens.
+
+## Map prices
+
+A place on a chart is worth what it cost to survey, how rare it is (knowledge loses value as copies spread) and how much it matters to the buyer: land next to what they already know, and places with resources, are worth more. Every new place is worth at least 3 coin, so a large chart is never sold for next to nothing. Courts trade fragments of at most six places at a time, the ones that matter most to the buyer.
+
+## Peoples and homelands
+
+Most provinces are home to one people; mixed provinces lie almost entirely on the borders between peoples, and very mixed provinces are rare. A test keeps it that way.
+
+## Breaking a truce
+
+A truce no longer stops a declaration of war. Breaking one is an oath broken: the other side and its neighbours think much less of you (-12 opinion), your own people are uneasy (-4 stability), and for the player infamy rises by 20.
+
+## Marriages for policy
+
+Political matches have no upper age and no limit on the age gap: any two unmarried adults (16 or older) of opposite sex who are not close kin can be matched. The ruling family offered in a match includes children, grandchildren, brothers and sisters and their children. Other candidates are the ten most able unmarried notables anywhere in the realm, those of the capital first. Children, grandchildren, nephews and nieces of sitting rulers are not married off by chance before thirty, so courts keep someone to offer.
+
+## Ministers' loyalty
+
+A minister's loyalty scales how much their ministry gets done: a fully loyal minister works at full pace, a minister with no loyalty at about two thirds. Every minister dismissed in the last three years costs the others 5 loyalty (at most 15). A dismissed minister who was able and loyal leaves wronged and stirs up their home province for three years.
+
+## What sets stability
+
+Each month every province's stability drifts a fifth of the way toward a target. The target starts at 62 and is moved by taxes, hunger, confidence in the ruler, rationing, unpaid guards, officials and corruption, comforts and luxuries, war weariness and resentment of the crown. The province panel lists these parts for your own provinces, largest first.
+
+## Events
+
+The deck holds 62 written events and 69 story kits (131 situations). A story kit fills its slots differently each time (about 28,700 versions in all) and each of its three choices leads, some months later, to a follow-up with three more choices (621 follow-up choices). Every choice in the newer kits costs something: coin, calm, people, grain or works.

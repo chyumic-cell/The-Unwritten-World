@@ -49,7 +49,9 @@ export function greatProvinces(s:any,rt:string){const w=s.world,cap=capitalOf(w,
 export const snubbed=(s:any,rt:string)=>{const homes=new Set(Object.values(officers(s.sim.game)).map(x=>x?.home));return greatProvinces(s,rt).filter(i=>!homes.has(i));};
 const kinOf=(a:any,b:any)=>a.sp===b.id||a.ch.includes(b.id)||b.ch.includes(a.id)||a.fa>=0&&a.fa===b.fa;
 export function loyalty(s:any,q:any,x?:Seat){const g=s.sim.game,rt=me(s),l=ruler(s,rt),T=(k:number)=>q.tr.includes(k),home=x?.home??q.p,b=sovereign(s.world,home)===rt?bondOf(s.world,g,home,s.sim.day).bond:.3;
- return Math.round(clamp(50+(T(2)?20:0)-(T(0)?15:0)-(T(3)?10:0)+(b-.5)*40+(l&&kinOf(l,q)?15:0)+((l?.sk[6]??4)-5)*2+(x?Math.min(15,(s.sim.day-x.since)/YEAR*2)+x.raise:0),0,100));}
+ return Math.round(clamp(50+(T(2)?20:0)-(T(0)?15:0)-(T(3)?10:0)+(b-.5)*40+(l&&kinOf(l,q)?15:0)+((l?.sk[6]??4)-5)*2+(x?Math.min(15,(s.sim.day-x.since)/YEAR*2)+x.raise:0)-purges(g,s.sim.day)*5,0,100));}
+// Every minister dismissed in the last three years makes the others more careful of the ruler (-5 loyalty each, at most -15).
+const purges=(g:any,day:number)=>Math.min(3,(g.purged||[]).filter((d:number)=>day-d<YEAR*3).length);
 export function candidates(s:any,seat:string){const w=s.world,rt=me(s),k=SEATS[seat].skill,mine=new Set(realm(w,rt)),l=ruler(s,rt),taken=new Set(Object.values(officers(s.sim.game)).map(x=>x?.id)),great=greatProvinces(s,rt),
  all=s.sim.people.filter((q:any)=>alive(q)&&mine.has(q.p)&&q.id!==l?.id&&!taken.has(q.id)&&age(s.sim,q)>=20&&age(s.sim,q)<=72).sort((a:any,b:any)=>b.sk[k]-a.sk[k]||a.id-b.id),out=all.slice(0,6);
  for(const i of great){const q=all.find((q:any)=>q.p===i);if(q&&!out.includes(q))out.push(q);}
@@ -87,7 +89,12 @@ export function orderRefusal(s:any,seat:string,job:string,at=-1){const g=s.sim.g
 const months=(d:number)=>d<45?`${Math.max(1,Math.round(d))} days`:`${Math.round(d/30)} months`;
 export function recall(s:any,seat:string,n:number){const g=s.sim.game,x=officers(g)[seat],q=x?.works.find(q=>q.n===n);if(!x||!q)throw Error('That team is not at work.');if(q.end)throw Error('That team is already packing up.');const pack=q.ready&&q.ready>s.sim.day?0:packDays(g,seat);
  if(pack){q.end=s.sim.day+pack;q.secret=false;return `${SEATS[seat].ministry}: the order has gone out. In an office this old it will take about ${months(pack)} before the team is free.`;}callBack(g,x,n);x.works=x.works.filter(z=>z!==q);return `${SEATS[seat].ministry}: the team ${q.at>=0?'in '+(levelOf(s,q.at)?s.world.provinces[q.at].name:'unexplored land')+' ':''}is free again.`;}
-export function dismiss(s:any,seat:string){const g=s.sim.game,x=officers(g)[seat];if(!x)throw Error('That seat is empty.');leave(s,seat);const q=person(s,x.id);if(sovereign(s.world,x.home)===me(s))g.stab[x.home]=clamp(g.stab[x.home]-4,0,100);return `${full(q)} left the council. ${s.world.provinces[x.home].name} takes it badly.`;}
+// Dismissing a minister: their home province takes it badly, the other ministers grow warier, and someone able and loyal
+// leaves embittered and stirs up their home for some years. Someone disloyal goes quietly; there is less to resent.
+export function dismiss(s:any,seat:string){const g=s.sim.game,x=officers(g)[seat];if(!x)throw Error('That seat is empty.');const q=person(s,x.id),was=loyalty(s,q,x),able=q.sk[SEATS[seat].skill]>=6.5;leave(s,seat);
+ if(sovereign(s.world,x.home)===me(s))g.stab[x.home]=clamp(g.stab[x.home]-4,0,100);(g.purged??=[]).push(s.sim.day);const out=[`${full(q)} left the council. ${s.world.provinces[x.home].name} takes it badly.`,'The other ministers wonder who is next (-5 loyalty for three years).'];
+ if(able&&was>=55){(g.exiles??=[]).push({id:q.id,rt:me(s),provs:[x.home],until:s.sim.day+YEAR*3,who:full(q)});out.push('They served you well and feel wronged: they will work against you in their home province for some years.');}
+ return out.join(' ');}
 export function targetRefusal(s:any,seat:string,job:string,at:number){const j=SEATS[seat]?.jobs[job],w=s.world,rt=me(s);if(!j)return 'No such job';if(j.target==='none')return null;if(!w.provinces[at])return 'Choose a place';const o=sovereign(w,at);
  if(j.target==='own')return o===rt?null:'Choose a province of your own.';if(o===rt)return 'Choose land that is not yours.';if(job==='introduce')return missionRefusal(s,job,at);
  if(levelOf(s,at)<1)return 'Choose a charted place.';
@@ -104,10 +111,13 @@ export function councilView(s:any){const g=s.sim.game;return Object.entries(SEAT
 export const raiseCost=(s:any,x:Seat)=>80+x.raise*4;
 export function raisePay(s:any,seat:string){const x=officers(s.sim.game)[seat];if(!x)throw Error('That seat is empty.');if(x.raise>=30)throw Error('More coin will not make them more loyal.');pay(s,me(s),raiseCost(s,x));x.raise+=10;return `${full(person(s,x.id))} is better paid, and more loyal for it.`;}
 // ---- other courts: marriages, visits and their people --------------------------------------------------------------
-const family=(s:any,l:any)=>s.sim.people.filter((q:any)=>alive(q)&&(q.id===l.id||l.ch.includes(q.id)||l.fa>=0&&q.fa===l.fa));
-export function matches(s:any,rt:string){const pr=me(s),l=ruler(s,pr),o=ruler(s,rt);if(!l||!o||rt===pr)return [] as any[];const w=s.world,free=(q:any)=>q.sp<0&&age(s.sim,q)>=18&&age(s.sim,q)<=50,mine=family(s,l).filter(free).filter((q:any)=>sovereign(w,q.p)===pr),theirs=family(s,o).filter(free).filter((q:any)=>sovereign(w,q.p)===rt);
- const nobles=(cap:number,kin:any[])=>s.sim.people.filter((q:any)=>alive(q)&&q.p===cap&&free(q)&&!kin.includes(q)&&q.id!==l.id&&q.id!==o.id).sort((a:any,b:any)=>Math.max(...b.sk)-Math.max(...a.sk)).slice(0,6),court=nobles(capitalOf(w,s.sim.game,rt),theirs),own=nobles(s.sim.game.player.prov,mine),out:any[]=[];
- for(const a of [...mine,...own])for(const b of [...theirs,...court]){if(a.s===b.s||Math.abs(a.b-b.b)>14*YEAR||a.fa>=0&&a.fa===b.fa||a.fa===b.id||b.fa===a.id||a.mo===b.id||b.mo===a.id)continue;const kin=mine.includes(a),high=theirs.includes(b)&&kin,need=b.id===o.id&&!kin?40:(b.id===o.id?15:high?0:-15)-(a.id===l.id?10:0);out.push({a,b,high,need,rank:(b.id===o.id?4:high?2:0)+(a.id===l.id?1:0)});}
+// The ruling family for marriages: the ruler, children and grandchildren, brothers and sisters and their children.
+const family=(s:any,l:any)=>{const P=s.sim.people,sib=new Set(P.filter((q:any)=>l.fa>=0&&q.fa===l.fa&&q.id!==l.id).map((q:any)=>q.id)),kids=new Set(l.ch);
+ return P.filter((q:any)=>alive(q)&&(q.id===l.id||kids.has(q.id)||sib.has(q.id)||kids.has(q.fa)||kids.has(q.mo)||sib.has(q.fa)||sib.has(q.mo)));};
+export function matches(s:any,rt:string){const pr=me(s),l=ruler(s,pr),o=ruler(s,rt);if(!l||!o||rt===pr)return [] as any[];const w=s.world,free=(q:any)=>q.sp<0&&age(s.sim,q)>=16 /* no upper age and no limit on the gap: a political match can join any two adults */,mine=family(s,l).filter(free).filter((q:any)=>sovereign(w,q.p)===pr),theirs=family(s,o).filter(free).filter((q:any)=>sovereign(w,q.p)===rt);
+ // notables of the whole realm, those of the capital first: the best ten who are free to marry
+ const nobles=(root:string,cap:number,kin:any[])=>{const home=new Set(realm(w,root));return s.sim.people.filter((q:any)=>alive(q)&&home.has(q.p)&&free(q)&&!kin.includes(q)&&q.id!==l.id&&q.id!==o.id).sort((a:any,b:any)=>(b.p===cap?3:0)+Math.max(...b.sk)-(a.p===cap?3:0)-Math.max(...a.sk)).slice(0,10);},court=nobles(rt,capitalOf(w,s.sim.game,rt),theirs),own=nobles(pr,s.sim.game.player.prov,mine),out:any[]=[];
+ for(const a of [...mine,...own])for(const b of [...theirs,...court]){if(a.s===b.s||a.fa>=0&&a.fa===b.fa||a.fa===b.id||b.fa===a.id||a.mo===b.id||b.mo===a.id)continue;const kin=mine.includes(a),high=theirs.includes(b)&&kin,need=b.id===o.id&&!kin?40:(b.id===o.id?15:high?0:-15)-(a.id===l.id?10:0);out.push({a,b,high,need,rank:(b.id===o.id?4:high?2:0)+(a.id===l.id?1:0)});}
  return out.sort((x,y)=>y.rank-x.rank||Math.abs(x.a.b-x.b.b)-Math.abs(y.a.b-y.b.b)).filter((x,k,L)=>L.findIndex(z=>z.b===x.b)===k).slice(0,4);}
 export const weddingCost=(s:any,rt:string)=>60+realm(s.world,rt).length*20;
 export function marry(s:any,rt:string,a:number,b:number,free=false){const g=s.sim.game,pr=me(s);mustKnow(s,rt);if(atWar(g,pr,rt))throw Error('You are at war with them.');const m=matches(s,rt).find(m=>m.a.id===a&&m.b.id===b);if(!m)throw Error('That match is no longer possible.');
@@ -134,13 +144,18 @@ export function councilMonth(s:any){const g=s.sim.game,sim=s.sim,w=s.world;
  if(!pr)return;const cap=g.player.prov,r=rng(w.settings.seed+'/council/'+sim.day),say=(text:string,at=cap)=>notify(g,sim,'council',at,text),mine=new Set(realm(w,pr));
  for(const [i,d] of Object.entries(claims(g)))if(d<=sim.day||mine.has(Number(i)))delete claims(g)[Number(i)];
  for(const [key,def] of Object.entries(SEATS)){const x=officers(g)[key];if(!x)continue;const q=person(s,x.id),k=q.sk[def.skill];
-  if(!alive(q)||!mine.has(q.p)||ruler(s,pr)?.id===q.id){leave(s,key);say(`${full(q)}, your ${def.title}, ${alive(q)?'can no longer serve':'has died'}. The seat is empty.`);continue;}
+  if(!alive(q)||!mine.has(q.p)||ruler(s,pr)?.id===q.id){leave(s,key);
+   // Say exactly why, and stop the clock: an empty ministry is work left undone until the player picks someone.
+   const died=q&&q.d!==null?[...sim.events].reverse().find((e:any)=>e.kind==='death'&&e.people?.includes(q.id)):null,
+    m=died?.text.match(/(aged \d+.*?)\.?$/),why=q&&q.d!==null?`has died${m?' '+m[1]:''}`:q?.x?'has been driven out of public life':ruler(s,pr)?.id===q.id?'has become your ruler and gives up the seat':`now lives in ${w.provinces[q.p]?.name||'a foreign land'}, which is no longer part of your realm, and can no longer serve`;
+   say(`${full(q)}, your ${def.title}, ${why}. The seat is empty and its work waits until you choose someone: open the Council to appoint a new ${def.title}.`);g.notices[g.notices.length-1].urgent=true;continue;}
   const loyal=loyalty(s,q,x);if(loyal<40&&r()<(40-loyal)/500){const sum=Math.round(Math.max(0,g.treasury[cap])*.08);g.treasury[cap]-=sum;if(sum>0)say(`${sum.toLocaleString('en-US')} coin is missing from the treasury. People point at ${full(q)}, your ${def.title}, whose loyalty was always in doubt.`);}
   gripMonth(s,key);act(s,key,x,teamsOf(s,key),r,say);
   // extra teams are paid for by the month
   if(x.fund){const due=x.fund*fundCost(s);if(purse(s,pr)<due){x.fund--;say(`There was no coin for all the teams of the ${def.ministry}. One was sent home.`);}else pay(s,pr,due);}
   for(const q of x.works.slice(teamsOf(s,key))){callBack(g,x,q.n);x.works=x.works.filter(z=>z!==q);say(`The ${def.ministry} has fewer teams now, and stopped “${def.jobs[q.job].label.toLowerCase()}”${q.at>=0?' in '+w.provinces[q.at].name:''}.`,q.at>=0?q.at:cap);}
-  const gains:string[]=[],base=thin(x.works.length)*skilled(g,key)*tempo(k);for(const W of x.works.slice()){const share=base*(r()<clamp((k-8)*.03,0,.3)?2:1),t=W.at,o=t>=0?sovereign(w,t):null,e=k*share,stop=()=>{x.works=x.works.filter(z=>z!==W);callBack(g,x,W.n);},done=(text:string,caught=false)=>{stop();if(W.own)reckon(s,key,W,caught);else say(text,t>=0?t:cap);};
+  // a minister who doubts the ruler drags their feet: loyalty scales how much gets done (ability still matters as much)
+  const gains:string[]=[],base=thin(x.works.length)*skilled(g,key)*tempo(k)*(.65+.45*clamp(loyal/100,0,1));for(const W of x.works.slice()){const share=base*(r()<clamp((k-8)*.03,0,.3)?2:1),t=W.at,o=t>=0?sovereign(w,t):null,e=k*share,stop=()=>{x.works=x.works.filter(z=>z!==W);callBack(g,x,W.n);},done=(text:string,caught=false)=>{stop();if(W.own)reckon(s,key,W,caught);else say(text,t>=0?t:cap);};
    if(W.end){if(sim.day>=W.end)stop();continue;}if((W.ready||0)>sim.day)continue;if(!W.open&&!W.own&&r()<clamp(.22-k*.03,0,.22))continue;if(W.own&&W.job==='claim'?sim.day>=W.until!:W.own&&sim.day>=W.until!){done('');continue;}
    // what is hidden comes out sooner or later
    if(W.secret&&r()<.05){W.secret=false;say(`It has come out that the ${def.ministry} is busy with something you never ordered: “${def.jobs[W.job].label.toLowerCase()}”${t>=0?' in '+w.provinces[t].name:''}.`,t>=0?t:cap);}

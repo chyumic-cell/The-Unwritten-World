@@ -1,5 +1,5 @@
 import {installNames} from './naming.ts';
-import {W,H,FW,FH,VERSION,COUNTS,gridFor,setGrid,defaults,rng,noise,clamp,lerp,Heap,neighbors,sample,names,type Settings} from './core.ts';
+import {W,H,FW,FH,VERSION,COUNTS,gridFor,setGrid,setWrap,WRAP,defaults,rng,noise,clamp,lerp,Heap,neighbors,sample,names,type Settings} from './core.ts';
 import {FIXTURES,CLIMATE,AGES} from './maps.ts';
 import {makeField,weather,biomeAt} from './land.ts';
 import {initPolitics,demonstrate,root} from './politics.ts';
@@ -159,7 +159,7 @@ export function aggregatePopulation(provinces:any[]){const total=provinces.reduc
 export function referencePopulation(w:any,id:string,scope='Settlement'){const p=w.provinces.find((p:any)=>p.id===id)||w.provinces[0];if(scope==='Settlement')return {id:p.id,name:p.name,shares:p.shares,x:p.x,y:p.y};if(scope==='Province')return {id:p.id,name:p.name+' province',shares:p.populationShares,x:p.x,y:p.y};const sovereign=root(w,p.id),provinces=w.provinces.filter((q:any)=>root(w,q.id)===sovereign),population=provinces.reduce((s:number,q:any)=>s+q.population,0);return {id:sovereign,name:w.nodes[sovereign].name,shares:aggregatePopulation(provinces),x:provinces.reduce((s:number,q:any)=>s+q.x*q.population,0)/population,y:provinces.reduce((s:number,q:any)=>s+q.y*q.population,0)/population};}
 export function generate(input:Partial<Settings>={}){
  const settings={...defaults,...input};if(!COUNTS.includes(settings.count))throw Error('Supported province counts: '+COUNTS.join(', ')+'.');
- setGrid(...gridFor(settings.count,settings.pattern));
+ setGrid(...gridFor(settings.count,settings.pattern));setWrap(settings.wrap);
  const t=performance.now(),seed=settings.seed,n=noise(seed+'/geography'),r=rng(seed+'/geography'),h=new Float32Array(W*H),rain=new Float32Array(W*H),biome=new Uint8Array(W*H);
  let shapes=[[.22,.44,.17,.28],[.38,.3,.135,.17],[.34,.7,.085,.16],[.65,.65,.10,.21],[.81,.39,.12,.24],[.86,.80,.05,.07],[.58,.17,.055,.07]];
  if(settings.pattern==='Land bridge')shapes=[[.27,.48,.23,.32],[.72,.5,.22,.31],[.5,.5,.23,.055]];
@@ -183,7 +183,8 @@ export function generate(input:Partial<Settings>={}){
   let d=-10;for(const [a,b,c,e] of shapes)d=Math.max(d,1-((wx-a)/c)**2-((wy-b)/e)**2);
   let land=d*.3+(fixture?.006:.065)*n(u*23,v*19)+.014*n(u*65,v*52);
   land=Math.min(land,(Math.min(u,v,1-u,1-v)-(fixture?.025:.05-.03*n(u*13+5,v*11+7)))*3);
-  if(own){land=own.land(u,v);const q=weather(own,settings,u,v,land);h[i]=land<=0?Math.max(-.3,land):q.e;rain[i]=q.rain;biome[i]=biomeAt(q.e,q.temp,q.rain);continue;}
+  if(own){land=own.land(u,v);if(WRAP.x||WRAP.y)land=Math.min(land,(Math.min(WRAP.x?Math.min(u,1-u):1,WRAP.y?Math.min(v,1-v):1)-.03)*3); // open water along a joined edge
+  const q=weather(own,settings,u,v,land);h[i]=land<=0?Math.max(-.3,land):q.e;rain[i]=q.rain;biome[i]=biomeAt(q.e,q.temp,q.rain);continue;}
   if(!fixture&&settings.isolation>.65&&Math.abs(u-.53)<(settings.isolation-.65)*.12)land=-.03;
   if(settings.pattern==='Inland sea')land=Math.min(land,(((u-.5)/.125)**2+((v-.5)/.16)**2-1)*.2);
   for(const [lx,ly,la,lb,rot,sd] of lakes){const dx=u-lx,dy=v-ly,c=Math.cos(rot),s=Math.sin(rot),px=(dx*c+dy*s)/la,py=(-dx*s+dy*c)/lb,dd=Math.sqrt(px*px+py*py)*(1+.38*n(u*13+sd,v*13+sd*.7)+.15*n(u*31+sd,v*31));if(dd<1)land=Math.min(land,(dd-1)*.25-.01);}
@@ -194,6 +195,9 @@ export function generate(input:Partial<Settings>={}){
   const lat=Math.abs(v-.5)*2,temp=clamp(1.08-Math.pow(lat,1.3)*1.18-e*1.5+.12*(settings.climate-.5)+.5*(settings.warmth-.5)+sky.warm+.24*n(u*3.2+5,v*3.2+9)+.08*n(u*9,v*9)),rr=rain[i];
   biome[i]=biomeAt(e,temp,rr);
  }
+ // A joined edge shows no seam: the water on either side eases toward one shared depth.
+ if(WRAP.x||WRAP.y){const B=10,ease=(a:number,b:number,step:number)=>{const m=(h[a]+h[b])/2;if(m>0)return;for(let k=0;k<B;k++){const t=1-k/B;for(const i of [a+k*step,b-k*step])if(h[i]<=0)h[i]=lerp(h[i],m,t);}};
+  if(WRAP.x)for(let y=0;y<H;y++)ease(y*W,y*W+W-1,1);if(WRAP.y)for(let x=0;x<W;x++)ease(x,(H-1)*W+x,W);}
  let land=components(h);
  // Remove coastal crumbs, fill puddles, and keep no more islands than the world has districts for.
  if(own){for(const g of components(h,false).groups)if(g.length<14)for(const i of g)h[i]=.016;const most=Math.max(6,Math.floor(settings.count*.22));land.groups.slice().sort((a,b)=>b.length-a.length).forEach((g,k)=>{if(k>=most||g.length<26)for(const i of g)h[i]=-.005;});}
@@ -220,6 +224,9 @@ export function generate(input:Partial<Settings>={}){
  const edgeMap=new Map(),coast:number[][]=[];
  function edge(a:number,b:number,seg:number[]){if(a===b)return;if(a<0||b<0){coast.push(seg);return;}const key=[Math.min(a,b),Math.max(a,b)].join(':');if(!edgeMap.has(key))edgeMap.set(key,{a:Math.min(a,b),b:Math.max(a,b),segments:[]});edgeMap.get(key).segments.push(seg);}
  for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const i=y*W+x;edge(zones[i],zones[i+1],[x+.5,y-.5,x+.5,y+.5]);edge(zones[i],zones[i+W],[x-.5,y+.5,x+.5,y+.5]);}
+ // across a joined edge, provinces that meet there are neighbours
+ if(WRAP.x)for(let y=0;y<H;y++)edge(zones[y*W+W-1],zones[y*W],[W-.5,y-.5,W-.5,y+.5]);
+ if(WRAP.y)for(let x=0;x<W;x++)edge(zones[(H-1)*W+x],zones[x],[x-.5,H-.5,x+.5,H-.5]);
  const regions=originRegions(order,zones,total),originPools:number[][]=[];
  for(const p of towns){p.origin=regions[p.component];p.mainland=p.component===order[0].id||land.groups[p.component].length>=total*.05;}
  // One set of regional centres, with separate identities and slightly

@@ -11,7 +11,7 @@ import {addEvent} from './sim.ts';
 import {command} from './politics.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms} from './game.ts';
 import {yearlyIncome} from './trade.ts';
-import {declareWar,neighboursOfRealm,ensureWar,atWar} from './war.ts';
+import {declareWar,neighboursOfRealm,ensureWar,atWar,canFight} from './war.ts';
 import {opinion,addOpinion} from './events.ts';
 import {kinship,bondOf} from './bonds.ts';
 import {warPower,guardsOf} from './rivals.ts';
@@ -87,4 +87,34 @@ export function resolveDeal(s:any,d:any,key:string){const g=s.sim.game,pr=me(s);
  if(d.kind==='protection'){if(key!=='accept')return 'You stand alone.';try{protect(s,d.from,pr);}catch(e:any){return e.message;}return `${nm(s,d.from)} now protects you.`;}
  if(d.kind==='jointwar'){if(key!=='accept'){addOpinion(g,d.from,pr,-5);return 'You stayed out of it.';}try{return jointWar(s,pr,d.from,d.enemy);}catch(e:any){return e.message;}}return '';}
 export function leaveProtection(s:any){const g=s.sim.game,pr=me(s),W=ensureWards(g),k=W.findIndex(x=>x.ward===pr);if(k<0)throw Error('No one protects you.');const l=W[k].lord;W.splice(k,1);addOpinion(g,l,pr,-15);return `You no longer answer to ${nm(s,l)}.`;}
+// ---- Rallying: a court at war tries to talk others into joining it. Whoever is asked weighs it for themselves: how much
+// they hate the enemy, how much they like the one asking, whether the two of them together would be stronger, whether they
+// can reach the enemy at all, and whether they are already fighting elsewhere. Nobody is obliged (defence pacts are oaths,
+// handled apart); a refusal costs the asker's goodwill a little.
+export function rallyWorth(s:any,z:string,asker:string,foe:string){const g=s.sim.game,w=s.world;if(z===asker||z===foe||atWar(g,z,asker)||atWar(g,z,foe))return -9;
+ if(!canFight(w,z,foe))return -9;const hate=-opinion(g,z,foe)/100,like=opinion(g,z,asker)/100,side=warPower(s,asker)+warPower(s,z),them=Math.max(1,warPower(s,foe));
+ return hate*1.2+like*.6+Math.min(1,side/them-1)*.5-(busy(g,z)?.6:0)-.35;}
+const rallyCandidates=(s:any,asker:string,foe:string)=>{const w=s.world,g=s.sim.game;const roots=[...new Set(w.provinces.map((_:any,i:number)=>sovereign(w,i)))] as string[];
+ return roots.filter(z=>z!==asker&&z!==foe&&opinion(g,z,foe)<=-20&&rallyWorth(s,z,asker,foe)>-9).sort((a,b)=>rallyWorth(s,b,asker,foe)-rallyWorth(s,a,asker,foe));};
+function joinIn(s:any,z:string,asker:string,foe:string){const wr:any=declareWar(s,z,foe,'agreed',true);wr.joint=asker;addOpinion(s.sim.game,z,asker,12);return wr;}
+export function rallyMonth(s:any){const sim=s.sim,g=sim.game,W=ensureWar(g),w=s.world,r=rng(w.settings.seed+'/rally/'+sim.day),pr=g.player&&!g.player.over?playerRoot(w,g):null;
+ for(const wr of W.wars.filter((x:any)=>x.open&&!x.quiet)){for(const [asker,foe] of [[wr.a,wr.b],[wr.b,wr.a]] as [string,string][]){
+  if(asker===pr||sim.day-((wr.rally??={})[asker]??wr.start)<MONTH*4||r()>.3)continue;wr.rally[asker]=sim.day;
+  const z=rallyCandidates(s,asker,foe)[0];if(!z)continue;
+  if(z===pr){if(g.decisions.some((d:any)=>d.status==='open'&&d.kind==='rally'))continue;
+   g.decisions.push({id:g.nextDecision++,kind:'rally',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',from:asker,enemy:foe,text:`${nm(s,asker)} is at war with ${nm(s,foe)} and asks you to join it. You think of ${nm(s,foe)} at ${opinion(g,pr,foe)} and of ${nm(s,asker)} at ${opinion(g,pr,asker)}.`,options:[
+    {key:'accept',label:'Join the war',detail:`War with ${nm(s,foe)} begins at once, with ${nm(s,asker)} at your side. They think much better of you (+12), and so does everyone else who hates ${nm(s,foe)}.`},
+    {key:'decline',label:'Stay out of it',detail:`${nm(s,asker)} thinks a little less of you (-5).`}]});continue;}
+  const v=rallyWorth(s,z,asker,foe);
+  if(v>0){try{joinIn(s,z,asker,foe);const t=`${nm(s,asker)} persuaded ${nm(s,z)} to join its war on ${nm(s,foe)}.`;addEvent(sim,sim.day,'war',capitalOf(w,g,z),[],t);if(pr===foe||pr===asker)notify(g,sim,'war',capitalOf(w,g,pr),t);}catch{}}
+  else addOpinion(g,z,asker,-3);}}}
+export function resolveRally(s:any,d:any,key:string){const g=s.sim.game,pr=me(s);if(!realm(s.world,d.from).length||!realm(s.world,d.enemy).length)return 'That war is over.';
+ if(!ensureWar(g).wars.some((x:any)=>x.open&&(x.a===d.from&&x.b===d.enemy||x.b===d.from&&x.a===d.enemy)))return 'That war is over.';
+ if(key!=='accept'){addOpinion(g,d.from,pr,-5);return 'You stayed out of it.';}try{joinIn(s,pr,d.from,d.enemy);return `You joined ${nm(s,d.from)} in its war on ${nm(s,d.enemy)}.`;}catch(e:any){return e.message;}}
+// The player asks others to join a war: each candidate weighs it the same way the AI does. Once every four months per war.
+export function askAllies(s:any,warId:number){const g=s.sim.game,pr=me(s),wr=ensureWar(g).wars.find((x:any)=>x.id===warId&&x.open);if(!wr)throw Error('No such war');
+ if(wr.a!==pr&&wr.b!==pr)throw Error('Not your war');const foe=wr.a===pr?wr.b:wr.a;if(s.sim.day-((wr.rally??={})[pr]??-1e9)<MONTH*4)throw Error('You asked recently; wait a few months before asking again.');wr.rally[pr]=s.sim.day;
+ const C=rallyCandidates(s,pr,foe).slice(0,4);if(!C.length)return `No court that dislikes ${nm(s,foe)} can reach it, or all are already in the war.`;
+ const yes:string[]=[],no:string[]=[];for(const z of C){if(rallyWorth(s,z,pr,foe)>0){try{joinIn(s,z,pr,foe);yes.push(nm(s,z));}catch{no.push(nm(s,z));}}else{addOpinion(g,z,pr,-2);no.push(nm(s,z));}}
+ return (yes.length?`${yes.join(', ')} joined your war on ${nm(s,foe)}.`:'Nobody joined.')+(no.length?` ${no.join(', ')} declined.`:'');}
 export function validateDeals(g:any){return ensureWards(g).filter(x=>x.lord===x.ward).map(()=>'realm protects itself');}

@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
 import {initGame,advanceGame,validateGame,startCampaign,resolve,openDecisions,sovereign,realm,capitalOf,playerRoot,joinRealms} from '../src/game.ts';
-import {mayPass,askPassage,lostConquests,reclaim,mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
+import {canFight,mayPass,askPassage,lostConquests,reclaim,mergeHost,siegeView,raiseArmy,orderMove,declareWar,makePeace,pathTo,disband,maxRaise,neighboursOfRealm,warOf,ensureWar,etaDays} from '../src/war.ts';
 import {drawEvent,DECK_SIZE,faithName,addOpinion} from '../src/events.ts';
 import {validate} from '../src/politics.ts';
 import {adjacency} from '../src/sim.ts';
@@ -19,11 +19,11 @@ test('raising an army takes real residents and coin; limits and refusals are exp
  disband(s,army.id);assert.equal(p.population,pop);assert.deepEqual(clean(s),[]);});
 test('a full war: declare, march, battle, siege, occupation, peace moves provinces by political command',()=>{
  const s=make('war-full'),g=s.sim.game;const [a,b]=pair(s);const ra=sovereign(s.world,a),rb=sovereign(s.world,b);
- assert.throws(()=>declareWar(s,ra,ra,'border'),/itself/);const far=s.world.provinces.findIndex((_,i)=>!neighboursOfRealm(s.world,ra).includes(sovereign(s.world,i))&&sovereign(s.world,i)!==ra);assert.throws(()=>declareWar(s,ra,sovereign(s.world,far),'border'),/neighbouring/);
+ assert.throws(()=>declareWar(s,ra,ra,'border'),/itself/);const far=s.world.provinces.findIndex((_,i)=>!canFight(s.world,ra,sovereign(s.world,i))&&sovereign(s.world,i)!==ra);// a realm out of reach by land and sea may still be declared on; such a war fizzles out (see wrap.test.mjs)
  const wr=declareWar(s,ra,rb,'border');assert.throws(()=>declareWar(s,ra,rb,'border'),/Already/);
  // make both sides rich and big so the test does not depend on seed luck
  for(const i of [a,b]){g.treasury[i]+=100000;s.world.provinces[i].population=Math.max(s.world.provinces[i].population,3000);s.sim.ledger.moveIn[i]=s.world.provinces[i].population-s.sim.initial[i]-s.sim.ledger.births[i]+s.sim.ledger.deaths[i]+s.sim.ledger.moveOut[i];}
- const A=raiseArmy(s,a,Math.min(500,maxRaise(s.world,g,s.sim,a)));const route=pathTo(s.world,a,b);assert.deepEqual(route,[b]);const ord=orderMove(s,A.id,b);assert(ord.days>=1);assert.equal(ord.days,etaDays(s.world,a,[b]));
+ const A=raiseArmy(s,a,Math.min(500,maxRaise(s.world,g,s.sim,a)));const route=pathTo(s.world,a,b);assert.deepEqual(route,[b]);const ord=orderMove(s,A.id,b);assert(ord.days>=1);assert.equal(ord.days,etaDays(s.world,a,[b],A)); // the army's own way of war sets its pace
  const B=raiseArmy(s,b,Math.min(120,maxRaise(s.world,g,s.sim,b)));
  let battled=false;for(let d=0;d<120&&!battled;d++){advanceGame(s,1);battled=(s.sim.stats.battle||0)>0;}assert(battled,'armies fought when they met');
  for(let d=0;d<720&&(g.war.armies.length>0)&&wr.open;d++)advanceGame(s,1);

@@ -23,7 +23,11 @@ function market(s:any){
  }
  return {roots,supply};
 }
-function price(A:Chart,B:Chart,m:ReturnType<typeof market>){
+// What a place on a chart is worth to a buyer: what it cost to survey, how rare it is (knowledge loses value as it spreads),
+// and how much it matters to them: land next to what they already know, and places with resources, are worth more.
+// Every new place is worth at least a little, so a large chart is never sold for next to nothing.
+function strategic(w:any,B:Chart,i:number){const adj=routes(w)[i]||[],near=adj.some((j:number)=>B[j]);return (near?1.6:1)*(1+Math.min(.6,(w.provinces[i].resources?.length||0)*.2));}
+function price(A:Chart,B:Chart,m:ReturnType<typeof market>,w?:any){
  let places=0,rare=0,cost=0,value=0;
  for(const key in A){
   const i=+key;
@@ -32,13 +36,13 @@ function price(A:Chart,B:Chart,m:ReturnType<typeof market>){
   // A sole source commands triple. Common reports retain a small copying value.
   const factor=copies===1?3:Math.max(.2,1.5-2*copies/m.roots.size);
   places++;cost+=survey;if(copies===1)rare++;
-  value+=(2+survey)*factor;
+  value+=Math.max(3,(2+survey)*factor*(w?strategic(w,B,i):1));
  }
  return {places,rare,cost,coin:Math.ceil(value)};
 }
 export function mapQuotes(s:any,a:string,b:string){
  const A=chart(s,a),B=chart(s,b),m=market(s);
- return {out:price(A,B,m),incoming:price(B,A,m)};
+ return {out:price(A,B,m,s.world),incoming:price(B,A,m,s.world)};
 }
 export function describeMap(q:ReturnType<typeof price>){
  return `${q.places} new places · ${q.rare} exclusive · ${q.cost} coin spent surveying · worth ${q.coin} coin`;
@@ -89,18 +93,22 @@ export function chartMarkets(s:any){
  const m=market(s),traded=new Set<string>();
  for(const buyer of m.roots){
   if(buyer===pr)continue;
-  if(!active[buyer]&&random()<.05&&purse(s,buyer)>200&&Object.keys(g.knowledge[buyer]).length<w.provinces.length)active[buyer]={};
-  if(traded.has(buyer)||random()>.18)continue;
+  // expeditions are costly ventures for rich courts: a few at a time across the world, not dozens
+  if(!active[buyer]&&random()<.015&&purse(s,buyer)>600&&Object.keys(g.knowledge[buyer]).length<w.provinces.length)active[buyer]={};
+  if(traded.has(buyer)||random()>.1)continue;
   const B:Chart=g.knowledge[buyer];
   const sellers=[...new Set(Object.values(B).map(q=>q.o))].filter(r=>r!==buyer&&r!==pr&&m.roots.has(r)&&!traded.has(r)&&!atWar(g,r,buyer)&&opinion(g,r,buyer)>=0);
   if(!sellers.length)continue;
   const seller=sellers[Math.floor(random()*sellers.length)],A:Chart=g.knowledge[seller];
-  const q=price(A,B,m);
+  // courts trade fragments, not whole atlases: the few places that matter most to the buyer, priced as such
+  const want=Object.keys(A).map(Number).filter(i=>!B[i]).sort((a,b)=>strategic(w,B,b)-strategic(w,B,a)).slice(0,6);if(!want.length)continue;
+  const part:Chart={};for(const i of want)part[i]=A[i];
+  const q=price(part,B,m,w);
   if(!q.coin||purse(s,buyer)<100+q.coin*2||!pay(s,buyer,q.coin))continue;
   g.treasury[capitalOf(w,g,seller)]+=q.coin;
-  for(const i in A){
+  for(const i in part){
    if(!B[i])m.supply[+i]++;
-   if(!B[i]||B[i].d<A[i].d)B[i]={...A[i]};
+   B[i]={...part[i]};
   }
   traded.add(buyer);traded.add(seller);
   g.chartSales=(g.chartSales||0)+1;
@@ -117,7 +125,7 @@ export function sailorOffer(s:any,rt:string){
  const random=rng(w.settings.seed+'/landfall/'+sim.day),p=shores[Math.floor(random()*shores.length)];
  const i=p.index,continent=p.mainland??(land.filter(x=>x===land[i]).length>=land.length*.05);
  const report={...memoryAt(s,i),cost:2*duration(land.length,true)};
- const coin=price({[i]:report},A,market(s)).coin;
+ const coin=price({[i]:report},A,market(s),w).coin;
  g.decisions.push({id:g.nextDecision++,kind:'sailor',cat:'Foreign Ministry',prov:g.player.prov,
   day:sim.day,deadline:sim.day+60,status:'open',target:i,report,coin,
   text:`Our explorers meet a sailor who claims to have reached ${continent?'another continent':'an uncharted island'}. He lays out a salt-stained chart but keeps the bearings covered. He wants ${coin} coin for a copy.`,
