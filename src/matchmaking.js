@@ -1,5 +1,5 @@
 // Offer any two unmarried people, one man and one woman, to each other. The other side decides whether it is worth it.
-import {age,addEvent,rulesElsewhere} from './sim.js';
+import {age,addEvent,rulesElsewhere,commoners} from './sim.js';
 import {realm,playerRoot,sovereign,capitalOf} from './game.js';
 import {ensureWar} from './war.js';
 import {opinion,addOpinion} from './events.js';
@@ -53,5 +53,5 @@ export function bloodOf(s    ,q    ,place       ){const sh=s.world.provinces[pla
 export const childBlood=(s    ,a    ,b    ,place       )=>(bloodOf(s,a,place)+bloodOf(s,b,place))/2;
 // People who could be offered to this one. With a place chosen, those whose children would most resemble its people come first;
 // otherwise the nearest in age.
-export function partners(s    ,id       ,text='',place=-1,live=-1){const sim=s.sim,a=by(s,id);if(!a)return [];
+export function partners(s    ,id       ,text='',place=-1,live=-1){const sim=s.sim,a=by(s,id);if(!a)return [];{const w=s.world,mine=realm(w,playerRoot(w,sim.game) ),want=a.s?0:1;for(const i of live>=0?[live]:mine)if(mine.includes(i))commoners(w,sim,i,want);}
  return folk(s,{text,where:'all',sort:'able'}).filter((b    )=>(live<0||b.p===live)&&b.id!==a.id&&b.s!==a.s&&b.sp<0&&!betrothalOf(sim.game,b.id)&&!related(sim,a,b)&&age(sim,b)>=16).sort((x    ,y    )=>(place>=0?bloodOf(s,y,place)-bloodOf(s,x,place):0)||Math.abs(x.b-a.b)-Math.abs(y.b-a.b)||x.id-y.id).slice(0,20);}
