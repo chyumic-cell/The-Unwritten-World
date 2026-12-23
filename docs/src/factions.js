@@ -6,7 +6,7 @@ import {blur,knows,judged,mustKnow,met} from './sight.js';
 import {rng,clamp} from './core.js';
 import {addEvent,elect} from './sim.js';
 import {command} from './politics.js';
-import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms,realmName} from './game.js';
 import {vigour,wornOf} from './worn.js';
 import {lateAge,endAge,declareWar,raiseArmy,makePeace,maxRaise,neighboursOfRealm,ensureWar} from './war.js';
 import {opinion,addOpinion} from './events.js';
@@ -92,7 +92,7 @@ export function resolveFaction(s    ,d    ,key       ){const w=s.world,sim=s.sim
  const rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt),mine=realm(w,rt),rv=F.find(x=>x.kind===RIVAL[f.kind]),r=rng(w.settings.seed+'/faction/'+d.id);
  if(key==='grant'){let out='';
   if(f.kind==='autonomy'){for(const i of f.members){g.tax[i]=Math.min(g.tax[i],.06);g.stab[i]=clamp(g.stab[i]+10,0,100);}out=`Self-rule granted to ${f.members.map(i=>w.provinces[i].name).join(', ')}.`;F.splice(F.indexOf(f),1);}
-  else if(f.kind==='war'){if(!f.target)return 'They have no enemy left to fight.';try{declareWar(s,rt,f.target,'the demands of the War Party');out=`War declared on ${w.provinces[capitalOf(w,g,f.target)].name}, as the War Party demanded.`;f.discontent=0;}catch(e    ){f.discontent=clamp(f.discontent-10,0,100);return `War could not be declared: ${e.message} The War Party grumbles.`;}}
+  else if(f.kind==='war'){if(!f.target)return 'They have no enemy left to fight.';try{declareWar(s,rt,f.target,'the demands of the War Party');out=`War declared on ${realmName(w,g,f.target)}, as the War Party demanded.`;f.discontent=0;}catch(e    ){f.discontent=clamp(f.discontent-10,0,100);return `War could not be declared: ${e.message} The War Party grumbles.`;}}
   else if(f.kind==='peace'){const wr=playerWars(g,rt).sort((a    ,b    )=>a.start-b.start)[0];if(!wr)return 'There is no war to end.';out=makePeace(s,wr.id,'the Peace Party')||'Peace was made.';f.discontent=0;}
   else if(f.kind==='commons'){for(const i of mine)g.tax[i]=Math.min(g.tax[i],.1);out='Taxes lowered to 10% across the realm.';f.discontent=0;}
   else {const c=stipend(s),have=mine.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);if(have<c)return `The treasury cannot pay the ${fmt(c)} coin stipend. The old families are insulted.`;let due=c;for(const i of [cap,...mine]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}out=`The old families were paid ${fmt(c)} coin.`;f.discontent=0;}
@@ -132,14 +132,14 @@ export function ultimatumMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player|
  g.tribute??=[];
  // tribute falls due each year; failing to pay is war
  for(const t of g.tribute.slice()){const alive=w.provinces.some((_    ,i       )=>sovereign(w,i)===t.to);if(!alive||sim.day>=t.until){g.tribute.splice(g.tribute.indexOf(t),1);continue;}
-  if((sim.day-t.since)%YEAR!==0)continue;const have=mine.reduce((x       ,i       )=>x+Math.max(0,g.treasury[i]),0),tn=w.provinces[capitalOf(w,g,t.to)].name;
+  if((sim.day-t.since)%YEAR!==0)continue;const have=mine.reduce((x       ,i       )=>x+Math.max(0,g.treasury[i]),0),tn=realmName(w,g,t.to);
   if(have>=t.amount){let due=t.amount;for(const i of [cap,...mine]){const p=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=p;due-=p;if(!due)break;}g.treasury[capitalOf(w,g,t.to)]+=t.amount;notify(g,sim,'tribute',cap,`Tribute of ${fmt(t.amount)} coin paid to ${tn}.`);}
   else{g.tribute.splice(g.tribute.indexOf(t),1);try{declareWar(s,t.to,rt,'unpaid tribute');}catch{}notify(g,sim,'tribute',cap,`You could not pay the ${fmt(t.amount)} coin owed to ${tn}. They have declared war.`);}}
  if(g.decisions.some((x    )=>x.status==='open'&&x.kind==='ultimatum'))return;
  g.ultAt??={};
  for(const b of neighboursOfRealm(w,rt)){if(g.tribute.some((t    )=>t.to===b)||(g.ultAt[b]??-1e9)>sim.day-YEAR*4)continue;const atW=(g.war?.wars||[]).some((x    )=>x.open&&(x.a===b||x.b===b));if(atW)continue;
   const them=realmPower(s,b),me=realmPower(s,rt)*blur(s,b,rt),op=opinion(g,b,rt);if(them<me*2.5||op>30||r()>.025)continue;
-  const bn=w.provinces[capitalOf(w,g,b)].name,border=mine.filter((i       )=>i!==cap&&w.edges.some((e    )=>(e.a===i||e.b===i)&&sovereign(w,e.a===i?e.b:e.a)===b))[0];
+  const bn=realmName(w,g,b),border=mine.filter((i       )=>i!==cap&&w.edges.some((e    )=>(e.a===i||e.b===i)&&sovereign(w,e.a===i?e.b:e.a)===b))[0];
   const income=mine.reduce((x       ,i       )=>x+(g.last?.[i]?.income||0),0)*12,amount=Math.max(50,Math.round(income*.2));
   const cede=border!==undefined&&r()<.45;g.ultAt[b]=sim.day;
   const text=cede?`${bn}, ${Math.round(them/Math.max(1,me))} times your strength, demands that you hand over ${w.provinces[border].name}. Refuse and they will take it by force.`:`${bn}, ${Math.round(them/Math.max(1,me))} times your strength, demands tribute: ${fmt(amount)} coin a year for ten years. Refuse and they will march.`;
@@ -188,7 +188,7 @@ export function aiFracture(s    ){const sim=s.sim,g=sim.game;if(sim.day%YEAR!==0
 // each member declaring its own war. Fear grows with the player's share of the world, so the last provinces are the
 // hardest to take.
 export function dominion(s    ){const w=s.world,g=s.sim.game;if(!g.player)return null;const rt=playerRoot(w,g);const n=rt?realm(w,rt).length:0;return {held:n,total:w.provinces.length,share:n/w.provinces.length};}
-export function coalitionView(s    ){const g=s.sim.game,w=s.world;const c=g.coalition;if(!c||!g.player||g.player.over)return null;return {members:c.members.filter((m       )=>w.provinces.some((_    ,i       )=>sovereign(w,i)===m)).map((m       )=>({root:m,name:w.provinces[capitalOf(w,g,m)].name,size:realm(w,m).length,...willingness(s,m)})),nextStrike:c.next};}
+export function coalitionView(s    ){const g=s.sim.game,w=s.world;const c=g.coalition;if(!c||!g.player||g.player.over)return null;return {members:c.members.filter((m       )=>w.provinces.some((_    ,i       )=>sovereign(w,i)===m)).map((m       )=>({root:m,name:realmName(w,g,m),size:realm(w,m).length,...willingness(s,m)})),nextStrike:c.next};}
 // Fear is bounded: a modest part comes from how much of the world you hold, the rest from your recent aggression
 // (infamy), which fades by a sixth each year. Realms leave the coalition when they come to trust you again.
 export function fearOf(s    ){const d=dominion(s);const g=s.sim.game;return d?Math.round(15+Math.min(d.share,.8)*45+(g.player?.infamy||0)):0;}
@@ -214,7 +214,7 @@ export function outrageView(s    ,victim       ,agreed=false){const g=s.sim.game
   .map(o=>({root:o,p:clamp((.2+kinship(w,g,capitalOf(w,g,o),capitalOf(w,g,victim))*.3+(20-opinion(g,o,pr))/150+opinion(g,o,victim)/250+past*.14-(hasDeal(g,o,pr)?.12:0))*(agreed?.5:1),.02,.92)})).sort((a,b)=>b.p-a.p);return {neutral:true,courts};}
 export function outrage(s    ,victim       ,agreed=false){const g=s.sim.game,sim=s.sim,w=s.world,v=outrageView(s,victim,agreed);if(!v.neutral)return;const c=(g.coalition??={members:[],next:0,warned:0,out:{}}),R=rng(w.settings.seed+'/neutral/'+sim.day+victim),pr=playerRoot(w,g) ;
  (g.player.neutrals=(g.player.neutrals||[]).filter((d       )=>sim.day-d<YEAR*10)).push(sim.day);const joined=v.courts.filter(x=>R()<x.p).map(x=>x.root);c.sworn??={};for(const o of joined){c.members.push(o);c.sworn[o]=sim.day+YEAR*6;}
- if(joined.length){c.next=Math.max(c.next,sim.day+YEAR*3);const n=(o       )=>met(s,o)?w.provinces[capitalOf(w,g,o)].name:'a court you have never met';notify(g,sim,'coalition',capitalOf(w,g,pr),`${n(victim)} had done you no harm. ${joined.map(n).join(', ')} ${joined.length===1?'asks if it is':'ask if they are'} next, and swore to stand together against you. They will not march yet, but attack one and the others may come.`);}}
+ if(joined.length){c.next=Math.max(c.next,sim.day+YEAR*3);const n=(o       )=>met(s,o)?realmName(w,g,o):'a court you have never met';notify(g,sim,'coalition',capitalOf(w,g,pr),`${n(victim)} had done you no harm. ${joined.map(n).join(', ')} ${joined.length===1?'asks if it is':'ask if they are'} next, and swore to stand together against you. They will not march yet, but attack one and the others may come.`);}}
 export function coalitionMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player||g.player.over)return;const w=s.world,pr=playerRoot(w,g);if(!pr)return;const pl=g.player;
  const d=dominion(s) ,c=(g.coalition??={members:[],next:0,warned:0,out:{}});c.out??={};g.treaties??={};
  if(sim.day%YEAR===0)pl.infamy=Math.round((pl.infamy||0)*5/6);
@@ -224,30 +224,30 @@ export function coalitionMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player|
  if(d.share>=.1)for(const o of new Set(w.provinces.map((_    ,i       )=>sovereign(w,i)))               )if(o!==pr&&(d.share>=.25||opinion(g,o,pr)<-5)&&knows(s,o,pr))near.add(o);
  const fear=fearOf(s),W=ensureWar(g),fighting=(a       ,b       )=>W.wars.some((x    )=>x.open&&(x.a===a&&x.b===b||x.a===b&&x.b===a));
  const left         =[];c.members=c.members.filter((m       )=>{const keep=alive(m)&&m!==pr&&near.has(m)&&!((g.treaties[m]||0)>sim.day)&&(opinion(g,m,pr)<fear+10||(c.sworn?.[m]||0)>sim.day)&&!c.members.some((o       )=>o!==m&&fighting(o,m));if(!keep&&alive(m))left.push(m);return keep;});
- if(left.length)notify(g,sim,'coalition',capitalOf(w,g,pr),`${left.map(o=>w.provinces[capitalOf(w,g,o)].name).join(', ')} left the coalition against you.`);
+ if(left.length)notify(g,sim,'coalition',capitalOf(w,g,pr),`${left.map(o=>realmName(w,g,o)).join(', ')} left the coalition against you.`);
  // milestones
  for(const [k,t] of [[.25,'a quarter'],[.5,'half'],[.75,'three quarters']]                     )if(d.share>=k&&c.warned<k){c.warned=k;notify(g,sim,'dominion',capitalOf(w,g,pr),`You now rule ${t} of the world (${d.held} of ${d.total} provinces). Every court that has heard of you is watching.`);}
  const past=neutralsAttacked(s);if(d.share<.1&&!c.members.length||sim.day%MONTH!==0)return;
  // fear: realms within two borders of the player that trust them less than the fear threshold join
  const joined         =[];
  if(sim.day%YEAR===0&&(d.share>=.1||past>=2))for(const o of near){if(c.members.includes(o)||lordOf(g,o)===pr||(g.treaties[o]||0)>sim.day||(c.out[o]||0)>sim.day)continue;if(opinion(g,o,pr)<fear){c.members.push(o);joined.push(o);}}
- if(joined.length)notify(g,sim,'coalition',capitalOf(w,g,pr),`${joined.map(o=>w.provinces[capitalOf(w,g,o)].name).join(', ')} ${joined.length===1?'has':'have'} joined the coalition against you. It now counts ${c.members.length} realm${c.members.length===1?'':'s'}.`);
+ if(joined.length)notify(g,sim,'coalition',capitalOf(w,g,pr),`${joined.map(o=>realmName(w,g,o)).join(', ')} ${joined.length===1?'has':'have'} joined the coalition against you. It now counts ${c.members.length} realm${c.members.length===1?'':'s'}.`);
  // Attack one member and the others must decide, each for itself, whether to come to its aid.
  for(const wr of W.wars.filter((x    )=>x.open&&x.a===pr&&c.members.includes(x.b)&&!x.rally)){wr.rally=true;const R=rng(w.settings.seed+'/rally/'+wr.id),came         =[],stayed         =[];
   for(const m of c.members){if(m===wr.b||fighting(m,pr))continue;const v=willingness(s,m),cap=d.share<.1?Math.min(2,past):99;if(came.length<cap&&v.march&&!isAside(g,m,wr.b,sim.day)&&R()<(d.share<.1?.2+v.will*.3:.35+v.will*.5)){try{declareWar(s,m,pr,'defend',true);came.push(m);continue;}catch{}}stayed.push(m);}
-  const list=(l         )=>l.map(o=>w.provinces[capitalOf(w,g,o)].name).join(', ');if(came.length||stayed.length)notify(g,sim,'coalition',capitalOf(w,g,pr),(came.length?`${list(came)} marched to defend ${w.provinces[capitalOf(w,g,wr.b)].name}.`:'')+(stayed.length?` ${list(stayed)} stood aside.`:''));if(came.length)c.next=Math.max(c.next,sim.day+YEAR*3);}
+  const list=(l         )=>l.map(o=>realmName(w,g,o)).join(', ');if(came.length||stayed.length)notify(g,sim,'coalition',capitalOf(w,g,pr),(came.length?`${list(came)} marched to defend ${realmName(w,g,wr.b)}.`:'')+(stayed.length?` ${list(stayed)} stood aside.`:''));if(came.length)c.next=Math.max(c.next,sim.day+YEAR*3);}
  // strike when together they are strong enough, or when the player is already busy in another war
  if(!c.members.length||sim.day<c.next||d.share<.1&&past<3)return;const busy=W.wars.some((x    )=>x.open&&(x.a===pr||x.b===pr));
  const ready=c.members.filter((m       )=>willingness(s,m).march),theirs=defiance(s).all*ready.reduce((t       ,m       )=>t+realmPower(s,m),0),mine=realmPower(s,pr),r=rng(w.settings.seed+'/coalition/'+sim.day);
  const big=d.share>=.12;if(theirs<mine*(busy?.35:big?.5:.7)||r()>(busy?.2:big?.14:.08))return;
- const struck         =[];for(const m of ready){if(W.wars.some((x    )=>x.open&&(x.a===m&&x.b===pr||x.a===pr&&x.b===m)))continue;try{declareWar(s,m,pr,'the coalition against '+w.provinces[capitalOf(w,g,pr)].name,true);struck.push(m);}catch{}}
- if(struck.length){c.next=sim.day+YEAR*(d.share>=.4?2:big?4:6);addEvent(sim,sim.day,'war',capitalOf(w,g,pr),[],`The coalition marched: ${struck.map(o=>w.provinces[capitalOf(w,g,o)].name).join(', ')} declared war on ${w.provinces[capitalOf(w,g,pr)].name} together.`);}}
+ const struck         =[];for(const m of ready){if(W.wars.some((x    )=>x.open&&(x.a===m&&x.b===pr||x.a===pr&&x.b===m)))continue;try{declareWar(s,m,pr,'the coalition against '+realmName(w,g,pr),true);struck.push(m);}catch{}}
+ if(struck.length){c.next=sim.day+YEAR*(d.share>=.4?2:big?4:6);addEvent(sim,sim.day,'war',capitalOf(w,g,pr),[],`The coalition marched: ${struck.map(o=>realmName(w,g,o)).join(', ')} declared war on ${realmName(w,g,pr)} together.`);}}
 
 // ---- Statecraft: the player's tools against the coalition. All cost coin; some can be discovered.
 function purse(s    ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g) ;return realm(w,rt).reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);}
 function spend(s    ,amount       ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt);if(purse(s)<amount)throw Error(`Your realm needs ${amount} coin.`);let due=amount;for(const i of [cap,...realm(w,rt).filter((i       )=>i!==cap)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}}
 function ruler(s    ){const w=s.world,sim=s.sim,g=sim.game;return sim.people[(sim.leaders[w.provinces[g.player.prov].id]?.id??0)-1];}
-const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
+const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 export const statecraftCost={treaty:(s    ,rt       )=>Math.round(40+yearlyIncome(s,rt)*.1),bribe:(s    ,rt       )=>Math.round(60+yearlyIncome(s,rt)*.35*(1+(dominion(s)?.share||0)*2)),discord:()=>90};
 function live(s    ){const g=s.sim.game;if(!g.player||g.player.over)throw Error('No campaign');return playerRoot(s.world,g) ;}
 // A treaty of friendship: ten years in which they will not join a coalition against you. Breaking it by war costs dearly.
