@@ -92,16 +92,16 @@ export function chartMarkets(s    ){
  if(s.sim.day%360)return;
  const m=market(s),traded=new Set        ();
  for(const buyer of m.roots){
-  if(buyer===pr)continue;
+  if(buyer===pr||!g.knowledge?.[buyer])continue;
   // expeditions are costly ventures for rich courts: a few at a time across the world, not dozens
-  if(!active[buyer]&&random()<.015&&purse(s,buyer)>600&&Object.keys(g.knowledge[buyer]).length<w.provinces.length)active[buyer]={};
-  if(traded.has(buyer)||random()>.1)continue;
+  if(!active[buyer]&&random()<.009&&purse(s,buyer)>600&&Object.keys(g.knowledge[buyer]).length<w.provinces.length)active[buyer]={};
+  if(traded.has(buyer)||random()>.06)continue;
   const B      =g.knowledge[buyer];
   const sellers=[...new Set(Object.values(B).map(q=>q.o))].filter(r=>r!==buyer&&r!==pr&&m.roots.has(r)&&!traded.has(r)&&!atWar(g,r,buyer)&&opinion(g,r,buyer)>=0);
   if(!sellers.length)continue;
   const seller=sellers[Math.floor(random()*sellers.length)],A      =g.knowledge[seller];
   // courts trade fragments, not whole atlases: the few places that matter most to the buyer, priced as such
-  const want=Object.keys(A).map(Number).filter(i=>!B[i]).sort((a,b)=>strategic(w,B,b)-strategic(w,B,a)).slice(0,6);if(!want.length)continue;
+  const want=Object.keys(A).map(Number).filter(i=>!B[i]).sort((a,b)=>strategic(w,B,b)-strategic(w,B,a)).slice(0,4);if(!want.length)continue;
   const part      ={};for(const i of want)part[i]=A[i];
   const q=price(part,B,m,w);
   if(!q.coin||purse(s,buyer)<100+q.coin*2||!pay(s,buyer,q.coin))continue;
