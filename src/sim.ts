@@ -44,7 +44,7 @@ function raiseLocal(w:any,sim:any,prov:number){const p=w.provinces[prov];if(!(p.
  const q:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:bank.family[Math.floor(r()*200)],s,b:sim.day-Math.floor((30+r()*18)*YEAR),d:null,p:prov,c:[cult,cult],fa:-1,mo:-1,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:sim.day};sim.people.push(q);return q;}
 // Only notable folk are tracked by name. When a match is sought, a district's ordinary people step forward: up to one unmarried adult of
 // each sex per 200 residents (at most 8), counting those already known. They are commoners (cm) of the district's main culture, aged 18 to 32.
-export function commoners(w:any,sim:any,prov:number,sex:number){const p=w.provinces[prov];if(!(p?.population>120))return 0;const want=Math.min(8,Math.floor(p.population/200)),have=sim.people.filter((q:any)=>q.p===prov&&q.d===null&&q.s===sex&&q.sp<0&&(sim.day-q.b)>=18*YEAR&&(sim.day-q.b)<=45*YEAR).length;let made=0;for(let k=have;k<want;k++){const r=rng(w.settings.seed+':folk:'+prov+':'+sex+':'+sim.day+':'+k),cult=dominantCulture(p),bank=nameBank(w.settings.seed,cult);sim.people.push({id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:bank.family[Math.floor(r()*200)],s:sex,b:sim.day-Math.floor((18+r()*14)*YEAR),d:null,p:prov,c:[cult,cult],fa:-1,mo:-1,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:sim.day,cm:1});made++;}return made;}
+export function commoners(w:any,sim:any,prov:number,sex:number){const p=w.provinces[prov];if(!(p?.population>120))return 0;const want=Math.min(8,Math.floor(p.population/200)),have=sim.people.filter((q:any)=>q.p===prov&&q.d===null&&q.s===sex&&q.sp<0&&(sim.day-q.b)>=18*YEAR&&(sim.day-q.b)<=45*YEAR).length;let made=0;for(let k=have;k<want;k++){const r=rng(w.settings.seed+':folk:'+prov+':'+sex+':'+sim.day+':'+k),cult=dominantCulture(p),bank=nameBank(w.settings.seed,cult);sim.people.push({id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:bank.family[Math.floor(r()*200)],s:sex,b:sim.day-Math.floor((18+r()*14)*YEAR),d:null,p:prov,c:[cult,cult],fa:-1,mo:-1,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:sim.day-2*YEAR,cm:1});made++;}return made;}
 export function elect(w:any,sim:any,prov:number,silent=false,reason='election'){
  const id=w.provinces[prov].id,ch=sim.charters?.[id],cur=sim.leaders[id]?.id??null,old=cur!==null?sim.people[cur-1]:null;let winner:any=null,how=reason;
  const pool=sim.people.filter((p:any)=>p.d===null&&!p.x&&!(p.cm&&p.sp<0)&&p.p===prov&&age(sim,p)>=25&&age(sim,p)<=75).sort((a:any,b:any)=>score(b)-score(a)||a.id-b.id);
@@ -57,6 +57,10 @@ export function elect(w:any,sim:any,prov:number,silent=false,reason='election'){
 }
 export function foundCharter(w:any,sim:any,prov:number,charter:any){sim.charters[w.provinces[prov].id]={...charter};elect(w,sim,prov,true,'founding');const l=sim.people[sim.leaders[w.provinces[prov].id]?.id-1];if(l)addEvent(sim,sim.day,'charter',prov,[l.id],`${w.provinces[prov].name} wrote its founding charter: ${LEADERSHIP[charter.lead]}${charter.lead==='council'?'':' ('+SUCCESSION[charter.succ].toLowerCase()+')'}, defended by ${DEFENSE[charter.defense].toLowerCase()}. ${l.n} ${l.f} leads.`);}
 const gauss=(r:()=>number)=>(r()+r()+r()-1.5)*2;
+// Rulers, their children and their brothers and sisters: their children are always born as named people, however crowded the town.
+// About one person in sixteen, man or woman, can never have children; it is decided once, by who they are. Fathers have no age limit.
+export const barren=(seed:string,q:any)=>hash(seed+'/barren/'+q.id)%16===0;
+const ROYAL=new WeakMap<any,{day:number,set:Set<number>}>();function royalKin(sim:any){const c=ROYAL.get(sim);if(c&&c.day===sim.day)return c.set;const set=new Set<number>();for(const l of Object.values<any>(sim.leaders)){const q=l?sim.people[l.id-1]:null;if(!q)continue;set.add(q.id);for(const k of q.ch)set.add(k);if(q.sp>=0)set.add(q.sp);if(q.fa>=0)for(const k of sim.people[q.fa-1]?.ch||[])set.add(k);}for(const id of [...set]){const q=sim.people[id-1];if(q?.sp>=0)set.add(q.sp);}ROYAL.set(sim,{day:sim.day,set});return set;}
 export function stepMonth(w:any,sim:any){
  const seed=w.settings.seed,month=Math.floor(sim.day/MONTH),r=rng(seed+'/sim/month/'+month),day=sim.day,adj=adjacency(w),L=sim.ledger;
  const named=w.provinces.map(()=>({births:0,deaths:0}));const shock=w.provinces.map(()=>0);
@@ -73,9 +77,9 @@ export function stepMonth(w:any,sim:any){
  // by chance before thirty, so every court has someone to offer and to ask for.
  const royal=new Set<number>();for(const l of Object.values(sim.leaders) as any[]){const q=l?sim.people[l.id-1]:null;if(!q)continue;for(const c of q.ch){royal.add(c);const k=sim.people[c-1];if(k)for(const gc of k.ch)royal.add(gc);}if(q.fa>=0){const f=sim.people[q.fa-1];if(f)for(const c of f.ch)if(c!==q.id)royal.add(c);}}
  for(const p of alive){if(p.d!==null)continue;const a=age(sim,p);
-  if(p.s===0&&p.sp>=0&&a>=18&&a<=41&&day-p.lb>540&&p.ch.length<9&&r()<.03){const father=sim.people[p.sp-1];if(father&&father.d===null){p.lb=day;named[p.p].births++;
+  if(p.s===0&&p.sp>=0&&a>=18&&a<=41&&day-p.lb>540&&p.ch.length<9&&!barren(seed,p)&&r()<(royalKin(sim).has(p.id)?.09:.06)){const father=sim.people[p.sp-1];if(father&&father.d===null&&!barren(seed,father)){p.lb=day;named[p.p].births++;
    // Every birth is part of the general population; only some children are promoted to named people.
-   if(living[p.p]<sim.notables*2.6){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,bp:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
+   if(living[p.p]<sim.notables*2.6||royalKin(sim).has(p.id)||royalKin(sim).has(father.id)){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,bp:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
     sim.people.push(child);living[p.p]++;father.ch.push(child.id);p.ch.push(child.id);addEvent(sim,day,'birth',p.p,[child.id,father.id,p.id],`${p.n} ${p.f} bore ${child.n} ${child.f} in ${pr.name}.`);}}}
   if(p.sp<0&&a>=18&&a<=55&&!(a<30&&royal.has(p.id))&&!(sim.game?.betrothals??[]).some((t:any)=>t.a===p.id||t.b===p.id))(pools.get(p.p)??pools.set(p.p,[]).get(p.p)!).push(p);}
  for(const [prov,list] of pools){for(const p of list){if(p.sp>=0||p.d!==null||r()>.04)continue;
@@ -90,7 +94,8 @@ export function stepMonth(w:any,sim:any){
 }
 // Quarterly: crowded provinces send residents to the least crowded neighbour. Counts move; no one is created or lost.
 // People who move take their culture, language and ethnicity with them: the place they settle shifts toward theirs by their share of it.
-export function carryWays(w:any,i:number,j:number,n:number){const P=w.provinces;if(!(n>0)||i===j)return;const f=n/(P[j].population+n);for(const key of ['shares','populationShares']){const A=P[i][key],B=P[j][key];if(!A||!B)continue;P[j][key]=B.map((m:any,d:number)=>m&&A[d]?m.map((v:number,k:number)=>v+(A[d][k]-v)*f):m);}}
+/* filled in by citizens.ts, so this module needs nothing from the game layer */export const moveHooks:{standing?:(w:any,g:any,i:number,j:number,n:number)=>void}={};
+export function carryWays(w:any,i:number,j:number,n:number,g?:any){const P=w.provinces;if(!(n>0)||i===j)return;if(g)moveHooks.standing?.(w,g,i,j,n);const f=n/(P[j].population+n);for(const key of ['shares','populationShares']){const A=P[i][key],B=P[j][key];if(!A||!B)continue;P[j][key]=B.map((m:any,d:number)=>m&&A[d]?m.map((v:number,k:number)=>v+(A[d][k]-v)*f):m);}}
 // The first maps spread every language thinly over every town (about 3% each, everywhere). Strip that even background once: what is left
 // are the languages really spoken there, and those that people carry from place to place.
 export function clearFloor(w:any){if(w.floorCleared)return;w.floorCleared=true;for(const p of w.provinces)for(const key of ['shares','populationShares']){const S=p[key];if(!S)continue;p[key]=S.map((v:any)=>{if(!v||v.filter((x:number)=>x>0).length<16)return v;const m=Math.min(...v),o=v.map((x:number)=>Math.max(0,x-m)),t=o.reduce((a:number,b:number)=>a+b,0);return t>0?o.map((x:number)=>x/t):v;});}}
@@ -98,7 +103,7 @@ export function stepQuarter(w:any,sim:any){const adj=adjacency(w),r=rng(w.settin
  for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p);if(x<=1.0)continue;
   const dest=adj[i].map(j=>({j,x:w.provinces[j].population/capacity(w.provinces[j])})).filter(d=>d.x<.9).sort((a,b)=>a.x-b.x)[0];if(!dest)continue;
   const n=Math.min(Math.floor((p.population-capacity(p))*.06)+(r()<.5?1:0),Math.floor(p.population*.03));if(n<=0)continue;
-  carryWays(w,i,dest.j,n);p.population-=n;w.provinces[dest.j].population+=n;L.moveOut[i]+=n;L.moveIn[dest.j]+=n;
+  carryWays(w,i,dest.j,n,sim.game);p.population-=n;w.provinces[dest.j].population+=n;L.moveOut[i]+=n;L.moveIn[dest.j]+=n;
   const movers=sim.people.filter((q:any)=>q.d===null&&q.p===i&&q.sp<0&&q.fa>=0&&sim.leaders[p.id]?.id!==q.id&&r()<n/p.population*8);for(const m of movers.slice(0,2)){m.p=dest.j;}
   addEvent(sim,sim.day,'migration',i,[],`${n} residents left crowded ${p.name} for ${w.provinces[dest.j].name}.`);}}
 // Every 8 years each assembly reviews its leader.

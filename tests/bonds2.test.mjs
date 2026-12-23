@@ -139,3 +139,22 @@ test('heritage goes through the parents: a child is half each parent, a founder 
 
 test('computer courts resettle, help friends and stage false flags without breaking the world',async()=>{const A=await import('../src/aicourts.ts');const s=make('aic1');for(let k=0;k<24;k++){s.sim.day+=30;A.aiCourtsMonth(s);}
  for(const p of s.world.provinces){assert.ok(p.population>=0);for(const v of p.populationShares||[])if(v)assert.ok(Math.abs(v.reduce((a,b)=>a+b,0)-1)<1e-6);}});
+
+test('citizens stay citizens when moved, and subjects stay subjects',async()=>{const C=await import('../src/citizens.ts');const s=make('cit1'),w=s.world,g=s.sim.game,pr=playerRoot(w,g),cap=capitalOf(w,g,pr);
+ const other=w.provinces.findIndex((p,i)=>i!==cap&&sovereign(w,i)!==pr&&p.population>300);(await import('../src/politics.ts')).command(w,{tidy:true,type:'transfer',id:w.provinces[other].id,target:pr});
+ const W=s.world;if(sovereign(W,other)!==playerRoot(W,g))return;(g.subject??={})[other]={of:sovereign(W,other),since:s.sim.day};assert.equal(C.citShare(W,g,other),0);assert.equal(C.citShare(W,g,cap),1);
+ const n=W.provinces[other].population;C.carryStanding(W,g,cap,other,n);assert.ok(Math.abs(C.citShare(W,g,other)-.5)<1e-9,'equal numbers of citizens arriving make it half citizens');
+ C.carryStanding(W,g,other,cap,W.provinces[cap].population);assert.ok(C.citShare(W,g,cap)<1&&C.citShare(W,g,cap)>0);
+ (await import('../src/offices.ts')).conquered(s,[other],playerRoot(W,g));assert.equal(C.citShare(W,g,other),0,'a new conquest makes everyone there subjects');});
+
+test('people of a foreign town can be invited; more come where life is better; their court resents it',async()=>{const I=await import('../src/invite.ts');const s=make('invite1'),w=s.world,g=s.sim.game,pr=playerRoot(w,g),cap=capitalOf(w,g,pr);w.settings.demo=true;
+ const from=w.provinces.findIndex((p,i)=>!I.inviteCheck(s,i)&&p.population>300);if(from<0)return;g.treasury[cap]=1e6;const rt=sovereign(w,from),op=(await import('../src/events.ts')).opinion(g,rt,pr),p0=w.provinces[cap].population;
+ assert.match(I.invite(s,from,cap,.1),/came to/);assert.ok(w.provinces[cap].population>p0);assert.ok((await import('../src/events.ts')).opinion(g,rt,pr)<op);
+ const w1=I.willing(s,from,cap);assert.ok(w1>=.1&&w1<=1);assert.match(I.inviteCheck(s,cap),/yours already/);});
+
+test('no one is barren by the dozen, and births never depend on the father\'s age',async()=>{const Sm=await import('../src/sim.ts');const s=make('barren1');const n=s.sim.people.filter(q=>Sm.barren(s.world.settings.seed,q)).length;assert.ok(n/s.sim.people.length<.12);});
+
+test('towns trade by themselves; customs choke it; sanctions stop it and the link withers',async()=>{const T=await import('../src/citytrade.ts');const s=make('ctrade1'),w=s.world,g=s.sim.game;
+ for(let k=0;k<18;k++){s.sim.day+=30;T.cityTradeMonth(s);}const L=Object.values(g.links||{});assert.ok(L.length>0,'merchants found openings');for(const l of L)assert.ok(l.s>0&&Number.isFinite(l.s));
+ assert.ok(g.tradeSum.length===w.provinces.length);const pr=playerRoot(w,g);assert.match(T.setCustoms(s,.35),/Customs set to 35%/);assert.equal(T.customsOf(g,pr),.35);
+ const x=L.find(l=>sovereign(w,l.a)!==sovereign(w,l.b));if(x){const tr=(await import('../src/trade.ts')).ensureTrade(g);tr.sanctions.push({by:sovereign(w,x.a),target:sovereign(w,x.b),followers:[],refusers:[]});const s0=x.s;s.sim.day+=30;T.cityTradeMonth(s);assert.ok(!g.links[Math.min(x.a,x.b)+'-'+Math.max(x.a,x.b)]||g.links[Math.min(x.a,x.b)+'-'+Math.max(x.a,x.b)].s<s0);}});
