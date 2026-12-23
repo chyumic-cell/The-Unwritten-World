@@ -5,11 +5,11 @@ import {resolveSailor} from './charts.js';
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
 import {capitalMonth,resolveFlight} from './capital.js';
-import {kinWord} from './kin.js';import {betrothalsMonth} from './betrothal.js';import {growthMonth} from './growth.js';
+import {kinWord} from './kin.js';import {betrothalsMonth} from './betrothal.js';import {growthMonth,qolOf} from './growth.js';
 import {refugeesMonth,resolveRefugees} from './refugees.js';
 import {townsMonth} from './towns.js';import {townsYear,updateBuildings} from './cities.js';
 import {goodsMonth,resolveGoods,luxuryCalm,validateGoods} from './goods.js';
-import {officesMonth,officeEffects,resolveOffice,validateOffices} from './offices.js';import {moodMonth} from './mood.js';
+import {officesMonth,officeEffects,resolveOffice,validateOffices,tradeMingle} from './offices.js';import {moodMonth} from './mood.js';
 import {councilMonth,resolveCourt,validateCouncil,councilView} from './council.js';import {resolveDeep} from './deepstate.js';
 import {spiesDay,spiesMonth,validateSpies,mustKnow,recordKnowledge} from './sight.js';
 import {rng,clamp} from './core.js';
@@ -79,10 +79,9 @@ function economy(w    ,sim    ,g    ,month       ){
   g.paid=g.paid||[];g.paid[i]=guards>=Math.round(p.population*GUARD_COST[ch.defense])*.999;
   // Stability drifts to a target set by taxes, hunger and the ruler.
   // Each part is kept, so the province panel can say what holds people's calm up and what pulls it down.
-  // Quality of life is first of all being safe: no enemy soldiers on your land, no war at your door, order kept by paid guards;
-  // then having enough to eat, some comforts and decent roads and wells.
-  const atWar=(g.war?.wars||[]).some((x    )=>x.open&&!x.quiet&&(x.a===sovereign(w,i)||x.b===sovereign(w,i))),qol                  =[['enemy soldiers on the land',occupied?-14:0],['the realm at war',atWar?-4:0],['disorder: unpaid guards',g.paid[i]?0:-6],
-   ['hunger',-(need?unfed/need*220:0)],['rationing',g.ration[i]>0?-6:0],['comforts and luxuries',lux(sovereign(w,i))],['roads, wells and public works',Math.min(4,(g.works?.[i]||0)*3)]];
+  // Quality of life is the province's own score (safety above all, then food, jobs, cost of living, imports and programmes),
+  // leaving out law and order, which is stability itself; hunger and rationing weigh extra, and comforts count too.
+  const Q=qolOf({world:w,sim:sim.game===g?sim:{...sim,game:g}},i),qol                  =[...Q.parts.filter((x    )=>x.label!=='Law and order').map((x    )=>[x.label,x.v*.3]                   ),['hunger',-(need?unfed/need*160:0)],['rationing',g.ration[i]>0?-6:0],['comforts and luxuries',lux(sovereign(w,i))]];
   // Stability is the sum of nine things: the six measures of public opinion of the ruler, quality of life, the economy and war weariness.
   const M=g.mood,mv=(k       )=>((M?.[k]?.[i]??50)-50)*.2,crownBitter=bitter&&sovereign(w,i)===you&&subjectOf(w,g,i)?bitter:0;
   const parts                  =[['Seen as honest or corrupt',mv('honest')],['Seen as competent or not',mv('able')+office[i].calm+(ld?0:-10)],['Seen as strong or weak',mv('strong')],['Seen as just or cruel',mv('just')-crownBitter],['Seen as generous or greedy',mv('generous')],['Liked or disliked',mv('liked')],
@@ -291,7 +290,7 @@ export function advanceGame(s    ,days       ){
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.slice()]));
    stepMonth(w,sim);updateBuildings(s);if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);growthMonth(s);beginCommerce(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);closeCommerce(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));quietWars(s);rallyMonth(s);governanceMonth(s);moodMonth(s);eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);
+   betrothalsMonth(s);growthMonth(s);beginCommerce(s);tradeMonth(s);roadsMonth(s);goodsMonth(s);closeCommerce(s);termsMonth(s);hoards(s);coloniesMonth(s);bondsMonth(s);unrest(s);monthlyEvents(s,Math.floor(sim.day/MONTH));aiWar(s,Math.floor(sim.day/MONTH));quietWars(s);rallyMonth(s);governanceMonth(s);moodMonth(s);tradeMingle(s);eventsMonth(s,Math.floor(sim.day/MONTH));expireAndAuto(s);pactsMonth(s);factionsMonth(s);ultimatumMonth(s);rivalsMonth(s);dealsMonth(s);spiesMonth(s);councilMonth(s);coalitionMonth(s);aiFracture(s);capitalMonth(s);officesMonth(s);townsMonth(s);updateBuildings(s);refugeesMonth(s);updateBuildings(s);fillSeats(s);lastHoldouts(s);checkPlayer(s);checkWorld(s);goalsMonth(s);collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.map((n       ,i       )=>n-before[k][i])]));
    if(g.player?.over)return;}
   else if(sim.day%7===0)expireAndAuto(s);}

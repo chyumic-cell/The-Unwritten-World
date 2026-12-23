@@ -11,8 +11,8 @@ export const borderStyles                                                       
  country:{width:2.4,dash:[],color:'#080b0d'},
  state:{width:2.3,dash:[15,6],color:'#0c0f10'},
  major:{width:2,dash:[8,5.5,.1,5.5],color:'#101416'},
- internal:{width:1.9,dash:[.1,5.4],color:'#14181a'},
- province:{width:.9,dash:[.1,3.4],color:'#2a3030'}
+ internal:{width:1.6,dash:[7,4],color:'rgba(240,232,210,.8)'},
+ province:{width:1.2,dash:[4,3.5],color:'rgba(240,232,210,.7)'}
 };
 // Reassemble unordered shared-edge segments without redrawing a segment or
 // resetting the dotted-line phase at every raster cell. Footprints stay exact.

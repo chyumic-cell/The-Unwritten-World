@@ -25,7 +25,11 @@ export function pactNet(s    ,buyer       ,seller       ){
  const gross=dealValue(s,buyer,seller),r=shipment(s,seller,buyer,gross);
  return r.path.length?Math.max(0,gross-r.total):0;
 }
-export const tradeIncome=(s    ,rt       )=>dealsOf(s.sim.game,rt).reduce((t       ,d    )=>t+live(s,rt,other(d,rt)),0);
+// Trade income is asked for many times a day by prices, gifts and the AI; it is worked out once per court per day, and again
+// whenever the deals, wars or sanctions change.
+const incomeMemo=new WeakMap                                       ();
+export const tradeIncome=(s    ,rt       )=>{const g=s.sim.game,T=ensureTrade(g),key=s.sim.day+'/'+T.deals.length+'/'+T.sanctions.length+'/'+(g.war?.wars||[]).filter((x    )=>x.open).length+'/'+(g.goods?.deals?.length||0);let c=incomeMemo.get(g);if(!c||c.key!==key)incomeMemo.set(g,c={key,m:new Map()});
+ let v=c.m.get(rt);if(v===undefined){v=dealsOf(g,rt).reduce((t       ,d    )=>t+live(s,rt,other(d,rt)),0);c.m.set(rt,v);}return v;};
 export function yearlyIncome(s    ,rt       ){const g=s.sim.game;return Math.max(1,12*(realm(s.world,rt).reduce((t       ,i       )=>t+(g.last?.[i]?.income||s.world.provinces[i].population*g.tax[i]*.2),0)+tradeIncome(s,rt)));}
 // ---- deals ----------------------------------------------------------------------------------------------------
 export function dealRefusal(s    ,from       ,to       )            {const g=s.sim.game,T=ensureTrade(g),w=s.world;

@@ -2,7 +2,7 @@
 // Nothing here is free. Rule everyone yourself and work piles up: coin goes uncollected and people grow restless.
 // Add a level and that ends, but its officials keep a cut and their governors gather power of their own.
 // Hold them loosely and the land is content but governors grow; hold them tightly and coin comes in but people resent it.
-import {farness,minority} from './capital.js';
+import {loyaltyWhy} from './council.js';import {farness,minority} from './capital.js';
 import {clamp,rng} from './core.js';
 import {YEAR,MONTH,addEvent,elect,age,TRAITS,adjacency} from './sim.js';
 import {chain,children,childCount,command} from './politics.js';
@@ -10,7 +10,7 @@ import {realm,sovereign,capitalOf,playerRoot,notify} from './game.js';
 import {levelsFor,mostLevels,LEVEL_NAMES} from './divisions.js';
 import {ensureWar,declareWar,lateAge} from './war.js';
 import {addOpinion} from './events.js';
-import {coloniesOf} from './colonies.js';
+import {coloniesOf} from './colonies.js';import {ensureTrade,blocked} from './trade.js';
 import {bondOf,kinship} from './bonds.js';import {wishOf,wishText} from './wishes.js';import {loyaltyOf} from './governance.js';
                                           
 export const GRIP                                                                                        ={
@@ -46,6 +46,11 @@ export const strainOfMixing=(g    ,i       )=>g.mixing?.[i]||0;
 // `n` people of district i join district j: its customs shift a little towards theirs, and tension rises if they differ.
 export function mixIn(w    ,g    ,i       ,j       ,n       ){const P=w.provinces,f=n/(P[j].population+n),unlike=1-kinship(w,g,i,j);for(const key of ['shares','populationShares'])P[j][key]=P[j][key].map((m    ,d       )=>m&&P[i][key][d]?m.map((v       ,k       )=>v+(P[i][key][d][k]-v)*f):m);
  if(unlike>.12){g.mixing??={};g.mixing[j]=Math.min(100,(g.mixing[j]||0)+f*unlike*900);}}
+// Trade carries people too: merchants, sailors and their families settle in each other's capitals, both ways, a few each
+// month for every standing trade deal, and with them a little of their descent, tongue and ways.
+export function tradeMingle(s    ){const w=s.world,g=s.sim.game,L=s.sim.ledger,P=w.provinces;
+ for(const d of ensureTrade(g).deals){if(!realm(w,d.a).length||!realm(w,d.b).length||blocked(g,d.a,d.b))continue;const A=capitalOf(w,g,d.a),B=capitalOf(w,g,d.b);if(A===B)continue;
+  for(const [x,y] of [[A,B],[B,A]]){const n=Math.min(P[x].population*.00015,P[y].population*.0002);if(n<.05)continue;mixIn(w,g,x,y,n);const m=Math.floor(n);/* a fraction of a family still carries its ways; only whole people are counted as moving */if(m){P[x].population-=m;P[y].population+=m;L.moveOut[x]+=m;L.moveIn[y]+=m;}}}}
 function mingle(s    ,rt       ,mine         ){const w=s.world,g=s.sim.game,L=s.sim.ledger,day=s.sim.day,P=w.provinces;
  for(const i of mine)if(strainOfMixing(g,i)>0){g.mixing[i]=Math.max(0,g.mixing[i]*.996-.01);if(!g.mixing[i])delete g.mixing[i];}
  const cap=capitalOf(w,g,rt),shut=day<(g.gates?.[rt]??-1),adj=adjacency(w),own=new Set(mine);
@@ -54,6 +59,10 @@ function mingle(s    ,rt       ,mine         ){const w=s.world,g=s.sim.game,L=s.
  const colonial=new Set([...coloniesOf(s,rt).values()].flat());
  if(!shut)for(const i of mine){if(i===cap||P[i].population<400)continue;const sub=subjectOf(w,g,i)||colonial.has(i)&&g.citizenSince?.[i]===undefined,cit=g.citizenSince?.[i]!==undefined;if(!sub&&!cit)continue;
   if(sub){const n=Math.min(Math.floor(P[i].population*.0004),Math.floor(P[cap].population*.0006));if(n>=1){mixIn(w,g,i,cap,n);P[i].population-=n;P[cap].population+=n;L.moveOut[i]+=n;L.moveIn[cap]+=n;}}
+  // and the other way: the rulers' own people (officials, settlers, garrison families, merchants) arrive in the held place.
+  // Before its people are citizens this flow is the larger one, so the rulers' descent, tongue and ways spread there faster
+  // than the held people's reach the capital; once they are citizens people move both ways about equally.
+  {const n=Math.min(P[cap].population*(sub?.0005:.0007),P[i].population*(sub?.0009:.0008));if(n>=.05&&P[cap].population>800){mixIn(w,g,cap,i,n);const m=Math.floor(n);if(m){P[cap].population-=m;P[i].population+=m;L.moveOut[cap]+=m;L.moveIn[i]+=m;}}}
   for(const j of adj[i]){if(!own.has(j)||j===cap||subjectOf(w,g,j))continue;const n=Math.min(Math.floor(P[i].population*.0003),Math.floor(P[j].population*.0005));if(n<1)continue;mixIn(w,g,i,j,n);P[i].population-=n;P[j].population+=n;L.moveOut[i]+=n;L.moveIn[j]+=n;}}
  if(!g.citizenSince)return;
  for(const i of mine){const at=g.citizenSince[i];if(at===undefined)continue;if(day-at>YEAR*60){delete g.citizenSince[i];continue;}if(shut||i===cap)continue;
@@ -167,7 +176,7 @@ export function officesMonth(s    ){const sim=s.sim,g=sim.game;sways(s.world,g);
   if(top&&top.sway>=60&&ruler?.tr.includes(3)&&!isDecree(g,rt))try{setDecree(s,rt,true);}catch{}
   if(top&&top.sway>=60&&removable(s,rt,top.seat)){const c=appointees(s,rt,top.seat).sort((a    ,b    )=>(b.loyal?2:0)+b.fit*3-(a.loyal?2:0)-a.fit*3)[0];if(c)try{place(s,rt,top.seat,c.q.id);continue;}catch{}}
   const want     =top&&top.sway>=(grip==='tight'?25:60-20*late)?'tight':calm<42?'loose':calm>58||grip==='tight'?'shared':grip;if(want!==grip)try{setGrip(s,rt,want);}catch{}}}
-export function leaderView(s    ,i       ){const b=boss(s.world,s.sim,i);return b?.q?{who:`${b.q.n} ${b.q.f}`,placed:b.placed,corrupt:corruption(b.q),fit:b.placed?fitOf(s.world,s.sim.game,b.q,i,s.sim.day):1,traits:[...new Set(b.q.tr.map((t       )=>TRAITS[t]))].join(', ')}:{who:'Nobody',placed:false,corrupt:0,fit:1,traits:''};}
+export function leaderView(s    ,i       ){const b=boss(s.world,s.sim,i);return b?.q?{id:b.q.id,thinks:loyaltyWhy(s,b.q),who:`${b.q.n} ${b.q.f}`,placed:b.placed,corrupt:corruption(b.q),fit:b.placed?fitOf(s.world,s.sim.game,b.q,i,s.sim.day):1,traits:[...new Set(b.q.tr.map((t       )=>TRAITS[t]))].join(', ')}:{who:'Nobody',placed:false,corrupt:0,fit:1,traits:''};}
 export function officeView(s    ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g) ,mine=realm(w,rt),fx=officeEffects(w,g,s.sim),avg=(f                   )=>mine.reduce((t       ,i       )=>t+f(i),0)/mine.length;
  return {rt,subjects:mine.filter((i       )=>subjectOf(w,g,i)).map((i       )=>({i,guard:garrison(w,g,i),need:garrisonNeed(w,i),...grantView(s,rt,i)})),mixing:mine.filter((i       )=>strainOfMixing(g,i)>=5).map((i       )=>({i,tension:strainOfMixing(g,i)})),decree:isDecree(g,rt),n:mine.length,direct:children(w,rt).length,desk:GRIP[gripOf(g,rt)].desk,grip:gripOf(g,rt),levels:levelsNow(w,rt),advised:levelsAdvised(w,rt),most:mostLevels(mine.length),cost:divideCost(w,rt),coin:avg(i=>fx[i].coin),strain:avg(i=>fx[i].strain),governors:governors(w,g,rt).map(v=>{return {...v,...leaderView(s,v.seat)};})};}
 export function validateOffices(w    ,g    ){const e         =[];if(g.sway&&(g.sway.length!==w.provinces.length||g.sway.some((x       )=>!(x>=0&&x<=100))))e.push('governor power out of range');for(const k in g.grip||{})if(!GRIP[g.grip[k]        ])e.push('unknown grip '+g.grip[k]);return e;}

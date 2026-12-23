@@ -6,7 +6,7 @@ import {sovereign,capitalOf,successionOutlook} from './game.js';
 import {kinWord,blood,claimWorth} from './kin.js';
 import {betrothalOf} from './betrothal.js';
 import {faceSvg} from './face.js';
-import {identityNames} from './naming.js';
+import {identityNames} from './naming.js';import {loyaltyWhy} from './council.js';
 const esc=(t    )=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]          ));
                                                                      
 // Every realm's ruler right now, from the realm's capital.
@@ -28,11 +28,15 @@ export function personFacts(s    ,id       ){const sim=s.sim,w=s.world,g=sim.gam
  else if(bt){const o=sim.people[(bt.a===q.id?bt.b:bt.a)-1];marriage.push(`Betrothed to ${o.n} ${o.f} (${bt.houseA} and ${bt.houseB}). They will wed when both are 18.`);}
  else marriage.push(q.d===null?'Not married, and not betrothed.':'Died unmarried.');
  return {q,role,claims,marriage,sp,bt};}
+// What this person thinks of the player's ruler, and why: shown for anyone living, the player's governors and ministers above all.
+function thinksPart(s    ,q    ){const g=s.sim.game;if(!g.player||g.player.over||q.d!==null)return '';const x=loyaltyWhy(s,q);if(x.v===100&&x.why[0]?.[0]==='this is you')return '';
+ const word=x.v>=75?'devoted to you':x.v>=60?'warm toward you':x.v>=40?'wary of you':x.v>=25?'cold toward you':'hostile to you';
+ return `<h4>What they think of you</h4><div class="warbar f"><i style="width:${x.v}%"></i></div><small><b>${x.v} / 100: ${word}.</b></small><ul>${x.why.map(([t,v])=>`<li><small>${esc(t)}: ${v>0?'+':''}${v}</small></li>`).join('')}</ul>`;}
 export function personHtml(s    ,id       ){const f=personFacts(s,id);if(!f)return '<p>No such person.</p>';const {q,role,claims,marriage,sp,bt}=f,sim=s.sim,w=s.world;
  const a=age(sim,q),list=(L         )=>L.map(x=>`<li>${esc(x)}</li>`).join('');
  const other=sp||(bt?sim.people[(bt.a===q.id?bt.b:bt.a)-1]:null);
  return `<div class="personpage"><div class="armyHead"><span class="face big">${faceSvg(q,a,{size:120,dead:q.d!==null})}</span><div><h3>${esc(q.n+' '+q.f)} ${q.s?'♂':'♀'}</h3><small>${q.d===null?'Age '+Math.floor(a):'Died aged '+Math.floor(a)+', '+esc(dateText(q.d))}<br>Born in ${esc(w.provinces[q.p].name)} · heritage ${esc(identityNames(w,0)[q.c[0]])} / ${esc(identityNames(w,0)[q.c[1]])}</small></div></div>
- <h4>Place in the realm</h4>${role.length?`<ul>${list(role)}</ul>`:'<p class="muted"><small>Holds no throne and is not a ruler\'s child.</small></p>'}
+ ${thinksPart(s,q)}<h4>Place in the realm</h4>${role.length?`<ul>${list(role)}</ul>`:'<p class="muted"><small>Holds no throne and is not a ruler\'s child.</small></p>'}
  <h4>Marriage</h4><ul>${list(marriage)}</ul>${other?`<small>Partner: ${link(s,other.id)}</small>`:''}
  <h4>Claim to a throne</h4>${claims.length?`<ul>${list(claims)}</ul>`:role.some(r=>/^Ruler of/.test(r))?'<p class="muted"><small>Holds a throne already.</small></p>':'<p class="muted"><small>No claim to any throne: no blood tie close enough to a living ruler.</small></p>'}
  <h4>Family</h4><small>Father: ${q.fa>=0?link(s,q.fa):'unrecorded'}<br>Mother: ${q.mo>=0?link(s,q.mo):'unrecorded'}<br>Children: ${q.ch.length?q.ch.map((c       )=>link(s,c)).join(', '):'none'}</small>
