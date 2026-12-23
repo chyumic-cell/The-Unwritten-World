@@ -75,7 +75,7 @@ export function stepMonth(w:any,sim:any){
  for(const p of alive){if(p.d!==null)continue;const a=age(sim,p);
   if(p.s===0&&p.sp>=0&&a>=18&&a<=41&&day-p.lb>540&&p.ch.length<9&&r()<.03){const father=sim.people[p.sp-1];if(father&&father.d===null){p.lb=day;named[p.p].births++;
    // Every birth is part of the general population; only some children are promoted to named people.
-   if(living[p.p]<sim.notables*2.6){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
+   if(living[p.p]<sim.notables*2.6){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child:any={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,bp:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
     sim.people.push(child);living[p.p]++;father.ch.push(child.id);p.ch.push(child.id);addEvent(sim,day,'birth',p.p,[child.id,father.id,p.id],`${p.n} ${p.f} bore ${child.n} ${child.f} in ${pr.name}.`);}}}
   if(p.sp<0&&a>=18&&a<=55&&!(a<30&&royal.has(p.id))&&!(sim.game?.betrothals??[]).some((t:any)=>t.a===p.id||t.b===p.id))(pools.get(p.p)??pools.set(p.p,[]).get(p.p)!).push(p);}
  for(const [prov,list] of pools){for(const p of list){if(p.sp>=0||p.d!==null||r()>.04)continue;
@@ -89,11 +89,16 @@ export function stepMonth(w:any,sim:any){
   p.population+=B-D;L.births[i]+=B;L.deaths[i]+=D;}
 }
 // Quarterly: crowded provinces send residents to the least crowded neighbour. Counts move; no one is created or lost.
+// People who move take their culture, language and ethnicity with them: the place they settle shifts toward theirs by their share of it.
+export function carryWays(w:any,i:number,j:number,n:number){const P=w.provinces;if(!(n>0)||i===j)return;const f=n/(P[j].population+n);for(const key of ['shares','populationShares']){const A=P[i][key],B=P[j][key];if(!A||!B)continue;P[j][key]=B.map((m:any,d:number)=>m&&A[d]?m.map((v:number,k:number)=>v+(A[d][k]-v)*f):m);}}
+// The first maps spread every language thinly over every town (about 3% each, everywhere). Strip that even background once: what is left
+// are the languages really spoken there, and those that people carry from place to place.
+export function clearFloor(w:any){if(w.floorCleared)return;w.floorCleared=true;for(const p of w.provinces)for(const key of ['shares','populationShares']){const S=p[key];if(!S)continue;p[key]=S.map((v:any)=>{if(!v||v.filter((x:number)=>x>0).length<16)return v;const m=Math.min(...v),o=v.map((x:number)=>Math.max(0,x-m)),t=o.reduce((a:number,b:number)=>a+b,0);return t>0?o.map((x:number)=>x/t):v;});}}
 export function stepQuarter(w:any,sim:any){const adj=adjacency(w),r=rng(w.settings.seed+'/sim/quarter/'+Math.floor(sim.day/90)),L=sim.ledger;
  for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p);if(x<=1.0)continue;
   const dest=adj[i].map(j=>({j,x:w.provinces[j].population/capacity(w.provinces[j])})).filter(d=>d.x<.9).sort((a,b)=>a.x-b.x)[0];if(!dest)continue;
   const n=Math.min(Math.floor((p.population-capacity(p))*.06)+(r()<.5?1:0),Math.floor(p.population*.03));if(n<=0)continue;
-  p.population-=n;w.provinces[dest.j].population+=n;L.moveOut[i]+=n;L.moveIn[dest.j]+=n;
+  carryWays(w,i,dest.j,n);p.population-=n;w.provinces[dest.j].population+=n;L.moveOut[i]+=n;L.moveIn[dest.j]+=n;
   const movers=sim.people.filter((q:any)=>q.d===null&&q.p===i&&q.sp<0&&q.fa>=0&&sim.leaders[p.id]?.id!==q.id&&r()<n/p.population*8);for(const m of movers.slice(0,2)){m.p=dest.j;}
   addEvent(sim,sim.day,'migration',i,[],`${n} residents left crowded ${p.name} for ${w.provinces[dest.j].name}.`);}}
 // Every 8 years each assembly reviews its leader.
