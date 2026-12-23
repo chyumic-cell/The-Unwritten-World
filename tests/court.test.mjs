@@ -22,7 +22,7 @@ test('political matches: no upper age and no limit on the gap',()=>{let old=0,ga
  assert.ok(seen>0,'some matches are offered');assert.ok(old+gap>0,'older people and wide age gaps are offered too');});
 
 test('the event deck: every story kit has three choices, each with a cost somewhere',()=>{assert.ok(KITS.length>=69);
- for(const k of KITS.slice(-30)){assert.equal(k.o.length,3);for(const o of k.o)assert.match(o[2],/-/,`${k.id}: "${o[0]}" costs nothing`);}});
+ for(const k of KITS.slice(-69)){assert.equal(k.o.length,3);for(const o of k.o)assert.match(o[2],/-/,`${k.id}: "${o[0]}" costs nothing`);}});
 
 test('public opinion of the ruler: six measures with reasons, moved by events, pulled back by the facts, and part of stability',()=>{const s=make('mood1'),g=s.sim.game,i=g.player.prov;advanceGame(s,31);
  const v=moodView(s,i);assert.equal(v.length,6);for(const m of v){assert.ok(m.v>=0&&m.v<=100);assert.ok(m.base>=0&&m.base<=100);}
