@@ -1,5 +1,5 @@
 // Offer any two unmarried people, one man and one woman, to each other. The other side decides whether it is worth it.
-import {age,YEAR,addEvent,rulesElsewhere} from './sim.js';
+import {age,addEvent,rulesElsewhere} from './sim.js';
 import {realm,playerRoot,sovereign,capitalOf} from './game.js';
 import {ensureWar} from './war.js';
 import {opinion,addOpinion} from './events.js';
@@ -21,9 +21,9 @@ export function judge(s    ,aId       ,bId       )        {const w=s.world,g=s.s
  if(!a||!b||a.id===b.id)return bad('Choose two different people.');
  if(!alive(a)||!alive(b))return bad('Both must be alive.');
  if(a.s===b.s)return bad('A match must be between a man and a woman.');
- for(const q of [a,b]){if(q.sp>=0)return bad(`${full(q)} is married already.`);if(betrothalOf(g,q.id))return bad(`${full(q)} is already betrothed.`);if(age(sim,q)>60)return bad(`${full(q)} is too old to marry.`);}
+ for(const q of [a,b]){if(q.sp>=0)return bad(`${full(q)} is married already.`);if(betrothalOf(g,q.id))return bad(`${full(q)} is already betrothed.`);}
  if(related(sim,a,b))return bad('They are too closely related.');
- if(Math.abs(a.b-b.b)>15*YEAR)return bad('The two are too far apart in age.');
+ /* no age limit or age gap: a match made for the realm's sake can join any two grown people */const wife=a.s===0?a:b;if(age(sim,wife)>44)why.push(`${full(wife)} is past the age for children: this match will bring no heirs.`);
  const wars=ensureWar(g).wars,foreign=new Set        ();for(const q of [a,b]){const rt=sovereign(w,q.p);if(rt!==pr)foreign.add(rt);}
  if(!foreign.size){cost=homeWedding(s);why.push('Both live in your realm: no one else needs to agree.');}
  for(const rt of foreign){if(!met(s,rt))return bad('You have not met that realm.');const name=w.provinces[capitalOf(w,g,rt)].name;
@@ -47,5 +47,11 @@ export function proposeMatch(s    ,aId       ,bId       )       {const v=judge(s
  a.home??=a.p;b.home??=b.p;a.sp=b.id;b.sp=a.id;if(rulesElsewhere(sim,b))a.p=b.p;else b.p=a.p;
  const t=`${full(a)} married ${full(b)}, a match you arranged.`;addEvent(sim,sim.day,'marriage',g.player.prov,[a.id,b.id],t);return t;}
 // People who could be offered to this one, nearest in age first.
-export function partners(s    ,id       ,text=''){const sim=s.sim,a=by(s,id);if(!a)return [];
- return folk(s,{text,where:'all',sort:'able'}).filter((b    )=>b.id!==a.id&&b.s!==a.s&&b.sp<0&&!betrothalOf(sim.game,b.id)&&!related(sim,a,b)&&age(sim,b)>=16).sort((x    ,y    )=>Math.abs(x.b-a.b)-Math.abs(y.b-a.b)||x.id-y.id).slice(0,12);}
+// How much of a place's blood a person carries: each of their two heritages counts as half, weighted by how common it is there.
+export function bloodOf(s    ,q    ,place       ){const sh=s.world.provinces[place]?.shares[0]||[];let top=0;for(const v of sh)top=Math.max(top,v||0);if(!q?.c||!top)return 0;return Math.min(1,((sh[q.c[0]]||0)+(sh[q.c[1]]||0))/2/top);}
+// Children take one heritage from each parent, so on average they carry the mean of both parents' share.
+export const childBlood=(s    ,a    ,b    ,place       )=>(bloodOf(s,a,place)+bloodOf(s,b,place))/2;
+// People who could be offered to this one. With a place chosen, those whose children would most resemble its people come first;
+// otherwise the nearest in age.
+export function partners(s    ,id       ,text='',place=-1){const sim=s.sim,a=by(s,id);if(!a)return [];
+ return folk(s,{text,where:'all',sort:'able'}).filter((b    )=>b.id!==a.id&&b.s!==a.s&&b.sp<0&&!betrothalOf(sim.game,b.id)&&!related(sim,a,b)&&age(sim,b)>=16).sort((x    ,y    )=>(place>=0?bloodOf(s,y,place)-bloodOf(s,x,place):0)||Math.abs(x.b-a.b)-Math.abs(y.b-a.b)||x.id-y.id).slice(0,20);}

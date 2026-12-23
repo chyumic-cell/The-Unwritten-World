@@ -1,7 +1,7 @@
 // Sea lanes. The world is several landmasses; without a way across the water no realm could ever rule them all.
 // Lanes are worked out once from the finished geography, never stored, and never change the land borders: people,
 // languages and sickness still spread only over land. Merchants and armies may use them. Crossing is slow and hard.
-import {adjacency} from './sim.js';import {gap,neighbors} from './core.js';
+import {adjacency} from './sim.js';import {gap,neighbors,W,wdx,wdy} from './core.js';
                                               
 const memos=new WeakMap         ();const memo=(w    ,k       ,f        )=>{let m=memos.get(w.edges);if(!m)memos.set(w.edges,m={});return m[k]??=f();};
 export function seaLanes(w    )       {return memo(w,'_lanes',()=>{const P=w.provinces,adj=adjacency(w),comp=new Array(P.length).fill(-1);let n=0;
@@ -25,3 +25,18 @@ export function seas(w    )                                            {return m
 export const isSea=(w    ,a       ,b       )=>!adjacency(w)[a].includes(b);
 // Which landmass each province stands on.
 export function landOf(w    )         {return memo(w,'_land',()=>{const adj=adjacency(w),c=new Array(adj.length).fill(-1);let n=0;for(let i=0;i<c.length;i++){if(c[i]>=0)continue;const q=[i];c[i]=n;for(const u of q)for(const v of adj[u])if(c[v]<0){c[v]=n;q.push(v);}n++;}return c;});}
+// The way a ship really goes from one province's coast to another's: through the water, around the land, never across it.
+// Points in map cells, every few cells along the way; null if no water joins them. Worked out once for each pair.
+export function seaPath(w    ,a       ,b       )                       {const key=a<b?a+'/'+b:b+'/'+a,M=(w._seaPath??=new Map());let r=M.get(key);
+ if(r===undefined){r=null;const h=w.height,z=w.zones,n=h.length,from=new Int32Array(n).fill(-2),q         =[];
+  for(let i=0;i<n;i++)if(z[i]===(a<b?a:b))for(const j of neighbors(i))if(h[j]<=0&&from[j]===-2){from[j]=-1;q.push(j);}
+  const goal=a<b?b:a;let end=-1;for(let t=0;t<q.length&&end<0;t++){const u=q[t];for(const j of neighbors(u)){if(z[j]===goal){end=u;break;}if(h[j]<=0&&from[j]===-2){from[j]=u;q.push(j);}}}
+  if(end>=0){const cells         =[];for(let u=end;u>=0;u=from[u])cells.push(u);cells.reverse();r=cells.filter((_,k)=>k%3===0||k===cells.length-1).map(c=>[c%W,Math.floor(c/W)]                   );}
+  M.set(key,r);}
+ return r&&a>b?r.slice().reverse():r;}
+// A point part way along a voyage, from the site of one province to the site of another through the water (wrap-aware).
+export function alongSea(w    ,a       ,b       ,A                    ,B                    ,prog       )                                    {const P=seaPath(w,a,b);if(!P)return null;
+ const pts                  =[[A.x,A.y]];for(const q of [...P,[B.x,B.y]                   ]){const l=pts[pts.length-1];pts.push([l[0]+wdx(q[0]-l[0]),l[1]+wdy(q[1]-l[1])]);}
+ const seg=pts.slice(1).map((q,k)=>Math.hypot(q[0]-pts[k][0],q[1]-pts[k][1])),total=seg.reduce((t,x)=>t+x,0)||1;let d=Math.max(0,Math.min(1,prog))*total;
+ for(let k=0;k<seg.length;k++){if(d<=seg[k]||k===seg.length-1){const f=seg[k]?Math.min(1,d/seg[k]):0,p=pts[k],q=pts[k+1];return {x:p[0]+(q[0]-p[0])*f,y:p[1]+(q[1]-p[1])*f,dir:q[0]>=p[0]?1:-1};}d-=seg[k];}
+ return null;}

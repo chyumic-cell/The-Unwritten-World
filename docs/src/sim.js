@@ -39,11 +39,14 @@ export const rulesElsewhere=(sim    ,q    )=>Object.values     (sim.leaders).som
 export function heirs(sim    ,old    ,rule       ,prov       ){const adult=(q    )=>q&&q.d===null&&!q.x&&age(sim,q)>=16&&(q.p===prov||!rulesElsewhere(sim,q)),byId=(id       )=>sim.people[id-1],kids=old.ch.map(byId).filter(adult),sibs=old.fa>=0?byId(old.fa).ch.map(byId).filter((q    )=>adult(q)&&q.id!==old.id):[],spouse=old.sp>=0?[byId(old.sp)].filter(adult):[],have=new Set([old.id,...kids,...sibs,...spouse].map((q    )=>q.id??q)),wider=relatives(sim,old).filter(x=>adult(x.q)&&!have.has(x.q.id)&&blood(sim,old,x.q)).map(x=>x.q).sort((a    ,b    )=>claimWorth(sim,b,old)-claimWorth(sim,a,old)||a.b-b.b||a.id-b.id);
  if(rule==='ability')return [...[...kids,...sibs,...spouse].sort((a    ,b    )=>score(b)-score(a)||a.id-b.id),...wider];
  const eldest=(l      )=>l.sort((a    ,b    )=>a.b-b.b||a.id-b.id);return [...eldest(kids),...eldest(sibs),...spouse,...wider];}
+// A town whose named families have all died or left still has its residents: they raise one of their own, of the local people.
+function raiseLocal(w    ,sim    ,prov       ){const p=w.provinces[prov];if(!(p.population>50))return null;const r=rng(w.settings.seed+':chief:'+prov+':'+sim.day),cult=dominantCulture(p),bank=nameBank(w.settings.seed,cult),s=r()<.5?1:0;
+ const q    ={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:bank.family[Math.floor(r()*200)],s,b:sim.day-Math.floor((30+r()*18)*YEAR),d:null,p:prov,c:[cult,cult],fa:-1,mo:-1,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:sim.day};sim.people.push(q);return q;}
 export function elect(w    ,sim    ,prov       ,silent=false,reason='election'){
  const id=w.provinces[prov].id,ch=sim.charters?.[id],cur=sim.leaders[id]?.id??null,old=cur!==null?sim.people[cur-1]:null;let winner    =null,how=reason;
  const pool=sim.people.filter((p    )=>p.d===null&&!p.x&&p.p===prov&&age(sim,p)>=25&&age(sim,p)<=75).sort((a    ,b    )=>score(b)-score(a)||a.id-b.id);
  if(ch?.lead==='dynasty'&&reason!=='founding'){if(old&&(old.d!==null||old.x||old.p!==prov)){winner=heirs(sim,old,ch.succ,prov)[0]??null;how=`${SUCCESSION[ch.succ].toLowerCase()}, as the charter requires`;}else if(old)winner=old;}
- else winner=pool[0]??null;
+ else winner=pool[0]??(reason!=='founding'?raiseLocal(w,sim,prov):null);
  if(winner&&winner.p!==prov){winner.p=prov;}
  sim.leaders[id]=winner?{id:winner.id,since:sim.day}:null;
  if(!silent&&(winner||cur!==null))addEvent(sim,sim.day,winner?'election':'leaderless',prov,winner?[winner.id]:[],winner?`${winner.n} ${winner.f} now leads ${w.provinces[prov].name} (${how}).`:`${w.provinces[prov].name} has no lawful successor; the seat stays empty.`);

@@ -11,7 +11,7 @@ import {kinship,yearsTogether} from './bonds.js';
 import {sovereign,capitalOf} from './game.js';
 import {ensureWar,atWar} from './war.js';
 import {adjacency} from './sim.js';
-import {isColonial} from './colonies.js';
+import {isColonial} from './colonies.js';import {opinion} from './events.js';
 const wealth=(w    ,g    ,i       )=>((g.works?.[i]||0)+1)*(1+(w.provinces[i].resources?.length||0)*.15);
 export function regard(s    ,i       ,j       ){const w=s.world,g=s.sim.game,day=s.sim.day,why                      =[];if(i===j)return {v:100,why};
  const add=(v       ,t       )=>{if(Math.abs(v)>=2)why.push({t,v:Math.round(v)});};
@@ -21,7 +21,7 @@ export function regard(s    ,i       ,j       ){const w=s.world,g=s.sim.game,day
  if(ri===rj){add(6+Math.min(14,yearsTogether(g,i,day)/4),'under the same crown');const cap=capitalOf(w,g,ri);
   const held=(k       )=>g.subject?.[k]?.of===ri||g.citizenSince?.[k]===undefined&&isColonial(s,k,cap);
   if(j===cap&&held(i))add(-25,'it rules them without giving them rights');if(i===cap&&held(j))add(-8,'subjects, not citizens');}
- else{if(atWar(g,ri,rj))add(-45,'their realms are at war');const occ=ensureWar(g).occ||{};if(occ[i]===rj)add(-35,'its soldiers occupy them');}
+ else{if(atWar(g,ri,rj))add(-45,'their realms are at war');else{const o=opinion(g,ri,rj);add(o*.5,o>=0?'their court speaks well of that realm':'their court speaks ill of that realm');}/* people take their lead from their court */const occ=ensureWar(g).occ||{};if(occ[i]===rj)add(-35,'its soldiers occupy them');}
  const wi=wealth(w,g,i),wj=wealth(w,g,j),gapv=Math.log(wj/wi);if(gapv>.4)add(-Math.min(15,gapv*12),'envy of its wealth');else if(gapv<-.4)add(-Math.min(6,-gapv*4),'they look down on it');
  if((g.mixing?.[i]||0)>10&&ri===rj&&kin<.5)add(-Math.min(20,g.mixing[i]/4),'newcomers from such places fill their streets');
  const v=clamp(why.reduce((t,x)=>t+x.v,0),-100,100);why.sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));return {v,why};}
