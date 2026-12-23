@@ -11,20 +11,24 @@ import {signTreaty,statecraftCost} from './factions.js';
 import {proposeDeal,dealRefusal} from './trade.js';
 import {yearlyIncome} from './trade.js';
 import {clamp} from './core.js';import {jointView,jointWar} from './deals.js';import {recordKnowledge} from './sight.js';import {judge as judgeMatch,proposeMatch} from './matchmaking.js';
-import {YEAR} from './sim.js';
-                                                                                                                                                                                  
+import {YEAR} from './sim.js';import {command} from './politics.js';
+                                                                                                                                                                                                
                                                                                                                           
-export const emptySide=()     =>({carriers:false,freeTrade:false,coin:0,tribute:0,iron:0,fuel:0,passage:false,warpass:false,maps:false,defend:false,lux:[]});
+export const emptySide=()     =>({carriers:false,freeTrade:false,coin:0,tribute:0,iron:0,fuel:0,passage:false,warpass:false,maps:false,defend:false,lux:[],land:[]});
 export const emptyDeal=()     =>({mine:emptySide(),theirs:emptySide(),treaty:false,trade:false,joint:null,marriage:null});
 const purse=(s    ,rt       )=>realm(s.world,rt).reduce((t       ,i       )=>t+Math.max(0,s.sim.game.treasury[i]),0);
 // The most each side can put on the table.
 export function limits(s    ,rt       ){const pr=playerRoot(s.world,s.sim.game) ,m=(r       )=>({coin:Math.floor(purse(s,r)),tribute:Math.floor(yearlyIncome(s,r)*.3),iron:Math.floor(stockOf(s,r,'iron')),fuel:Math.floor(stockOf(s,r,'fuel'))});return {mine:m(pr),theirs:m(rt)};}
 const TRIBUTE_YEARS=10,LUX_YEARS=5;
+// A district is worth its share of its realm's income over fifteen years, and a little for its people. A court parts with its own
+// land only for three times that.
+export const landWorth=(s    ,owner       ,i       )=>{const w=s.world,mine=realm(w,owner),pop=mine.reduce((t       ,k       )=>t+w.provinces[k].population,0);return Math.round(100+yearlyIncome(s,owner)*w.provinces[i].population/Math.max(1,pop)*15+w.provinces[i].population*.05);};
+export const giveableLand=(s    ,rt       )=>{const w=s.world,cap=capitalOf(w,s.sim.game,rt);return realm(w,rt).filter((i       )=>i!==cap);};
 // Luxuries a court can send abroad: ones it has in more than its own need.
 export const luxuriesOf=(s    ,rt       )=>[...kindsOf(s,rt).keys()].filter(g=>spare(s,rt,g)>=1);
 const luxWorth=(s    ,to       ,good       )=>Math.max(60,Math.round(worth(s,to,good,1)*6));
 // What a side's items are worth, in coin.
-const worthOf=(s    ,from       ,to       ,x     ,passageValue       )=>x.coin+(x.carriers?25:0)+(x.freeTrade?35:0)+x.iron*PRICE.iron+x.fuel*PRICE.fuel+x.tribute*TRIBUTE_YEARS*.7+(x.passage?passageValue:0)+(x.warpass?passageValue*.55:0)+(x.maps?mapQuotes(s,from,to).out.coin:0)+(x.defend?passageValue*1.8:0)+x.lux.reduce((t,g)=>t+luxWorth(s,to,g),0);
+const worthOf=(s    ,from       ,to       ,x     ,passageValue       )=>x.coin+(x.carriers?25:0)+(x.freeTrade?35:0)+x.iron*PRICE.iron+x.fuel*PRICE.fuel+x.tribute*TRIBUTE_YEARS*.7+(x.passage?passageValue:0)+(x.warpass?passageValue*.55:0)+(x.maps?mapQuotes(s,from,to).out.coin:0)+(x.defend?passageValue*1.8:0)+x.lux.reduce((t,g)=>t+luxWorth(s,to,g),0)+(x.land||[]).reduce((t       ,i       )=>t+landWorth(s,from,i),0);
 export function immediate(s    ,from       ,to       ,x     ){
  const value=Math.round(x.iron*PRICE.iron+x.fuel*PRICE.fuel);
  return value?shipment(s,from,to,value,x):null;
@@ -34,7 +38,7 @@ export function immediate(s    ,from       ,to       ,x     ){
 export function judgeDeal(s    ,rt       ,d     )        {const g=s.sim.game,pr=playerRoot(s.world,g) ,lines         =[],op=opinion(g,rt,pr),L=limits(s,rt),day=s.sim.day;
  const no=(t       )=>({ok:false,lines:[...lines,t],give:0,get:0,empty:false});
  if(ensureWar(g).wars.some((x    )=>x.open&&(x.a===rt&&x.b===pr||x.a===pr&&x.b===rt)))return no('You are at war with them. Use "Make peace" instead.');
- const empty=!(d.mine.carriers||d.mine.freeTrade||d.theirs.carriers||d.theirs.freeTrade||d.joint||d.theirs.warpass||d.mine.warpass||d.theirs.maps||d.mine.maps||d.theirs.defend||d.mine.defend||d.marriage||d.mine.lux.length||d.theirs.lux.length||d.mine.coin||d.mine.tribute||d.mine.iron||d.mine.fuel||d.mine.passage||d.theirs.coin||d.theirs.tribute||d.theirs.iron||d.theirs.fuel||d.theirs.passage||d.treaty||d.trade);
+ const empty=!(d.mine.carriers||d.mine.freeTrade||d.theirs.carriers||d.theirs.freeTrade||d.joint||d.theirs.warpass||d.mine.warpass||d.theirs.maps||d.mine.maps||d.theirs.defend||d.mine.defend||d.marriage||d.mine.lux.length||d.theirs.lux.length||d.mine.coin||d.mine.tribute||d.mine.iron||d.mine.fuel||d.mine.passage||d.theirs.coin||d.theirs.tribute||d.theirs.iron||d.theirs.fuel||d.theirs.passage||d.treaty||d.trade||d.mine.land?.length||d.theirs.land?.length);
  if(empty)return {ok:false,lines:['Nothing is on the table yet. Enter an amount or tick a box.'],give:0,get:0,empty:true};
  for(const k of ['coin','tribute','iron','fuel']         ){if(![d.mine[k],d.theirs[k]].every(n=>Number.isSafeInteger(n)&&n>=0))return no('Use non-negative whole amounts.');
  if(d.mine[k]>L.mine[k])return no(`You do not have that much ${k==='tribute'?'yearly coin to spare':k}.`);if(d.theirs[k]>L.theirs[k])return no(`They do not have that much ${k==='tribute'?'yearly coin to spare':k}.`);}
@@ -50,13 +54,15 @@ export function judgeDeal(s    ,rt       ,d     )        {const g=s.sim.game,pr=
   if(cargo&& !cargo.path.length)return no('No safe route for this shipment.');
   if(cargo&&cargo.total+(guest===pr?d.mine.coin:d.theirs.coin)>purse(s,guest))return no('The buyer cannot cover transport and customs.');
  }
+ for(const [who,x,mine] of [[pr,d.mine,true],[rt,d.theirs,false]]         ){const ok=new Set(giveableLand(s,who));for(const i of x.land||[])if(!ok.has(i))return no(`${s.world.provinces[i]?.name||'That district'} is not ${mine?'yours':'theirs'} to give, or it is ${mine?'your':'their'} capital.`);if((x.land||[]).length>=realm(s.world,who).length)return no('A court must keep at least one district.');}
+ if(d.theirs.land?.length&&op<0)return no(`They will not part with land to a court they distrust (they think of you at ${Math.round(op)}).`);
  if(d.theirs.maps&&op<0)return no(`They do not trust you enough to show their maps (${Math.round(op)}, needs 0).`);
  if(d.joint){const j=jointView(s,pr,rt,d.joint);if(!j.ok)return no('Joint war: '+j.why);}
  if(d.marriage){const m=judgeMatch(s,d.marriage.a,d.marriage.b);if(!m.ok)return no('Marriage: '+m.why.filter(x=>!/would agree|no one else/.test(x)).join(' '));if(purse(s,pr)-d.mine.coin-(immediate(s,rt,pr,d.theirs)?.total||0)<m.cost)return no(`The wedding costs ${m.cost} coin, on top of the rest.`);}
  if(d.trade){const r=dealRefusal(s,pr,rt);if(r)return no(r);}
  if(d.treaty){const need=25+Math.round((g.player.infamy||0)/2);if((g.treaties?.[rt]||0)>day)return no('You already have a treaty with them.');if(op<need)return no(`They do not trust you enough for a treaty (they think of you at ${Math.round(op)}, it needs ${need}).`);const c=statecraftCost.treaty(s,rt);if(purse(s,pr)-d.mine.coin-(immediate(s,rt,pr,d.theirs)?.total||0)<c)return no(`A treaty costs you ${c} coin to seal, on top of the rest.`);}
  // what each side gets, as they see it: letting foreign armies in costs them; being let into theirs is worth less to us than it costs them
- const get=worthOf(s,pr,rt,d.mine,30)+(d.treaty?40:0)+(d.trade?20:0)+(d.marriage?50:0)+(d.joint?30:0),give=worthOf(s,rt,pr,d.theirs,45);
+ const get=worthOf(s,pr,rt,d.mine,30)+(d.treaty?40:0)+(d.trade?20:0)+(d.marriage?50:0)+(d.joint?30:0),give=worthOf(s,rt,pr,d.theirs,45)+(d.theirs.land||[]).reduce((t       ,i       )=>t+2*landWorth(s,rt,i),0);
  if(!get&&!give&&(d.mine.maps||d.theirs.maps))return no("Neither side would learn any new places.");
  const slack=1.08-clamp(op,-50,50)/250,need=give*slack;
  lines.push(`They would receive about ${Math.round(get)} coin of value and give about ${Math.round(give)}.`);
@@ -86,6 +92,7 @@ export function strikeDeal(s    ,rt       ,d     )       {const v=judgeDeal(s,rt
  if(d.marriage){said.push(proposeMatch(s,d.marriage.a,d.marriage.b).replace(/\.$/,''));}
  if(d.joint){said.push(jointWar(s,pr,rt,d.joint).replace(/\.$/,''));}
  if(d.trade){proposeDeal(s,rt);said.push('a trade pact');}if(d.treaty){signTreaty(s,rt);said.push('a ten-year friendship treaty');}
+ for(const [from,to,x,mine] of [[pr,rt,d.mine,true],[rt,pr,d.theirs,false]]         )for(const i of x.land||[]){const name=s.world.provinces[i].name;s.world=command(s.world,{tidy:true,type:'transfer',id:s.world.provinces[i].id,target:to});said.push(`${mine?'you hand over':'they hand over'} ${name}`);if(mine){const c=capitalOf(s.world,g,pr);g.stab[c]=clamp(g.stab[c]-3,0,100);}}
  addOpinion(g,rt,pr,3);notify(g,s.sim,'trade',them,`Deal struck with ${s.world.provinces[them].name}: ${said.join('; ')}.`);return `Deal struck: ${said.join('; ')}.`;}
 
 // Help deciding what to give or ask: fill in the coin on one side so the deal comes out right.
