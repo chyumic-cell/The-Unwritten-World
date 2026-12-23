@@ -3,7 +3,7 @@ import {generate} from '../src/world.ts';import {initSim,validateSim,age} from '
 import {initGame,advanceGame,validateGame,startCampaign,realm,capitalOf,playerRoot,joinRealms,calmWhy} from '../src/game.ts';
 import {neighboursOfRealm} from '../src/war.ts';
 import {SEATS,appoint,dismiss,candidates,officers,loyalty,matches} from '../src/council.ts';
-import {KITS} from '../src/events.ts';import {moodView,shiftMood,toneMood,ensureMood,MOODS} from '../src/mood.ts';
+import {KITS} from '../src/events.ts';import {moodView,shiftMood,toneMood,ensureMood,MOODS,moodBase} from '../src/mood.ts';
 const make=(seed)=>{const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});return s;};
 const clean=s=>assert.deepEqual([...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)],[]);
 
@@ -32,3 +32,9 @@ test('public opinion of the ruler: six measures with reasons, moved by events, p
  assert.ok(g.mood.honest[i]>low,'the facts pull it back');assert.ok((parts()['Seen as honest or corrupt']??0)<0,'a corrupt-looking ruler costs stability');
  for(const k of MOODS)assert.equal(ensureMood(g,s.world.provinces.length)[k].length,s.world.provinces.length);
  const q=calmWhy(g,i).qol;assert.ok(Array.isArray(q));clean(s);});
+
+test('a people ruled by strangers of another descent, tongue or ways like the ruler less',()=>{let found=0;for(const seed of ['for1','for2','for3']){const s=make(seed),g=s.sim.game,pr=()=>playerRoot(s.world,g);
+ for(let k=0;k<6;k++){const n=neighboursOfRealm(s.world,pr());if(!n.length)break;joinRealms(s,capitalOf(s.world,g,n[0]),g.player.prov,'test');}
+ for(const i of realm(s.world,pr())){if(i===g.player.prov)continue;const b=moodBase(s,i).liked;const why=Object.fromEntries(b.why);const pen=(why['rulers of another descent']||0)+(why['rulers who speak another tongue']||0)+(why['rulers with other ways and customs']||0);if(pen<0)found++;}
+ assert.ok(moodBase(s,g.player.prov).liked.why.every(x=>!/another|other ways/.test(x[0])),'the capital is never foreign to its own rulers');}
+ assert.ok(found>0,'held places of another people count it against the ruler');});
