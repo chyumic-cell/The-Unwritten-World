@@ -1,3 +1,4 @@
+import {ensureRel,faithMonth} from './faith.ts';
 import {clearFloor} from './sim.ts';import {aiCourtsMonth} from './aicourts.ts';import {cityTradeMonth} from './citytrade.ts';import {aidMonth} from './aid.ts';import {draftMonth} from './war.ts';import {validateOaths} from './oaths.ts';
 import {beginCommerce,closeCommerce} from './commerce.ts';
 import {resolveSailor} from './charts.ts';
@@ -305,16 +306,16 @@ function unrest(s:any){let w=s.world;const sim=s.sim,g=sim.game,r=rng(w.settings
 // The same days as advanceGame, handed over in small pieces: the screen draws between them, so a month's turn never
 // freezes it. Whoever starts it must finish it before anything else moves time.
 export function* stepDays(s:any,days:number):Generator<void,void,void>{clearFloor(s.world);
- ensureWar(s.sim.game);ensureFaith(s.sim.game,s.world.provinces.length);ensureRoads(s);if(!s.sim.game.structures)updateBuildings(s);
+ ensureWar(s.sim.game);ensureFaith(s.sim.game,s.world.provinces.length);ensureRel(s);ensureRoads(s);if(!s.sim.game.structures)updateBuildings(s);
  for(let d=0;d<days;d++){const sim=s.sim,g=sim.game;
   if(sim.day%MONTH===MONTH-1){economy(s.world,sim,g,Math.floor(sim.day/MONTH));yield;}
-  sim.day++;warDay(s);spiesDay(s);if(sim.day%MONTH!==0)collectNotices(s); // news of the day reaches the court the same day
+  sim.day++;if(g.rel)g.rel.day=sim.day;warDay(s);spiesDay(s);if(sim.day%MONTH!==0)collectNotices(s); // news of the day reaches the court the same day
   // a general given command looks at the war every five days, not only when the month turns
   if(g.player?.general&&!g.player.over&&sim.day%5===0&&sim.day%MONTH!==0)aiWar(s,Math.floor(sim.day/MONTH)*1000+sim.day%MONTH,playerRoot(s.world,g));
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.slice()]));
    nameRealms(s);stepMonth(w,sim);yield;updateBuildings(s);yield;if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);yield;growthMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;goodsMonth(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;updateBuildings(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
+   betrothalsMonth(s);yield;growthMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;goodsMonth(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;faithMonth(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;updateBuildings(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.map((n:number,i:number)=>n-before[k][i])]));
    if(g.player?.over)return;}
   else{if(sim.day%7===0)expireAndAuto(s);

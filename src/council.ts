@@ -1,3 +1,4 @@
+import {preachBoost} from './faith.ts';
 import {fragmentOnly,missionMonth,missionRefusal} from './missions.ts';
 import {surveyMonth} from './charts.ts';
 // The ruler's ministries, and what can be done with other courts' people.
@@ -184,7 +185,7 @@ export function councilMonth(s:any){const g=s.sim.game,sim=s.sim,w=s.world;
   else if(W.job==='sow'){for(const i of realm(w,o!))g.stab[i]=clamp(g.stab[i]-(.4+k*.2)*share,0,100);if(r()<clamp(.07-k*.005,.015,.07)){if(!W.own){addOpinion(g,o!,pr,-25);g.player.infamy=(g.player.infamy||0)+5;}done(`${nm(s,o!)} caught the people ${full(q)} was paying to stir up trouble. They will not forget it (−25).`,true);}}
   else if(W.job==='network'){if(!ensureSpies(g).some((z:any)=>z.who===x.id&&z.work===W.n))stop();else if(o===pr)done(`${w.provinces[t].name} is yours now. The agent who watched it is free for other work.`);}
   else if(W.job==='bind'){const b=g.bond?.[t];if(b){b.since-=Math.round(e*7);gains.push(`${w.provinces[t].name} settles in ${Math.round(e*7)} days sooner`);}}
-  else if(W.job==='preach'){const f=g.faith?.[cap]??-1;if(f<0||g.faith[t]===f)done(f<0?'Your capital has no faith to spread.':`${w.provinces[t].name} now shares the faith of your capital.`);else{gains.push(`faith spreading in ${w.provinces[t].name}`);if(r()<e*.012){g.faith[t]=f;g.devout[t]=.3;}}}}if(gains.length)say(`${def.ministry}, ${full(q)}: ${gains.slice(0,3).join('; ')}${gains.length>3?'; and more':''}.`);}
+  else if(W.job==='preach'){const f=g.faith?.[cap]??-1;if(f<0||g.faith[t]===f)done(f<0?'Your capital has no faith to spread.':`${w.provinces[t].name} now shares the faith of your capital.`);else{gains.push(`faith spreading in ${w.provinces[t].name}`);preachBoost(s,t,f,.006+e*.004);g.devout[t]=Math.max(g.devout[t],.25);}}}if(gains.length)say(`${def.ministry}, ${full(q)}: ${gains.slice(0,3).join('; ')}${gains.length>3?'; and more':''}.`);}
  const left=snubbed(s,pr);for(const i of left)g.stab[i]=clamp(g.stab[i]-.8,0,100);
  // houses joined by marriage stay warm while both are alive
  for(const [o,[a,b]] of Object.entries<any>(g.ties||{}))if(!alive(person(s,a))||!alive(person(s,b))||person(s,a).sp!==b)delete g.ties[o];else if(sim.day%YEAR===0)addOpinion(g,o,pr,8);

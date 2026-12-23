@@ -616,3 +616,59 @@ Where peoples meet, only towns where they are nearly even hold both; the heartla
 ## Other courts invest
 
 Computer courts fund the same growth programmes as the player (farms, industry, settlers, healers, homes, markets, schools), spending their savings over about four years plus a third of their income.
+
+## Religion: denominations and their family trees
+
+Every faith is a denomination in a family tree. A denomination keeps its parent and its original religion forever, even when the parent dies out, and trees can grow without limit. Each has its own doctrine (five axes), structure, seat, leader, legitimacy, prestige, symbol, founding date and history. Families and denominations are counted without double counting: a person belongs to exactly one denomination, or to the folk ways.
+
+Each town holds shares of several denominations at once; what is left over follows the folk ways. The faith shown for a town is its largest share. Old saves are converted when they are opened: each old faith keeps its id, a child named "Parent · Place" finds its parent and gets a proper name (the old name is kept as "also called").
+
+Names are the root name plus at most two descriptors. The first is geographic ("Eastern", "Western", then place names); the second comes from a founder, reform, school or practice. Descriptors never stack beyond two, and no two living denominations share a name.
+
+Symbols are drawn from two families of simple shapes, angular or curved. A branch inherits its parent's symbol with one change (a line, shape, ring, dots, border, curve, turn, symmetry, or a removal). No real-world religious symbols are used.
+
+## Religion: how close two faiths feel
+
+Distance is counted in steps through the family tree, up, down or sideways: a parent or a sibling is one step, a first cousin two, a second cousin three, and each generation "removed" adds one. A branch six generations below its ancestor is six steps away, and so is a third cousin twice removed. Doctrine that has drifted apart, and long years since the split, add to the distance.
+
+How it is seen is subjective. Each faith has its own tolerance; central structures are stricter, open doctrines more forgiving, and a parent judges a young breakaway more harshly than the breakaway judges it. A faith sees another as the same faith, a branch of the same religion, heretics, or another religion. Close branches and second cousins usually still see one religion. Around five or six steps faiths begin to see another religion: at six steps about half do, at seven nearly all. One faith may call a distant branch another religion while a closer branch still calls it its own.
+
+Every faith teaches that it is the true one and that the others strayed.
+
+When a branch and the main body of its religion both see each other as another religion, the branch becomes a religion of its own: it takes a new name (the old one is remembered), its own colour, and its later branches are named after it. Its ancestry never changes, and the family tree still shows where it came from. A state religion held "by family" no longer covers it.
+
+Political hostility is kept separately: close branches competing for the same faithful can be bitter rivals. Closeness affects opinion between courts, how fast conversion goes, legitimacy, alliances, the mood of towns, and whether a holy war is possible.
+
+## Religion: spreading a faith
+
+Open any town you can see (your own, a neighbour's, a distant or foreign one) and press **Spread a faith here…**. Choose the denomination, how (missionaries, a mission station, schools, a community, an institution, scholars, charity, pilgrimages, settling a minority, or promotion), funding, missionaries, and scope (one town, its land, the whole country, or all your own towns). Before you begin you see the cost a month, the expected converts, and what helps or holds the work back: distance, how close the local faiths feel, local opposition, laws, funding, missionary skill and prestige.
+
+Conversion is gradual. People are taken mostly from the folk ways, then from faiths that feel distant; the more a community grows, the slower each further gain. Several faiths can be preached in one town at once. Every mission keeps a record (followers, gains, losses, cost, effectiveness, diplomatic effect, what holds it back) and can be funded up or down, given more or fewer missionaries, retargeted, suspended, resumed, recalled or ended.
+
+Foreign courts answer missions in their land: welcome, tolerate, restrict, expel, prohibit, counter-preaching, or demands. You can ask permission first. Other courts send missions too, including into your towns, and you can see them and set your own policy towards them.
+
+Faith also spreads by itself: through neighbours, migrants carrying their faith, seats and institutions, a state religion's promotion, a town's majority, and prestige. Once a year a powerful neighbouring faith may press a court to convert; the court can accept or resist.
+
+## Religion: state religion and laws
+
+The ruler's faith, the state religion and the people's faith are separate things. A realm may have no official religion, one denomination, a whole family, or several. Each denomination can be official, favoured, tolerated, restricted or illegal, and seven regulations cover worship, institutions, building, education, funding, appointments and domestic practice. Bans work gradually: an illegal faith loses followers slowly (a restricted one more slowly), towns that hold it resent the law, and the law can be reversed at any time.
+
+Languages and cultures can likewise be permitted, restricted or made illegal. They fade slowly under such laws and recover when the law is lifted; the identity systems themselves are unchanged.
+
+## Religion: schisms, seats and leaders
+
+Disputes start from causes (doctrine, a disputed succession, corruption, distance from the seat, reform, politics). Several courts take part and each chooses: support the leadership or a challenger, stay loyal, demand reform, seek autonomy, a competing seat, a new denomination, independence, reconciliation or reunification. The outcome depends on the strength of the courts on each side and on the followers in and near their lands. When a split happens, people divide town by town; a whole country never converts at once. Splits are hard to win, need a faith old enough to have grown apart, and do not repeat for a few years, but they keep happening.
+
+Founding a faith, or claiming legitimacy, shows a preview first: who supports, opposes or is undecided, the support needed, expected followers, legitimacy, who would recognise and who condemn, and the consequences. You can approach courts and finance clergy. You may go ahead without support, at the risk of being called heretics.
+
+Seats sit in towns. A seat can be requested, backed, competed for, financed and challenged; hosting one brings prestige and pilgrims but also pressure. Conquering a seat's town does not grant authority over the faith. Leaders are characters who age, die, can grow corrupt, and are replaced through candidates; a weak succession can start a dispute. Centralised structures hold together better and resist splits but anger reformers; decentralised ones bend more easily and break more easily.
+
+## Religion: holy war and extinction
+
+A holy war needs a cause and support: a faith that feels like another religion, real hostility, and enough backing. If it is not allowed, the war dialog says why. A denomination with fewer than one follower left is marked extinct; its history and its place in the tree are kept, and its descendants continue.
+
+## Religion: what the other courts do
+
+Other courts set laws, send and answer missions, choose sides in disputes, back seats and candidates, press their neighbours, and occasionally declare holy wars, using the same rules as the player.
+
+Limits: there is no separate spread along trade routes; trade contact is approximated through neighbours and contact.

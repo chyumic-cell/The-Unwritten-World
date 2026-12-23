@@ -6,6 +6,7 @@
 //    out, the ruler has to live with what they did.
 // It can be cut back by cleaning a ministry out, by keeping a loyal minister and by paying for fewer teams. Changing the
 // minister makes it stronger: ministers come and go, the offices stay.
+import {preachBoost} from './faith.ts';
 import {clamp} from './core.ts';
 import {MONTH,YEAR} from './sim.ts';
 import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.ts';
@@ -82,6 +83,6 @@ export function resolveDeep(s:any,d:any,key:string){const g=s.sim.game,w=s.world
   case 'sow:deny':{op(10);if(x)dismiss(s,k);return `The minister was handed over. ${nm(s,ow)} is satisfied.`;}case 'sow:pay':if(!affordable(fine*2)){op(-20);return `There was no coin to pay with, and ${nm(s,ow)} is insulted (−20).`;}op(-5);return `${nm(s,ow)} took the coin. The matter rests.`;case 'sow:away':op(-30);shame(4);return `${nm(s,ow)} believes you ordered it all. So do others.`;
   case 'files:keep':for(const f of g.factions||[])f.discontent=Math.max(0,f.discontent-25);st(cap,-8);addGrip(g,k,8);return 'The great families have gone very quiet.';case 'files:deny':for(const f of g.factions||[])f.discontent=Math.max(0,f.discontent-6);st(cap,4);return 'The files burned for a whole evening.';case 'files:away':break;
   case 'bind:keep':{const b=g.bond?.[i];if(b)b.since-=YEAR*2;st(i,-6);return `The schools of ${w.provinces[i].name} stay open.`;}case 'bind:deny':st(i,7);return `${w.provinces[i].name} runs its own schools now.`;case 'bind:away':st(i,-2);break;
-  case 'preach:keep':{const f=g.faith?.[cap]??-1;if(f>=0){g.faith[i]=f;g.devout[i]=.2;}st(i,-14);return `${w.provinces[i].name} prays as your capital does, for now.`;}case 'preach:deny':st(i,9);return `The shrines of ${w.provinces[i].name} are open again.`;case 'preach:away':st(i,-6);break;}
+  case 'preach:keep':{const f=g.faith?.[cap]??-1;if(f>=0){preachBoost(s,i,f,.5);g.devout[i]=.2;}st(i,-14);return `${w.provinces[i].name} prays as your capital does, for now.`;}case 'preach:deny':st(i,9);return `The shrines of ${w.provinces[i].name} are open again.`;case 'preach:away':st(i,-6);break;}
  return `${M} noticed that you said nothing.`;}
 export function validateDeep(g:any){const e:string[]=[];for(const [k,d] of Object.entries(g.bureau||{}) as any)if(!SEATS[k]||!(d.grip>=0&&d.grip<=100))e.push('ministry hold '+k);return e;}

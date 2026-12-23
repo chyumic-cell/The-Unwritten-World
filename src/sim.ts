@@ -94,8 +94,8 @@ export function stepMonth(w:any,sim:any){
 }
 // Quarterly: crowded provinces send residents to the least crowded neighbour. Counts move; no one is created or lost.
 // People who move take their culture, language and ethnicity with them: the place they settle shifts toward theirs by their share of it.
-/* filled in by citizens.ts, so this module needs nothing from the game layer */export const moveHooks:{standing?:(w:any,g:any,i:number,j:number,n:number)=>void}={};
-export function carryWays(w:any,i:number,j:number,n:number,g?:any){const P=w.provinces;if(!(n>0)||i===j)return;if(g)moveHooks.standing?.(w,g,i,j,n);const f=n/(P[j].population+n);for(const key of ['shares','populationShares']){const A=P[i][key],B=P[j][key];if(!A||!B)continue;P[j][key]=B.map((m:any,d:number)=>m&&A[d]?m.map((v:number,k:number)=>v+(A[d][k]-v)*f):m);}}
+/* filled in by citizens.ts, so this module needs nothing from the game layer */export const moveHooks:{standing?:(w:any,g:any,i:number,j:number,n:number)=>void,faith?:(w:any,g:any,i:number,j:number,n:number)=>void}={};
+export function carryWays(w:any,i:number,j:number,n:number,g?:any){const P=w.provinces;if(!(n>0)||i===j)return;if(g){moveHooks.standing?.(w,g,i,j,n);moveHooks.faith?.(w,g,i,j,n);}const f=n/(P[j].population+n);for(const key of ['shares','populationShares']){const A=P[i][key],B=P[j][key];if(!A||!B)continue;P[j][key]=B.map((m:any,d:number)=>m&&A[d]?m.map((v:number,k:number)=>v+(A[d][k]-v)*f):m);}}
 // The first maps spread every language thinly over every town (about 3% each, everywhere). Strip that even background once: what is left
 // are the languages really spoken there, and those that people carry from place to place.
 export function clearFloor(w:any){if(w.floorCleared)return;w.floorCleared=true;for(const p of w.provinces)for(const key of ['shares','populationShares']){const S=p[key];if(!S)continue;p[key]=S.map((v:any)=>{if(!v||v.filter((x:number)=>x>0).length<16)return v;const m=Math.min(...v),o=v.map((x:number)=>Math.max(0,x-m)),t=o.reduce((a:number,b:number)=>a+b,0);return t>0?o.map((x:number)=>x/t):v;});}}
