@@ -39,7 +39,7 @@ The full design is in GAME_DESIGN.md; these are implementation invariants, not a
 - **AI** raises hosts when at war, marches on the nearest enemy province, returns home at peace, and picks weaker neighbours to attack, more often when the ruler is Bold or Ruthless and less often when Cautious.
 
 ## Events, faith and relations (src/events.ts)
-- A deck of 31 event types (land, trade, court, people, culture and language, faith, diplomacy, war) is drawn monthly. Each has a weight computed from live state (season, hunger, stability, taxes, who lives in the province, which neighbours exist, whether at war). Each option states its cost; chance-based outcomes say their odds.
+- A deck of event types (land, trade, court, people, culture and language, faith, diplomacy, war) is drawn monthly. Each has a weight computed from live state (season, hunger, stability, taxes, who lives in the province, which neighbours exist, whether at war). Each option states its cost; chance-based outcomes say their odds.
 - The player's realm draws one event with probability 0.5 plus 3% per extra province (capped at 0.8), never more than 3 open at once, and each event cools down 18 months per province. AI realms draw at 10% a month and answer by ruler character (Ruthless, Bold, Cautious, Compassionate, Devout).
 - **Faith** starts with nothing. Preachers found faiths with two tenets (Harvest, Charity, Trade, Warrior, Scholar); faiths spread to neighbours at 1.2% a month × devotion, and split only when a faith spans three or more provinces. Tenets pay out monthly. The Religion map layer draws each faith.
 - **Relations**: realm-to-realm opinion (−100 to 100) moves with pacts, gifts, insults, marriages and war, and fades 15% a year. Court bonds (feuds, friendships) are recorded with the people involved.
@@ -290,7 +290,7 @@ Children take one heritage from each parent. When arranging a match you can choo
 
 ## Migration between peoples
 
-Each month people move both ways between capitals that trade with each other, and from a capital into the land it holds, carrying their descent, tongue and customs. Before a place is granted citizenship the flow runs mostly one way: the rulers' people arrive. Fractions of a family still shift a place's make-up; only whole people are counted as moving. A town whose named families have all died or left raises a new chief from its own people.
+Each month people move both ways between capitals that trade with each other, and between a capital and every place its realm holds, carrying their descent, tongue and customs. A held place whose people are not yet citizens (a colony or conquered land) receives the rulers' people (officials, settlers, garrison families, merchants) at 0.19% of its own size a month, steadily, so after ten years about a fifth of it descends from the home realm; its own people reach the capital at 0.07% a month. Once its people are citizens both flows speed up: 0.28% a month in and 0.15% out. Land long joined to the realm trades 0.12% and 0.08%. Every move carries the sender's whole mix in proportion, so a town that is already mixed sends some of each of its cultures, languages and ethnicities. These steady flows do not by themselves stir the tension that sudden waves of newcomers bring.
 
 ## Voyages and the map
 
@@ -534,4 +534,4 @@ Each month every province's stability drifts a fifth of the way toward a target.
 
 ## Events
 
-The deck holds 62 written events and 98 story kits (160 situations). Choices also say what they do to the people's opinion of the ruler. A story kit fills its slots differently each time (about 35,600 versions in all) and each of its three choices leads, some months later, to a follow-up with three more choices (882 follow-up choices). Every choice in the newer kits costs something: coin, calm, people, grain or works.
+The deck holds 62 written events and 138 story kits (200 situations). Choices also say what they do to the people's opinion of the ruler. A story kit fills its slots differently each time (about 43,000 versions in all) and each of its three choices leads, some months later, to a follow-up with three more choices (1,242 follow-up choices). Every choice in the newer kits costs something: coin, calm, people, grain or works.

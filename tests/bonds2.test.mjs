@@ -42,3 +42,18 @@ test('a match can join an old ruler and a young bride: no age block, only a warn
 test('waters your fleets have crossed stay charted, and are kept once only per route',async()=>{const {chartWater}=await import('../src/sight.ts');const s=make('wake1'),w=s.world,sea=seas(w);
  const a=w.provinces.findIndex((_,i)=>sea.to[i].length);const b=sea.to[a][0];chartWater(s,a,b);const n=s.sim.game.wake.length;assert.ok(n>=2);
  for(const c of s.sim.game.wake)assert.ok(w.height[c]<=0);chartWater(s,b,a);assert.equal(s.sim.game.wake.length,n);advanceGame(s,40);clean(s);});
+
+test('an army sent to an overseas colony gets there, shows the days left, and is not pulled home by the general',async()=>{const Wr=await import('../src/war.ts');const G=await import('../src/game.ts');
+ const s={world:generate({seed:'plain',count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);const st=s.world.provinces.findIndex(p=>p.harbor);startCampaign(s,st,{lead:'dynasty',succ:'eldest',defense:'levy'});
+ const g=s.sim.game,home=g.player.prov;const far=s.world.provinces.findIndex(p=>p.component!==s.world.provinces[home].component&&p.harbor&&p.population>500);G.joinRealms(s,far,home,'test');
+ const a=Wr.raiseArmy(s,home,30);const r=Wr.orderMove(s,a.id,far);assert.ok(r.days<120,'a voyage takes weeks, not half a year');advanceGame(s,10);
+ assert.equal(Wr.armyView(s,Wr.ensureWar(g).armies.find(x=>x.id===a.id)).where,'At sea');assert.ok(Math.abs(Wr.armyView(s,Wr.ensureWar(g).armies.find(x=>x.id===a.id)).eta-(r.days-10))<=1,'the card counts down');
+ g.player.general=true;advanceGame(s,r.days);assert.equal(Wr.ensureWar(g).armies.find(x=>x.id===a.id).at,far);advanceGame(s,120);assert.equal(Wr.ensureWar(g).armies.find(x=>x.id===a.id).at,far,'it stays where it was sent');clean(s);});
+
+test('a false flag that holds can set two other courts at war; one found out turns the victim on you',async()=>{const F=await import('../src/falseflag.ts');const C=await import('../src/council.ts');const Sg=await import('../src/sight.ts');const Wr=await import('../src/war.ts');
+ let wars=0,caught=0,held=0;for(const seed of ['ff1','ff2','ff3','ff4','ff5','ff6']){const s=make(seed),g=s.sim.game,w=s.world;for(let i=0;i<w.provinces.length;i++)g.treasury[i]=9000;
+  const id=C.candidates(s,'spymaster')[0]?.q?.id;if(!id)continue;C.appoint(s,'spymaster',id);const pr=playerRoot(w,g);
+  const roots=[...new Set(w.provinces.map((_,i)=>sovereign(w,i)))].filter(r=>r!==pr);w.settings.demo=true;/* demo: every court counts as met */
+  for(let k=0;k<5;k++){const v=roots.find(r=>Wr.neighboursOfRealm(w,r).some(o=>o!==pr&&!Wr.atWar(g,r,o)&&F.flagView(s,r,o).ok));if(!v)break;const b=Wr.neighboursOfRealm(w,v).find(o=>o!==pr&&F.flagView(s,v,o).ok);
+   s.sim.day+=7+k;const msg=F.stageFlag(s,v,b);if(/caught/.test(msg))caught++;else{held++;if(Wr.atWar(g,v,b)){wars++;assert.match(msg,/declared war/);}}}}
+ assert.ok(held>0&&wars>0,`held ${held}, wars ${wars}, caught ${caught}`);assert.ok(wars<held,'not every outrage ends in war');});
