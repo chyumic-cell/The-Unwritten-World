@@ -1,3 +1,4 @@
+import {shipment,creditShipment,book,canContract} from './commerce.js';
 // Goods that come out of the ground, and what people and armies do with them.
 //   Iron arms soldiers. Raise men without it and they march with clubs and farm tools.
 //   Fuel moves vehicles. Out of the old wells and tanks; a column with none stands still while its crews walk.
@@ -9,7 +10,7 @@ import {AGES} from './maps.js';
 import {addEvent,MONTH,YEAR} from './sim.js';
 import {realm,sovereign,capitalOf,playerRoot,notify} from './game.js';
 import {knows} from './sight.js';
-import {blocked,reach,yearlyIncome} from './trade.js';
+import {blocked,yearlyIncome} from './trade.js';
 import {neighboursOfRealm,ensureWar,atWar} from './war.js';
 import {opinion,addOpinion} from './events.js';
                                                                                                  
@@ -34,7 +35,7 @@ export const YIELD={iron:6,fuel:9};                       // a unit of deposit g
 export const ARM=.1,EQUIP_IRON=.2,EQUIP_COIN=.6;          // iron to arm a soldier; iron and coin to put one on wheels
 export const BURN_IDLE=.006,BURN_MARCH=.05;               // fuel a month for each soldier on wheels
 export const PRICE={iron:1.1,fuel:1.6};
-                                                                                                                                                              
+                                                                                                                                                                                                 
 // What a realm lets in. Strategic goods (iron, fuel) arm whoever holds them; luxuries only please people. A closed door ends the contracts that use it.
 export const importPolicy=(g    )=>(g.imports??={strategic:true,luxury:true})                                      ;
 export const isStrategic=(good       )=>good==='Iron'||good==='Fuel';
@@ -59,7 +60,7 @@ export function motorRefusal(s    ,a    ){if(a.motor)return 'They already have v
 export function motorise(s    ,a    ){const no=motorRefusal(s,a);if(no)throw Error(no);const c=motorCost(a),g=s.sim.game;take(s,a.owner,'iron',c.iron);let due=c.coin;for(const i of [capitalOf(s.world,g,a.owner),...realm(s.world,a.owner)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(due<=0)break;}a.motor=true;a.dry=stockOf(s,a.owner,'fuel')<=0;
  return `${a.name} now rides. Vehicles nearly double its pace and make it a third stronger, for ${Math.ceil(c.burn)} fuel a month on the march.`;}
 // ---- luxuries ----------------------------------------------------------------------------------------------------
-const flows=(s    ,d         )=>!blocked(s.sim.game,d.from,d.to);
+const flows=(s    ,d         )=>!blocked(s.sim.game,d.from,d.to)&&shipment(s,d.from,d.to,1).path.length>0;
 export function kindsOf(s    ,rt       )                   {const G=ensureGoods(s.sim.game,s.world),D=deposits(s.world),occ=s.sim.game.war?.occ||{},out=new Map               ();for(const i of realm(s.world,rt))if(D[i].lux&&occ[i]===undefined)out.set(D[i].lux ,'own land');for(const d of G.deals)if(d.to===rt&&d.good in HOME&&!out.has(d.good)&&flows(s,d))out.set(d.good,d.from);return out;}
 export const wanted=(n       )=>Math.min(6,Math.floor(Math.log2(n+1)));
 // Stability from luxuries, for every district of a realm: even when they have what they expect, more is better.
@@ -71,9 +72,9 @@ const key=(good       )          =>good==='Iron'?'iron':good==='Fuel'?'fuel':nul
 // How much of a good a realm could sell each month. It keeps a unit of every luxury and its own armies' needs.
 export function spare(s    ,rt       ,good       ){const G=ensureGoods(s.sim.game,s.world),k=key(good);if(!k)return Math.max(0,units(s,rt,good)-1-sold(G,rt,good));return Math.max(0,Math.floor(yieldOf(s,rt,k)*.8-sold(G,rt,good)-(k==='fuel'?burnRate(s,rt):0)));}
 export const priceOf=(s    ,to       ,good       ,qty       )=>{const k=key(good);return k?Math.max(1,Math.round(PRICE[k]*qty)):Math.max(3,Math.round(yearlyIncome(s,to)/12*.035));};
-export function contractRefusal(s    ,from       ,to       ,good       )            {const g=s.sim.game,w=s.world,G=ensureGoods(g,w);if(from===to)return 'That is your own realm.';if(importClosed(s,to,good))return `You have closed your ports to ${isStrategic(good)?'strategic goods':'luxuries'}. Open them in the trade window first.`;if(!knows(s,from,to)||!knows(s,to,from))return 'Your two courts have never met.';if(atWar(g,from,to))return 'You are at war with them.';if(blocked(g,from,to))return 'Sanctions stand between you.';if(!reach(w,from,to))return 'Their markets are out of reach: goods need a shared border or one realm between you.';
+export function contractRefusal(s    ,from       ,to       ,good       )            {const g=s.sim.game,w=s.world,G=ensureGoods(g,w);if(from===to)return 'That is your own realm.';if(importClosed(s,to,good))return `You have closed your ports to ${isStrategic(good)?'strategic goods':'luxuries'}. Open them in the trade window first.`;if(!knows(s,from,to)||!knows(s,to,from))return 'Your two courts have never met.';if(atWar(g,from,to))return 'You are at war with them.';if(blocked(g,from,to))return 'Sanctions stand between you.';
  if(G.deals.some(d=>d.from===from&&d.to===to&&d.good===good))return 'There is already a contract for that.';if(key(good)?spare(s,from,good)<5:spare(s,from,good)<1)return `There is no ${good.toLowerCase()} to spare.`;
- if(!key(good)&&kindsOf(s,to).has(good))return `There is already ${good.toLowerCase()} enough.`;return null;}
+ if(!key(good)&&kindsOf(s,to).has(good))return `There is already ${good.toLowerCase()} enough.`;if(!shipment(s,from,to,1).path.length)return "No safe commercial route.";return null;}
 const nm=(s    ,rt       )=>s.world.provinces[capitalOf(s.world,s.sim.game,rt)].name;
 // Would this other realm agree? Fuel and iron arm whoever gets them, so those are not sold to people one fears.
 function willing(s    ,ai       ,other       ,good       ,selling        ){const op=opinion(s.sim.game,ai,other),need=selling&&key(good)?0:-25;return op<need?`They do not trust you enough (opinion ${Math.round(op)}, needs ${need}).`:null;}
@@ -94,7 +95,9 @@ export function offerCheck(s    ,o      )                                    {co
  if(gv&&!o.selling&&!lacks(s,ai,gv.good))return {ok:false,why:`They have no need of ${gv.good.toLowerCase()}.`,fair:0};
  const goods=worth(s,o.selling?ai:pr,o.good,qty),counter=gv?worth(s,o.selling?pr:ai,gv.good,gq):0;
  // the other court's side of the bargain
- const gets=o.selling?goods:price+counter,gives=o.selling?price+counter:goods;
+ const r=shipment(s,from,to,Math.max(price,Math.round(goods))),back=gv?shipment(s,to,from,Math.round(counter)):null;
+ const gets=o.selling?goods:price+counter,gives=(o.selling?price+counter:goods)+(o.selling?r.total:back?.total||0);
+ if(o.selling&&price+r.total>yearlyIncome(s,ai)*.3/12)return {ok:false,why:'Delivery makes this too expensive for them.',fair:Math.round(goods)};
  if(gets<gives*.85)return {ok:false,why:o.selling?`They would not pay that. They value what you offer at about ${Math.round(goods)} coin a month in all.`:`They want more for it: about ${Math.round(goods)} coin a month in all, in coin or goods.`,fair:Math.round(goods)};
 if(o.selling&&price*12>yearlyIncome(s,ai)*.3)return {ok:false,why:'They could not afford to pay that every month.',fair:Math.round(goods)};
  return {ok:true,why:'',fair:Math.round(goods)};}
@@ -110,35 +113,65 @@ const say=(s    ,d         )=>key(d.good)?`${d.qty} ${d.good.toLowerCase()} a mo
 export function playerBuy(s    ,from       ,good       ,qty=0){const no=buyRefusal(s,from,good);if(no)throw Error(no);const d=openContract(s,from,playerRoot(s.world,s.sim.game) ,good,qty);return `${nm(s,from)} will send ${say(s,d)} for ${d.price} coin a month, for ten years.`;}
 export function playerSell(s    ,to       ,good       ,qty=0){const no=sellRefusal(s,to,good);if(no)throw Error(no);const d=openContract(s,playerRoot(s.world,s.sim.game) ,to,good,qty);return `${nm(s,to)} will pay ${d.price} coin a month for ${say(s,d)}, for ten years.`;}
 export function endContract(s    ,id       ){const G=ensureGoods(s.sim.game,s.world),d=G.deals.find(x=>x.id===id);if(!d)throw Error('No such contract.');G.deals.splice(G.deals.indexOf(d),1);if(d.group)G.deals=G.deals.filter(x=>x.group!==d.group);const pr=playerRoot(s.world,s.sim.game),o=d.from===pr?d.to:d.from;if(pr)addOpinion(s.sim.game,o,pr,-8);return `The contract for ${d.good.toLowerCase()} with ${nm(s,o)} is ended. They are not pleased.`;}
-function pay(s    ,from       ,to       ,n       ){const g=s.sim.game,cap=capitalOf(s.world,g,from),all=[cap,...realm(s.world,from).filter((i       )=>i!==cap)];if(all.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0)<n)return false;let due=n;for(const i of all){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}g.treasury[capitalOf(s.world,g,to)]+=n;return true;}
+function pay(s    ,from       ,to       ,n       ,fees=0){const g=s.sim.game,cap=capitalOf(s.world,g,from),all=[cap,...realm(s.world,from).filter((i       )=>i!==cap)];if(all.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0)<n+fees)return false;let due=n+fees;for(const i of all){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}g.treasury[capitalOf(s.world,g,to)]+=n;return true;}
 // ---- monthly -----------------------------------------------------------------------------------------------------
 export function goodsMonth(s    ){const w=s.world,sim=s.sim,g=sim.game,G=ensureGoods(g,w),D=deposits(w),occ=g.war?.occ||{},pr=g.player&&!g.player.over?playerRoot(w,g):null,n=w.provinces.length;
  for(let i=0;i<n;i++)for(const k of ['iron','fuel']          ){if(occ[i]===undefined)G[k][i]+=D[i][k]*YIELD[k];const keep=300+D[i][k]*YIELD[k]*24;if(G[k][i]>keep)G[k][i]-=(G[k][i]-keep)*.06;} // what cannot be stored under a roof rusts and leaks away
  const alive=new Set        ();for(let i=0;i<n;i++)alive.add(sovereign(w,i));const tell=(d         ,why       )=>{if(pr&&(d.from===pr||d.to===pr))notify(g,sim,'trade',g.player.prov,`The contract for ${d.good.toLowerCase()} with ${nm(s,d.from===pr?d.to:d.from)} ended: ${why}.`);};
- G.deals=G.deals.filter(d=>{if(!alive.has(d.from)||!alive.has(d.to)||d.from===d.to)return false;if(!flows(s,d)){tell(d,atWar(g,d.from,d.to)?'you are at war':'sanctions cut it');return false;}if(importClosed(s,d.to,d.good)){tell(d,'you closed your ports to it');return false;}if(sim.day>=d.until){tell(d,'its years are over');return false;}
+ G.deals=G.deals.filter(d=>{if(!alive.has(d.from)||!alive.has(d.to)||d.from===d.to)return false;if(!flows(s,d)){tell(d,atWar(g,d.from,d.to)?'you are at war':'war or sanctions cut the route');return false;}if(importClosed(s,d.to,d.good)){tell(d,'you closed your ports to it');return false;}if(sim.day>=d.until){tell(d,'its years are over');return false;}
   const k=key(d.good);if(!k&&units(s,d.from,d.good)<1){tell(d,'the seller no longer holds the land it comes from');return false;}
   const got=k?take(s,d.from,k,d.qty):1,price=k?Math.round(d.price*got/d.qty):d.price;if(k&&got<d.qty*.5){d.short=(d.short||0)+1;if(d.short>=6){put(s,d.from,k,got);tell(d,'the seller has run dry');return false;}}else d.short=0;
-  if(!pay(s,d.to,d.from,price)){if(k)put(s,d.from,k,got);tell(d,'the buyer could not pay');return false;}if(k)put(s,d.to,k,got);return true;});
+  const value=got?Math.max(price,Math.round(worth(s,d.to,d.good,got))):0,r=shipment(s,d.from,d.to,value),buyer=book(s,d.to);
+  const due=price+r.total;
+  if(d.private?buyer.balance<due:!pay(s,d.to,d.from,price,r.total)){
+   if(k)put(s,d.from,k,got);tell(d,'the buyer could not pay the delivered cost');return false;
+  }
+  if(d.private){buyer.balance-=due;book(s,d.from).turnover+=price;}
+  if(k)put(s,d.to,k,got);
+  if(got){creditShipment(s,r,value);d.delivered=sim.day;if(!k)buyer.lux++;}
+  return true;});
  // the two halves of a swap stand or fall together
  for(let again=0;again<2;again++){const left=new Map               ();for(const d of G.deals)if(d.group)left.set(d.group,(left.get(d.group)||0)+1);G.deals=G.deals.filter(d=>!d.group||(left.get(d.group)||0)>=(d.legs||1));}
  // vehicles drink; a column whose realm has run out stands dry
  const dry                       ={};for(const a of ensureWar(g).armies)if(a.motor){const need=burnOf(a),had=take(s,a.owner,'fuel',need),was=a.dry;a.dry=had<need*.5||had<=0;if(a.dry&&!was)dry[a.owner]=true;}
  if(pr&&dry[pr])notify(g,sim,'fuel',g.player.prov,'Your vehicles have run out of fuel. They slow the army down and add nothing in battle until you find more.');
- if(sim.day%YEAR===0)market(s,alive,pr);}
+ if(sim.day%YEAR===0){companyOrders(s,alive,pr);market(s,alive,pr);}}
+export function companyOrders(s    ,alive            ,pr            ){
+ const g=s.sim.game,G=ensureGoods(g,s.world);
+ for(const buyer of alive){
+  const a=g.business?.[buyer];if(!a||a.balance<10||G.deals.some(d=>d.to===buyer&&d.private))continue;
+  // Firms finance their own purchases from willing trade partners.
+  const partners=(g.trade?.deals||[]).filter((d    )=>d.a===buyer||d.b===buyer).map((d    )=>d.a===buyer?d.b:d.a);
+  let best    ;
+  for(const seller of partners){
+   if(!canContract(s,buyer,seller))continue;
+   for(const good of LUXURIES){
+    if(!spare(s,seller,good)||contractRefusal(s,seller,buyer,good))continue;
+    const price=priceOf(s,buyer,good,1),route=shipment(s,seller,buyer,price),due=price+route.total;
+    if(12*due>a.balance||best&&best.due<=due)continue;
+    best={seller,good,due,price};
+   }
+  }
+  if(best){
+   const d=openContract(s,best.seller,buyer,best.good,1,{price:best.price,years:1});d.private=true;
+   if(pr===buyer||pr===d.from)notify(g,s.sim,'trade',g.player.prov,`Private merchants agreed to trade ${d.good} for one year using company funds.`);
+  }
+ }
+}
 // Once a year merchants look for what their people lack. The player is asked, never signed up.
 function market(s    ,alive            ,pr            ){const w=s.world,sim=s.sim,g=sim.game,r=rng(w.settings.seed+'/market/'+sim.day);let asked=g.decisions.some((d    )=>d.status==='open'&&d.kind==='goods');
  const left0=new Map               (),has=(o       ,good       )=>{const k=o+'|'+good;let v=left0.get(k);if(v===undefined)left0.set(k,v=spare(s,o,good));return v>=(key(good)?5:1);}; // asked once; forgotten when that court sells
- for(const rt of alive){if(rt===pr)continue;const size=realm(w,rt).length;if(size<2&&r()<.6)continue;const near=neighboursOfRealm(w,rt),reachable=[...new Set([...near,...near.flatMap((o       )=>neighboursOfRealm(w,o))])].filter(o=>o!==rt&&!atWar(g,o,rt));if(!reachable.length)continue;
+ for(const rt of alive){if(rt===pr)continue;const size=realm(w,rt).length;if(size<2&&r()<.6)continue;const near=neighboursOfRealm(w,rt),known=Object.values(g.knowledge?.[rt]||{}).map((m    )=>m.o).filter(o=>alive.has(o)),reachable=[...new Set([...near,...near.flatMap((o       )=>neighboursOfRealm(w,o)),...known.slice(0,12)])].filter(o=>o!==rt&&!atWar(g,o,rt));if(!reachable.length)continue;
   const want=['Fuel','Iron',...LUXURIES].filter(x=>lacks(s,rt,x));let left=2;
   for(const good of want){if(!left)break;const from=reachable.filter(o=>has(o,good)&&opinion(g,rt,o)>=-25&&(o===pr||opinion(g,o,rt)>=(key(good)?0:-25))&&!contractRefusal(s,o,rt,good)).sort((a,b)=>opinion(g,rt,b)-opinion(g,rt,a))[0];if(!from)continue;const qty=key(good)?Math.min(spare(s,from,good),10+size*2):1,price=priceOf(s,rt,good,qty);
-   if(price*12>yearlyIncome(s,rt)*.12)continue;left--;if(from!==pr){openContract(s,from,rt,good,qty);left0.delete(from+'|'+good);continue;}
+   if((price+shipment(s,from,rt,price).total)*12>yearlyIncome(s,rt)*.12)continue;left--;if(from!==pr){openContract(s,from,rt,good,qty);left0.delete(from+'|'+good);continue;}
    if(asked||sim.day-(g.goodsAskAt?.[rt]??-1e9)<YEAR*4)continue;asked=true;(g.goodsAskAt??={})[rt]=sim.day;
    g.decisions.push({id:g.nextDecision++,kind:'goods',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',other:rt,good,qty,text:`${nm(s,rt)} asks to buy ${key(good)?`${qty} ${good.toLowerCase()} a month`:good.toLowerCase()} from you for ten years.`,options:[{key:'accept',label:`Sell for ${price} coin a month`,detail:key(good)?(good==='Fuel'?'Their armies may ride on it one day, perhaps against you.':'It will arm their soldiers.'):'You keep enough for your own people.'},{key:'decline',label:'Decline',detail:'Nothing changes.'}]});}}}
 export function resolveGoods(s    ,d    ,k       ){if(k!=='accept')return 'You kept your goods.';const pr=playerRoot(s.world,s.sim.game) ,no=contractRefusal(s,pr,d.other,d.good);if(no)return no;const c=openContract(s,pr,d.other,d.good,d.qty);return `${nm(s,d.other)} pays ${c.price} coin a month for your ${d.good.toLowerCase()}.`;}
 // Other realms put their strongest host on wheels when they have the iron, and fuel for a year of marching.
 export function aiMotor(s    ,rt       ,mine      ){const a=mine.filter(x=>!x.motor&&x.str>=80).sort((x,y)=>y.str-x.str)[0];if(!a||motorRefusal(s,a))return;const fuel=stockOf(s,rt,'fuel')+12*(yieldOf(s,rt,'fuel')-burnRate(s,rt)),c=motorCost(a);if(fuel>c.burn*8)motorise(s,a);}
 // ---- what the player sees ----------------------------------------------------------------------------------------
-export function goodsView(s    ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g) ,G=ensureGoods(g,w),kinds=kindsOf(s,rt),n=realm(w,rt).length,near=neighboursOfRealm(w,rt),others=[...new Set([...near,...near.flatMap((o       )=>neighboursOfRealm(w,o))])].filter(o=>o!==rt&&knows(s,rt,o)&&knows(s,o,rt));
+export function goodsView(s    ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g) ,G=ensureGoods(g,w),kinds=kindsOf(s,rt),n=realm(w,rt).length,others=[...new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)))].filter(o=>o!==rt&&knows(s,rt,o)&&knows(s,o,rt));
  const buy      =[],sell      =[];for(const o of others)for(const good of ['Fuel','Iron',...LUXURIES]){const have=spare(s,o,good);if(key(good)?have>=5:have>=1&&!kinds.has(good)){const qty=key(good)?Math.min(have,30):1;buy.push({root:o,name:nm(s,o),good,qty,price:priceOf(s,rt,good,qty),no:buyRefusal(s,o,good)});}
   const mine=spare(s,rt,good);if((key(good)?mine>=5:mine>=1)&&lacks(s,o,good)){const qty=key(good)?Math.min(mine,30):1;sell.push({root:o,name:nm(s,o),good,qty,price:priceOf(s,o,good,qty),no:sellRefusal(s,o,good)});}}
  return {rt,partners:others.map((o       )=>({root:o,name:nm(s,o)})),imports:{...importPolicy(g)},goodsList:['Iron','Fuel',...LUXURIES],iron:{stock:stockOf(s,rt,'iron'),dig:yieldOf(s,rt,'iron')},fuel:{stock:stockOf(s,rt,'fuel'),dig:yieldOf(s,rt,'fuel'),burn:burnRate(s,rt)},kinds:[...kinds].map(([k,from])=>({good:k,from:from==='own land'?from:nm(s,from),spare:units(s,rt,k)})),wanted:wanted(n),calm:luxuryCalm(s,rt),buy,sell,deals:G.deals.filter(d=>d.from===rt||d.to===rt).map(d=>({...d,selling:d.from===rt,name:nm(s,d.from===rt?d.to:d.from),years:Math.ceil((d.until-s.sim.day)/YEAR)}))};}

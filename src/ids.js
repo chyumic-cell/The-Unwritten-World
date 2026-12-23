@@ -4,6 +4,9 @@
 // new owner: its soldiers serve on, its wars end, and the opinions others held of it are forgotten.
 const swap=(m    ,a       ,b       )=>{if(m&&m[a]!==undefined){if(m[b]===undefined)m[b]=m[a];delete m[a];}};
 export function rekeyRealm(g    ,from       ,to       ){if(from===to)return;
+ for(const m of [g.business,g.commercial,g.surveys])swap(m,from,to);
+ for(const m of Object.values(g.commercial||{}))swap(m,from,to);
+ for(const seat of Object.values(g.officers||{})         )for(const job of seat?.works||[])if(job.host===from)job.host=to;
  if(g.knowledge?.[from]){const into=g.knowledge[to]??={};for(const [i,q] of Object.entries(g.knowledge[from])                  )if(!into[i]||q.d>into[i].d)into[i]=q;delete g.knowledge[from];}
  for(const l of g.mapLinks||[]){if(l.a===from)l.a=to;if(l.b===from)l.b=to;}g.mapLinks=(g.mapLinks||[]).filter((l    )=>l.a!==l.b);
  if(g.mapSwaps)for(const k of Object.keys(g.mapSwaps)){const parts=k.split('|');if(!parts.includes(from))continue;const v=g.mapSwaps[k];delete g.mapSwaps[k];const next=parts.map(x=>x===from?to:x).sort();if(next[0]!==next[1])g.mapSwaps[next.join('|')]=Math.max(v,g.mapSwaps[next.join('|')]||0);}
@@ -37,5 +40,7 @@ export function absorbRealm(g    ,gone       ,into       ,day       ){
  if(g.wards)g.wards=g.wards.filter((x    )=>x.lord!==gone&&x.ward!==gone);
  if(g.guards)g.guards=g.guards.filter((x    )=>x.a!==gone&&x.b!==gone);if(g.rivals)delete g.rivals[gone];
  if(g.coalition)g.coalition.members=g.coalition.members.filter((m       )=>m!==gone);
+ if(g.business)delete g.business[gone];
+ if(g.commercial){delete g.commercial[gone];for(const m of Object.values(g.commercial)         )delete m[gone];}
  if(g.goods)g.goods.deals=g.goods.deals.filter((d    )=>d.from!==gone&&d.to!==gone);
  const T=g.trade;if(T){T.deals=T.deals.filter((d    )=>d.a!==gone&&d.b!==gone);T.sanctions=T.sanctions.filter((x    )=>x.by!==gone&&x.target!==gone);for(const x of T.sanctions)for(const f of ['followers','refusers'])x[f]=x[f].filter((q       )=>q!==gone);}}

@@ -63,12 +63,15 @@ export function stepMonth(w    ,sim    ){
   if(r()<m){p.d=day;named[p.p].deaths++;living[p.p]--;const cause=a>65?'old age':shock[p.p]?'the sickness':r()<.5?'fever':r()<.5?'an accident':'a wasting illness';
    addEvent(sim,day,'death',p.p,[p.id],`${p.n} ${p.f} died in ${w.provinces[p.p].name} aged ${Math.floor(a)} of ${cause}.`);if(p.sp>=0){const s=sim.people[p.sp-1];if(s&&s.d===null)s.sp=-1;}
    for(let k=0;k<w.provinces.length;k++)if(sim.leaders[w.provinces[k].id]?.id===p.id)elect(w,sim,k,false,'succession on death');}}
+ // Children, grandchildren, brothers and sisters of sitting rulers are kept for political matches: they are not married off
+ // by chance before thirty, so every court has someone to offer and to ask for.
+ const royal=new Set        ();for(const l of Object.values(sim.leaders)         ){const q=l?sim.people[l.id-1]:null;if(!q)continue;for(const c of q.ch){royal.add(c);const k=sim.people[c-1];if(k)for(const gc of k.ch)royal.add(gc);}if(q.fa>=0){const f=sim.people[q.fa-1];if(f)for(const c of f.ch)if(c!==q.id)royal.add(c);}}
  for(const p of alive){if(p.d!==null)continue;const a=age(sim,p);
   if(p.s===0&&p.sp>=0&&a>=18&&a<=41&&day-p.lb>540&&p.ch.length<9&&r()<.03){const father=sim.people[p.sp-1];if(father&&father.d===null){p.lb=day;named[p.p].births++;
    // Every birth is part of the general population; only some children are promoted to named people.
    if(living[p.p]<sim.notables*2.6){const bank=nameBank(seed,father.c[0]),pr=w.provinces[p.p],child    ={id:sim.nextId++,n:bank.given[Math.floor(r()*200)],f:father.f,s:r()<.5?1:0,b:day,d:null,p:p.p,c:[father.c[r()<.5?0:1],p.c[r()<.5?0:1]],fa:father.id,mo:p.id,sp:-1,ch:[],sk:SKILLS.map(()=>rollSkill(r)),tr:[Math.floor(r()*10),Math.floor(r()*10)],lb:day};
     sim.people.push(child);living[p.p]++;father.ch.push(child.id);p.ch.push(child.id);addEvent(sim,day,'birth',p.p,[child.id,father.id,p.id],`${p.n} ${p.f} bore ${child.n} ${child.f} in ${pr.name}.`);}}}
-  if(p.sp<0&&a>=18&&a<=55&&!(sim.game?.betrothals??[]).some((t    )=>t.a===p.id||t.b===p.id))(pools.get(p.p)??pools.set(p.p,[]).get(p.p) ).push(p);}
+  if(p.sp<0&&a>=18&&a<=55&&!(a<30&&royal.has(p.id))&&!(sim.game?.betrothals??[]).some((t    )=>t.a===p.id||t.b===p.id))(pools.get(p.p)??pools.set(p.p,[]).get(p.p) ).push(p);}
  for(const [prov,list] of pools){for(const p of list){if(p.sp>=0||p.d!==null||r()>.04)continue;
   const near=[prov,...adj[prov]],cands=near.flatMap(k=>pools.get(k)??[]).filter((q    )=>q.sp<0&&q.d===null&&q.s!==p.s&&Math.abs(q.b-p.b)<=12*YEAR&&q.id!==p.id&&!closeKin(sim,p,q)&&q.id!==p.fa&&q.id!==p.mo&&p.id!==q.fa&&p.id!==q.mo);
   if(!cands.length)continue;const q=cands[Math.floor(r()*cands.length)];p.sp=q.id;q.sp=p.id;const rules=(x    )=>rulesElsewhere(sim,x),wife0=p.s===0?p:q,husband0=p.s===0?q:p,swap=rules(wife0)&&!rules(husband0),wife=swap?husband0:wife0,husband=swap?wife0:husband0;const from=wife.p;wife.p=husband.p;if(from!==husband.p&&sim.leaders[w.provinces[from].id]?.id===wife.id)elect(w,sim,from,false,'leader moved away');

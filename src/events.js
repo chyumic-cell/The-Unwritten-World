@@ -1,4 +1,4 @@
-import {identityNames,newFaithName} from './naming.js';import {KITS1} from './kits1.js';import {KITS2} from './kits2.js';import {KITS3} from './kits3.js';import {makeStory,variantsOf,        } from './stories.js';import {betroth} from './betrothal.js';
+import {identityNames,newFaithName} from './naming.js';import {KITS1} from './kits1.js';import {KITS2} from './kits2.js';import {KITS3} from './kits3.js';import {KITS4} from './kits4.js';import {shiftMood,toneMood,MOOD_WORDS} from './mood.js';import {makeStory,variantsOf,        } from './stories.js';import {betroth} from './betrothal.js';
 // The event deck, faith and relations. Every event is built from live state (who lives here, what they believe, who
 // borders you, who hates whom) and every option states its cost. AI realms draw from the same deck and answer by the
 // ruler's character, so a world keeps producing trouble and opportunity whether or not the player is looking.
@@ -9,7 +9,7 @@ import {adjacency,addEvent,age,elect,MONTH} from './sim.js';
 import {realm,sovereign,capitalOf,playerRoot} from './game.js';
 import {declareWar,neighboursOfRealm,ensureWar,raiseArmy,maxRaise,makePeace,warOf} from './war.js';
 import {dealRefusal,openDeal} from './trade.js';
-                                                                                                                                                                                                   
+                                                                                                                                                                                                             
                                                                             
 const TENETS                      ={Harvest:'blesses the fields: more grain each month',Charity:'feeds the poor: steadier stability',Trade:'honours honest dealing: a trickle of coin',Warrior:'prizes courage: armies fight harder',Scholar:'prizes learning: better administration'};
 const SYL=['ka','el','or','ta','shi','ven','du','ma','ri','os','an','ul','be','th','ia','no','sa','ze'];
@@ -25,6 +25,7 @@ function applyFx(s    ,i       ,fx   ,r           ,x    )         {const w=s.wor
  if(fx.coin){const c=fx.coin<0?-Math.min(g.treasury[i],-fx.coin):fx.coin;g.treasury[i]+=c;out.push(`${c>=0?'+':''}${fmt(c)} coin`);}
  if(fx.food){const f=fx.food<0?-Math.min(g.food[i],-fx.food):fx.food;g.food[i]+=f;out.push(`${f>=0?'+':''}${fmt(f)} grain`);}
  if(fx.stab){g.stab[i]=clamp(g.stab[i]+fx.stab,0,100);out.push(`${fx.stab>0?'+':''}${fx.stab} stability`);}
+ if(fx.mood)out.push(...shiftMood(g,w.provinces.length,i,fx.mood));
  if(fx.works){g.works[i]=Math.max(0,g.works[i]+fx.works);out.push(`${fx.works>0?'+':''}${Math.round(fx.works*100)}% works`);}
  if(fx.pop){const n=Math.round(fx.pop);if(n<0){const d=Math.min(-n,Math.floor(p.population*.2));p.population-=d;sim.ledger.deaths[i]+=d;out.push(`${d} died`);}
   else{const src=adjacency(w)[i].filter((j       )=>w.provinces[j].population>400).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population)[0];if(src!==undefined){const m=Math.min(n,Math.floor(w.provinces[src].population*.05));w.provinces[src].population-=m;sim.ledger.moveOut[src]+=m;p.population+=m;sim.ledger.moveIn[i]+=m;out.push(`${m} settlers arrived from ${w.provinces[src].name}`);}}}
@@ -130,7 +131,7 @@ const DECK                                                                      
  {id:'spyring',cat:'Diplomacy',w:c=>c.neigh.length?.3:0,make:c=>{const o=pick(c.neigh,c.r)          ;const n=c.w.provinces[capitalOf(c.w,c.g,o)].name;return {text:`Your steward offers to plant spies in the court of ${n}.`,extra:{other:o},options:[O('plant','Plant the spies',`Costs ${fmt(c.pop*.04)} coin; reports in a few months.`,{coin:-c.pop*.04,next:{id:'spy2',months:4},risk:{p:.2,fx:{op:-20},text:'One was caught and talked.'}},'bold'),O('no','Leave them be','Clean hands.',{},'cautious')]};}},
 ];
 // ---- generated stories: every kit is one deck entry that tells a different version each time it is drawn ----
-export const KITS      =[...KITS1,...KITS2,...KITS3];
+export const KITS      =[...KITS1,...KITS2,...KITS3,...KITS4];
 const KW                               ={'':()=>1,peace:c=>c.atWar?0:1,war:c=>c.atWar?1:0,hungry:c=>c.hungry?2.5:.25,faith:c=>c.faith>=0?1.4:.1,armies:c=>c.armies>0?1.2:0};
 for(const k of KITS)DECK.push({id:'s:'+k.id,cat:k.cat,w:c=>c.chain?1:k.w*(KW[k.when||'']?.(c)??1),make:c=>{const g=c.g;g.storySeen??={};const seen         =g.storySeen[c.root]??=[];
  const made    =makeStory(k,c,c.chain,(n       )=>{let v=Math.floor(c.r()*n);for(let t=0;t<14&&seen.includes(k.id+':'+v);t++)v=Math.floor(c.r()*n);seen.push(k.id+':'+v);if(seen.length>600)seen.splice(0,seen.length-600);return v;});return made;}});
@@ -145,10 +146,12 @@ export function drawEvent(s    ,i       ,month       ,r           ){const g=s.si
  g.evHist??={};const hk=(id       )=>c.root+':'+id,seen=(id       )=>(g.evHist[hk(id)]||[]).filter((m       )=>m>month-60).length;
  const live=DECK.map(e=>({e,wt:(g.cool2[e.id+':'+i]||0)>month?0:Math.max(0,e.w(c))*Math.pow(.45,seen(e.id))})).filter(x=>x.wt>0);if(!live.length)return null;
  let t=live.reduce((a,x)=>a+x.wt,0)*r();for(const x of live){t-=x.wt;if(t<=0){const made=x.e.make(c);if(!made)return null;g.cool2[x.e.id+':'+i]=month+18;g.evHist[hk(x.e.id)]=[...(g.evHist[hk(x.e.id)]||[]).filter((m       )=>m>month-60),month];
-  made.options=noFreeLunch(made.options).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
+  made.options=noFreeLunch(made.options).map(o=>withMood(o,x.e.cat)).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
 // Doing nothing is a choice too: a neutral answer that changes nothing costs some calm, so there is never a free safe option.
 export function noFreeLunch(opts       )       {return opts.map(o=>{const f=o.fx;if((o.tone==='neutral'||o.tone==='cautious')&&!f.coin&&!f.stab&&!f.pop&&!f.food&&!f.works&&!f.op&&!f.act&&!f.next&&!f.risk)return {...o,fx:{...f,stab:-2},detail:o.detail+' Being seen to do nothing costs you.'};return o;});}
-function effectLine(fx   ){const bits         =[];if(fx.stab)bits.push(`${fx.stab>0?'+':''}${fx.stab} stability`);if(fx.op)bits.push(`${fx.op>0?'+':''}${fx.op} relations`);if(fx.next)bits.push(`more will come of this in about ${fx.next.months} month${fx.next.months===1?'':'s'}`);if(fx.risk)bits.push(`${Math.round(fx.risk.p*100)}% chance: ${fx.risk.text.replace(/\.$/,'').toLowerCase()}`);return bits.length?` [${bits.join('; ')}]`:'';}
+// Every choice also says something about the ruler: its tone and the kind of event move public opinion of the ruler, shown with the choice.
+const withMood=(o     ,cat       )     =>{const m    =toneMood(o.tone||'',cat);for(const k of Object.keys(o.fx.mood||{}))m[k]=(m[k]||0)+o.fx.mood[k];return {...o,fx:{...o.fx,mood:m}};};
+function effectLine(fx   ){const bits         =[];if(fx.stab)bits.push(`${fx.stab>0?'+':''}${fx.stab} stability`);if(fx.mood)for(const k of Object.keys(fx.mood))if(fx.mood[k]){const W=MOOD_WORDS[k                           ];bits.push(`seen as ${(fx.mood[k]>0?W[0]:W[1]).toLowerCase()}`);}if(fx.op)bits.push(`${fx.op>0?'+':''}${fx.op} relations`);if(fx.next)bits.push(`more will come of this in about ${fx.next.months} month${fx.next.months===1?'':'s'}`);if(fx.risk)bits.push(`${Math.round(fx.risk.p*100)}% chance: ${fx.risk.text.replace(/\.$/,'').toLowerCase()}`);return bits.length?` [${bits.join('; ')}]`:'';}
 export function applyEvent(s    ,d    ,keyName       ){const w=s.world,sim=s.sim,g=sim.game,i=d.place??d.prov,opt=d.options.find((o     )=>o.key===keyName);if(!opt)throw Error('Not an option');
  const r=rng(w.settings.seed+'/event/'+d.id),x    ={root:sovereign(w,i),other:d.other,person:d.person?sim.people[d.person-1]:null,person2:d.person2?sim.people[d.person2-1]:null};
  const fx=structuredClone(opt.fx)      ;if(fx.act==='taxcut'){g.tax[i]=Math.max(.05,g.tax[i]-.03);fx.act='';}
@@ -164,7 +167,7 @@ export function eventsMonth(s    ,month       ){const w=s.world,sim=s.sim,g=sim.
   if(cap!==i)continue;
   const members=realm(w,rt);
   // follow-ups that earlier choices set in motion come first
-  const due=(g.chains||[]).filter((q    )=>q.due<=month&&sovereign(w,q.place)===rt);for(const q of due){g.chains=g.chains.filter((z    )=>z!==q);const def=DECK.find(e=>e.id===q.id);if(!def)continue;const c=ctxFor(s,q.place,r,month);c.chain=q;const made=def.make(c);if(!made)continue;made.options=noFreeLunch(made.options).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));
+  const due=(g.chains||[]).filter((q    )=>q.due<=month&&sovereign(w,q.place)===rt);for(const q of due){g.chains=g.chains.filter((z    )=>z!==q);const def=DECK.find(e=>e.id===q.id);if(!def)continue;const c=ctxFor(s,q.place,r,month);c.chain=q;const made=def.make(c);if(!made)continue;made.options=noFreeLunch(made.options).map(o=>withMood(o,def.cat)).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));
    const dd    ={id:g.nextDecision++,kind:'event',cat:def.cat,evId:def.id,prov:i,place:q.place,day:sim.day,deadline:sim.day+MONTH*2,text:(q.place!==i?`[${w.provinces[q.place].name}] `:'')+made.text,options:made.options,status:'open',...(made.extra||{})};g.decisions.push(dd);if(!mine){const k=aiPick({...made,id:def.id,cat:def.cat},c);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}
   for(let draw=0;draw<(mine?2:1);draw++){const chance=mine?(draw===0?(sim.day-(g.player.since||0)<3600?.6:.3):Math.min(.12,.02+members.length*.003)):.1;
   if(r()>chance)continue;if(mine&&g.decisions.filter((d    )=>d.status==='open'&&d.cat).length>=4)continue;

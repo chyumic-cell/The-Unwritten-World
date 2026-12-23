@@ -1,7 +1,7 @@
 // Towns follow power and trade. The seat of a large realm, the seat of a governor and a busy port draw people in from
 // the country around; a forgotten border town slowly empties. Nothing jumps: a town takes about fifteen years to go half
 // the way to the size its place in the world supports.
-import {clamp} from './core.js';
+import {clamp,gap} from './core.js';
 import {adjacency} from './sim.js';
 import {seaLanes} from './sea.js';
 import {realm,sovereign,capitalOf} from './game.js';
@@ -13,7 +13,7 @@ export const centreOf=(p    )=>p.pull??1;
 export function centrality(s    ){const w=s.world,g=s.sim.game,adj=adjacency(w),n=w.provinces.length,mean=adj.reduce((t,l)=>t+l.length,0)/n||1,port=new Array(n).fill(0),out                              =[];for(const l of seaLanes(w)){port[l.a]++;port[l.b]++;}
  const seats=new Map               (),deals=new Map               ();for(const rt of new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)))){deals.set(rt,dealsOf(g,rt).length);for(const v of governors(w,g,rt))seats.set(v.seat,v.provs.length);}
  for(let i=0;i<n;i++){const p=w.provinces[i],rt=sovereign(w,i),size=realm(w,rt).length,cap=capitalOf(w,g,rt),c=w.provinces[cap],why         =[];let v=.95;const add=(d       ,t       )=>{v+=d;if(Math.abs(d)>=.05)why.push(t);};
-  if(i===cap){if(size>1)add(Math.min(2.2,.22*Math.sqrt(size-1)),`seat of a realm of ${size}`);}else{if(seats.has(i))add(Math.min(.6,.13*Math.sqrt(seats.get(i) )),'seat of a governor');const far=Math.hypot(p.x-c.x,p.y-c.y);add(clamp(.12-far/160*.25,-.22,.12),far<77?'close to the capital':'far from the capital');}
+  if(i===cap){if(size>1)add(Math.min(2.2,.22*Math.sqrt(size-1)),`seat of a realm of ${size}`);}else{if(seats.has(i))add(Math.min(.6,.13*Math.sqrt(seats.get(i) )),'seat of a governor');const far=gap(p.x,p.y,c.x,c.y);add(clamp(.12-far/160*.25,-.22,.12),far<77?'close to the capital':'far from the capital');}
   add(clamp((adj[i].length/mean-1)*.3,-.15,.2),adj[i].length>mean?'many roads meet here':'few roads lead here');if(port[i])add(Math.min(.24,port[i]*.08),'port');
   const d=deals.get(rt)||0;if(d&&(i===cap||port[i]))add(Math.min(.3,d*.07),'trade treaties');if(g.stab[i]<35)add(-.15,'unrest');if(g.war?.occ?.[i]!==undefined)add(-.3,'occupied by an enemy');
   out.push({value:clamp(v,.55,3.4),why});}

@@ -3,14 +3,14 @@
 // give 64 distinct events per kit. Each of the three options leads, some months later, to a follow-up whose wording depends on the same slots and on
 // a twist {d}, so one choice can come back in many ways. The follow-up then asks for a last decision.
 // Effects are written short: c coin, f grain, p people (all fractions of the place's population), s stability, w works.
-                                         
+                                         import {MOOD_CODES} from './mood.js';
                                                                                                               
                                                                                                                                                                           
 const LEADS=['','At dawn, ','After a quiet week, ','On market day, ','As the season turned, ','Late one night, ','During the festival, ','Just before the rains, '];
 export const LEAD_N=LEADS.length;
 const LATER=['Some weeks on, ','A season later, ','By the next full moon, ','Not long after, ','Before the year was out, ','When the dust had settled, ','As word travelled, ','Once the talk had died down, '];
 const TAIL=['The chroniclers took note.','In the taverns they argue about it still.','Few had expected it to turn out so.','The clerks wrote it down in three different ways.','Opinion is divided, as ever.','Old women say they saw it coming.','The matter will be remembered for a while.','Travellers carry the tale to other towns.','No two people tell it the same.','It has become a story to frighten children.'];
-export const fxOf=(code       ,pop       )   =>{const fx    ={};for(const tok of code.split(' ').filter(Boolean)){const k=tok[0],v=Number(tok.slice(1));if(k==='c')fx.coin=v*pop;else if(k==='f')fx.food=v*pop;else if(k==='p')fx.pop=v*pop;else if(k==='s')fx.stab=v;else if(k==='w')fx.works=v;}return fx;};
+export const fxOf=(code       ,pop       )   =>{const fx    ={};for(const tok of code.split(' ').filter(Boolean)){const k=tok[0],v=Number(tok.slice(1));if(k==='c')fx.coin=v*pop;else if(k==='f')fx.food=v*pop;else if(k==='p')fx.pop=v*pop;else if(k==='s')fx.stab=v;else if(k==='w')fx.works=v;else if(MOOD_CODES[k])(fx.mood??={})[MOOD_CODES[k]]=v;}return fx;};
 const slot=(list         ,i       )=>list[((i%list.length)+list.length)%list.length];
 export const variantsOf=(kit    )=>kit.A.length*kit.B.length*LEAD_N;
 export function fill(kit    ,v       ,c    ,salt=0){const a=slot(kit.A,v),b=slot(kit.B,Math.floor(v/kit.A.length)),lead=LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N],cc=slot(kit.C,v*5+1),d=slot(kit.D,v*3+salt);
