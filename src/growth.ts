@@ -5,7 +5,7 @@ import {kinship} from './bonds.ts';
 import {clamp} from './core.ts';
 import {adjacency,addEvent,capacity,carryWays} from './sim.ts';
 import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
-import {ensureWar,neighboursOfRealm} from './war.ts';
+import {ensureWar,neighboursOfRealm} from './war.ts';import {qolParts,budgetView,setBudget,SERVICES} from './budgets.ts';
 export const LEVELS=['None','Light','Standard','Heavy'];
 // Coin per resident per month, for each level of each subsidy.
 export const COST={farm:.002,industry:.003,settlers:.0025};
@@ -27,7 +27,7 @@ const KEYS=PROGRAMMES.map(q=>q.key);
 export const unitCost=(pol:Policy)=>PROGRAMMES.reduce((t,q)=>t+q.cost[pol[q.key]||0],0);
 export function ensureGrowth(s:any){const g=s.sim.game,n=s.world.provinces.length;const G=(g.growth??={policy:{farm:0,industry:0,settlers:0},farmland:[],industry:[],qol:[],flow:[],lapsed:false});for(const k of KEYS)G.policy[k]??=0;
  for(const k of ['farmland','industry','qol','flow'])while(G[k].length<n)G[k].push(k==='qol'?50:0);return G;}
-export function setGrowthPolicy(s:any,patch:Partial<Policy>){const G=ensureGrowth(s);for(const k of Object.keys(patch) as (keyof Policy)[]){const v=patch[k] as number;if(!(k in G.policy))throw Error('Unknown policy');if(!Number.isInteger(v)||v<0||v>3)throw Error('Choose a level from none to heavy.');G.policy[k]=v;}return G.policy as Policy;}
+export function setGrowthPolicy(s:any,patch:Partial<Policy>){const G=ensureGrowth(s);if(s.sim.game.budgets){const map:Record<string,string>={farm:'farms',industry:'industry',settlers:'settlers',housing:'housing',health:'health',schools:'schools',markets:'markets'};for(const k of Object.keys(patch)){const v=(patch as any)[k];if(!Number.isInteger(v)||v<0||v>3)throw Error('Choose a level from none to heavy.');const b=map[k],sv=SERVICES.find(x=>x.key===b);if(sv)setBudget(s,'realm',b,Math.round(sv.max*v/3*100)/100);}return G.policy as Policy;}for(const k of Object.keys(patch) as (keyof Policy)[]){const v=patch[k] as number;if(!(k in G.policy))throw Error('Unknown policy');if(!Number.isInteger(v)||v<0||v>3)throw Error('Choose a level from none to heavy.');G.policy[k]=v;}return G.policy as Policy;}
 const atWar=(s:any,rt:string)=>ensureWar(s.sim.game).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt));
 export type Part={label:string;v:number};
 // Quality of life for one province, 0 to 100, with every reason as a signed number. Reads the world; changes nothing.
@@ -41,7 +41,7 @@ export function qolOf(s:any,i:number){const w=s.world,g=s.sim.game,G=ensureGrowt
   {label:'Law and order',v:Math.round((g.stab[i]-50)*.25)},
   {label:'Cost of living',v:Math.round(-(col-100)*.35)},
   {label:'Trade with nearby towns',v:Math.round(Math.min(10,(g.tradeSum?.[i]||0)*2))},
-  ...PROGRAMMES.filter(q=>(pl[q.key]||0)>0&&q.pull[pl[q.key]]).map(q=>({label:q.label,v:q.pull[pl[q.key]]}))];
+  ...PROGRAMMES.filter(q=>(pl[q.key]||0)>0&&q.pull[pl[q.key]]).map(q=>({label:q.label,v:q.pull[pl[q.key]]})),...(rt===playerRoot(w,g)?qolParts(s,i):[])];
  const safety=(war?-16:0)+(occupied?-26:0)+(siege?-12:0)+(fighting?-8:0)-Math.round((g.worn?.[i]||0)*.2);
  parts.push({label:safety?'War and danger':'Safety',v:safety||4});
  const score=Math.round(clamp(50+parts.reduce((t,q)=>t+q.v,0),0,100));
@@ -59,6 +59,7 @@ export function growthMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,G=ensu
  G.ai={};for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i))))if(rt!==pr&&!(g.player&&!g.player.over&&rt===pr))G.ai[rt]=aiGrowthPolicy(s,rt);
  for(let i=0;i<n;i++){const pop=w.provinces[i].population,on=mine.has(i)?G.policy:G.ai[sovereign(w,i)]||null;let f=0,d=0;
   if(on){const cost=Math.round(pop*unitCost(on));if(cost>0){const k=!mine.has(i)&&g.treasury[i]<cost?capitalOf(w,g,sovereign(w,i)):i;/* other courts pay from the capital's chest where a district has none */if(g.treasury[k]>=cost){g.treasury[k]-=cost;f=on.farm||0;d=on.industry||0;if(g.last?.[k]){g.last[k].works=(g.last[k].works||0)+cost;g.last[k].close-=cost;}/* the ledger of whichever town paid */}else if(mine.has(i))lapsed=true;}}
+  if(mine.has(i)&&g.budgets){f=3*(g.budgets.stock.farms?.[i]||0);d=3*(g.budgets.stock.industry?.[i]||0);}/* the player's farms and workshops are paid through the budget bars */
   G.farmland[i]=clamp(G.farmland[i]+.01*f-.002,0,1);G.industry[i]=clamp(G.industry[i]+.01*d-.002,0,1);/* trade builds workshops by itself, up to half the way */{const tj=Math.min(.5,(g.tradeSum?.[i]||0)*.06);if(G.industry[i]<tj)G.industry[i]=Math.min(tj,G.industry[i]+.004);}}
  G.lapsed=lapsed;
  for(let i=0;i<n;i++)G.qol[i]=qolOf(s,i).score;
@@ -74,5 +75,5 @@ export function growthMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,G=ensu
 export function growthView(s:any){const w=s.world,g=s.sim.game,G=ensureGrowth(s),pr=playerRoot(w,g);if(!pr)return null;const cap=capitalOf(w,g,pr),rl=realm(w,pr),at=(i:number)=>qolOf(s,i);
  const mine=rl.map((i:number)=>({i,...at(i),flow:Math.round(G.flow[i])})),avg=Math.round(mine.reduce((t:number,q:any)=>t+q.score,0)/Math.max(1,mine.length)),col=Math.round(mine.reduce((t:number,q:any)=>t+q.col,0)/Math.max(1,mine.length));
  const rivals=neighboursOfRealm(w,pr).slice(0,5).map((rt:string)=>{const c=capitalOf(w,g,rt),q=at(c);return {name:w.provinces[c].name,score:q.score,col:q.col,war:q.war};});
- const cost=Math.round(rl.reduce((t:number,i:number)=>t+w.provinces[i].population*unitCost(G.policy),0));
+ const cost=Math.round(rl.reduce((t:number,i:number)=>t+w.provinces[i].population*unitCost(G.policy),0))+(g.budgets?budgetView(s,'realm').cost:0);/* the old programmes now run as budget bars */
  return {policy:G.policy as Policy,cap:{i:cap,...at(cap)},avg,col,mine,rivals,cost,lapsed:G.lapsed as boolean,farmland:Math.round(rl.reduce((t:number,i:number)=>t+G.farmland[i],0)/Math.max(1,rl.length)*100),industry:Math.round(rl.reduce((t:number,i:number)=>t+G.industry[i],0)/Math.max(1,rl.length)*100),flow:Math.round(mine.reduce((t:number,q:any)=>t+q.flow,0))};}

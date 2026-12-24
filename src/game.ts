@@ -5,7 +5,7 @@ import {resolveSailor} from './charts.ts';
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.ts';
-import {capitalMonth,resolveFlight} from './capital.ts';import {theatreMonth,resolveTheatre} from './theatre.ts';import {ownersMonth} from './handover.ts';
+import {capitalMonth,resolveFlight} from './capital.ts';import {theatreMonth,resolveTheatre} from './theatre.ts';import {ownersMonth} from './handover.ts';import {budgetsMonth,incomeK,calmParts} from './budgets.ts';
 import {kinWord} from './kin.ts';import {betrothalsMonth} from './betrothal.ts';import {growthMonth,qolOf} from './growth.ts';
 import {refugeesMonth,resolveRefugees} from './refugees.ts';
 import {townsMonth} from './towns.ts';import {townsYear,updateBuildings} from './cities.ts';
@@ -78,7 +78,7 @@ function economy(w:any,sim:any,g:any,month:number){
   const foodOpen=g.food[i];let food=foodOpen+harvest;const eaten=Math.min(food,need);food-=eaten;
   const unfed=need-eaten,cap=need*12,rotted=Math.floor(Math.min(food,cap)*.01+Math.max(0,food-cap)*.08);food-=rotted; // grain beyond a year of need spoils quickly
   // Tax receipts, guard upkeep (paid only from money actually held), granary and public-works spending.
-  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+.3*(g.growth?.industry?.[i]||0)));
+  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+.3*(g.growth?.industry?.[i]||0))*(you&&sovereign(w,i)===you?incomeK({world:w,sim},i):1));
   coin+=receipts;
   const guards=Math.min(coin,Math.round(p.population*GUARD_COST[ch.defense]));coin-=guards;
   const a=g.alloc[i],gSpend=food>need*12?0:Math.min(coin,Math.round(receipts*a.granary)),bought=gSpend*GRAIN_PER_COIN;coin-=gSpend;food+=bought;
@@ -95,7 +95,7 @@ function economy(w:any,sim:any,g:any,month:number){
   // Stability is the sum of nine things: the six measures of public opinion of the ruler, quality of life, the economy and war weariness.
   const M=g.mood,mv=(k:string)=>((M?.[k]?.[i]??50)-50)*.2,crownBitter=bitter&&sovereign(w,i)===you&&subjectOf(w,g,i)?bitter:0;
   const parts:[string,number][]=[['Seen as honest or corrupt',mv('honest')],['Seen as competent or not',mv('able')+office[i].calm+(ld?0:-10)],['Seen as strong or weak',mv('strong')],['Seen as just or cruel',mv('just')-crownBitter],['Seen as generous or greedy',mv('generous')],['Liked or disliked',mv('liked')],
-   ['Quality of life',qol.reduce((t,x)=>t+x[1],0)],['Economy',-(g.tax[i]-.15)*120+(skill(ld,4)-5)*.8],['War weariness',-(g.worn?.[i]||0)*.12]];
+   ['Quality of life',qol.reduce((t,x)=>t+x[1],0)],['Economy',-(g.tax[i]-.15)*120+(skill(ld,4)-5)*.8],['War weariness',-(g.worn?.[i]||0)*.12],...calmParts({world:w,sim},i)];
   const target=62+parts.reduce((t,x)=>t+x[1],0);CALM.set(g,(CALM.get(g)||[]));CALM.get(g)![i]={target,parts,qol};
   g.stab[i]=clamp(g.stab[i]+(target-g.stab[i])*.2,0,100);if(g.ration[i]>0)g.ration[i]--;}
  if(g.worn)for(let i=0;i<n;i++)if(g.worn[i])g.worn[i]=Math.max(0,g.worn[i]-.35); // peace heals slowly
@@ -315,7 +315,7 @@ export function* stepDays(s:any,days:number):Generator<void,void,void>{clearFloo
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.slice()]));
    nameRealms(s);stepMonth(w,sim);yield;updateBuildings(s);yield;if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);yield;growthMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;goodsMonth(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;faithMonth(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;updateBuildings(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
+   betrothalsMonth(s);yield;growthMonth(s);budgetsMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;goodsMonth(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;faithMonth(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;updateBuildings(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.map((n:number,i:number)=>n-before[k][i])]));
    if(g.player?.over)return;}
   else{if(sim.day%7===0)expireAndAuto(s);
