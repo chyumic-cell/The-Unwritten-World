@@ -4,6 +4,7 @@ import {kinship} from './bonds.js';
 // War is the heaviest weight on that score. People are only ever moved between provinces, never created or lost.
 import {clamp} from './core.js';
 import {adjacency,addEvent,capacity,carryWays} from './sim.js';
+import {lawDraw} from './citizens.js';
 import {realm,sovereign,capitalOf,playerRoot} from './game.js';
 import {ensureWar,neighboursOfRealm} from './war.js';import {qolParts,budgetView,setBudget,SERVICES} from './budgets.js';
 export const LEVELS=['None','Light','Standard','Heavy'];
@@ -64,7 +65,7 @@ export function growthMonth(s    ){const w=s.world,g=s.sim.game,sim=s.sim,G=ensu
  G.lapsed=lapsed;
  for(let i=0;i<n;i++)G.qol[i]=qolOf(s,i).score;
  const L=sim.ledger,net=new Array(n).fill(0);
- for(let i=0;i<n;i++){const p=w.provinces[i];let best=-1,gap=0;for(const j of adj[i]){const q=w.provinces[j],kin=kinship(w,g,i,j),d=(G.qol[j]-G.qol[i])*(.25+.75*kin)-(1-kin)*12;/* people go where their own kind live: a better life among strangers draws few */if(d<8||d<=gap)continue;
+ for(let i=0;i<n;i++){const p=w.provinces[i];let best=-1,gap=0;for(const j of adj[i]){const q=w.provinces[j],kin=kinship(w,g,i,j),d=(G.qol[j]-G.qol[i])*(.25+.75*kin)-(1-kin)*12+(sovereign(w,i)!==sovereign(w,j)?lawDraw(g,sovereign(w,j)):0)/* a realm that promises citizenship draws people across its borders */;/* people go where their own kind live: a better life among strangers draws few */if(d<8||d<=gap)continue;
    const ri=sovereign(w,i),rj=sovereign(w,j);if(ri!==rj&&ensureWar(g).wars.some((x    )=>x.open&&(x.a===ri&&x.b===rj||x.a===rj&&x.b===ri)))continue; // no one walks into the enemy's land
    if(q.population>=capacity(q)*1.05)continue;best=j;gap=d;}
   if(best<0)continue;const mv=Math.min(Math.floor(p.population*.004*Math.min(7,1+(gap-8)/6)),Math.floor(p.population*.05));if(mv<=0)continue;
