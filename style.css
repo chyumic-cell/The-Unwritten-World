@@ -142,7 +142,7 @@ button.opt{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10p
 @media(max-width:700px){.modes{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start}}
 .borderKey i{background:none;height:4px}.borderKey .national{height:3px;background:#080b0d;box-shadow:0 0 0 1px #d8c9a866}
 .borderKey .state{border-top:3px dashed #e9dcc0}.borderKey .major{background:linear-gradient(90deg,#e9dcc0 8px,transparent 8px 12px,#e9dcc0 12px 14px,transparent 14px) 0 1px/18px 2.4px repeat-x}
-.borderKey .region{background:radial-gradient(circle,#e9dcc0 1.6px,transparent 1.9px) 0 0/7px 4px}.borderKey .local{background:radial-gradient(circle,#b9ad95 .8px,transparent 1.2px) 0 0/5px 4px}.borderKey .yours{height:4px;background:#ffc440;box-shadow:0 0 6px #ffc44099}
+.borderKey .region{background:radial-gradient(circle,#e9dcc0 1.6px,transparent 1.9px) 0 0/7px 4px}.borderKey .local{background:radial-gradient(circle,#b9ad95 .8px,transparent 1.2px) 0 0/5px 4px}.borderKey .yours,.borderKey .atwar{height:6px;background:linear-gradient(#468ceb 0 33%,#100e0c 33% 67%,#468ceb 67%)}.borderKey .atwar{background:linear-gradient(#d63a30 0 33%,#100e0c 33% 67%,#d63a30 67%)}
 .compass{top:150px;right:20px}@media(max-width:700px){.compass{display:none}}
 
 .good{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;border:1px solid #0008;vertical-align:-1px}
@@ -394,3 +394,6 @@ body:not(.phone) #legend{left:16px!important;right:auto!important;top:auto!impor
 .phone.keyed #legend{bottom:calc(var(--nav,56px) + 8px);max-height:24vh;font-size:12px;padding:5px 8px}
 .phone.keyed:not(:has(#mapOptions:not([hidden]))) #legend :is(.armykey,small,br){display:none}
 .phone.keyed #legend .keyrow{margin:1px 0}
+
+.warntext{color:#e8c46a}
+.levels.notches{grid-template-columns:repeat(11,1fr);gap:3px}.levels.notches button{font-size:14px}

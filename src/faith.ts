@@ -353,7 +353,7 @@ export function startDispute(s:any,d:number,cause:string,claim:any,aim='split',e
  const D:any={id:R.nd++,d,cause,aim,day:s.sim.day,ends:s.sim.day+Math.round((6+rng(w.settings.seed+'/dlen/'+d+'/'+s.sim.day)()*8)*MONTH),claim,sides:{},mod:{},status:'open',...extra};
  const pr=g.player&&!g.player.over?playerRoot(w,g):null;for(const rt of inv)D.sides[rt]=rt===pr&&claim.rt!==pr?'undecided':aiSide(s,d,rt,claim,aim);
  R.disp.push(D);log(s,d,`${f.name} is divided over ${CAUSE_TEXT[cause]||cause}${claim.rt?`; ${realmName(w,g,claim.rt)} backs ${claim.n}`:`, led by ${claim.n}`}.`);
- if(pr&&inv.includes(pr)&&claim.rt!==pr)notify(g,s.sim,'faith',claim.home??capitalOf(w,g,pr),`${f.name} is divided over ${CAUSE_TEXT[cause]||cause}. Your realm has a say: choose a side in the Religion tab of Government & policies before ${Math.round((D.ends-s.sim.day)/MONTH)} months pass.`);
+ if(pr&&inv.includes(pr)&&claim.rt!==pr)notify(g,s.sim,'faith',claim.home??capitalOf(w,g,pr),`${f.name} is divided over ${CAUSE_TEXT[cause]||cause}. Your realm has a say: choose a side in the Religion tab of Government before ${Math.round((D.ends-s.sim.day)/MONTH)} months pass.`);
  return D;}
 export function disputeView(s:any,D:any){const C=census(s);return {...weigh(s,D,C),need:NEED[D.aim]??.33};}
 function resolveDispute(s:any,D:any){const w=s.world,g=s.sim.game,R=g.rel,f=g.faiths[D.d],C=census(s),W=weigh(s,D,C),need=NEED[D.aim]??.33,pr=g.player&&!g.player.over?playerRoot(w,g):null;let text='';
@@ -600,7 +600,7 @@ function pressureYear(s:any,C:any){const w=s.world,g=s.sim.game,R=g.rel;if(!g.pl
  const mine=C.by.get(me)||new Map(),pop=C.pop.get(me)||1;let famShare=0,best=-1,bv=0;for(const [d,n] of mine){if(isOfficial(g,law,d)||rootOf(g,d)===rootOf(g,law.off))famShare+=n/pop;else if(n>bv){bv=n;best=d;}}
  let why='';if(famShare<.3&&bv/pop>=.5)why=`most of your people (${Math.round(bv/pop*100)}%) follow ${g.faiths[best].name}`;
  else{const nb=neighboursOfRealm(w,me),cnt:Record<string,number>={};for(const o of nb){const f=realmFaith(s,o);if(f>=0)cnt[f]=(cnt[f]||0)+1;}const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];if(top&&nb.length>=2&&top[1]>=nb.length*.6&&+top[0]!==law.off&&perceive(g,law.off,+top[0])<.5){best=+top[0];why=`${top[1]} of your ${nb.length} neighbours hold ${g.faiths[best].name} as their state religion`;}}
- if(!why)return;R.press={d:best,day:s.sim.day,why,open:true};notify(g,s.sim,'faith',capitalOf(w,g,me),`Pressure to convert: ${why}. Accept or resist in the Religion tab of Government & policies.`);}
+ if(!why)return;R.press={d:best,day:s.sim.day,why,open:true};notify(g,s.sim,'faith',capitalOf(w,g,me),`Pressure to convert: ${why}. Accept or resist in the Religion tab of Government.`);}
 export function answerPressure(s:any,accept:boolean){const w=s.world,g=s.sim.game,R=ensureRel(s),me=playerRoot(w,g),P=R.press;if(!P?.open)throw Error('No one is pressing you now.');P.open=false;const law=lawOf(g,me),old=law.off;
  if(accept){law.off=P.d;law.fam=false;if(law.mode==='none'||law.mode==='neutral'||law.mode==='multi')law.mode='official';R.pers[me]={id:rulerOf(s,me)?.id??0,d:P.d};for(const i of realm(w,me))g.stab[i]=clamp(g.stab[i]-10*(old>=0?(R.f[i][old]||0):0),0,100);
   for(const o of neighboursOfRealm(w,me))if(realmFaith(s,o)===P.d)addOpinion(g,o,me,8);log(s,P.d,`${realmName(w,g,me)} gave in and took up ${g.faiths[P.d].name}.`);return `${g.faiths[P.d].name} is now your state religion. Its followers and your neighbours are pleased; those loyal to ${old>=0?g.faiths[old].name:'the old faith'} are not.`;}
@@ -625,7 +625,7 @@ function aiFaithMonth(s:any,month:number,C:any){const w=s.world,g=s.sim.game,R=g
    if(p>=.75){if(cur!=='welcome'&&r()<.2)law.per[m.by]='welcome';continue;}
    const bite=(m.last?.share||0)>.04||devout;if(bite&&r()<(devout?.35:.15)){const next=cur==='welcome'?'tolerate':cur==='tolerate'?'restrict':'expel';law.per[m.by]=next;
     if(next==='expel')setPolicy(s,rt,m.by,'expel');
-    else if(m.by===pr&&!R.demands.some((x:any)=>x.rt===rt&&x.open)){R.demands.push({rt,day:s.sim.day,at:m.at,open:true});notify(g,s.sim,'faith',m.at,`${realmName(w,g,rt)} demands that you stop sending missionaries into ${w.provinces[m.at].name}. Answer in the Religion tab of Government & policies.`);}}
+    else if(m.by===pr&&!R.demands.some((x:any)=>x.rt===rt&&x.open)){R.demands.push({rt,day:s.sim.day,at:m.at,open:true});notify(g,s.sim,'faith',m.at,`${realmName(w,g,rt)} demands that you stop sending missionaries into ${w.provinces[m.at].name}. Answer in the Religion tab of Government.`);}}
    // answer with a mission of their own in the same town
    if(r()<.15&&!R.m.some((x:any)=>x.status==='active'&&x.by===rt&&x.at===m.at)){try{startMission(s,rt,sf,m.at,'communities',devout?3:2,0);}catch{}}}
   // their own missions: at home where the state faith is weak, then into neighbours, sometimes into the player's towns

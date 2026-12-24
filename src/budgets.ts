@@ -9,6 +9,8 @@
 // spot also makes some events likely (see BUDGET_EVENTS), and those can cost more than the money.
 import {clamp} from './core.ts';
 import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
+import {capacity,SKILLS} from './sim.ts';import {corruption} from './offices.ts';
+import {controlOf,reachOf,bossesOf,freedomOf,aiControl} from './control.ts';import {rng} from './core.ts';
 export type Service={key:string;label:string;note:string;max:number;lag:number;sweet:number;over:string};
 // max: coin a month for every 100 people at the top of the bar; lag: months for what a town has to get most of the way to
 // what it is paid for; sweet: share of the bar beyond which more does harm (1 means never)
@@ -32,7 +34,7 @@ export const SERVICES:Service[]=[
 export const SKEYS=SERVICES.map(x=>x.key);
 const S_=new Map(SERVICES.map(x=>[x.key,x]));
 export type Budget=Record<string,number>;
-export function ensureBudgets(s:any){const g=s.sim.game,n=s.world.provinces.length;const B=(g.budgets??={realm:null,local:{},stock:{},learning:[]});
+export function ensureBudgets(s:any){const g=s.sim.game,n=s.world.provinces.length;const B=(g.budgets??={realm:null,local:{},stock:{},learning:[]});B.node??={};B.ai??={};B.kept??={};
  for(const k of SKEYS){B.stock[k]??=[];while(B.stock[k].length<n)B.stock[k].push(0);}while(B.learning.length<n)B.learning.push(10);
  if(!B.realm){B.realm={};for(const k of SKEYS)B.realm[k]=0;
   // a realm that ran the old programmes keeps them, at the same share of their bar
@@ -43,75 +45,163 @@ export function ensureBudgets(s:any){const g=s.sim.game,n=s.world.provinces.leng
   const me=g.player&&!g.player.over?playerRoot(s.world,g):null;if(me)for(const i of realm(s.world,me))for(const k of SKEYS)B.stock[k][i]=B.realm[k]/S_.get(k)!.max;
   if(g.growth?.policy)for(const o of Object.keys(map).concat('grand'))g.growth.policy[o]=0;}
  return B;}
-// what one town is paid, per 100 people a month, for each service: its own figure if it has one, else the realm's
-export function budgetOf(s:any,i:number):Budget{const B=ensureBudgets(s),own=B.local[i]||{},out:Budget={};for(const k of SKEYS)out[k]=own[k]??B.realm[k]??0;return out;}
-export function setBudget(s:any,where:number|'realm',key:string,v:number){const g=s.sim.game,w=s.world,me=playerRoot(w,g);if(!me)throw Error('No realm');const sv=S_.get(key);if(!sv)throw Error('No such service');
+// --- who decides what a town gets ----------------------------------------------------------------------------------------
+// The crown sets the realm's spending, and, as far down the ladder as its control reaches, the spending of provinces,
+// divisions and (for a dictator) single towns. Below that reach every governor on the way down takes what comes from above and
+// divides it his own way (reshape). The town pays for what the crown ordered; what arrives is what the governors let through.
+const sk=(q:any,name:string)=>q?.sk?.[SKILLS.indexOf(name)]??5;
+const tr=(q:any,k:number)=>!!q?.tr?.includes(k);/* 0 Ambitious 1 Compassionate 2 Loyal 3 Ruthless 4 Reformist 5 Devout 6 Pragmatic 7 Bold 8 Cautious 9 Generous */
+// what a person would rather spend on, by skill and nature: a soldier likes walls and a watch, a priest temples, a scholar schools
+export function leanOf(q:any):Record<string,number>{const m:Record<string,number>={};for(const k of SKEYS)m[k]=1;if(!q)return m;const up=(ks:string[],f:number)=>{for(const k of ks)m[k]*=f;};
+ if(sk(q,'Military')>=7)up(['police','walls'],1.45);if(sk(q,'Charisma')>=7)up(['culture','heralds'],1.4);if(sk(q,'Scholarship')>=7)up(['schools','scholars'],1.5);if(sk(q,'Economics')>=7)up(['markets','industry','farms'],1.3);
+ if(tr(q,5))up(['temples'],1.8);if(tr(q,1))up(['relief','health'],1.4);if(tr(q,3)){up(['police','courts'],1.4);up(['relief'],.6);}if(tr(q,9))up(['culture','relief'],1.3);if(tr(q,4))up(['schools','water','health'],1.3);if(tr(q,8))up(['walls','farms'],1.2);if(tr(q,7))up(['industry','markets'],1.2);
+ const c=corruption(q);if(c>=6){up(['culture','walls','heralds'],1+c*.06);up(['schools','relief','health'],1-c*.05);}/* a corrupt man buys show and safety for himself */
+ return m;}
+// a governor divides `v` among the services of town i, with `free` (0..1) as how far he may stray from it
+function reshape(s:any,v:Budget,q:any,i:number,free:number,seat:boolean):Budget{if(!q||free<=0)return v;const total=SKEYS.reduce((t,k)=>t+v[k],0);if(!total)return v;
+ const c=corruption(q),able=clamp((sk(q,'Administration')+sk(q,'Organization'))/20,0,1),wise=clamp((sk(q,'Intelligence')+sk(q,'Judgment'))/20,0,1),lean=leanOf(q),r=rng('gov/'+q.id+'/'+i+'/'+Math.floor(s.sim.day/360));
+ const skim=c/10*free*.45,T=total*(1-skim)*(seat&&c>=5?1+c/10*free*.6:1);/* what he keeps; and a corrupt man spends some of it on his own seat */
+ const want:Record<string,number>={};let sum=0;for(const sv of SERVICES){const k=sv.key,need=needOf(s,k,i)*sv.max,mine=v[k];let x=(wise*need+(1-wise)*mine+.02)*lean[k]*(1+(1-able)*.7*(r()*2-1));x=Math.max(0,x);want[k]=x;sum+=x;}
+ const out:Budget={};for(const sv of SERVICES){const k=sv.key;out[k]=clamp((1-free)*v[k]*(1-skim)+free*T*want[k]/Math.max(1e-9,sum),0,sv.max);}return out;}
+const leaderAt=(s:any,i:number)=>{if(!(i>=0))return null;const l=s.sim.leaders[s.world.provinces[i].id];return l?s.sim.people[l.id-1]:null;};
+// the seat of a division: its biggest town, whose leader is the governor
+const SEATS=new WeakMap<any,{day:number;m:Map<string,number>}>();
+/* worked out once a day, and again whenever the realm's divisions were redrawn that day */
+export function seatOfNode(s:any,node:string){let c=SEATS.get(s.sim.game);const j0=c?.m.get(node);if(!c||c.day!==s.sim.day||j0===undefined||(j0>=0&&!bossesOf(s.world,j0).includes(node))){c={day:s.sim.day,m:new Map()};SEATS.set(s.sim.game,c);const w=s.world;for(let i=0;i<w.provinces.length;i++){for(const b of bossesOf(w,i)){const j=c.m.get(b);if(j===undefined||w.provinces[i].population>w.provinces[j].population)c.m.set(b,i);}}}if(!c.m.has(node))c.m.set(node,-1);return c.m.get(node)!;}
+// for town i: what the crown orders (and pays) and what actually arrives
+export function flowOf(s:any,i:number):{set:Budget;got:Budget;kept:number;by:string[]}{const w=s.world,g=s.sim.game,B=ensureBudgets(s),rt=sovereign(w,i),me=g.player&&!g.player.over?playerRoot(w,g):null;
+ const bosses=bossesOf(w,i),n=controlOf(g,rt),reach=reachOf(n,bosses.length),free=freedomOf(n);
+ let v:Budget={...(rt===me?B.realm:B.ai[rt]||{})};for(const k of SKEYS)v[k]??=0;const by:string[]=[];
+ const set0={...v};let set=set0;
+ bosses.forEach((node,d)=>{const q=leaderAt(s,seatOfNode(s,node)),mine=rt===me&&d<reach&&B.node[node];
+  if(mine){v={...v,...B.node[node]};set={...set,...B.node[node]};}
+  else{const f=d<reach?free*.35:free;/* inside the crown's reach a governor only adjusts; beyond it he decides */const before=SKEYS.reduce((t,k)=>t+v[k],0);v=reshape(s,v,q,i,f,seatOfNode(s,node)===i);if(q&&f>.1)by.push(node);void before;}});
+ if(rt===me&&reach>bosses.length&&B.local[i]){v={...v,...B.local[i]};set={...set,...B.local[i]};}
+ const kept=Math.max(0,SKEYS.reduce((t,k)=>t+set[k],0)-SKEYS.reduce((t,k)=>t+v[k],0));return {set,got:v,kept,by};}
+// what one town receives for each service (after governors)
+export function budgetOf(s:any,i:number):Budget{return flowOf(s,i).got;}
+// where the crown may set spending: the realm, each division its control reaches, and (for a dictator) every town
+export function placesFor(s:any){const w=s.world,g=s.sim.game,me=playerRoot(w,g)!,n=controlOf(g,me),nodes=new Map<string,number>();let towns=false;
+ for(const i of realm(w,me)){const b=bossesOf(w,i),r=reachOf(n,b.length);b.forEach((node,d)=>{if(d<r)nodes.set(node,d);});if(r>b.length)towns=true;}
+ return {nodes:[...nodes].map(([id,d])=>({id,depth:d,name:w.nodes[id]?.name||id,seat:seatOfNode(s,id)})),towns,control:n};}
+export function setBudget(s:any,where:number|string|'realm',key:string,v:number){const g=s.sim.game,w=s.world,me=playerRoot(w,g);if(!me)throw Error('No realm');const sv=S_.get(key);if(!sv)throw Error('No such service');
  if(!(v>=0&&v<=sv.max+1e-9))throw Error(`Between 0 and ${sv.max} coin per 100 people a month.`);const B=ensureBudgets(s);v=Math.round(v*100)/100;
- if(where==='realm'){B.realm[key]=v;return;}if(!realm(w,me).includes(where))throw Error('Not your town');(B.local[where]??={})[key]=v;}
+ if(where==='realm'){B.realm[key]=v;return;}const P=placesFor(s);
+ if(typeof where==='string'){if(!P.nodes.some(x=>x.id===where))throw Error('Your word does not reach that far down. Take more control first.');(B.node[where]??={})[key]=v;return;}
+ if(!realm(w,me).includes(where))throw Error('Not your town');if(!P.towns)throw Error('Only a dictator sets the spending of single towns.');(B.local[where]??={})[key]=v;}
+export function clearPlace(s:any,where:number|string){const B=ensureBudgets(s);if(typeof where==='string')delete B.node[where];else delete B.local[where];}
 export function clearLocal(s:any,i:number){delete ensureBudgets(s).local[i];}
-// how good a service is for a town, from what it has (0..1 of the bar): rises to 1 at the sweet spot, then falls, below zero at the top
-export function benefit(key:string,have:number){const sv=S_.get(key)!;if(have<=sv.sweet)return have/sv.sweet;return 1-(have-sv.sweet)/(1-sv.sweet)*2;}
-export const overOf=(key:string,have:number)=>{const sv=S_.get(key)!;return sv.sweet<1&&have>sv.sweet+.05?(have-sv.sweet)/(1-sv.sweet):0;};
+// How much of each service a town needs is not fixed: it moves with the town. A hamlet needs a constable; a city of a
+// hundred thousand needs a great watch, or crime takes the streets and the watch itself goes bad. Crowded towns need healers
+// and drains; poor and hungry towns need relief; rich towns expect festivals; devout towns, temples; a far-flung realm,
+// heralds. Every number here is read fresh each month, so the right amount drifts as the town grows, prospers or suffers.
+// The court never sees the exact figure: only a rough reading (see budgetView), and the events that follow.
+const HARMS=new Set(['police','courts','relief','culture','temples','heralds']);
+const sizeOf=(p:any)=>clamp(Math.log10(Math.max(10,p.population)/300)/2.6,0,1);/* 0 for a hamlet, 1 at about 120,000 */
+/* worked out once a day per town and service: needs change slowly, and many parts of the month ask */
+const NEEDS=new WeakMap<any,{day:number;m:Map<number,number>}>();
+export function needOf(s:any,k:string,i:number){let c=NEEDS.get(s.sim.game);if(!c||c.day!==s.sim.day){c={day:s.sim.day,m:new Map()};NEEDS.set(s.sim.game,c);}const key=i*32+SKEYS.indexOf(k);let v=c.m.get(key);if(v===undefined){v=needRaw(s,k,i);c.m.set(key,v);}return v;}
+function needRaw(s:any,k:string,i:number){const w=s.world,g=s.sim.game,p=w.provinces[i],size=sizeOf(p),crowd=clamp(p.population/Math.max(1,capacity(p)),0,1.5),
+  poor=1-econOf(s,i)/100,hungry=g.food[i]/Math.max(1,p.population)<2?1:0,calm=(g.stab[i]??50)/100,me=sovereign(w,i),n=realm(w,me).length,
+  war=(g.war?.wars||[]).some((x:any)=>x.open&&(x.a===me||x.b===me)),graft=(()=>{const l=s.sim.leaders[p.id];return l?corruption(s.sim.people[l.id-1])/10:.3;})();
+ const v:Record<string,number>={police:.08+.6*size+.15*(1-calm)+.1*poor,courts:.1+.35*size+.3*graft,relief:.05+.55*poor+.25*hungry,culture:.1+.6*(1-poor)+.1*size,
+  temples:.1+.6*(g.devout?.[i]??.3),heralds:.1+.45*Math.min(1,n/40)+.2*(1-calm),health:.25+.55*crowd*(.5+.5*size),water:.15+.65*crowd*(.4+.6*size),housing:.15+.6*crowd,
+  markets:.25+.45*(1-poor)+.2*size,farms:.3+.5*hungry,industry:.35+.4*size,settlers:.4,walls:.2+.5*(war?1:0),schools:.7,scholars:.6};
+ return clamp(v[k]??.5,.06,.95);}
+// what a service gives, from what the town has against what it needs: up to 1 when it has enough; services that can do harm
+// turn sour well past the need; the others only give a little more for a lot more money
+export function benefitOf(s:any,k:string,i:number){const r=have(s,k,i)/needOf(s,k,i)+(k==='police'?.5:0);if(r<=1)return r;if(HARMS.has(k))return r<=1.2?1:Math.max(-1.5,1-(r-1.2)*2.5);return 1+.15*Math.min(1,r-1);}
+export const overOf=(s:any,k:string,i:number)=>{if(!HARMS.has(k))return 0;const r=have(s,k,i)/needOf(s,k,i)+(k==='police'?.5:0);return r>1.2?Math.min(1,(r-1.2)/.8):0;};
+// crime: a big town with too small a watch. Grows with the town and with how short the watch falls
+export const crimeOf=(s:any,i:number)=>{if(!s.sim.game.budgets)return 0;const r=have(s,'police',i)/needOf(s,'police',i)+.5/* the guards every charter already pays keep half the order a town needs */;return sizeOf(s.world.provinces[i])*Math.max(0,1-r)*.9;};
 const have=(s:any,k:string,i:number)=>s.sim.game.budgets?.stock?.[k]?.[i]??0;
-const b=(s:any,k:string,i:number)=>benefit(k,have(s,k,i));
-// --- what the services do, read by the rest of the game --------------------------------------------------------------
+const b=(s:any,k:string,i:number)=>benefitOf(s,k,i);
+// --- levels of a town ---------------------------------------------------------------------------------------------------
 // learning, 0..100: grows slowly toward what the schools and scholars can give
 export const learningOf=(s:any,i:number)=>s.sim.game.budgets?.learning?.[i]??10;
-// tax receipts: learned people and busy markets earn more; courts keep officials honest; too much relief, less work
-export function incomeK(s:any,i:number){if(!s.sim.game.budgets)return 1;return 1+.3*(learningOf(s,i)-10)/90+.12*b(s,'markets',i)+.06*Math.max(0,b(s,'courts',i))-.1*overOf('relief',have(s,'relief',i));}
+// know-how: what learning becomes when there are scholars and workshops to use it
+export const techOf=(s:any,i:number)=>Math.round(clamp(learningOf(s,i)*(.45+.35*have(s,'scholars',i)+.2*(s.sim.game.growth?.industry?.[i]||0))*1.3,0,100));
+export const industryOf=(s:any,i:number)=>Math.round((s.sim.game.growth?.industry?.[i]||0)*100);
+// the strength of a town's economy: what an ordinary person there makes, 0..100
+export function econOf(s:any,i:number){const g=s.sim.game,G=g.growth;return Math.round(clamp(18+28*(G?.industry?.[i]||0)+14*(G?.farmland?.[i]||0)+.3*learningOf(s,i)+.15*(g.budgets?techOf(s,i):0)+8*have(s,'markets',i)+Math.min(10,(g.tradeSum?.[i]||0)*2)-(g.food[i]/Math.max(1,s.world.provinces[i].population)<2?12:0)-(g.war?.occ?.[i]!==undefined?25:0),0,100));}
+// --- what the services do, read by the rest of the game --------------------------------------------------------------
+// tax receipts: learned people and busy markets earn more; courts keep officials honest; too much relief, less work; crime steals
+export function incomeK(s:any,i:number){if(!s.sim.game.budgets)return 1;return Math.max(.5,1+.3*(learningOf(s,i)-10)/90+.12*b(s,'markets',i)+.06*Math.max(0,b(s,'courts',i))-.1*overOf(s,'relief',i)-.15*crimeOf(s,i));}
 // deaths: healers and clean water save lives
-export function mortalityK(s:any,i:number){if(!s.sim.game.budgets)return 1;return clamp(1-.22*b(s,'health',i)-.16*b(s,'water',i)-.05*learningOf(s,i)/100,.55,1.2);}
+export function mortalityK(s:any,i:number){if(!s.sim.game.budgets)return 1;return clamp(1-.22*Math.min(1,b(s,'health',i))-.16*Math.min(1,b(s,'water',i))-.05*learningOf(s,i)/100,.55,1.2);}
 export const lifeExpectancy=(s:any,i:number)=>Math.round(1/(.024*mortalityK(s,i)));
 // sieges: walls and militia make them slower
 export const wallsK=(s:any,i:number)=>1/(1+.8*Math.max(0,b(s,'walls',i)));
 // quality of life (who moves in): lines for the town's list
 export function qolParts(s:any,i:number){if(!s.sim.game.budgets)return [];const L:[string,number][]=[['Housing',10*b(s,'housing',i)],['Markets and fairs',6*b(s,'markets',i)],['Healers and hospitals',5*b(s,'health',i)],['Clean water',4*b(s,'water',i)],
- ['Schools',3*b(s,'schools',i)+2*b(s,'scholars',i)],['Festivals and arts',4*b(s,'culture',i)],['Poor relief',5*Math.min(1,b(s,'relief',i))],['Safe streets',6*b(s,'police',i)],['Settler incentives',12*b(s,'settlers',i)]];
+ ['Schools',3*b(s,'schools',i)+2*b(s,'scholars',i)],['Festivals and arts',4*b(s,'culture',i)],['Poor relief',5*Math.min(1,b(s,'relief',i))],['Safe streets',6*(b(s,'police',i)-.5)-10*crimeOf(s,i)],['Settler incentives',12*b(s,'settlers',i)]];
  return L.filter(x=>Math.abs(x[1])>=.5).map(x=>({label:x[0],v:Math.round(x[1])}));}
 // stability: lines for the town's list
-export function calmParts(s:any,i:number):[string,number][]{if(!s.sim.game.budgets)return [];return [['Town watch',6*b(s,'police',i)],['Courts',3*b(s,'courts',i)],['Poor relief',4*b(s,'relief',i)],['Festivals and arts',3*b(s,'culture',i)],['Temples and clergy',3*b(s,'temples',i)],['Heralds and news',2*b(s,'heralds',i)]];}
+export function calmParts(s:any,i:number):[string,number][]{if(!s.sim.game.budgets)return [];return [['Town watch',6*(b(s,'police',i)-.5)],['Crime',-12*crimeOf(s,i)],['Courts',3*b(s,'courts',i)],['Poor relief',4*b(s,'relief',i)],['Festivals and arts',3*b(s,'culture',i)],['Temples and clergy',3*b(s,'temples',i)],['Heralds and news',2*b(s,'heralds',i)]];}
+// a rough reading of whether a town has enough of something, as the court hears it: never exact
+export function readingOf(s:any,k:string,i:number,aim=false){const sv=S_.get(k)!,h=aim?(budgetOf(s,i)[k]||0)/sv.max:have(s,k,i),r=(h/needOf(s,k,i)+(k==='police'?.5:0))*(1+.18*Math.sin(i*12.9898+k.length*78.233+Math.floor(s.sim.day/360)*3.7));
+ return r<.45?'far too little':r<.85?'too little':r<=1.25?'about right':HARMS.has(k)?(r<1.7?'probably too much':'far too much'):'more than they need';}
 // --- once a month: pay, let what towns have follow the money, grow learning --------------------------------------------
-export function budgetsMonth(s:any){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;if(!me)return;const B=ensureBudgets(s),n=w.provinces.length,mine=new Set<number>(realm(w,me)),cap=capitalOf(w,g,me);
- for(const k of Object.keys(B.local))if(!mine.has(Number(k)))delete B.local[k];
- let short=false;
- for(let i=0;i<n;i++){const p=w.provinces[i];let paid:Budget|null=null;
-  if(mine.has(i)){const want=budgetOf(s,i),cost=Math.round(p.population/100*SKEYS.reduce((t,k)=>t+want[k],0));
-   const payer=g.treasury[i]>=cost?i:g.treasury[cap]>=cost?cap:-1;
-   if(cost>0&&payer>=0){g.treasury[payer]-=cost;if(g.last?.[payer]){g.last[payer].works=(g.last[payer].works||0)+cost;g.last[payer].close-=cost;}paid=want;}else if(cost>0)short=true;else paid=want;}
-  for(const sv of SERVICES){const A=B.stock[sv.key],target=paid?(paid[sv.key]||0)/sv.max:0;A[i]=clamp(A[i]+(target-A[i])/sv.lag*(target<A[i]?1.5:1),0,1);}
-  const L=B.learning,aim=10+55*benefit('schools',B.stock.schools[i])+25*benefit('scholars',B.stock.scholars[i])*Math.min(1,B.stock.schools[i]*2);L[i]=clamp(L[i]+(aim-L[i])/90,0,100);
+// Other courts spend the same way. Each year a court decides how much it can afford (what it would have put into the old
+// programmes: a share of its purse and of what comes in) and divides it by what its towns need, as its ruler leans.
+export function aiBudget(s:any,rt:string):Budget{const w=s.world,g=s.sim.game,R=realm(w,rt),pop=R.reduce((t:number,i:number)=>t+w.provinces[i].population,0)||1,purse=R.reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]),0),income=R.reduce((t:number,i:number)=>t+Math.max(0,g.last?.[i]?.income||0),0);
+ const per100=(purse/48+income/3)/pop*100,ruler=leaderAt(s,capitalOf(w,g,rt)),lean=leanOf(ruler),want:Budget={};let sum=0;
+ for(const sv of SERVICES){const need=R.reduce((t:number,i:number)=>t+needOf(s,sv.key,i)*w.provinces[i].population,0)/pop;want[sv.key]=need*sv.max*lean[sv.key];sum+=want[sv.key];}
+ const out:Budget={},k=Math.min(1,per100/Math.max(1e-9,sum));for(const sv of SERVICES)out[sv.key]=Math.round(clamp(want[sv.key]*k,0,sv.max)*100)/100;return out;}
+export function budgetsMonth(s:any){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;const B=ensureBudgets(s),n=w.provinces.length;
+ const roots=new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)));
+ if(s.sim.day%360===0||!Object.keys(B.ai).length)for(const rt of roots)if(rt!==me)B.ai[rt]=aiBudget(s,rt);
+ if(s.sim.day%1800<30)for(const rt of roots)if(rt!==me)aiControl(s,rt);
+ for(const k of Object.keys(B.ai))if(!roots.has(k))delete B.ai[k];
+ if(me){const mine=new Set<number>(realm(w,me));for(const k of Object.keys(B.local))if(!mine.has(Number(k)))delete B.local[k];}
+ let short=false;const kept:Record<string,number>={};
+ for(let i=0;i<n;i++){const p=w.provinces[i],rt=sovereign(w,i),cap=capitalOf(w,g,rt),f=flowOf(s,i);let got:Budget|null=null;
+  const cost=Math.round(p.population/100*SKEYS.reduce((t,k)=>t+(f.set[k]||0),0));
+  const payer=g.treasury[i]>=cost?i:g.treasury[cap]>=cost?cap:-1;
+  if(cost>0&&payer>=0){g.treasury[payer]-=cost;if(g.last?.[payer]){g.last[payer].works=(g.last[payer].works||0)+cost;g.last[payer].close-=cost;}got=f.got;if(f.kept>0)kept[rt]=(kept[rt]||0)+f.kept*p.population/100;}
+  else if(cost>0){if(rt===me)short=true;}else got=f.got;
+  for(const sv of SERVICES){const A=B.stock[sv.key],target=got?(got[sv.key]||0)/sv.max:0;A[i]=clamp(A[i]+(target-A[i])/sv.lag*(target<A[i]?1.5:1),0,1);}
+  const L=B.learning,aim=10+55*Math.min(1.15,benefitOf(s,'schools',i))+25*Math.min(1.15,benefitOf(s,'scholars',i))*Math.min(1,B.stock.schools[i]*2);L[i]=clamp(L[i]+(aim-L[i])/90,0,100);
   p.mortK=mortalityK(s,i);}
- B.short=short;}
+ B.short=short;B.kept=kept;}
 // --- the screen ----------------------------------------------------------------------------------------------------------
-export function budgetView(s:any,where:number|'realm'){const w=s.world,g=s.sim.game,me=playerRoot(w,g)!,B=ensureBudgets(s),towns=realm(w,me),at=where==='realm'?towns:[where];
- const pop=at.reduce((t:number,i:number)=>t+w.provinces[i].population,0)||1,pick=(i:number)=>where==='realm'?(B.local[i]?budgetOf(s,i):B.realm):budgetOf(s,i);
- const val=where==='realm'?B.realm:budgetOf(s,where),own=where!=='realm'&&!!B.local[where];
+export function budgetView(s:any,where:number|string|'realm'){const w=s.world,g=s.sim.game,me=playerRoot(w,g)!,B=ensureBudgets(s),towns=realm(w,me);
+ const at=where==='realm'?towns:typeof where==='string'?towns.filter((i:number)=>bossesOf(w,i).includes(where)):[where];
+ const pop=at.reduce((t:number,i:number)=>t+w.provinces[i].population,0)||1;
+ const val:Budget=where==='realm'?B.realm:typeof where==='string'?{...B.realm,...(B.node[where]||{})}:flowOf(s,where).set,own=where==='realm'?false:typeof where==='string'?!!B.node[where]:!!B.local[where];
  const avg=(f:(i:number)=>number)=>at.reduce((t:number,i:number)=>t+f(i)*w.provinces[i].population,0)/pop;
- const rows=SERVICES.map(sv=>{const hv=avg(i=>have(s,sv.key,i)),aim=(val[sv.key]||0)/sv.max;return {...sv,overText:sv.over,v:val[sv.key]||0,have:hv,aim,over:overOf(sv.key,hv),overAim:overOf(sv.key,aim),years:Math.max(.1,sv.lag*1.6/12)};});
- const cost=Math.round(at.reduce((t:number,i:number)=>t+w.provinces[i].population/100*SKEYS.reduce((u,k)=>u+(pick(i)[k]||0),0),0));
- return {rows,cost,own,short:!!B.short,learning:Math.round(avg(i=>learningOf(s,i))),life:Math.round(avg(i=>lifeExpectancy(s,i))),income:Math.round((avg(i=>incomeK(s,i))-1)*100),localCount:Object.keys(B.local).length};}
+ const word=(k:string,aim:boolean)=>{const c:Record<string,number>={};for(const i of at){const x=readingOf(s,k,i,aim);c[x]=(c[x]||0)+w.provinces[i].population;}return Object.entries(c).sort((x,y)=>y[1]-x[1])[0]?.[0]||'about right';};
+ const rows=SERVICES.map(sv=>{const hv=avg(i=>have(s,sv.key,i)),aim=(val[sv.key]||0)/sv.max;return {...sv,overText:sv.over,v:val[sv.key]||0,have:hv,aim,now:word(sv.key,false),then:word(sv.key,true),over:avg(i=>overOf(s,sv.key,i)),years:Math.max(.1,sv.lag*1.6/12)};});
+ const flows=at.map((i:number)=>({i,f:flowOf(s,i)})),cost=Math.round(flows.reduce((t:number,x:any)=>t+w.provinces[x.i].population/100*SKEYS.reduce((u,k)=>u+(x.f.set[k]||0),0),0));
+ const kept=Math.round(flows.reduce((t:number,x:any)=>t+w.provinces[x.i].population/100*x.f.kept,0)*(1+.25*Math.sin(s.sim.day/97)));/* a rumour, not an account */
+ const govs=[...new Set(flows.flatMap((x:any)=>x.f.by))].map((id:any)=>({id,name:w.nodes[id]?.name||id,who:(()=>{const q=leaderAt(s,seatOfNode(s,id));return q?q.n+' '+q.f:'nobody';})()}));
+ return {rows,cost,own,kept,govs,short:!!B.short,tech:Math.round(avg(i=>techOf(s,i))),industry:Math.round(avg(i=>industryOf(s,i))),econ:Math.round(avg(i=>econOf(s,i))),crime:Math.round(avg(i=>crimeOf(s,i))*100),learning:Math.round(avg(i=>learningOf(s,i))),life:Math.round(avg(i=>lifeExpectancy(s,i))),income:Math.round((avg(i=>incomeK(s,i))-1)*100),localCount:Object.keys(B.local).length+Object.keys(B.node).length};}
 // --- events that pushing past a sweet spot makes likely (drawn like any other event) ------------------------------------------
-const hv=(c:any,k:string)=>c.g.budgets?.stock?.[k]?.[c.i]??0;
+const ov=(c:any,k:string)=>c.g.budgets?overOf(c.s,k,c.i):0;
 export const BUDGET_EVENTS:any[]=[
- {id:'b:brutal',cat:'People',w:(c:any)=>overOf('police',hv(c,'police'))*3,make:(c:any)=>({text:`The watch of ${c.p.name} beat a carter to death over a toll he could not pay. The street is in uproar.`,options:[
+ {id:'b:crime',cat:'People',w:(c:any)=>c.g.budgets?crimeOf(c.s,c.i)*3:0,make:(c:any)=>({text:`Gangs run the lower town of ${c.p.name}. The few watchmen there take their coin and look away.`,options:[
+  {key:'purge',label:'Purge the watch and hire new men',detail:'Costly, and the streets are safer.',fx:{coin:-c.pop*.04,stab:3,mood:{able:2}},tone:'kind'},
+  {key:'deal',label:'Make a quiet deal with the gang bosses',detail:'Calm returns, bought and paid for.',fx:{coin:-c.pop*.01,graft:1,stab:2,mood:{honest:-3}},tone:'cautious'},
+  {key:'army',label:'Send soldiers into the streets',detail:'Order by force.',fx:{stab:-2,morale:-4,mood:{strong:3,just:-2}},tone:'harsh'}]})},
+ {id:'b:brutal',cat:'People',w:(c:any)=>ov(c,'police')*3,make:(c:any)=>({text:`The watch of ${c.p.name} beat a carter to death over a toll he could not pay. The street is in uproar.`,options:[
   {key:'punish',label:'Hang the guilty watchmen',detail:'Justice is seen to be done; the watch is bitter and lazier for a while.',fx:{stab:3,loyal:-10,mood:{just:3}},tone:'kind'},
   {key:'cover',label:'Say he resisted',detail:'The watch stays loyal; the people know the truth.',fx:{stab:-5,mood:{honest:-3,just:-2}},tone:'harsh'},
   {key:'pay',label:'Pay the family and cut the watch',detail:'Blood money, and a smaller watch.',fx:{coin:-c.pop*.03,stab:1,mood:{generous:2}},tone:'cautious'}]})},
- {id:'b:prisons',cat:'Court',w:(c:any)=>overOf('courts',hv(c,'courts'))*3,make:(c:any)=>({text:`The prison of ${c.p.name} is full of men sentenced to years for stealing bread. Their families march on the court.`,options:[
+ {id:'b:prisons',cat:'Court',w:(c:any)=>ov(c,'courts')*3,make:(c:any)=>({text:`The prison of ${c.p.name} is full of men sentenced to years for stealing bread. Their families march on the court.`,options:[
   {key:'pardon',label:'Pardon the petty thieves',detail:'Families are grateful; judges grumble that the law means nothing.',fx:{stab:4,graft:1,mood:{generous:2,strong:-2}},tone:'kind'},
   {key:'uphold',label:'The law is the law',detail:'Order is kept; the bitterness lasts.',fx:{stab:-4,mood:{strong:2,just:-3}},tone:'harsh'},
   {key:'labour',label:'Send them to work on the walls',detail:'Free labour; hard to be forgiven.',fx:{works:.02,stab:-2,mood:{just:-1}},tone:'bold'}]})},
- {id:'b:idle',cat:'People',w:(c:any)=>overOf('relief',hv(c,'relief'))*2.5,make:(c:any)=>({text:`In ${c.p.name} the farmers say they cannot find hands at harvest: men live on relief and drink.`,options:[
+ {id:'b:idle',cat:'People',w:(c:any)=>ov(c,'relief')*2.5,make:(c:any)=>({text:`In ${c.p.name} the farmers say they cannot find hands at harvest: men live on relief and drink.`,options:[
   {key:'work',label:'Relief only for those who work',detail:'Harvest saved; the poor are angry.',fx:{food:c.pop*.3,stab:-3,mood:{generous:-2}},tone:'harsh'},
   {key:'keep',label:'Keep it as it is',detail:'The poor are content; the barns are emptier.',fx:{food:-c.pop*.3,stab:2,mood:{generous:2}},tone:'kind'}]})},
- {id:'b:waste',cat:'Court',w:(c:any)=>overOf('culture',hv(c,'culture'))*2,make:(c:any)=>({text:`Pamphlets in ${c.p.name} count the cost of your feasts against the price of bread.`,options:[
+ {id:'b:waste',cat:'Court',w:(c:any)=>ov(c,'culture')*2,make:(c:any)=>({text:`Pamphlets in ${c.p.name} count the cost of your feasts against the price of bread.`,options:[
   {key:'cut',label:'Cancel the next festival',detail:'Seen as prudent; the young are disappointed.',fx:{coin:c.pop*.02,stab:-2,mood:{generous:-1,able:2}},tone:'cautious'},
   {key:'bread',label:'Give out bread at the next one',detail:'Costly, and well liked.',fx:{coin:-c.pop*.03,stab:3,mood:{liked:3}},tone:'kind'},
   {key:'jail',label:'Find the printers',detail:'The pamphlets stop.',fx:{stab:-1,mood:{strong:2,just:-3}},tone:'harsh'}]})},
- {id:'b:clergy',cat:'Faith',w:(c:any)=>overOf('temples',hv(c,'temples'))*2.5,make:(c:any)=>({text:`The rich temples of ${c.p.name} demand a say in who governs the town.`,options:[
+ {id:'b:clergy',cat:'Faith',w:(c:any)=>ov(c,'temples')*2.5,make:(c:any)=>({text:`The rich temples of ${c.p.name} demand a say in who governs the town.`,options:[
   {key:'grant',label:'Give the priests a seat on the council',detail:'The faithful are pleased; your mayor less so.',fx:{stab:3,loyal:-8},tone:'kind'},
   {key:'refuse',label:'Refuse, and trim their purse',detail:'Your power is kept; the pulpits turn against you.',fx:{coin:c.pop*.02,nat:-1,mood:{strong:2}},tone:'harsh'}]})},
- {id:'b:lies',cat:'Court',w:(c:any)=>overOf('heralds',hv(c,'heralds'))*2,make:(c:any)=>({text:`In ${c.p.name} people laugh at the heralds. A rhyme about your "great victories" is sung in every tavern.`,options:[
+ {id:'b:lies',cat:'Court',w:(c:any)=>ov(c,'heralds')*2,make:(c:any)=>({text:`In ${c.p.name} people laugh at the heralds. A rhyme about your "great victories" is sung in every tavern.`,options:[
   {key:'quiet',label:'Fewer proclamations',detail:'Your word will count for more, in time.',fx:{mood:{honest:3},loyal:-3},tone:'cautious'},
   {key:'ban',label:'Ban the rhyme',detail:'Everyone learns it now.',fx:{stab:-2,mood:{strong:1,liked:-2}},tone:'harsh'}]})},
  {id:'b:scholars',cat:'Learning',w:(c:any)=>(c.g.budgets?.learning?.[c.i]??0)>55?.6:0,make:(c:any)=>({text:`Scholars of ${c.p.name} ask leave to print books in the common tongue.`,options:[
