@@ -1,3 +1,4 @@
+import {drawSiege} from './siegefx.ts';
 import {faithPaint} from './faith.ts';
 import {activeRoutes,shipment} from './commerce.ts';
 import {drawUnitMark} from './unitmarks.ts';
@@ -153,16 +154,19 @@ export class Renderer{
   const st=styleOfView(v),known=(k:number)=>!this.sight||this.sight.lv[k]>0&&!this.sight.stale[k];let scaleOf:((k:number)=>number[])|null=null;
   if(v.mode==='Population'){const d=w.provinces.map((p:any)=>p.population/Math.max(1,p.footprint.length)),top=d.slice().sort((a:number,b:number)=>a-b)[Math.floor(d.length*.96)]||1;scaleOf=k=>ramp(st.people,Math.sqrt(d[k]/top));}
   else if(v.mode==='Contentment'&&gm?.stab)scaleOf=k=>ramp(st.calm,(gm.stab[k]-15)/75);
-  else if(v.mode==='Regard'&&gm){const sel=Math.max(0,w.provinces.findIndex((p:any)=>p.id===this.state.selected)),memo=new Map<number,number[]>();scaleOf=k=>{let c=memo.get(k);if(!c){c=k===sel?[255,248,214]:ramp(st.calm,(regard(this.state,sel,k).v+60)/120);memo.set(k,c);}return c;};}
+  /* What the chosen place thinks of every other: green is friendly, red is hostile, no colour is indifferent. */
+  let regardOf:((k:number)=>number)|null=null;if(v.mode==='Regard'&&gm){const sel=Math.max(0,w.provinces.findIndex((p:any)=>p.id===this.state.selected)),memo=new Map<number,number>();regardOf=k=>{let r=memo.get(k);if(r===undefined){r=k===sel?999:regard(this.state,sel,k).v;memo.set(k,r);}return r;};}
   // Where the ministries work: their colours on your own pale land, everything else drained of colour.
   if(v.mode==='Ministries'){const at=new Map<number,number[][]>();for(const q of placed(this.state)){const i=q.work.at>=0?q.work.at:q.at;if(!at.has(i))at.set(i,[]);at.get(i)!.push(tone(st,rgb(SEATS[q.key].color)));}const mine=new Set(gm?.player&&!gm.player.over?realm(w,playerRoot(w,gm)!):[]),pale=st.id==='digital'?[46,84,112]:[214,204,178],dull=st.id==='digital'?[14,28,44]:[122,120,112];scaleOf=k=>{const l=at.get(k);return l?[0,1,2].map(d=>l.reduce((a,c)=>a+c[d],0)/l.length):mine.has(k)?pale:dull;};}
   const area=['Political','Provinces','Administration'].includes(v.mode),deep=st.flat&&(area||v.mode==='Ministries')?borderDepth(w,area?political.map((c:any)=>c.join()):w.provinces.map((_:any,k:number)=>scaleOf!(k).join())):null,toned=st.flat?political.map((c:any)=>tone(st,c)):political,palT=pal.map(c=>tone(st,c));
   const gr=ground(w);for(let y=0;y<H;y++)for(let x=0;x<W;x++){const i=y*W+x,h=w.height[i];if(h<=0){colors[i*3]=DEEP[0];colors[i*3+1]=DEEP[1];colors[i*3+2]=DEEP[2];continue;}
    const z=w.zones[i];let c=[bcol[i*3],bcol[i*3+1],bcol[i*3+2]];
    if(area)c=blend(c,toned[z],st.flat?clamp(edgeWeight(st,deep![i])*(.45+v.opacity*.8)):v.opacity);
+   else if(regardOf){if(z>=0&&known(z)){const r=regardOf(z);if(r===999)c=blend(c,[255,255,255],.55);else{const t=clamp(Math.abs(r)/50,0,1);if(t>.08)c=blend(c,r>0?[40,200,70]:[225,35,35],.2+.7*t);}}}
    else if(scaleOf){if(z>=0&&known(z))c=blend(c,scaleOf(z),st.flat?(v.mode==='Ministries'?(st.id==='digital'?.42:.62)*Math.min(1,.35+deep![i]*.22):.9):Math.max(v.opacity,.78));}
    else if(v.mode==='Religion'&&faithCol){const fc=faithCol[w.zones[i]];if(fc)c=blend(c,tone(st,fc.c),clamp(.35+.6*fc.a,0,.9));}
-   else if(dim>=0&&w.fields[dim]){const shares=localShares(w,x,y,dim)!,mix=[0,0,0];for(let k=0;k<20;k++)for(let d=0;d<3;d++)mix[d]+=shares[k]*palT[k][d];c=blend(c,mix,st.id==='digital'?v.opacity*.55:v.opacity);}
+   /* Each place in the colour of its main people (tongue, culture); strong where they are most, fainter where it is mixed. */
+   else if(dim>=0&&w.fields[dim]){const shares=localShares(w,x,y,dim)!;let top=0;for(let k=1;k<20;k++)if(shares[k]>shares[top])top=k;const sh=shares[top];c=blend(c,pal[top],clamp((.35+.65*clamp((sh-.3)/.4,0,1))*Math.max(.75,v.opacity),0,.92));}
    else if(v.mode==='Connections'){const shares=[0,1,2,3].map(d=>localShares(w,x,y,d)),score=similarity(shares,home.shares,v.factor).value;if(score!==null){c=blend(c,ramp(st.near,score),st.flat?.9:v.opacity);}}
    if(st.id==='medieval'||st.id==='digital'){colors[i*3]=c[0];colors[i*3+1]=c[1];colors[i*3+2]=c[2];continue;}
    // Stronger relief shading, light from the north-west.
@@ -378,10 +382,12 @@ export class Renderer{
    // a battle is remembered from its start: the figures it began with, and as many of them lying dead as the host has really lost
    let nn=n,dead=0;if(m.fighting&&!afloat){let f=this.fights.get(m.armyId);if(!f){f={str0:m.str||1,n0:n};this.fights.set(m.armyId,f);}f.str0=Math.max(f.str0,m.str||0);f.n0=Math.max(f.n0,n);nn=f.n0;dead=Math.max(0,Math.min(nn-1,Math.round(nn*(1-(m.str||0)/f.str0))));Object.assign(f,{L,color:m.color,x:at[0],y:at[1],dir});}else this.fights.delete(m.armyId);
    if(sparse&&nn>3){dead=Math.round(dead*3/nn);nn=3;}
+   const siege=!!m.siege&&!afloat&&!m.fighting;if(siege)moving=true;const [tsx,tsy]=siege?this.screen(A.x,A.y):[0,0];
    for(const kc of copies){const x=sx+kc*W*3*this.scale,y=sy;if(x<-80||y<-60||x>width+80||y>height+60)continue;
+    if(siege)drawSiege(c,tsx+kc*W*3*this.scale,tsy,x,y,u,now,m.armyId,!!m.motor);
     if(m.armyId===this.selArmy){c.save();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.ellipse(x,y+2,u*1.3,u*.45,0,0,7);c.stroke();c.restore();}
     if(styleOfView(this.state.view).flat){const half=drawUnitMark(c,x,y,u,m.way,{style:styleOfView(this.state.view).id,color:m.color,count:Number(m.str??m.count)||0,moving:going,dir,t:now,afloat,selected:m.armyId===this.selArmy});boxes.push({x,y:y-u*.35,r:u*1.05,hw:half+u*.4,m});continue;}
-    const half=drawHost(c,x,y,u,L,m.color,{n:m.fighting&&!afloat?nn:sparse?Math.min(3,n):n,moving:going&&!m.fighting,t:now,dir:m.fighting?dir:at[2],motor:m.motor,sea:afloat,seed:m.armyId,tilt:this.tilt,fight:!!m.fighting&&!afloat,dead});
+    const half=drawHost(c,x,y,u,L,m.color,{n:m.fighting&&!afloat?nn:sparse?Math.min(3,n):n,moving:going&&!m.fighting,t:now,dir:siege?(tsx<sx?-1:1):m.fighting?dir:at[2],motor:m.motor,sea:afloat,seed:m.armyId,tilt:this.tilt,fight:(!!m.fighting||siege)&&!afloat,dead});
     c.save();c.font=`700 ${Math.round(11*sizeK)}px Georgia`;c.textAlign='center';c.textBaseline='middle';const t=typeof m.count==='number'?m.count.toLocaleString():String(m.count),tw=c.measureText(t).width+10,ty=y+u*.38;c.fillStyle='rgba(8,20,26,.94)';c.strokeStyle=m.color;c.lineWidth=1.8;c.beginPath();c.roundRect(x-tw/2,ty,tw,14*sizeK,6);c.fill();c.stroke();c.fillStyle='#fff';c.fillText(t,x,ty+7*sizeK);c.restore();
     boxes.push({x,y:y-u*.4,r:u*.75,hw:Math.max(half,tw/2),m});}}
   void drawClash; // the soldiers themselves now do the fighting (troops.ts)
