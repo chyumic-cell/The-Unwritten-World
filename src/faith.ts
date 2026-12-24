@@ -617,9 +617,18 @@ function aiFaithMonth(s:any,month:number,C:any){const w=s.world,g=s.sim.game,R=g
   if(law.off<0&&top>=0&&tv/pop>=.35&&law.mode!=='neutral'){law.mode=devout?(tr.includes(3)?'exclusive':'official'):tr.includes(1)||tr.includes(6)?'official':'preferred';law.off=top;log(s,top,`${realmName(w,g,rt)} made ${g.faiths[top].name} its state religion.`);}
   else if(law.off>=0&&g.faiths[law.off]?.extinct)law.off=top;
   else if(law.off>=0&&top>=0&&top!==law.off&&(mine.get(law.off)||0)/pop<.15&&tv/pop>=.55){log(s,top,`${realmName(w,g,rt)} gave up ${g.faiths[law.off].name} for ${g.faiths[top].name}, the faith of its people.`);law.off=top;}
-  const sf=law.off;if(sf<0)continue;
-  // heretics and strangers: a devout or ruthless ruler restricts them
-  if(devout||law.mode==='exclusive')for(const [d,n] of mine){if(d===sf||law.st[d])continue;const p=perceive(g,sf,d);if(n/pop>.05&&p<.45&&r()<.25)law.st[d]=tr.includes(3)&&p<.2?'illegal':'restricted';}
+  // tongues and customs: a ruthless or ambitious ruler presses the realm's minorities toward the capital's ways; a kind or
+  // reforming one, or one whose minority towns are near revolt, lifts the laws again
+  {const P=w.provinces,cap=capitalOf(w,g,rt),tot=[new Map<number,number>(),new Map<number,number>()],calm=[new Map<number,number>(),new Map<number,number>()];
+   for(const i of towns){const sh=P[i].populationShares||P[i].shares;for(const d of [0,1]){const a=sh?.[d];if(!a)continue;for(let k=0;k<a.length;k++)if(a[k]>.02){tot[d].set(k,(tot[d].get(k)||0)+a[k]*P[i].population);if(a[k]>=.3)calm[d].set(k,Math.min(calm[d].get(k)??100,g.stab[i]));}}}
+   const harsh=tr.includes(3)||tr.includes(0)&&!tr.includes(1),soft=tr.includes(1)||tr.includes(4);
+   for(const d of [0,1]){const rules=d===1?law.lang:law.cult,cs=P[cap].populationShares||P[cap].shares,main=cs?.[d]?cs[d].indexOf(Math.max(...cs[d])):-1;
+    for(const [k,n] of tot[d]){if(k===main)continue;const share=n/pop,what=d===1?'speech':'customs';
+     if(!rules[k]&&harsh&&share>=.08&&share<.45&&r()<.05){rules[k]=tr.includes(3)&&share<.25?'illegal':'restricted';log(s,-1,`${realmName(w,g,rt)} ${rules[k]==='illegal'?'forbade':'restricted'} a minority's ${what} to bind the realm together.`);}
+     else if(rules[k]&&((calm[d].get(k)??100)<30||soft)&&r()<.1){delete rules[k];log(s,-1,`${realmName(w,g,rt)} lifted its laws against a minority's ${what}.`);}}}}
+  const sf=law.off;if(sf<0)continue;
+  // heretics and strangers: a devout or ruthless ruler restricts them
+  if(devout||law.mode==='exclusive'||tr.includes(3))for(const [d,n] of mine){if(d===sf||law.st[d])continue;const p=perceive(g,sf,d);if(n/pop>.05&&p<.45&&r()<.25)law.st[d]=tr.includes(3)&&p<.2?'illegal':'restricted';}
   // foreign missions: welcomed from kin, held back from heretics who win too many
   for(const m of R.m){if(m.status!=='active'||m.by===rt||sovereign(w,m.at)!==rt)continue;const p=perceive(g,sf,m.d);const cur=policyFor(g,rt,m.by);
    if(p>=.75){if(cur!=='welcome'&&r()<.2)law.per[m.by]='welcome';continue;}

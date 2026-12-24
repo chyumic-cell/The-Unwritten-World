@@ -19,7 +19,7 @@ test('closed ports stop imports and end the contracts that use them',()=>{const 
  importPolicy(g).strategic=false;goodsMonth(s);assert.ok(!G.deals.some(d=>d.to===pr&&d.good==='Iron'),'the iron contract ended');
  const no=offerCheck(s,{with:b,good:'Iron',qty:10,price:fair,years:2,selling:false});assert.equal(no.ok,false);assert.match(no.why,/closed your ports/);
  importPolicy(g).strategic=true;importPolicy(g).luxury=false;assert.match(offerCheck(s,{with:b,good:'Silk',qty:1,price:50,years:2,selling:false}).why,/closed your ports to luxuries/);});
-test('what the contracts carry decides how busy the road between the two capitals is',()=>{const {s,g,w,pr,b}=make(),G=ensureGoods(g,w);ensureRoads(s);
+test('roads follow the towns\' own trade: a contract between crowns adds no wear',()=>{const {s,g,w,pr,b}=make(),G=ensureGoods(g,w);ensureRoads(s);
  const wear=()=>Object.values(g.roads.wear).reduce((t,v)=>t+v,0);const fair=offerCheck(s,{with:b,good:'Iron',qty:20,price:1,years:5,selling:false}).fair;
  roadsMonth(s);const before=wear();playerOffer(s,{with:b,good:'Iron',qty:20,price:fair,years:5,selling:false});const d=G.deals.at(-1);assert.ok(contractWorth(s,d)>0);
- const keep=JSON.stringify(g.roads.wear);g.roads.wear={};roadsMonth(s);const without=wear();G.deals=[];g.roads.wear={};roadsMonth(s);const none=wear();assert.ok(without>none,'a contract adds traffic: '+without+' against '+none);});
+ const keep=JSON.stringify(g.roads.wear);g.roads.wear={};roadsMonth(s);const without=wear();G.deals=[];g.roads.wear={};roadsMonth(s);const none=wear();assert.equal(without,none,'a contract adds no traffic: '+without+' against '+none);});

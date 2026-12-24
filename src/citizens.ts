@@ -11,7 +11,7 @@ import {sovereign,realm,capitalOf} from './game.ts';
 import {similarity} from './world.ts';
 import {clamp} from './core.ts';
 import {coloniesOf} from './colonies.ts';
-import {moveHooks} from './sim.ts';
+import {moveHooks,capacity} from './sim.ts';
 const isSubject=(w:any,g:any,i:number)=>{const x=g.subject?.[i];return !!(x&&x.of===sovereign(w,i));};
 export function citShare(w:any,g:any,i:number){const o=g.citMix?.[i];if(o&&o.of===sovereign(w,i))return o.v;return isSubject(w,g,i)?0:1;}
 export function carryStanding(w:any,g:any,i:number,j:number,n:number){if(!g||!(n>0)||i===j)return;const rt=sovereign(w,j);
@@ -31,6 +31,24 @@ export function lawFear(s:any,rt:string){const w=s.world,g=s.sim.game,P=w.provin
 export function setCitLaw(s:any,rt:string,law:string){if(!CIT_LAWS[law])throw Error('Choose one of the laws.');const w=s.world,g=s.sim.game,was=citLaw(g,rt);if(law===was)return 'That is the law already.';
  const fear=law==='grant'?0:lawFear(s,rt);if(fear)for(const i of realm(w,rt))g.stab[i]=clamp(g.stab[i]-fear,0,100);(g.citLaw??={})[rt]=law;
  return (fear?`Your citizens are uneasy about sharing citizenship (−${fear} stability everywhere). `:'')+(law==='grant'?'Citizenship by grant: subjects stay subjects until you grant it, and they will ask.':law==='birth'?'Citizenship by birth: subjects stay subjects, but their children are born citizens.':'Citizenship by time: subjects become citizens after about ten years in your realm.');}
+// What each law is good for. By grant keeps subjects paying a fifth more and the citizens at ease, but subjects bear it badly.
+// By birth gives subjects hope for their children: they bear being subjects far better (half the anger), at only slow cost.
+// By time is a promise to newcomers: subjects are calmer still, and people from other countries come to the realm much more
+// readily, so an empty or thinly settled realm fills. Each one that opens citizenship worries the citizens when it is chosen.
+export const subjectHope=(g:any,rt:string)=>({grant:1,birth:.5,time:.6} as any)[citLaw(g,rt)]??1;
+export const lawDraw=(g:any,rt:string)=>({grant:0,birth:3,time:9} as any)[citLaw(g,rt)]??0;
+// Other courts weigh the laws every year and change when one is clearly better (not more than once in twenty years).
+export function aiCitLaw(s:any,rt:string,ruler:any){const w=s.world,g=s.sim.game,P=w.provinces,R=realm(w,rt),day=s.sim.day;if(!R.length)return;
+ const tr=(k:number)=>!!ruler?.tr?.includes(k),pop=R.reduce((t:number,i:number)=>t+P[i].population,0),cap=R.reduce((t:number,i:number)=>t+capacity(P[i]),0),fill=pop/Math.max(1,cap);
+ let sub=0,subStab=0;for(const i of R){const n=P[i].population*(1-citShare(w,g,i));sub+=n;subStab+=n*g.stab[i];}subStab=sub>0?subStab/sub:70;sub/=Math.max(1,pop);
+ const fear=lawFear(s,rt),was=citLaw(g,rt);
+ const score:Record<string,number>={
+  grant:1+(sub<.03?.5:0)+(sub>=.03&&subStab>=65?.5:0)+((g.treasury[capitalOf(w,g,rt)]||0)<pop*.02&&sub>=.1?.5:0) /* content subjects, or a poor court, keep the subjects' extra coin */,
+  birth:sub>=.1?1+sub*3+clamp((60-subStab)/20,0,1.5)-fear/30+(tr(9)?.4:0)+(tr(4)?.3:0):0 /* many restless subjects: give them hope; the citizens' fear passes, the subjects' anger does not */,
+  time:sub>=.03||fill<.45?1+clamp((.55-fill)*5,0,1.2)+(sub>=.1&&subStab<55?.5:0)-fear/30+(tr(4)?.3:0)+(tr(6)?.3:0):0 /* an empty realm draws settlers */};
+ let best=was;for(const k of Object.keys(score))if(score[k]>score[best])best=k;
+ const at=(g.citLawAt??={})[rt];if(best===was||score[best]<score[was]+.4||at!==undefined&&day-at<YEAR_DAYS*20){if(!g.citLaw?.[rt])(g.citLaw??={})[rt]='grant';return;}
+ setCitLaw(s,rt,best);g.citLawAt[rt]=day;}
 // Once a year: subjects turn into citizens as the law says, and a district of (nearly) only citizens stops being a subject district.
 export function citizensYear(s:any,rt:string,day:number){const w=s.world,g=s.sim.game,law=citLaw(g,rt),rate=law==='birth'?.035:law==='time'?.1:0;
  const col=new Set<number>();try{for(const [,l] of coloniesOf(s,rt))for(const i of l)col.add(i);}catch{}
