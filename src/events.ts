@@ -9,7 +9,7 @@ import {adjacency,addEvent,age,elect,MONTH} from './sim.ts';
 import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.ts';
 import {declareWar,neighboursOfRealm,ensureWar,raiseArmy,maxRaise,makePeace,warOf,cameHome} from './war.ts';
 import {keep,breakOath} from './oaths.ts';
-import {resetStanding,crossBorder} from './citizens.ts';
+import {resetStanding,crossBorder,citShare} from './citizens.ts';
 import {dealRefusal,openDeal} from './trade.ts';
 import {balance} from './evbalance.ts';import {BUDGET_EVENTS} from './budgets.ts';import {officialOf} from './governance.ts';
 export type Fx={morale?:number;nat?:number;loyal?:number;graft?:number;mood?:any;next?:{id:string;months:number;data?:any};coin?:number;food?:number;stab?:number;pop?:number;op?:number;works?:number;act?:string;risk?:{p:number;fx:Fx;text:string};text?:string};
@@ -140,7 +140,7 @@ const DECK:{id:string;cat:string;w:(c:Ctx)=>number;make:(c:Ctx)=>{text:string;op
 ];
 // ---- generated stories: every kit is one deck entry that tells a different version each time it is drawn ----
 export const KITS:Kit[]=[...KITS1,...KITS2,...KITS3,...KITS4,...KITS5,...KITS6,...KITS7];
-const KW:Record<string,(c:Ctx)=>number>={'':()=>1,peace:c=>c.atWar?0:1,war:c=>c.atWar?1:0,hungry:c=>c.hungry?2.5:.25,faith:c=>c.faith>=0?1.4:.1,armies:c=>c.armies>0?1.2:0};
+const KW:Record<string,(c:Ctx)=>number>={'':()=>1,peace:c=>c.atWar?0:1,war:c=>c.atWar?1:0,hungry:c=>c.hungry?2.5:.25,faith:c=>c.faith>=0?1.4:.1,armies:c=>c.armies>0?1.2:0,tongues:c=>c.tongues?1.3:0,mixed:c=>c.mixed?1.3:0,subjects:c=>c.subjects?1.3:0};
 for(const k of KITS)DECK.push({id:'s:'+k.id,cat:k.cat,w:c=>c.chain?1:k.w*(KW[k.when||'']?.(c)??1),make:c=>{const g=c.g;g.storySeen??={};const seen:string[]=g.storySeen[c.root]??=[];
  const made:any=makeStory(k,c,c.chain,(n:number)=>{let v=Math.floor(c.r()*n);for(let t=0;t<14&&seen.includes(k.id+':'+v);t++)v=Math.floor(c.r()*n);seen.push(k.id+':'+v);if(seen.length>600)seen.splice(0,seen.length-600);return v;});return made;}});
 export const DECK_SIZE=DECK.length;
@@ -149,7 +149,11 @@ export const STORY_COUNT=KITS.reduce((t,k)=>t+variantsOf(k),0);
 function ctxFor(s:any,i:number,r:()=>number,month:number):Ctx{const w=s.world,sim=s.sim,g=sim.game,p=w.provinces[i],rt=sovereign(w,i),cap=capitalOf(w,g,rt),l=sim.leaders[w.provinces[cap].id],ld=l?sim.people[l.id-1]:null;
  const top=(d:number)=>{const sh=localShares(w,p.x,p.y,d);return sh?sh.map((v:number,k:number)=>[k,v]).sort((a:number[],b:number[])=>b[1]-a[1]).slice(0,2):null;};
  const neigh=neighboursOfRealm(w,rt),f=g.faith[i];
- return {s,w,sim,g,i,p,r,m:month%12,pop:p.population,ld,root:rt,stab:g.stab[i],tax:g.tax[i],hungry:g.food[i]/Math.max(1,p.population)<2,neigh,cult:top(0),lang:top(1),faith:f,devout:g.devout[i],faithName:f>=0?g.faiths[f].name:'',armies:ensureWar(g).armies.filter((a:any)=>a.owner===rt).length,atWar:ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt))};}
+ /* who really lives here now: a story about two tongues or two peoples needs them to be there */
+ const now=(q:any,d:number)=>(q.populationShares||q.shares)?.[d]||localShares(w,q.x,q.y,d)||null,best=(sh:any)=>sh?sh.map((v:number,k:number)=>[k,v]).sort((a:number[],b:number[])=>b[1]-a[1]):[];
+ const L=best(now(p,1)),Lc=best(now(w.provinces[cap],1)),C=best(now(p,0)),E=best(now(p,2));
+ const tongues=(L[1]?.[1]||0)>=.1||(!!L[0]&&!!Lc[0]&&L[0][0]!==Lc[0][0]),mixed=(C[1]?.[1]||0)>=.1||(E[1]?.[1]||0)>=.1,subjects=citShare(w,g,i)<.95;
+ return {s,w,sim,g,i,p,r,m:month%12,pop:p.population,ld,root:rt,stab:g.stab[i],tax:g.tax[i],hungry:g.food[i]/Math.max(1,p.population)<2,neigh,cult:top(0),lang:top(1),faith:f,tongues,mixed,subjects,devout:g.devout[i],faithName:f>=0?g.faiths[f].name:'',armies:ensureWar(g).armies.filter((a:any)=>a.owner===rt).length,atWar:ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt))};}
 export function drawEvent(s:any,i:number,month:number,r:()=>number){const g=s.sim.game;ensureFaith(g,s.world.provinces.length);const c=ctxFor(s,i,r,month);
  g.evHist??={};const hk=(id:string)=>c.root+':'+id,seen=(id:string)=>(g.evHist[hk(id)]||[]).filter((m:number)=>m>month-60).length;
  const live=DECK.concat(BUDGET_EVENTS)/* events that spending makes likely; read late, after budgets.ts has loaded */.map(e=>({e,wt:(g.cool2[e.id+':'+i]||0)>month?0:Math.max(0,e.w(c))*Math.pow(.45,seen(e.id))})).filter(x=>x.wt>0);if(!live.length)return null;
