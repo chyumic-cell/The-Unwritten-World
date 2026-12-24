@@ -20,7 +20,7 @@ import {realm,playerRoot,sovereign,capitalOf,sendGift,giftOffer,GIFTS,realmName}
 import {tradeView,forecast,proposeDeal,playerSanction,sanctionRefusal,sanctionOn,lift,dealRefusal,pactNet,hasDeal,pain,yearlyIncome,reach} from './trade.js';
 import {coalitionView,fearOf,statecraftCost,signTreaty,bribeOut,sowDiscord,demandSubmission} from './factions.js';
 import {motorise,motorRefusal,motorCost} from './goods.js';
-import {legOf} from './war.js';import {isSea} from './sea.js';import {mergeHost,splitHost,siegeView,raiseArmy,disband,orderMove,pathTo,mayPass,closedTo,etaDays,declareWar,makePeace,neighboursOfRealm,warOf,maxRaise,CAUSES,armyView,ensureWar} from './war.js';
+import {legOf} from './war.js';import {isSea} from './sea.js';import {rallyArmy,rallyCost,mergeHost,splitHost,siegeView,raiseArmy,disband,orderMove,pathTo,mayPass,closedTo,etaDays,declareWar,makePeace,neighboursOfRealm,warOf,maxRaise,CAUSES,armyView,ensureWar} from './war.js';
 import {opinion,faithName,FAITH_TENETS} from './events.js';
 const n0=(n       )=>Math.round(n).toLocaleString();
 export const opinionWord=(v       )=>v<=-60?'hostile':v<=-25?'cold':v<25?'neutral':v<60?'warm':'friendly';
@@ -43,7 +43,7 @@ export function initWarUi(c    ){
   cardSig=sigOf(a);el.hidden=false;el.classList.toggle('waiting',ordering&&!preview);el.classList.toggle('previewing',!!preview);
   el.innerHTML=`<div class="grab">≡ ${mine?'YOUR ARMY':'FOREIGN ARMY'}</div><button class="x" id="armyX" aria-label="Close">×</button><div class="body">
   <div class="armyHead"><span class="face">${cm?faceSvg(cm,age(s.sim,cm),{size:64}):''}</span><div><b>${esc(a.name)}</b><br><small>${esc(own(a.owner))} · ${esc(v.cmdName)}${cm?` · Military ${pts(cm.sk[2])}`:''}</small></div></div>
-  <div class="facts"><div><b>${str}</b><span>SOLDIERS${mine?'':' (ESTIMATE)'}</span></div><div><b>${mine?Math.round(a.morale)+'%':a.morale>66?'high':a.morale>33?'shaken':'low'}</b><span>MORALE</span></div><div><b>${esc(v.where)}</b><span>LOCATION</span></div>${mine?`<div><b>${Math.round(a.drill??10)}</b><span>DRILL</span></div>`:''}</div>
+  <div class="facts"><div><b>${str}</b><span>SOLDIERS${mine?'':' (ESTIMATE)'}</span></div><div><b>${mine?Math.round(a.morale)+'%':a.morale>66?'high':a.morale>33?'shaken':'low'}</b><span>MORALE</span></div><div><b>${esc(v.where)}</b><span>LOCATION</span></div>${mine?`<div><b>${Math.round(a.drill??10)}</b><span>DRILL</span></div>`:''}</div>${mine&&(!a.kind||a.kind==='army')?`<div class="row"><button id="armyRally" title="Pay a bonus and speak to the men: morale rises at once for about a month, then falls back a little below where it was. Once every two months.">Rally (+${Math.round(Math.min(25,100-a.morale))} morale, ${n0(rallyCost(a))} coin)</button></div>`:''}
   ${a.training&&!a.path.length?'<div class="warn">This army is drilling in camp. Drilling does not stop it marching: order a march and the drill ends. Press Stop drilling to end it without moving.</div>':''}<div class="lifeNote">${a.path.length?`Marching to <b>${esc(v.dest )}</b> · arrives in ${v.eta} days`:siegeText(a,s)}</div>
   ${wayCard(armyWay(a),hexOf(w,a.owner),`Fights as ${armyWay(a).name}`,!atWarNow&&!mine)}
   ${atWarNow?'<div class="warn">At war with you.</div>':''}
@@ -59,6 +59,7 @@ export function initWarUi(c    ){
    const dr=q('armyDrill');if(dr)dr.onclick=()=>{a.training=!a.training;if(wholeHost)for(const b of hostAt(g,a))b.training=a.training;c.status(a.training?`${a.name} begins drilling.`:`${a.name} stops drilling.`);paintCard();c.afterChange();};
    const mo=q('armyMotor');if(mo)mo.onclick=()=>{try{c.status(motorise(s,a));}catch(e    ){c.status(e.message,true);}paintCard();c.afterChange();};
    const sp=q('armySplit');if(sp)sp.onclick=()=>{try{const n=Number((q('armySplitN')                    ).value),b=splitHost(s,a.id,n);c.status(`${n0(b.str)} soldiers split off as ${b.name}; ${a.name} keeps ${n0(a.str)}.`);}catch(e    ){c.status(e.message,true);}paintCard();c.markers();c.afterChange();c.autosave();};
+    const ry=q('armyRally');if(ry)ry.onclick=()=>{try{c.status(rallyArmy(s,a.id));}catch(e    ){c.status(e.message,true);}paintCard();c.afterChange();c.autosave();};
     const mg=q('armyMerge');if(mg)mg.onclick=()=>{try{const r=mergeHost(s,a.id);c.status(`${r.merged} armies join as ${a.name}: ${n0(r.str)} soldiers.`);}catch(e    ){c.status(e.message,true);}paintCard();c.markers();c.afterChange();c.autosave();};
    const d=q('armyDis');if(d)d.onclick=async()=>{const host=hostAt(g,a),all=host.reduce((t       ,b    )=>t+b.str,0),btns=[{label:`Disband this army (${n0(a.str)})`,value:'one',cls:'gold'}];if(host.length>1)btns.push({label:`Disband all ${host.length} armies here (${n0(all)})`,value:'all'});
     const pick=await ask('Disband army',`${esc(a.name)}: ${n0(a.str)} soldiers would go home to ${esc(w.provinces[a.home].name)}.${host.length>1?` ${host.length-1} other arm${host.length===2?'y':'ies'} stand here too.`:''}`,btns);if(!pick)return;
