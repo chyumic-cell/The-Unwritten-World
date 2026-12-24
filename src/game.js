@@ -5,7 +5,7 @@ import {resolveSailor} from './charts.js';
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
-import {capitalMonth,resolveFlight} from './capital.js';import {theatreMonth,resolveTheatre} from './theatre.js';
+import {capitalMonth,resolveFlight} from './capital.js';import {theatreMonth,resolveTheatre} from './theatre.js';import {ownersMonth} from './handover.js';
 import {kinWord} from './kin.js';import {betrothalsMonth} from './betrothal.js';import {growthMonth,qolOf} from './growth.js';
 import {refugeesMonth,resolveRefugees} from './refugees.js';
 import {townsMonth} from './towns.js';import {townsYear,updateBuildings} from './cities.js';
@@ -315,7 +315,7 @@ export function* stepDays(s    ,days       )                          {clearFloo
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.slice()]));
    nameRealms(s);stepMonth(w,sim);yield;updateBuildings(s);yield;if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);yield;growthMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;goodsMonth(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;faithMonth(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;updateBuildings(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
+   betrothalsMonth(s);yield;growthMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;goodsMonth(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;faithMonth(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;updateBuildings(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.map((n       ,i       )=>n-before[k][i])]));
    if(g.player?.over)return;}
   else{if(sim.day%7===0)expireAndAuto(s);
