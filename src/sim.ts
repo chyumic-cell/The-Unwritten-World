@@ -87,7 +87,7 @@ export function stepMonth(w:any,sim:any){
   if(!cands.length)continue;const q=cands[Math.floor(r()*cands.length)];p.sp=q.id;q.sp=p.id;const rules=(x:any)=>rulesElsewhere(sim,x),wife0=p.s===0?p:q,husband0=p.s===0?q:p,swap=rules(wife0)&&!rules(husband0),wife=swap?husband0:wife0,husband=swap?wife0:husband0;const from=wife.p;wife.p=husband.p;if(from!==husband.p&&sim.leaders[w.provinces[from].id]?.id===wife.id)elect(w,sim,from,false,'leader moved away');
   addEvent(sim,day,'marriage',husband.p,[husband.id,wife.id],`${husband.n} ${husband.f} married ${wife.n} ${wife.f}${husband.c[0]!==wife.c[0]?', joining two traditions':''} in ${w.provinces[husband.p].name}.`);}}
  // 3. General population: births and deaths from rates, with larger families where there is land to spare; named events are counted inside these totals, never added on top.
- for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p),be=p.population*(.038+.016*clamp((.7-x)/.7,0,1))/12,de=p.population*(.024+.02*Math.max(0,x-.7))/12;
+ for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p),be=p.population*(.038+.016*clamp((.7-x)/.7,0,1))/12,de=p.population*(.024+.02*Math.max(0,x-.7))/12*(p.mortK??1);/* healers and clean water (budgets.ts) */
   let B=Math.max(named[i].births,Math.round(be+gauss(r)*Math.sqrt(be))),D=Math.max(named[i].deaths,Math.round(de+gauss(r)*Math.sqrt(de))+Math.round(p.population*shock[i]));
   D=Math.max(0,Math.min(D,p.population+B-living[i]));
   p.population+=B-D;L.births[i]+=B;L.deaths[i]+=D;}
