@@ -147,7 +147,13 @@ export function readingOf(s    ,k       ,i       ,aim=false){const sv=S_.get(k) 
 export function aiBudget(s    ,rt       )       {const w=s.world,g=s.sim.game,R=realm(w,rt),pop=R.reduce((t       ,i       )=>t+w.provinces[i].population,0)||1,purse=R.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0),income=R.reduce((t       ,i       )=>t+Math.max(0,g.last?.[i]?.income||0),0);
  const per100=(purse/48+income/3)/pop*100,ruler=leaderAt(s,capitalOf(w,g,rt)),lean=leanOf(ruler),want       ={};let sum=0;
  for(const sv of SERVICES){const need=R.reduce((t       ,i       )=>t+needOf(s,sv.key,i)*w.provinces[i].population,0)/pop;want[sv.key]=need*sv.max*lean[sv.key];sum+=want[sv.key];}
- const out       ={},k=Math.min(1,per100/Math.max(1e-9,sum));for(const sv of SERVICES)out[sv.key]=Math.round(clamp(want[sv.key]*k,0,sv.max)*100)/100;return out;}
+ const out       ={},k=Math.min(1,per100/Math.max(1e-9,sum));for(const sv of SERVICES)out[sv.key]=Math.round(clamp(want[sv.key]*k,0,sv.max)*100)/100;
+ /* A court keeps a war chest of two years' income for what it cannot see coming, and spends what lies beyond it: every
+    service is raised toward full funding, never past the point where it starts to do harm. A court that is not spending its
+    coin is only feeding the officials who skim it. */
+ const reserve=Math.max(500,income*24),spare=purse-reserve;
+ if(spare>0){const q=clamp(spare/Math.max(1,income*36),0,1);for(const sv of SERVICES){const need=R.reduce((t       ,i       )=>t+needOf(s,sv.key,i)*w.provinces[i].population,0)/pop,safe=clamp(need*sv.max*Math.min(1,sv.sweet),0,sv.max);if(safe>out[sv.key])out[sv.key]=Math.round((out[sv.key]+(safe-out[sv.key])*q)*100)/100;}}
+ return out;}
 export function budgetsMonth(s    ){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;const B=ensureBudgets(s),n=w.provinces.length;
  const roots=new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)));
  if(s.sim.day%360===0||!Object.keys(B.ai).length)for(const rt of roots)if(rt!==me)B.ai[rt]=aiBudget(s,rt);
