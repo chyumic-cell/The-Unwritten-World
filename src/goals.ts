@@ -17,7 +17,7 @@ export const GOALS:Def[]=[
  {key:'land',title:'A larger realm',text:t=>`Rule ${t} provinces, by union, treaty or conquest.`,target:c=>c.prov.length+1,cur:c=>c.prov.length,reward:{coin:200,stab:5}},
  {key:'rich',title:'A full treasury',text:t=>`Hold ${Math.round(t).toLocaleString()} coin across your realm.`,target:c=>Math.ceil((c.coin*1.5+150)/10)*10,cur:c=>Math.round(c.coin),reward:{stab:8}},
  {key:'order',title:'A contented realm',text:t=>`Keep stability above 70% for ${t} months in a row.`,target:()=>6,cur:(c,g)=>{g.count=c.stab>=70?(g.count||0)+1:0;return g.count;},reward:{coin:150,stab:4}},
- {key:'host',title:'A standing army',text:t=>`Have ${t} soldiers under arms (raise them in the War tab).`,target:c=>Math.max(60,Math.ceil(c.pop*.04/10)*10),cur:c=>c.soldiers,reward:{coin:80}},
+ {key:'host',title:'A standing army',text:t=>`Have ${t} soldiers under arms (raise them under Military).`,target:c=>Math.max(60,Math.ceil(c.pop*.04/10)*10),cur:c=>c.soldiers,reward:{coin:80}},
  {key:'victor',title:'Victory in war',text:()=>`Win a war: finish it with a clear lead.`,target:()=>1,cur:(c,g)=>wonWars(c)-(g.base||0),reward:{coin:250,stab:8}},
  {key:'friend',title:'A friend across the border',text:t=>`Raise a neighbour's opinion of you to ${t} (gifts, marriages, honest dealing).`,target:()=>30,cur:c=>Math.max(0,bestFriend(c)),reward:{coin:100}},
  {key:'faith',title:'A faith takes root',text:()=>`Let an organised faith take hold in your realm.`,target:c=>c.prov.some((i:number)=>faithName(c.g,i))?null:1,cur:c=>c.prov.some((i:number)=>faithName(c.g,i))?1:0,reward:{stab:6}},
