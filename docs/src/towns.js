@@ -4,7 +4,7 @@
 import {clamp,gap} from './core.js';
 import {adjacency,capacity,addEvent} from './sim.js';import {learningOf} from './budgets.js';import {besieging} from './war.js';
 import {seaLanes} from './sea.js';
-import {realm,sovereign,capitalOf} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot} from './game.js';
 import {governors,mixIn} from './offices.js';
 import {roomFor} from './cities.js';
 import {dealsOf} from './trade.js';
@@ -25,13 +25,21 @@ export function townsMonth(s    ){const c=centrality(s);s.world.provinces.forEac
    a great city keeps growing as long as it has work, food and peace. Hunger, deep unrest and an enemy in the streets stop
    the building; a siege and an occupation burn and pull homes down, and a town half empty lets its empty homes fall in. */
 export const BUILD=[0,.015,.012,.012,.014,.02,.025];
-export function homesMonth(s    ){const w=s.world,g=s.sim.game,P=w.provinces,W=g.war,siege=new Set        ();for(const a of W?.armies||[])if(besieging(s,a))siege.add(a.at);
+/* Courts that sit on more than two years' income put a tenth of the excess into building, each year: new streets in
+   their crowded towns, shared by size. The player's own coin is the player's to spend. */
+function buildGrants(s    ){const w=s.world,g=s.sim.game,P=w.provinces,pr=g.player&&!g.player.over?playerRoot(w,g):null;
+ for(const rt of new Set        (P.map((_    ,i       )=>sovereign(w,i)))){if(rt===pr)continue;const R=realm(w,rt),purse=R.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0),income=R.reduce((t       ,i       )=>t+Math.max(0,g.last?.[i]?.income||0),0),spare=purse-Math.max(500,income*24);if(spare<=0)continue;
+  const crowd=R.filter((i       )=>P[i].population/Math.max(1,capacity(P[i]))>=.6),tot=crowd.reduce((t       ,i       )=>t+P[i].population,0);if(!tot)continue;let give=spare*.1;
+  for(const i of R){if(give<=0)break;const take=Math.min(Math.max(0,g.treasury[i]),give*Math.max(0,g.treasury[i])/purse);g.treasury[i]-=take;give-=0;(g.spentBuild??={})[rt]=(g.spentBuild[rt]||0)+take;
+   const each=take;for(const j of crowd)(g.buildFund??=[])[j]=((g.buildFund?.[j])||0)+each*P[j].population/tot;}}}
+export function homesMonth(s    ){if(s.sim.day%360<30)buildGrants(s);const w=s.world,g=s.sim.game,P=w.provinces,W=g.war,siege=new Set        ();for(const a of W?.armies||[])if(besieging(s,a))siege.add(a.at);
  const pulling=new Set        ();for(const p of P)for(const k of Object.keys(p.suburbs||{}))pulling.add(Number(k));
  for(let i=0;i<P.length;i++){const p=P[i],h=p.homes??1,x=p.population/Math.max(1,capacity(p)),fed=g.food[i]/Math.max(1,p.population)>=1,occ=W?.occ?.[i]!==undefined;
   if(siege.has(i)||occ){const loss=siege.has(i)?.015:.008;p.homes=Math.max(.3,h*(1-loss));(g.razed??=[])[i]=((g.razed[i]||0)+loss);continue;}
   if(x<.5&&h>1){p.homes=Math.max(1,h-(h-1)*.004);continue;}
   if(x<.7||!fed||g.stab[i]<35)continue;
-  const sub=p.suburbs&&Object.keys(p.suburbs).length?.01:0,rate=.004+(BUILD[g.sector?.[i]??0]||0)+learningOf(s,i)/100*.02+Math.min(.01,(g.tradeSum?.[i]||0)*.001)+sub+(pulling.has(i)?.005:0);
+  const fund=g.buildFund?.[i]||0,paid=fund>0?Math.min(.04,fund/Math.max(1,p.population)*.2):0;if(fund>0)g.buildFund[i]=fund*(11/12);
+  const sub=p.suburbs&&Object.keys(p.suburbs).length?.01:0,rate=paid+.004+(BUILD[g.sector?.[i]??0]||0)+learningOf(s,i)/100*.02+Math.min(.01,(g.tradeSum?.[i]||0)*.001)+sub+(pulling.has(i)?.005:0);
   p.homes=h*(1+rate/12);}
  // a town that lost a tenth of its homes to war in a year: the chronicle remembers it
  if(s.sim.day%360<30&&g.razed){for(let i=0;i<P.length;i++)if((g.razed[i]||0)>=.1)addEvent(s.sim,s.sim.day,'razed',i,[],`War burned and pulled down about ${Math.round(Math.min(.9,g.razed[i])*100)}% of the homes in ${P[i].name}. It will take years to rebuild.`);g.razed=[];}}
