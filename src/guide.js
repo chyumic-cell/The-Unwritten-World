@@ -18,7 +18,7 @@ export function nextSteps(s    ,speed       )       {const g=s.sim.game,w=s.worl
  const c=councilView(s),hush=(k       )=>{const d=g.quiet?.[k];return d!==undefined&&(d<0||d>s.sim.day);},empty=c.find((v    )=>!v.seat&&!hush('seat:'+v.def.ministry)),idle=c.filter((v    )=>v.seat&&v.used<v.teams&&!hush('idle:'+v.def.ministry)&&hasWork(s,v.key));
  if(empty)out.push({text:`Nobody leads your ${empty.def.ministry}.`,button:'Pick a minister',go:'tab:council:'+empty.key,key:'seat:'+empty.def.ministry,years:1});
  if(idle.length)out.push({text:`Your ${idle[0].def.ministry} has ${idle[0].teams-idle[0].used} team${idle[0].teams-idle[0].used===1?'':'s'} with nothing to do.`,button:'Give orders',go:'tab:council:'+idle[0].key,key:'idle:'+idle[0].def.ministry,years:0});
- const angry=mine.filter((i       )=>g.stab[i]<35);if(angry.length)out.push({text:`People are angry in ${w.provinces[angry[0]].name}${angry.length>1?` and ${angry.length-1} more`:''}.`,button:'Taxes and spending',go:'tab:government:Monthly policy',key:'angry',years:1});
+ const angry=mine.filter((i       )=>g.stab[i]<35);if(angry.length)out.push({text:`People are angry in ${w.provinces[angry[0]].name}${angry.length>1?` and ${angry.length-1} more`:''}.`,button:'Taxes and spending',go:'tab:government:Taxes and spending',key:'angry',years:1});
  if(!speed)out.push({text:'Time is standing still.',button:'Let time run ▶',go:'run'});
  else if(!out.length)out.push({text:'Nothing is urgent. Look for land, friends or trade around you.',button:'See your neighbours',go:'tab:diplomacy:Courts you know',key:'calm',years:1});
  return out.filter(x=>!x.key||!hush(x.key));}

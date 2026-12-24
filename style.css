@@ -222,7 +222,7 @@ body.phone:has(#decisionPop:not([hidden])) :is(#plus,#minus,#reset,#focus),body.
 /* the game's short answers: always on top, just above the bar */
 .phone .statusline{display:block;position:fixed;left:8px;right:8px;bottom:calc(var(--nav) + 8px);max-width:none;width:auto;transform:none;z-index:45;pointer-events:none}.phone #status{display:block;font-size:15px;line-height:1.35;padding:10px 14px;background:#191512;border:1px solid #c8a95f;box-shadow:0 4px 16px #000c}.phone:not(.sheet):has(#decisionPop:not([hidden])) .statusline{bottom:auto;top:calc(var(--top) + 138px)}.phone #status:empty,.phone #status:not(.show){display:none}
 /* no pointer to rest on a button here, so what it does is written on it */
-.phone .orders,.phone .courtacts{grid-template-columns:1fr}.phone .orders button,.phone .courtacts button{font-size:14px;text-align:left;padding:8px 11px}.phone .orders button[title]:not([title=""])::after,.phone .courtacts button[title]:not([title=""])::after,.phone .ministry .row button[title]::after{content:attr(title);display:block;font-size:12.5px;line-height:1.35;color:var(--muted);margin-top:2px;white-space:normal}.phone .orders button.gold::after{color:#3a2f18}
+.phone .orders,.phone .courtacts{grid-template-columns:1fr 1fr}.phone.explain .orders,.phone.explain .courtacts{grid-template-columns:1fr}.phone .orders button,.phone .courtacts button{font-size:14px;text-align:left;padding:8px 11px}.phone.explain .orders button[title]:not([title=""])::after,.phone.explain .courtacts button[title]:not([title=""])::after,.phone.explain .ministry .row button[title]::after{content:attr(title);display:block;font-size:12.5px;line-height:1.35;color:var(--muted);margin-top:2px;white-space:normal}.phone .orders button.gold::after{color:#3a2f18}
 .cands,.ministry{scroll-margin-top:52px}.phone #chooseHome{margin-top:8px}#map{touch-action:none}
 /* the row of chips belongs to the map; a panel covers it */
 .phone.sheet .epoch .stats{display:none!important}
@@ -316,3 +316,68 @@ body:not(.phone) #floaters{left:auto;right:14px;transform:none;width:min(330px,c
 body:not(.phone) footer .modes{display:none}
 body:not(.phone):has(#mapOptions:not([hidden])) footer .modes{display:flex}
 body:not(.phone):has(#mapOptions:not([hidden])) #mapOptions{bottom:calc(var(--footH,170px) + 10px)!important;max-height:calc(100dvh - var(--footH,170px) - 140px);overflow:auto}
+/* Map look and colouring: two drop-down lists at the side of the map instead of rows of buttons */
+footer .modes{display:none!important}
+.mapPicker{position:fixed;z-index:11;right:196px;bottom:18px;display:flex;flex-direction:column;gap:6px;padding:8px 10px;background:var(--sheet,#1e1b18e8);border:1px solid #8a6a4666;border-radius:8px;box-shadow:0 6px 20px #0008}
+.mapPicker label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:#d8c9a8;letter-spacing:.03em}
+.mapPicker select{font:inherit;font-size:14px;color:#f3e6c8;background:#2a251f;border:1px solid #8a6a46;border-radius:6px;padding:6px 8px;min-width:132px;min-height:36px}
+.phone .mapPicker{right:8px;left:auto;top:auto;bottom:calc(var(--nav,56px) + 208px);padding:6px 8px;gap:4px}
+.phone .mapPicker select{min-width:118px;font-size:13px;min-height:34px;padding:4px 6px}
+.phone:has(:is(#inspector,#realm,#chronicle,#mapOptions):not([hidden])) .mapPicker,.phone.showMe .mapPicker{display:none}
+body:not(.phone).showInspector .mapPicker{right:196px}
+/* Folded sections in long tabs: the heading is the button */
+details.sect{margin:6px 0;border:1px solid #8a6a4655;border-radius:8px;padding:0 10px;background:#00000026}
+details.sect>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}
+details.sect>summary::-webkit-details-marker{display:none}
+details.sect>summary::after{content:'+';margin-left:auto;font-size:20px;color:#d9b77a;line-height:1}
+details.sect[open]>summary::after{content:'\2212'}
+details.sect>summary h4{margin:0}
+details.sect[open]{padding-bottom:10px}
+/* The top chips: what needs you first, then money, food and mood; the rest after */
+#decisionsChip[hidden]{display:none!important}
+#stats [data-tell="coin"]{order:1}#stats [data-tell="food"]{order:2}#stats [data-tell="calm"]{order:3}#stats [data-tell="coalition"]{order:4}#stats [data-tell="land"]{order:5}#stats [data-tell="people"]{order:6}#stats [data-tell="ruler"]{order:7}#stats #decisionsChip{order:0}
+body:not(.phone) #me{top:var(--topH,150px)!important;max-height:calc(100dvh - var(--topH,150px) - 190px);overflow:auto}
+details.sect>summary h3{margin:0;font-size:15px}
+/* Before you rule a town there is no realm or ruler to show */
+body:not(.playing) :is(#realmToggle,#meToggle){display:none!important}
+/* Phone comfort: nothing smaller than a fingertip, no text smaller than 12px */
+.phone :is(#realm,#inspector,#chronicle,#me,#mapOptions) input[type=checkbox]{width:24px;height:24px}
+.phone :is(#realm,#inspector,#chronicle,#me) label.check{min-height:40px;display:flex;align-items:center;gap:8px}
+.phone :is(#realmBody,#inspector) a[data-goto]{display:inline-block;padding:6px 0;min-height:28px}
+.phone #realmBody .gone{display:inline-block;padding:6px 0}
+.phone .mapPicker select{min-height:40px}
+.phone .people small,.phone .facts span,.phone .eyebrow,.phone #realm .tabs button,.phone .mapPicker label,.phone .team button,.phone .mapButtons button{font-size:12px}
+.phone #realm .tabs button{min-height:40px}
+/* Sections of Government & policies: one drop-down list instead of a wall of tabs */
+.tabPick{margin:4px 0 10px}
+.tabPick select{width:100%;font:inherit;font-size:16px;font-weight:600;color:#f3e6c8;background:#2a251f;border:1px solid #c9a46a;border-radius:8px;padding:10px 12px;min-height:46px}
+/* Actions in a court: short buttons side by side; the sentence under each shows only when asked for (or when it says why you cannot) */
+.talkrow{display:inline-flex;flex-direction:column;width:calc(50% - 6px);margin:3px;vertical-align:top}
+.talkrow>button{width:100%;min-height:44px}
+.talkrow>small{display:none}
+.talkrow.why,body.explain .talkrow{width:calc(100% - 6px)}
+.talkrow.why>small,body.explain .talkrow>small{display:block;margin-top:3px}
+.explainBtn{float:right;font-size:12px;min-height:36px;padding:4px 10px;margin:0 0 6px 6px}
+body.explain .explainBtn{background:#5a4a2a}
+#inspector .explainBtn{position:absolute;right:52px;top:10px;float:none;margin:0}
+/* Desktop: a roomier Government & policies window, and the main buttons as one clear row */
+body:not(.phone) aside#realm{width:min(460px,calc(100vw - 640px));max-height:calc(100dvh - var(--topH,150px) - 30px);top:var(--topH,150px)}
+body:not(.phone) .mapButtons{display:flex;flex-wrap:wrap;grid-template-columns:none;max-width:none;gap:6px;left:16px;bottom:16px}
+body:not(.phone) .mapButtons button{font-size:14px;min-height:40px;padding:8px 14px;width:auto}
+body:not(.phone) .mapButtons button:first-child,body:not(.phone) .mapButtons button:nth-child(2){width:42px;font-size:20px;padding:0}
+body:not(.phone) .mapButtons :is(#inspectorToggle,#realmToggle,#chronicleToggle,#optionsToggle)[aria-expanded="true"]{background:#c9a46a;color:#1d1810}
+body:not(.phone) aside#realm{max-height:calc(100dvh - var(--topH,150px) - 84px)}
+body:not(.phone) .mapPicker{flex-direction:row;align-items:center;gap:10px;bottom:16px;padding:5px 10px}
+body:not(.phone) .mapPicker label{flex-direction:row;align-items:center;gap:6px;font-size:13px}
+body:not(.phone) .mapPicker select{min-height:34px;padding:4px 8px}
+/* The close button stays at the top of every window, however far you scroll */
+:is(#inspectorClose,#chronicleClose,#realmClose,#optionsClose){position:sticky!important;top:6px;float:right;z-index:30;width:40px;height:40px;min-width:40px;min-height:40px;border-radius:50%;background:#2a251fee!important;border:1px solid #c9a46a!important;color:#f3e6c8;font-size:22px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 8px #000a}
+#realmClose{right:auto}
+#inspector .explainBtn{position:sticky;top:10px;float:right;right:auto;margin:3px 8px 0 0;z-index:30}
+.phone :is(#inspectorClose,#chronicleClose,#realmClose,#optionsClose){width:46px;height:46px}
+/* Desktop: map drop-downs sit just above the button row on the left */
+body:not(.phone) .mapPicker{left:16px;right:auto;bottom:66px}
+#realmClose{align-self:flex-end;margin:6px 6px -46px 0;flex:none}
+body:not(.phone) .mapPicker{right:auto!important}
+/* Just the X: no circle, still on the right and still there when you scroll */
+:is(#inspectorClose,#chronicleClose,#realmClose,#optionsClose){background:transparent!important;border:0!important;box-shadow:none;border-radius:0;font-size:30px;color:#f3e6c8;text-shadow:0 1px 4px #000,0 0 8px #000}
