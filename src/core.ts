@@ -8,9 +8,9 @@ const GRID_SCALE:Record<number,number>={100:1,200:1.3,300:1.5,500:1.8,750:2.1,10
 const ROOM:Record<string,number>={'Water world':1.4,'Island chains':1.4,Hothouse:1.18,Archipelago:1.12};
 export function gridFor(count:number,pattern=''){const s=Math.min(2.9,(GRID_SCALE[count]||1)*(ROOM[pattern]||1));return [Math.round(360*s/4)*4,Math.round(240*s/4)*4] as [number,number];}
 export function setGrid(w:number,h:number){W=w;H=h;FW=Math.ceil(w/4)+1;FH=Math.ceil(h/4)+1;}
-// How the world closes on itself, chosen once when it is made: east to west (like a globe), north to south, both, or neither.
+// How the world closes on itself, chosen once when it is made: east to west, north to south, both, or neither.
 // Distances, neighbours, sea lanes, marches and trade all go the short way across a joined edge.
-export const WRAPS:Record<string,string>={none:'No: the edges are the end of the world',ew:'East and west join (like a globe)',ns:'North and south join',both:'Both join (east–west and north–south)'};
+export const WRAPS:Record<string,string>={none:'No: the edges are the end of the world',ew:'East and west meet',ns:'North and south meet',both:'North and south meet, and east and west meet'};
 export const WRAP={x:false,y:false};
 export function setWrap(mode:string='none'){WRAP.x=mode==='ew'||mode==='both';WRAP.y=mode==='ns'||mode==='both';}
 export const wrapOf=(w:any)=>w?.settings?.wrap||'none';
