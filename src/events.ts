@@ -158,23 +158,34 @@ export function drawEvent(s:any,i:number,month:number,r:()=>number){const g=s.si
  g.evHist??={};const hk=(id:string)=>c.root+':'+id,seen=(id:string)=>(g.evHist[hk(id)]||[]).filter((m:number)=>m>month-60).length;
  const live=DECK.concat(BUDGET_EVENTS)/* events that spending makes likely; read late, after budgets.ts has loaded */.map(e=>({e,wt:(g.cool2[e.id+':'+i]||0)>month?0:Math.max(0,e.w(c))*Math.pow(.45,seen(e.id))})).filter(x=>x.wt>0);if(!live.length)return null;
  let t=live.reduce((a,x)=>a+x.wt,0)*r();for(const x of live){t-=x.wt;if(t<=0){const made=x.e.make(c);if(!made)return null;g.cool2[x.e.id+':'+i]=month+18;g.evHist[hk(x.e.id)]=[...(g.evHist[hk(x.e.id)]||[]).filter((m:number)=>m>month-60),month];
+  made.options=withPrayer(made.options,x.e,c);
   made.options=balance(noFreeLunch(made.options).map(o=>withMood(o,x.e.cat)),x.e.cat,{...c,other:made.other,mayor:i!==capitalOf(c.w,c.g,c.root)&&!!c.sim.leaders[c.p.id]},Math.floor(r()*12)).map(o=>({...o,detail:o.detail+effectLine(o.fx,c.pop)}));return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
 // Doing nothing is a choice too: a neutral answer that changes nothing costs some calm, so there is never a free safe option.
+/* A devout answer where one belongs. Matters of faith, and the disasters and feasts where people turn to their gods, get
+   an answer of prayer and offerings if they had none: it costs a little coin, steadies the town and deepens its faith. */
+const PRAYERFUL=/plague|sick|fever|death|died|omen|drought|flood|famine|blight|storm|quake|fire|festival|harvest|comet|eclipse|miracle|relic|saint|shrine|grave|funeral|burial/i;
+function withPrayer(opts:EOpt[],e:any,c:any):EOpt[]{if(opts.some(o=>o.tone==='devout')||opts.length>=5||c.faith<0)return opts;if(e.cat!=='Faith'&&!PRAYERFUL.test(String(e.id)+' '+opts.map(o=>o.label).join(' ')))return opts;
+ /* before the last answer: an unanswered decision takes the last one, which should stay the do-nothing answer */
+ return [...opts.slice(0,-1),O('pray','Call for prayers and offerings',`The temples of ${c.faithName||'the faith'} lead the town in prayer.`,{coin:-Math.round(c.pop*.02),act:'fervour',stab:2},'devout'),opts[opts.length-1]];}
 export function noFreeLunch(opts:EOpt[]):EOpt[]{return opts.map(o=>{const f=o.fx;if((o.tone==='neutral'||o.tone==='cautious')&&!f.coin&&!f.stab&&!f.pop&&!f.food&&!f.works&&!f.op&&!f.act&&!f.next&&!f.risk)return {...o,fx:{...f,stab:-2},detail:o.detail+' Being seen to do nothing costs you.'};return o;});}
 // Every choice also says something about the ruler: its tone and the kind of event move public opinion of the ruler, shown with the choice.
 const withMood=(o:EOpt,cat:string):EOpt=>{const m:any=toneMood(o.tone||'',cat);for(const k of Object.keys(o.fx.mood||{}))m[k]=(m[k]||0)+o.fx.mood[k];return {...o,fx:{...o.fx,mood:m}};};
-function effectLine(fx:Fx,pop=1000){const bits:string[]=[],sg=(v:number)=>v>0?'+':'';
+export function effectLine(fx:Fx,pop=1000){const bits:string[]=[],sg=(v:number)=>v>0?'+':'';
  if(fx.coin)bits.push(`${sg(fx.coin)}${fmt(fx.coin)} coin`);if(fx.food)bits.push(`${sg(fx.food)}${fmt(fx.food)} grain`);if(fx.works)bits.push(`${sg(fx.works)}${Math.round(fx.works*100)}% works`);
  if(fx.pop)bits.push(fx.pop<0?`about ${fmt(Math.min(-fx.pop,pop*.2))} die`:`up to ${fmt(fx.pop)} settlers come`);
  if(fx.stab)bits.push(`${sg(fx.stab)}${fx.stab} stability here`);if(fx.nat)bits.push(`${sg(fx.nat)}${fx.nat} stability in every town`);
  if(fx.morale)bits.push(`${sg(fx.morale)}${fx.morale} army morale`);if(fx.loyal)bits.push(`the mayor ${fx.loyal>0?'more':'less'} loyal`);if(fx.graft)bits.push(`the mayor ${fx.graft>0?'more':'less'} corrupt`);
  if(fx.act&&ACTWORDS[fx.act])bits.push(ACTWORDS[fx.act]);if(fx.mood)for(const k of Object.keys(fx.mood))if(fx.mood[k]){const W=MOOD_WORDS[k as keyof typeof MOOD_WORDS];bits.push(`seen as ${(fx.mood[k]>0?W[0]:W[1]).toLowerCase()}`);}if(fx.op)bits.push(`${fx.op>0?'+':''}${fx.op} relations`);if(fx.next)bits.push(`more will come of this in about ${fx.next.months} month${fx.next.months===1?'':'s'}`);if(fx.risk)bits.push(`${Math.round(fx.risk.p*100)}% chance: ${fx.risk.text.replace(/\.$/,'').toLowerCase()}`);return bits.length?` [${bits.join('; ')}]`:'';}
+// sagas.ts sets this, so a saga learns how its chapter was answered (without the two files importing each other at load)
+export const sagaHook:{fn:null|((s:any,d:any,key:string)=>void)}={fn:null};
+export const ctxOf=(s:any,i:number,month:number)=>ctxFor(s,i,rng(s.world.settings.seed+'/sagactx/'+month+'/'+i),month);
 export function applyEvent(s:any,d:any,keyName:string){const w=s.world,sim=s.sim,g=sim.game,i=d.place??d.prov,opt=d.options.find((o:EOpt)=>o.key===keyName);if(!opt)throw Error('Not an option');
  const r=rng(w.settings.seed+'/event/'+d.id),x:any={root:sovereign(w,i),other:d.other,ally:d.ally,person:d.person?sim.people[d.person-1]:null,person2:d.person2?sim.people[d.person2-1]:null};
  const fx=structuredClone(opt.fx) as Fx;if(fx.act==='taxcut'){g.tax[i]=Math.max(.05,g.tax[i]-.03);fx.act='';}
  if(fx.act==='tutor'&&x.person){const k=x.person.sk.indexOf(Math.max(...x.person.sk.slice(0,4)));x.person.sk[k]+=.8;fx.act='';}
  const bits=applyFx(s,i,fx,r,x);if((d.evId==='envoy'||d.evId==='caravan')&&keyName==='pact'&&d.other){const me=sovereign(w,i),no=dealRefusal(s,d.other,me);if(!no){openDeal(s,d.other,me);bits.push('a standing trade deal is open');}}
  if(fx.next||fx.act==='rivalry'){const nx=fx.next||{id:'duel',months:3};g.chains??=[];g.chains.push({data:nx.data,id:nx.id,due:Math.floor(sim.day/MONTH)+nx.months,root:sovereign(w,i),prov:d.prov,place:i,other:d.other,person:d.person,person2:d.person2});}
+ if(d.saga)sagaHook.fn?.(s,d,keyName);
  return `${opt.label}${bits.length?': '+bits.join(', ')+'.':'.'}`;}
 // ---- monthly: events, faith spread, relations drift -----------------------------------------------------------------
 export function eventsMonth(s:any,month:number){const w=s.world,sim=s.sim,g=sim.game,n=w.provinces.length,r=rng(w.settings.seed+'/events2/'+month);ensureFaith(g,n);
@@ -197,10 +208,13 @@ export function eventsMonth(s:any,month:number){const w=s.world,sim=s.sim,g=sim.
  // opinions fade toward neutral; wars sour them
  if(month%12===0)for(const k of Object.keys(g.opin)){g.opin[k]=Math.round(g.opin[k]*.85);if(!g.opin[k])delete g.opin[k];}
  for(const wr of ensureWar(g).wars)if(wr.open&&month%3===0)addOpinion(g,wr.a,wr.b,-4);}
-export function aiPick(ev:any,c:Ctx):string{const ld=c.ld,bold=ld?.tr?.includes(7),cautious=ld?.tr?.includes(8),ruthless=ld?.tr?.includes(3),kind=ld?.tr?.includes(1)||ld?.tr?.includes(9),devout=ld?.tr?.includes(5);
- const want=ruthless?['harsh','bold']:bold?['bold','harsh']:cautious?['cautious','neutral']:kind?['kind','devout']:devout?['devout','kind']:['neutral','cautious','kind'];
+/* A court answers as its ruler is: every trait leans toward some answers (a devout ruler toward the devout one, the
+   ruthless toward the harsh, and so on), the leanings are added up, and the answer with the most pull is taken. A faith
+   matter leans a devout ruler further toward the devout answer. Answers the treasury cannot pay for are passed over. */
+const LEAN:Record<number,Record<string,number>>={0:{bold:1,harsh:1},1:{kind:3,devout:.5},2:{neutral:1,cautious:.5},3:{harsh:3,bold:1},4:{kind:1,bold:1},5:{devout:3.5,kind:1},6:{neutral:1,cautious:1},7:{bold:3,harsh:1},8:{cautious:3,neutral:1},9:{kind:3,devout:.5}};
+export function aiPick(ev:any,c:Ctx):string{const tr:number[]=c.ld?.tr||[],faithy=/faith|relig|temple|church|pilgrim|saint|priest|holy/i.test(String(ev.cat||'')+' '+String(ev.id||''));
  const afford=(o:EOpt)=>!(o.fx.coin&&o.fx.coin<0&&-o.fx.coin>c.g.treasury[c.i]);const opts=ev.options.filter(afford);const pool=opts.length?opts:ev.options;
- for(const t of want){const o=pool.find((x:EOpt)=>x.tone===t);if(o)return o.key;}return pool[0].key;}
+ let best=pool[0],bv=-1;for(const o of pool){let v=o.tone==='neutral'?.8:0;for(const k of tr)v+=LEAN[k]?.[o.tone]||0;if(faithy&&o.tone==='devout'&&tr.includes(5))v+=1.5;if(v>bv){bv=v;best=o;}}return best.key;}
 export const FAITH_TENETS=TENETS;
 // A war declared on the player's realm surfaces as a decision with real options.
 export function warOnPlayer(s:any,attacker:string,why:string){const w=s.world,sim=s.sim,g=sim.game,rt=playerRoot(w,g),cap=capitalOf(w,g,rt),pop=w.provinces[cap].population,an=realmName(w,g,attacker);
