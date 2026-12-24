@@ -57,7 +57,7 @@ export const KITS4      =[
  D:['A few came back with money.','The village school closed.','The capital grew another quarter.','The fields have gone back to scrub.'],
  o:[['Forbid them to leave','They stay, angry.','s-3 f.05 j-3','harsh','The young of {p} were held to the land.'],['Pay for land and tools so they stay','Costly; many stay.','c-.05 f.04 s2','kind','Grants of land kept the young in {p}.'],['Let them go','The district shrinks; the towns grow.','p-.004 w.02','bold','The young of {p} left for {a}.']],
  f:['Build them a market town','Tax those who leave','Do nothing more']},
-{id:'quarter',cat:'People',w:.25,t:'In {p}, the newcomers\' quarter and the old town {a}. {b}.',
+{id:'quarter',cat:'People',w:.25,when:'mixed',t:'In {p}, the newcomers\' quarter and the old town {a}. {b}.',
  A:['came to blows on market day','quarrel over the well','refuse to trade with each other','fight over a wedding','argue about whose festival comes first','accuse each other of theft','compete for the same work','burned each other\'s stalls'],
  B:['Both sides ask the crown to take theirs','A man was killed','The watch is afraid to go in','The priests preach against each other','The governor has taken a side'],
  C:['an elder of each side','a merchant with family on both sides','the governor','a priest who speaks both tongues','the town watch'],
