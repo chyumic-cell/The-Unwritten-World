@@ -8,6 +8,7 @@ type V=number[];
 const SKIN=[[230,191,152],[201,148,103],[168,116,74],[122,80,52]],BOOT=[46,40,36],DARK=[52,50,48],METAL=[176,184,190],WOOD=[122,84,50],CLOTH=[78,70,58];
 const hexRgb=(h:string)=>{const n=parseInt(h.slice(1),16);return [n>>16,n>>8&255,n&255];};
 const mul=(c:number[],k:number)=>c.map(v=>Math.max(0,Math.min(255,v*k)));
+const mix=(a:number[],b:number[],k:number)=>a.map((v,i)=>v*(1-k)+b[i]*k);
 // How many figures stand for a host: a few for a band, never more than nine for the greatest army.
 export const figuresFor=(n:number)=>n<100?3:n<400?4:n<1500?5:n<5000?6:n<15000?7:n<50000?8:9;
 // Where each figure stands in the group, in figure heights; x forward, y down the screen.
@@ -95,10 +96,50 @@ function weaponMesh(m:Mesh,a:string,col:number[],z0:number,step:number){const bo
   case 'spear':stick(.06,.1,.16,1.3+bob,.03,WOOD);stick(.16,1.22+bob,.17,1.38+bob,.05,METAL);{const f=m.vertices.length;ball(m,0,0,0,.14,[239,227,200],2.6);xf(m,f,p=>[.12+p[1]*.25,-.05+p[0]*.2,z0-.24+p[2]]);}break;
   case 'tube':stick(-.14,z0+.28,.3,z0+.38,.09,[85,96,74]);break;}}
 // Vehicles, one unit being a soldier's height: a plated war-truck, a tank, an armoured bus, a sand-sailer, a gun, a motorbike.
+// A solid stretched along x from x0 to x1 with a given cross-section (points [y,z], clockwise seen from the front):
+// how the vehicles get their cut corners, sloped hoods and arched canvas instead of plain boxes.
+function ext(m:Mesh,x0:number,x1:number,sec:number[][],c:number[],sec1?:number[][]){const b=sec1||sec,n=sec.length;
+ for(let i=0;i<n;i++){const j=(i+1)%n;face(m,[[x0,sec[i][0],sec[i][1]],[x1,b[i][0],b[i][1]],[x1,b[j][0],b[j][1]],[x0,sec[j][0],sec[j][1]]],mul(c,sec[i][0]+sec[j][0]>.01?1:sec[i][0]+sec[j][0]<-.01?.82:sec[i][1]+sec[j][1]>0?1.12:.7));}
+ face(m,b.map(q=>[x1,q[0],q[1]]).reverse(),mul(c,.95));face(m,sec.map(q=>[x0,q[0],q[1]]),mul(c,.88));}
+// a solid whose outline in x–z (points [x,z], clockwise seen from +y) is pushed across from y0 to y1: a track or a fin
+function side(m:Mesh,y0:number,y1:number,poly:number[][],c:number[]){const n=poly.length;
+ face(m,poly.map(q=>[q[0],y1,q[1]]),mul(c,1.05));face(m,poly.map(q=>[q[0],y0,q[1]]).reverse(),mul(c,.85));
+ for(let i=0;i<n;i++){const j=(i+1)%n;face(m,[[poly[i][0],y0,poly[i][1]],[poly[j][0],y0,poly[j][1]],[poly[j][0],y1,poly[j][1]],[poly[i][0],y1,poly[i][1]]],mul(c,poly[i][1]+poly[j][1]>.3?1.15:.8));}}
+// a box with its top edges cut off at 45 degrees
+const cut=(w:number,z0:number,h:number,k:number)=>[[-w/2,z0],[-w/2,z0+h-k],[-w/2+k,z0+h],[w/2-k,z0+h],[w/2,z0+h-k],[w/2,z0]];
+const OLIVE=[96,106,70];
 function vehicleMesh(m:Mesh,kind:string,col:number[]){const body=mul(col,.9),dark=mul(col,.55),tyre=[34,34,34];
  switch(kind){
-  case 'truck':blk(m,-.18,0,.16,.82,.46,.34,body);blk(m,.42,0,.16,.36,.44,.4,dark);blk(m,.6,0,.38,.02,.36,.14,[150,215,240]);for(let i=0;i<3;i++)blk(m,-.48+i*.28,.24,.2,.22,.02,.26,[140,150,156]);blk(m,.64,0,.12,.06,.5,.12,[150,150,150]);for(const x of [-.4,.42])for(const y of [-.24,.24])drum(m,x,y,.15,.15,.08,tyre);break;
-  case 'tank':blk(m,0,0,.06,1.16,.62,.22,[48,48,46]);for(let i=0;i<5;i++)for(const y of [-.3,.3])drum(m,-.46+i*.23,y,.11,.09,.06,[86,86,84],true,8);blk(m,0,0,.28,1.1,.58,.18,body);blk(m,-.05,0,.46,.52,.42,.2,dark);{const f=m.vertices.length;blk(m,0,0,0,.08,.08,.7,dark);xf(m,f,p=>[.2+p[2],p[1],.56-p[0]]);}break;
+  case 'truck':{/* a troop lorry: cab with a sloped hood, a canvas tilt over ribs on the back, in the side's colour */
+   const paint=mix(col,OLIVE,.35),canvas=mix(col,[196,182,140],.5),cabC=mul(paint,.85);
+   blk(m,-.05,0,.12,1.22,.4,.08,[40,40,38]); /* chassis */
+   ext(m,.28,.5,cut(.46,.18,.38,.09),cabC); /* cab */
+   ext(m,.5,.72,[[-.22,.18],[-.22,.36],[-.18,.42],[.18,.42],[.22,.36],[.22,.18]],paint,[[-.2,.18],[-.2,.3],[-.16,.33],[.16,.33],[.2,.3],[.2,.18]]); /* hood, sloping down to the grille */
+   face(m,[[.5,-.17,.5],[.5,.17,.5],[.42,.17,.54],[.42,-.17,.54]],[150,205,228]); /* windscreen */
+   blk(m,.73,0,.18,.04,.42,.1,[60,62,58]); /* grille and bumper */for(const y of [-.15,.15])blk(m,.745,y,.27,.02,.07,.05,[250,236,170]); /* headlamps */
+   blk(m,.39,0,.56,.12,.18,.03,mul(cabC,.8)); /* roof hatch */
+   const arch=(w:number,z0:number,h:number)=>{const r=[[-w/2,z0]];for(let i=0;i<=6;i++){const a=Math.PI-i*Math.PI/6;r.push([Math.cos(a)*w/2,z0+h-w/2*.32+Math.sin(a)*w/2*.32]);}r.push([w/2,z0]);return r;};
+   ext(m,-.62,.26,arch(.5,.18,.5),canvas); /* the canvas tilt */
+   for(const x of [-.5,-.2,.1])ext(m,x,x+.03,arch(.51,.18,.503),mul(canvas,.86)); /* ribs showing through */
+   blk(m,-.18,.255,.2,.84,.02,.07,mul(paint,.9));blk(m,-.18,-.255,.2,.84,.02,.07,mul(paint,.9)); /* tailboard sides */
+   drum(m,-.64,0,.36,.12,.05,tyre,false,8); /* spare wheel on the back */blk(m,.3,.25,.22,.08,.04,.12,[70,80,50]); /* jerrycan */
+   for(const x of [-.42,-.16,.5])for(const y of [-.23,.23])drum(m,x,y,.14,.14,.09,tyre,true,8);break;}
+  case 'tank':{const paint=mix(col,OLIVE,.3),dk=mul(paint,.72),steel=[66,68,64],rub=[38,38,36];
+   for(const s of [-1,1]){const y=s*.3;
+    side(m,y-.075,y+.075,[[-.66,.12],[-.7,.2],[-.62,.27],[.64,.27],[.72,.19],[.66,.08],[.56,.03],[-.56,.03]],rub); /* the track, sloped at both ends */
+    for(let i=0;i<5;i++)drum(m,-.44+i*.22,y+s*.08,.11,.095,.04,[92,94,88],true,8); /* road wheels */
+    drum(m,.6,y+s*.08,.17,.075,.04,steel,true,8);drum(m,-.62,y+s*.08,.17,.07,.04,steel,true,8); /* drive sprocket and idler */
+    blk(m,0,y,.27,1.34,.19,.025,dk); /* track guard */}
+   ext(m,-.6,.42,cut(.6,.27,.17,.06),paint);ext(m,.42,.66,cut(.6,.27,.17,.06),mul(paint,.95),cut(.44,.27,.07,.03)); /* hull with a sloped glacis */
+   blk(m,.62,-.2,.33,.04,.08,.04,[250,236,170]);blk(m,.62,.2,.33,.04,.08,.04,[250,236,170]); /* headlamps */
+   for(const y of [-.18,.18])drum(m,-.63,y,.36,.035,.08,[50,48,44],true,6); /* exhausts */
+   ext(m,-.3,.16,cut(.44,.44,.17,.08),mul(paint,.86),cut(.38,.44,.15,.07)); /* turret */
+   blk(m,-.34,0,.48,.12,.4,.12,mul(paint,.78)); /* stowage bin on the back */
+   blk(m,.2,0,.47,.1,.2,.12,dk); /* gun mantlet */
+   {const f=m.vertices.length;drum(m,0,0,0,.04,.66,mul(paint,.6),false,8);xf(m,f,p=>[.24+p[2],p[1],.53+p[0]]);}drum(m,.92,0,.53,.06,.08,mul(paint,.55),true,8); /* gun and muzzle brake */
+   drum(m,-.1,.1,.61,.075,.05,dk,false,8);drum(m,-.1,.1,.66,.05,.02,mul(dk,.8),false,8); /* commander's cupola and hatch */
+   blk(m,-.24,.15,.61,.015,.015,.4,[30,30,30]); /* aerial */
+   break;}
   case 'wagon':blk(m,0,0,.18,1.24,.5,.56,body);blk(m,0,0,.74,1.2,.46,.05,dark);for(let i=0;i<4;i++)blk(m,-.42+i*.28,.255,.5,.14,.02,.08,[20,20,20]);blk(m,0,0,.38,1.26,.52,.06,[140,150,156]);for(const x of [-.4,.4])for(const y of [-.26,.26])drum(m,x,y,.15,.15,.08,tyre);break;
   case 'sail':blk(m,0,0,.1,.7,.3,.08,dark);for(const x of [-.32,.34])for(const y of [-.16,.16])drum(m,x,y,.08,.08,.05,tyre);blk(m,-.02,0,.18,.04,.04,1.1,WOOD);face(m,[[0,0,1.26],[0,.42,.42],[0,0,.38]],[238,228,198]);face(m,[[0,0,1.26],[0,0,.38],[0,.42,.42]],[226,214,184]);blk(m,.0,.16,.8,.02,.1,.1,col);break;
   case 'gun':for(const y of [-.18,.18])drum(m,-.12,y,.18,.18,.05,[70,60,50]);blk(m,-.3,0,.12,.4,.1,.06,WOOD);{const f=m.vertices.length;drum(m,0,0,0,.075,.7,[85,96,74],false,9);xf(m,f,p=>{const q=swing(1.0,0,0)(p);return [q[0]-.05,q[1],q[2]+.26];});}blk(m,-.2,0,.28,.24,.2,.12,col);break;
@@ -125,15 +166,15 @@ let renderTilt=35;const TURN=-.55;
 const turn=(m:Mesh)=>{const c=Math.cos(TURN),s=Math.sin(TURN);m.vertices=m.vertices.map(([x,y,z])=>[x*c-y*s,x*s+y*c,z]);return m;};
 type Sprite={c:HTMLCanvasElement;ax:number;ay:number;s:number};
 const cache=new Map<string,Sprite>();
-function sprite(key:string,px:number,build:(m:Mesh)=>void):Sprite|null{if(typeof document==='undefined')return null;const k=key+':'+px+':'+renderTilt;let s=cache.get(k);if(s){cache.delete(k);cache.set(k,s);}/* recently used move to the back, so the oldest go first */;if(s)return s;
- const m=mesh();build(m);turn(m);const size=Math.ceil(px*2.6),r=rasterModel(m,renderTilt,px,size,{outline:.55}),cv=document.createElement('canvas');cv.width=cv.height=size;
+function sprite(key:string,px:number,build:(m:Mesh)=>void,shadow?:number):Sprite|null{if(typeof document==='undefined')return null;const k=key+':'+px+':'+renderTilt;let s=cache.get(k);if(s){cache.delete(k);cache.set(k,s);}/* recently used move to the back, so the oldest go first */;if(s)return s;
+ const m=mesh();build(m);turn(m);const size=Math.ceil(px*2.6),r=rasterModel(m,renderTilt,px,size,{outline:.55,shadow}),cv=document.createElement('canvas');cv.width=cv.height=size;
  // a pale rim around the figure itself (not its shadow), so a host stands out on any ground
  const rim=new Uint8ClampedArray(r.rgba.length),R=Math.max(1,Math.round(px/22)),solid=(i:number)=>r.rgba[i*4+3]>60&&r.rgba[i*4]+r.rgba[i*4+1]+r.rgba[i*4+2]>30;
  for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;if(solid(i))continue;let near=false;for(let dy=-R;dy<=R&&!near;dy++)for(let dx=-R;dx<=R;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<size&&Y<size&&solid(Y*size+X)){near=true;break;}}if(near){rim[i*4]=240;rim[i*4+1]=232;rim[i*4+2]=208;rim[i*4+3]=110;}}
  const g=cv.getContext('2d')!,tmp=document.createElement('canvas');tmp.width=tmp.height=size;tmp.getContext('2d')!.putImageData(new ImageData(r.rgba as any,size,size),0,0);g.putImageData(new ImageData(rim,size,size),0,0);g.drawImage(tmp,0,0);
  s={c:cv,ax:r.anchor[0],ay:r.anchor[1],s:size};if(cache.size>2400){let n=600;for(const old of cache.keys()){cache.delete(old);if(--n<=0)break;}}cache.set(k,s);return s;}
 const put=(c:CanvasRenderingContext2D,s:Sprite|null,x:number,y:number,dir:number,scale:number)=>{if(!s)return;c.save();c.translate(x,y);c.scale(dir/scale,1/scale);c.drawImage(s.c,-s.ax,-s.ay);c.restore();};
-export type HostOpts={n:number;moving:boolean;t:number;dir:number;motor?:boolean;sea?:boolean;seed:number;still?:boolean;tilt?:number;fight?:boolean;dead?:number;since?:number};
+export type HostOpts={n:number;moving:boolean;t:number;dir:number;motor?:boolean;sea?:boolean;seed:number;still?:boolean;tilt?:number;fight?:boolean;dead?:number;since?:number;ring?:{x:number;y:number;r:number;phi:number}};
 // Draws a host standing or marching with its feet around (x,y). u is a figure's height in pixels. Returns its half-width.
 export function drawHost(c:CanvasRenderingContext2D,x:number,y:number,u:number,L:Look,color:string,o:HostOpts){
  renderTilt=Math.round((o.tilt??35)/3)*3;
@@ -148,12 +189,18 @@ export function drawHost(c:CanvasRenderingContext2D,x:number,y:number,u:number,L
  const wheeled=o.motor||['truck','tank','wagon','sail','gun'].includes(L.ride),vk=L.ride==='bike'||L.ride==='skis'||L.ride==='sandbags'||!L.ride?(o.motor?'truck':''):L.ride;
  if(L.ride==='sandbags'&&!o.moving&&!o.sea)put(c,sprite('bags'+half.toFixed(1),px,m=>sandbagMesh(m,half*1.7)),x+.45*u*o.dir,y,o.dir,k);
  // the banner, carried at the head of the host
- {const lead=spots.reduce((a,b)=>Math.abs(b.fy)<Math.abs(a.fy)||Math.abs(b.fy)===Math.abs(a.fy)&&b.fx*o.dir<a.fx*o.dir?b:a,spots[0]),bx=x+(lead.fx*o.dir-.16*o.dir)*u,by=y+lead.fy*u;c.save();c.translate(bx,by);c.scale(u,u);c.strokeStyle='#0b1c24';c.lineWidth=.07;c.beginPath();c.moveTo(0,-.2);c.lineTo(0,-1.62);c.stroke();c.strokeStyle='#d8c79a';c.lineWidth=.035;c.stroke();
+ if(!o.ring){const lead=spots.reduce((a,b)=>Math.abs(b.fy)<Math.abs(a.fy)||Math.abs(b.fy)===Math.abs(a.fy)&&b.fx*o.dir<a.fx*o.dir?b:a,spots[0]),bx=x+(lead.fx*o.dir-.16*o.dir)*u,by=y+lead.fy*u;c.save();c.translate(bx,by);c.scale(u,u);c.strokeStyle='#0b1c24';c.lineWidth=.07;c.beginPath();c.moveTo(0,-.2);c.lineTo(0,-1.62);c.stroke();c.strokeStyle='#d8c79a';c.lineWidth=.035;c.stroke();
   const wave=o.moving?Math.sin(o.t*5)*.05:0,d=o.dir;c.fillStyle=color;c.strokeStyle='#0b1c24';c.lineWidth=.05;c.beginPath();c.moveTo(0,-1.62);c.quadraticCurveTo(-.25*d,-1.62+wave,-.5*d,-1.58);c.lineTo(-.44*d,-1.4);c.lineTo(-.5*d,-1.24);c.quadraticCurveTo(-.25*d,-1.28-wave,0,-1.26);c.closePath();c.fill();c.stroke();c.restore();}
  // In battle every figure fights: each fires in its own time (a blast at the muzzle, a kick back, a puff of smoke), and
  // the men the host has really lost lie where they fell.
  const gun=GUNS.includes(L.arm),hash=(k:number)=>{const v=Math.sin(o.seed*78.233+k*12.9898)*43758.5453;return v-Math.floor(v);};
- for(const s of spots){const frame=o.moving?Math.floor((o.t*9+s.i*1.3)%8):-1,step=frame<0?0:Math.sin(frame*Math.PI/4)*.8,car=wheeled&&vk&&(L.form==='guns'?s.i%2===0:s.i%3===0);let sx=x+s.fx*o.dir*u,sy=y+s.fy*u;
+ /* A siege: the host's own soldiers spread in a half circle around the town, each facing it, and its vehicles stand
+    in a wider ring behind them. */
+ const O=o,R=o.ring,at=new Map<number,{x:number;y:number;d:number}>();
+ if(R){const isCar=(i:number)=>wheeled&&!!vk&&(L.form==='guns'?i%2===0:i%3===0),foot=spots.filter(s=>!isCar(s.i)),cars=spots.filter(s=>isCar(s.i));
+  const lay=(list:any[],r:number,spread:number)=>list.forEach((s,j)=>{const th=R.phi+(list.length<2?0:(-spread+2*spread*j/(list.length-1))),px2=R.x+Math.cos(th)*r,py2=R.y+Math.sin(th)*r*.5;at.set(s.i,{x:px2,y:py2,d:Math.cos(th)>0?-1:1});});
+  lay(foot,R.r,1.35);lay(cars,R.r*1.55,1.1);spots.sort((a,b)=>at.get(a.i)!.y-at.get(b.i)!.y);}
+ for(const s of spots){const q=at.get(s.i),o=q?{...O,dir:q.d}:O,frame=o.moving?Math.floor((o.t*9+s.i*1.3)%8):-1,step=frame<0?0:Math.sin(frame*Math.PI/4)*.8,car=wheeled&&vk&&(L.form==='guns'?s.i%2===0:s.i%3===0);let sx=q?q.x:x+s.fx*o.dir*u,sy=q?q.y:y+s.fy*u;
   if(o.fight&&!car){const cyc=(o.t*(gun?1.1:1.3)+hash(s.i))%1;
    // the last `dead` figures stand for the men this host has lost in this battle: they fall and stay down. A host wiped out
    // (o.since given) loses them one after another on the spot instead of vanishing.
@@ -171,6 +218,25 @@ export function drawHost(c:CanvasRenderingContext2D,x:number,y:number,u:number,L
   else if(L.ride==='bike'&&s.i%2===0)put(c,sprite('r'+ck,px,m=>{vehicleMesh(m,'bike',col);const f=m.vertices.length;soldierMesh(m,L,col,0,true);xf(m,f,p=>[p[0]-.04,p[1],p[2]+.06]);}),sx,sy,o.dir,k);
   else put(c,sprite('s'+ck+frame,px,m=>{soldierMesh(m,L,col,step);if(L.ride==='skis')for(const yy of [-.06,.06])blk(m,.04,yy,0,.7,.05,.02,[107,74,42]);}),sx,sy,o.dir,k);}
  return half*u;}
+// A jet for the siege show, nose towards +x: a long body tapering to a point, swept wings, intakes at the sides, a
+// glass canopy, a tail fin and a glowing exhaust, in the besieger's colour like its soldiers.
+function planeMesh(m:Mesh,col:number[]){const paint=mix(col,[120,124,120],.3),dk=mul(paint,.68),Z=.6;
+ const sec=(w:number,h:number)=>[[-w,Z-h*.6],[-w*1.15,Z],[-w*.7,Z+h*.7],[w*.7,Z+h*.7],[w*1.15,Z],[w,Z-h*.6]];
+ ext(m,-.62,.1,sec(.08,.09),paint,sec(.1,.11)); /* rear body */
+ ext(m,.1,.5,sec(.1,.11),paint,sec(.055,.07)); /* front body */
+ ext(m,.5,.78,sec(.055,.07),mul(paint,1.05),sec(.008,.012)); /* pointed nose */
+ ext(m,.08,.36,cut(.11,Z+.06,.07,.035),[150,205,228],cut(.06,Z+.06,.04,.02)); /* canopy */
+ for(const s of [-1,1]){face(m,s>0?[[.1,.1,Z],[-.3,.62,Z],[-.42,.62,Z],[-.34,.1,Z]]:[[-.34,-.1,Z],[-.42,-.62,Z],[-.3,-.62,Z],[.1,-.1,Z]],paint); /* swept wing, top */
+  face(m,s>0?[[-.34,.1,Z-.02],[-.42,.62,Z-.02],[-.3,.62,Z-.02],[.1,.1,Z-.02]]:[[.1,-.1,Z-.02],[-.3,-.62,Z-.02],[-.42,-.62,Z-.02],[-.34,-.1,Z-.02]],dk);
+  face(m,s>0?[[.1,.1,Z-.02],[-.3,.62,Z-.02],[-.3,.62,Z],[.1,.1,Z]]:[[.1,-.1,Z],[-.3,-.62,Z],[-.3,-.62,Z-.02],[.1,-.1,Z-.02]],mul(paint,1.1)); /* leading edge */
+  ext(m,.0,.28,[[s*.1-.03,Z-.07],[s*.1-.04,Z+.02],[s*.1+.04,Z+.02],[s*.1+.03,Z-.07]],dk); /* air intake */
+  face(m,[[.28,s*.1-.03,Z-.06],[.28,s*.1-.03,Z+.015],[.28,s*.1+.03,Z+.015],[.28,s*.1+.03,Z-.06]].map(q=>q),[30,30,30]);
+  face(m,s>0?[[-.5,.08,Z+.02],[-.68,.3,Z+.02],[-.74,.3,Z+.02],[-.66,.08,Z+.02]]:[[-.66,-.08,Z+.02],[-.74,-.3,Z+.02],[-.68,-.3,Z+.02],[-.5,-.08,Z+.02]],paint); /* tailplane */
+  blk(m,-.05,s*.38,Z-.06,.22,.04,.04,[70,72,68]);} /* missiles under the wings */
+ side(m,-.012,.012,[[-.48,Z+.06],[-.62,Z+.34],[-.68,Z+.34],[-.66,Z+.06]],dk); /* tail fin */
+ drum(m,-.64,0,Z,.075,.05,[50,50,48],true,8);{const f=m.vertices.length;drum(m,0,0,0,.06,.04,[255,150,60],false,8);xf(m,f,p=>[-.66-p[2],p[1],Z+p[0]]);} /* exhaust nozzle and its glow */}
+export function drawPlane(c:CanvasRenderingContext2D,x:number,y:number,u:number,dir:number,color:string,tilt=35){renderTilt=Math.round(tilt/3)*3;
+ const dpr=(typeof window!=='undefined'&&window.devicePixelRatio)||1,px=Math.max(10,Math.round(u*1.6*Math.min(2,dpr)/2)*2);put(c,sprite('plane'+color,px,m=>planeMesh(m,hexRgb(color)),0),x,y,dir,px/(u*1.6)); /* no shadow of its own: it is in the air */}
 // A small picture of a way's soldiers, for the cards.
 const pics=new Map<string,string>();
 export function hostPicture(L:Look,color:string,w=120,h=64){const k=JSON.stringify(L)+color+w;let u=pics.get(k);if(u)return u;if(typeof document==='undefined')return '';const q=document.createElement('canvas');q.width=w*2;q.height=h*2;const c=q.getContext('2d')!;c.scale(2,2);
