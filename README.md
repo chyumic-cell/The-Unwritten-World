@@ -13,13 +13,13 @@ There is nothing to install and no account. The game runs entirely in your brows
 
 | I want to… | Where |
 |---|---|
-| Marry, or marry off my children | **My realm → Family → Find a spouse** (everyone must be 18) |
-| See people in other places | Tap a place, then **See the people here**, or **My realm → People** |
-| Know who rules after me | **You → Who rules after me?** |
-| Move my capital | **My realm → Government → Your capital**, or tap a place, then **Move my capital here** |
-| Divide my land into regions, provinces and states | **My realm → Government** |
-| Deal with another ruler | Tap their land, or **My realm → Diplomacy** |
-| Raise soldiers or make peace | **My realm → War & faith** |
+| Marry, or marry off my children | **Government & policies → Family → Find a spouse** (everyone must be 18) |
+| See people in other places | Tap a place, then **People**, or **Government & policies → People** |
+| Know who rules after me | **You → Succession** |
+| Move my capital | **Government & policies → Government → Your capital**, or tap a place, then **Move my capital here** |
+| Divide my land into regions, provinces and states | **Government & policies → Government** |
+| Deal with another ruler | Tap their land, or **Government & policies → Diplomacy** |
+| Raise soldiers or make peace | **Government & policies → War & faith** |
 | Change how the map looks | **Map settings** on a phone, the bottom bar on a computer |
 
 On a phone: drag to move, pinch to zoom. On a computer: drag, mouse wheel, Space to pause, 1–5 for speed.

@@ -196,7 +196,7 @@ Every living person starts with real parents and grandparents (great-grandparent
 Below 760 pixels wide, or 520 high, the same panels become sheets over the lower part of the screen, one at a time, with a bar of five buttons at the bottom. No rule or control differs.
 
 ## Changing how you rule (src/reform.ts)
-My realm, Government, "Change how you rule". The ruler stays in place.
+Government & policies, Government, "Change rule". The ruler stays in place.
 - Who leads: to an elected council costs 4 stability in the capital and 2 elsewhere, to a chief 6 and 3, to a ruling family 10 and 6. The old families resent the first two, the common people the third. A council's first election is eight years later.
 - Every town starts under a ruling family, and the founding charter offers that first. Where a family dies out, the town chooses a chief for life within a year. The player is the exception: with no heir, the campaign ends.
 - Who inherits, within a ruling family: 3 and 1. Both need 30% stability in the capital and can be changed once in five years.
@@ -302,7 +302,7 @@ Every move of people carries their culture, language and ethnicity: settlers and
 
 ## Resettlement
 
-Choose one of your districts and Resettle people here: pick where they come from and how many, from 2% up to all of them, as often as you like. It costs 0.4 coin a person from the capital, takes 4 stability from the place they leave and 2 from the place they reach, and newcomers unlike the locals stir unrest there for a while. They bring their culture, language and ethnicity and stay, whoever rules the place later. There is no limit on how many or how often: a ruler may build one great city.
+Choose one of your districts and Resettle: pick where they come from and how many, from 2% up to all of them, as often as you like. It costs 0.4 coin a person from the capital, takes 4 stability from the place they leave and 2 from the place they reach, and newcomers unlike the locals stir unrest there for a while. They bring their culture, language and ethnicity and stay, whoever rules the place later. There is no limit on how many or how often: a ruler may build one great city.
 
 ## What computer courts do
 
@@ -506,7 +506,7 @@ Every living person starts with real parents and grandparents (great-grandparent
 Below 760 pixels wide, or 520 high, the same panels become sheets over the lower part of the screen, one at a time, with a bar of five buttons at the bottom. No rule or control differs.
 
 ## Changing how you rule (src/reform.ts)
-My realm, Government, "Change how you rule". The ruler stays in place.
+Government & policies, Government, "Change rule". The ruler stays in place.
 - Who leads: to an elected council costs 4 stability in the capital and 2 elsewhere, to a chief 6 and 3, to a ruling family 10 and 6. The old families resent the first two, the common people the third. A council's first election is eight years later.
 - Every town starts under a ruling family, and the founding charter offers that first. Where a family dies out, the town chooses a chief for life within a year. The player is the exception: with no heir, the campaign ends.
 - Who inherits, within a ruling family: 3 and 1. Both need 30% stability in the capital and can be changed once in five years.
