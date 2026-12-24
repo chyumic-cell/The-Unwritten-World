@@ -186,7 +186,7 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
  if(sim.day%MONTH===0)upkeep(s);}
 function battle(s    ,prov       ,A       ,B       ,r           ){const w=s.world,sim=s.sim,g=sim.game,W=g.war,pr=w.provinces[prov],ownerSide=sovereign(w,prov);
  const men=(L       )=>L.reduce((t,a)=>t+a.str,0),nA=men(A),nB=men(B);
- const power=(L       ,defending        )=>{const mine=men(L),foe=L===A?nB:nA;return L.reduce((t,a)=>{const c=a.cmd>0?sim.people[a.cmd-1]:null,skill=c?c.sk[2]:4;return t+a.str*(.55+.45*a.morale/100)*(1+(skill-5)*.04)*fightK(w,a,prov,defending,mine,foe);},0)*(risen(s,L[0].owner)?1.2:1)*(defending?1.18:1)*(.85+.3*r());};
+ const power=(L       ,defending        )=>{const mine=men(L),foe=L===A?nB:nA;return L.reduce((t,a)=>{const c=a.cmd>0?sim.people[a.cmd-1]:null,skill=c?c.sk[2]:4;return t+a.str*(.55+.45*a.morale/100)*(1+(skill-5)*.04)*fightK(w,a,prov,defending,mine,foe);},0)*/* several separate hosts on one field fight worse than one: each answers to its own commander */Math.max(.75,1-.05*(L.length-1))*(risen(s,L[0].owner)?1.2:1)*(defending?1.18:1)*(.85+.3*r());};
  const you=g.player&&!g.player.over?playerRoot(w,g):null,grit=(L       ,foe       )=>you&&L[0].owner!==you&&foe.some(a=>a.owner===you)?defiance(s).all:1;const defA=ownerSide===A[0].owner,pa=power(A,defA)*grit(A,B),pb=power(B,!defA&&ownerSide===B[0].owner)*grit(B,A),aWins0=pa>=pb,W20=aWins0?A:B,L20=aWins0?B:A,ratio=Math.min(pa,pb)/Math.max(pa,pb,1);
  // A battle lasts days: each day both sides bleed a little and the beaten side's nerve drops, until one side breaks.
  const F=(W.fights??={});let ft=F[prov];if(!ft||ft.over||sim.day-ft.last>3){ft=F[prov]={day:sim.day,sa:nA,sb:nB,dead:0,last:sim.day};const txt=`${A[0].name} and ${B[0].name} met in battle at ${pr.name}.`;addEvent(sim,sim.day,'battle',prov,[],txt);for(const rr of new Set([A[0].owner,B[0].owner]))if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'battle',prov,txt+' The fighting will go on for days.');}
@@ -212,6 +212,9 @@ function battle(s    ,prov       ,A       ,B       ,r           ){const w=s.worl
 function upkeep(s    ){const w=s.world,sim=s.sim,g=sim.game,W=g.war;
  for(const a of [...W.armies]){const v=armyWay(a);if(a.training){a.drill=Math.min(100,(a.drill??10)+8*v.drill);}else if((a.drill??10)>10)a.drill=Math.max(10,(a.drill??10)-1);const land=landOf(w),afar=land[a.at]!==land[a.home],foothold=afar&&realm(w,a.owner).some((i       )=>land[i]===land[a.at]&&W.occ[i]===undefined);
   if(afar){const ill=Math.floor(a.str*(foothold?.012:.03)*v.far);if(ill>0){a.str-=ill;W.fallen+=ill;}}
+  /* rest restores spirit: an army standing still on its own side's land, not fighting or besieging, gets its nerve back,
+     fastest at home and slowly on a far shore. Without this, morale only ever fell, and worn hosts broke before any fight. */
+  if(!a.path.length&&!(a.siege>0)&&!(W.fights?.[a.at]&&!W.fights[a.at].over&&sim.day-W.fights[a.at].last<=3)&&sovereign(w,a.at)===a.owner)a.morale=clamp(a.morale+(afar?3:a.at===a.home?8:5),0,a.unpaid?40:80);
   {const own=sovereign(w,a.at),sc=own!==a.owner&&atWar(g,a.owner,own)?wayOf(w,g,own).scorch:0;if(sc){const ill=Math.floor(a.str*sc);if(ill>0){a.str-=ill;W.fallen+=ill;}}}
   const cost=Math.round(a.str*UPKEEP*v.upkeep*(a.training?1.5:1)*(afar?foothold?1.3:1.8:1)),h=sovereign(w,a.home)===a.owner?a.home:capitalOf(w,g,a.owner);
   /* paid from the army's home first, then the capital, then the realm's other districts, richest first: a rich realm never lets an army starve because its home town is poor */const purse=[h,capitalOf(w,g,a.owner),...realm(w,a.owner).slice().sort((x       ,y       )=>(g.treasury[y]||0)-(g.treasury[x]||0))],have=[...new Set(purse)].reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]||0),0),mine=g.player&&!g.player.over&&a.owner===playerRoot(w,g);if(have>=cost){let due=cost;for(const i of new Set(purse)){const take=Math.min(due,Math.max(0,g.treasury[i]||0));g.treasury[i]-=take;due-=take;if(due<=0)break;}a.unpaid=0;}else{a.unpaid=(a.unpaid||0)+1;a.morale=clamp(a.morale-12,0,100);goHome(s,a,Math.round(a.str*.06));if(a.morale<=0||a.str<10){addEvent(sim,sim.day,'army',a.home,[],`${a.name} dissolved, unpaid. The men went home.`);if(mine)notify(g,sim,'war',a.at,`${a.name} dissolved: the realm could not pay it (${cost.toLocaleString()} coin a month). The soldiers went home.`);{const x=g.notices.at(-1);if(x)x.urgent=true;}goHome(s,a,a.str);}else if(mine)notify(g,sim,'war',a.at,`${a.name} went unpaid this month (it costs ${cost.toLocaleString()} coin; your whole realm holds ${Math.round(have).toLocaleString()}). Morale fell to ${Math.round(a.morale)} and some men left. At 0 the army dissolves, in about ${Math.max(1,Math.ceil(a.morale/12))} month${Math.ceil(a.morale/12)===1?'':'s'}.`);{const x=g.notices.at(-1);if(x)x.urgent=true;}}}
@@ -227,6 +230,32 @@ function upkeep(s    ){const w=s.world,sim=s.sim,g=sim.game,W=g.war;
   const tired=wr.great?months>=42*span:Math.abs(wr.score)>=40||months>=14;if(tired||force)makePeace(s,wr.id);}}
 // ---- AI ---------------------------------------------------------------------------------------------------------------
 // `only`: run the commanders of one realm alone, between the monthly turns (the player's general, who looks again every few days).
+// Theatres for the player's general, worked like an ambulance service. Each landmass with enemy hosts in or beside the
+// realm is its own theatre, and armies stay in their own theatre. Inside it, the closest army answers each enemy host:
+// army–enemy pairs are taken nearest first, and an army joins a host's answer until about twice its numbers are on the
+// way (numbers are not everything: ways of war, drill and walls count too). A host no one can beat is left until enough
+// are free; if nothing here can be beaten, the theatre's armies gather and wait. Marching armies are planned like the rest,
+// so a closer army takes over and the farther one turns back. Only a theatre with no army at all draws help from a quiet
+// shore. Worn-out hosts (morale under 45) are left out: they rest.
+// Returns, for each army given a task, the enemy's province, its numbers, the force sent, and where to gather.
+export function frontPlan(w    ,g    ,W    ,rt       ,mine       ,foes         ){void g;const land=new Set(realm(w,rt)),R=routes(w),L=landOf(w),hosts=new Map               ();
+ for(const b of W.armies)if(foes.includes(b.owner)&&(land.has(b.at)||R[b.at].some((j       )=>land.has(j))))hosts.set(b.at,(hosts.get(b.at)||0)+b.str);
+ const ready=mine.filter(a=>a.morale>=45),out=new Map                                                         (),theatres=new Map                 ();
+ for(const [p] of hosts){const k=L[p];if(!theatres.has(k))theatres.set(k,[]);theatres.get(k) .push(p);}
+ const spare=ready.filter(a=>!theatres.has(L[a.at])&&sovereign(w,a.at)===rt&&!(a.siege>0));
+ for(const [k,ps] of theatres){let force=ready.filter(a=>L[a.at]===k);
+  if(!force.length)force=spare.filter(a=>!out.has(a.id)).sort((x,y)=>dist(w,x.at,ps[0])-dist(w,y.at,ps[0])).slice(0,4);
+  if(!force.length)continue;
+  const sent=new Map               (),got=(p       )=>(sent.get(p)||[]).reduce((t,a)=>t+a.str,0),taken=new Set        ();
+  const pairs                       =[];for(const a of force)for(const p of ps)pairs.push([a,p,dist(w,a.at,p)*(a.siege>0?1.6:1)]);pairs.sort((x,y)=>x[2]-y[2]);
+  for(const [a,p] of pairs){if(taken.has(a.id)||got(p)>=hosts.get(p) *2)continue;if(!sent.has(p))sent.set(p,[]);sent.get(p) .push(a);taken.add(a.id);}
+  /* a host that cannot be beaten by those sent gives its armies back to the hosts that can be */
+  for(const p of ps.slice().sort((x,y)=>hosts.get(y) -hosts.get(x) )){if(got(p)>=hosts.get(p) *1.3)continue;const back=sent.get(p)||[];sent.delete(p);
+   const ok=ps.filter(q=>sent.has(q)).sort((x,y)=>dist(w,back[0]?.at??x,x)-dist(w,back[0]?.at??y,y))[0];if(ok!==undefined)sent.get(ok) .push(...back);else for(const a of back)taken.delete(a.id);}
+  for(const [p,team] of sent){const rally=team.slice().sort((x,y)=>y.str-x.str)[0].at;for(const a of team)out.set(a.id,{to:p,need:hosts.get(p) ,have:got(p),rally});}
+  /* nothing here can be beaten yet: the theatre's armies gather on the biggest of them and wait */
+  if(!sent.size){const rally=force.slice().sort((x,y)=>y.str-x.str)[0].at,have=force.reduce((t,a)=>t+a.str,0);for(const a of force)out.set(a.id,{to:rally,need:Infinity,have,rally});}}
+ return out;}
 export function aiWar(s    ,month       ,only        ){const closed=(()=>{const g0=s.sim.game,p0=g0.player&&!g0.player.over?playerRoot(s.world,g0):null;return !!p0&&realm(s.world,p0).length>=s.world.provinces.length*.3;})();const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g),r=rng(w.settings.seed+'/war/ai/'+month),adj=adjacency(w);void adj;
  const roots=[...new Set(w.provinces.map((_    ,i       )=>sovereign(w,i)))]            ;
  const strength=(rt       )=>realm(w,rt).reduce((t       ,i       )=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)*(risen(s,rt)?1.3:1);
@@ -238,15 +267,39 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
  const guess=(a       ,b       )=>strength(b)*blur(s,a,b); // what a believes about b
  for(const rt of only?[only]:roots){const isPlayer=g.player&&!g.player.over&&rt===playerRoot(w,g),capP=capitalOf(w,g,rt),ld=sim.people[(sim.leaders[w.provinces[capP].id]?.id??0)-1];
   // defend: raise a host when an enemy army is next door or the realm is at war
-  const mine=W.armies.filter((a     )=>a.owner===rt),war=atWarAny(g,rt);
+  let mine=W.armies.filter((a     )=>a.owner===rt);const war=atWarAny(g,rt);
+  /* Commanders join hosts that stand idle in the same place into one (a split host fights worse, see battle). A small tired
+     host poured into a big fresh one is a drop in the ocean and is welcome; what is not done is to let tired men drag a
+     fresh host down: a host joins only while the whole stays fresh (morale 45 or more, and no more than 5 below the fresh
+     ones), and the tired that are left join each other to rest together. The player's armies only under the general. */
+  if(war&&(!isPlayer||g.player.general)){const at=new Map               ();for(const a of mine)if(!a.path.length&&(!a.kind||a.kind==='army')&&!(isPlayer&&a.ordered!==undefined&&sim.day-a.ordered<45)){if(!at.has(a.at))at.set(a.at,[]);at.get(a.at) .push(a);}
+   for(const [,L] of at){if(L.length<2)continue;const fresh=L.filter(a=>a.morale>=45),tired=L.filter(a=>a.morale<45).sort((x,y)=>x.str-y.str),join       =[...fresh];
+    const mean=(X       )=>X.reduce((t2,a)=>t2+a.morale*a.str,0)/Math.max(1,X.reduce((t2,a)=>t2+a.str,0)),floor=fresh.length?Math.max(45,mean(fresh)-5):0;
+    if(fresh.length)for(const a of tired)if(mean([...join,a])>=floor)join.push(a);
+    const left=tired.filter(a=>!join.includes(a));
+    for(const grp of [join,left])if(grp.length>1){const big=grp.reduce((x,y)=>y.str>x.str?y:x);try{mergeHost(s,big.id,grp.map(a=>a.id));}catch{}}}
+   mine=W.armies.filter((a     )=>a.owner===rt);}
   // a realm at war raises from every province it holds, paid from the whole realm's treasury: big realms field big hosts
   if(!isPlayer&&war&&month%2===0){const rp=realm(w,rt),purse=()=>rp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);for(const prov of rp.filter((i       )=>maxRaise(w,g,sim,i)>=40&&(W.beaten?.[i]??-1e9)<=sim.day&&!mine.some((a     )=>a.home===i)).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population).slice(0,W.wars.some((x    )=>x.open&&x.great&&(x.a===rt||x.b===rt))?Math.max(14,Math.ceil(rp.length/3)):4)){const n=Math.min(maxRaise(w,g,sim,prov),Math.floor(purse()*.35/RAISE));if(n>=40)try{raiseArmy(s,prov,n);}catch{}}}
   if(!isPlayer&&war)aiMotor(s,rt,W.armies.filter((a     )=>a.owner===rt));
   // the player may hand a war to a general, who marches by the same rules as every other realm's commanders
-  if(!isPlayer||g.player.general&&war)for(const a of mine){if(a.path.length||a.siege>0)continue;/* an army the player moved themself stays where they put it for a year, unless enemies stand in its district */if(isPlayer&&a.ordered!==undefined&&sim.day-a.ordered<360&&!W.armies.some((b     )=>b.at===a.at&&atWar(g,b.owner,rt)))continue;const foes=war?roots.filter(o=>atWar(g,rt,o)):[];if(isPlayer&&!foes.length)continue;if(!foes.length){if(subjectOf(w,g,a.at)&&sovereign(w,a.at)===rt&&g.stab[a.at]<60)continue;const post=realm(w,rt).find((i       )=>subjectOf(w,g,i)&&g.stab[i]<45&&garrison(w,g,i)<.5&&!mine.some((b     )=>b!==a&&(b.at===i||b.path.at(-1)===i)));if(post!==undefined){const p=pathTo(w,a.at,post);if(p?.length){a.path=p;a.left=legFor(w,a,p[0]);continue;}}if(a.at!==a.home&&sovereign(w,a.home)===rt){const p=pathTo(w,a.at,a.home);if(p?.length)a.path=p,a.left=legFor(w,a,p[0]);}else if(!g.rivals?.[rt]?.arming&&r()<.3)disband(s,a.id,true);continue;}
+  // The player's general fights on every front at once: each enemy host in or beside the realm gets the nearest armies,
+  // enough to beat it, and they gather near that front rather than at the capital. What is left over goes on the attack.
+  let fronts=isPlayer&&g.player.general&&war?frontPlan(w,g,W,rt,mine,roots.filter(o=>atWar(g,rt,o))):null;
+  /* a host far bigger than its task leaves the surplus behind as a detachment, free for the next call */
+  if(fronts){let split=false;for(const a of mine){const f=fronts.get(a.id);if(!f||!isFinite(f.need)||a.path.length||a.siege>0)continue;const team=mine.filter(b=>fronts .get(b.id)?.to===f.to);if(team.length!==1)continue;const extra=Math.floor(a.str-f.need*2);if(extra>=100&&extra<=a.str-60){try{splitHost(s,a.id,extra);split=true;}catch{}}}
+   if(split){mine=W.armies.filter((a     )=>a.owner===rt);fronts=frontPlan(w,g,W,rt,mine,roots.filter(o=>atWar(g,rt,o)));}}
+  if(!isPlayer||g.player.general&&war)for(const a of mine){if(a.path.length&&!fronts?.has(a.id)||a.siege>0&&!fronts?.has(a.id)&&!(fronts&&a.morale<45))continue;
+   /* under the general a worn-out host does not attack: it falls back to the nearest town of its own on the same shore and rests */
+   if(fronts&&!fronts.has(a.id)&&a.morale<45){if(sovereign(w,a.at)!==rt){const L2=landOf(w),home=realm(w,rt).filter((i       )=>L2[i]===L2[a.at]&&W.occ[i]===undefined).sort((x       ,y       )=>dist(w,a.at,x)-dist(w,a.at,y))[0];if(home!==undefined){const p=pathTo(w,a.at,home,closedTo(s,a.owner));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);a.siege=0;}}}continue;}/* an army the player moved themself keeps its orders for a while (a year for other realms' rules, 45 days under the general), unless enemies stand in its district */if(isPlayer&&a.ordered!==undefined&&sim.day-a.ordered<(fronts?45:360)&&!W.armies.some((b     )=>b.at===a.at&&atWar(g,b.owner,rt)))continue;const foes=war?roots.filter(o=>atWar(g,rt,o)):[];if(isPlayer&&!foes.length)continue;if(!foes.length){if(subjectOf(w,g,a.at)&&sovereign(w,a.at)===rt&&g.stab[a.at]<60)continue;const post=realm(w,rt).find((i       )=>subjectOf(w,g,i)&&g.stab[i]<45&&garrison(w,g,i)<.5&&!mine.some((b     )=>b!==a&&(b.at===i||b.path.at(-1)===i)));if(post!==undefined){const p=pathTo(w,a.at,post);if(p?.length){a.path=p;a.left=legFor(w,a,p[0]);continue;}}if(a.at!==a.home&&sovereign(w,a.home)===rt){const p=pathTo(w,a.at,a.home);if(p?.length)a.path=p,a.left=legFor(w,a,p[0]);}else if(!g.rivals?.[rt]?.arming&&r()<.3)disband(s,a.id,true);continue;}
+   /* a front's armies gather where its biggest army stands and go in together once enough of them are there: no arriving one at a time */
+   if(fronts){const f=fronts.get(a.id);if(f){const gathered=mine.filter((b     )=>fronts.get(b.id)?.to===f.to&&b.at===f.rally&&!b.path.length).reduce((t2       ,b     )=>t2+b.str,0),go=gathered>=Math.min(f.need*1.5,f.have*.7)?f.to:f.rally;if(a.path.length&&a.path[a.path.length-1]===go)continue;/* already on its way there */
+    if(go!==a.at||a.path.length){const walked=a.path.length?Math.max(0,legOf(w,a)-a.left):0,next=a.path[0],p=go===a.at?[]:pathTo(w,a.at,go,(i       )=>(go!==f.to&&i===f.to)||closedTo(s,a.owner)(i));
+     /* turning round on the road costs the days already walked; going on the same way keeps them */
+     if(p&&p.length){const left=p[0]===next?a.left:legFor(w,a,p[0])+walked;a.path=p;a.left=left;a.siege=0;}else if(p&&!p.length&&a.path.length){a.path=[];a.left=0;} /* called back to where it set out from: it stops and turns home */}continue;}}
    // march on the nearest enemy province, preferring one that is weakly held
    // generalship: go in strength or not at all. If a bigger enemy host stands in the way, fall back and gather first.
-   {const here=mine.filter((b     )=>b.at===a.at&&!b.path.length).reduce((t       ,b     )=>t+b.str,0),all=mine.reduce((t       ,b     )=>t+b.str,0),land=new Set(realm(w,rt)),hosts=new Map               ();for(const b of W.armies)if(foes.includes(b.owner))hosts.set(b.at,(hosts.get(b.at)||0)+b.str);
+   if(!fronts){const here=mine.filter((b     )=>b.at===a.at&&!b.path.length).reduce((t       ,b     )=>t+b.str,0),all=mine.reduce((t       ,b     )=>t+b.str,0),land=new Set(realm(w,rt)),hosts=new Map               ();for(const b of W.armies)if(foes.includes(b.owner))hosts.set(b.at,(hosts.get(b.at)||0)+b.str);
     const [at,big]=[...hosts].filter(([p])=>land.has(p)||land.has(a.at)&&routes(w)[a.at].includes(p)).sort((x,y)=>y[1]-x[1])[0]||[-1,0];
     if(at>=0){if(here>=big*.95){const p=pathTo(w,a.at,at,closedTo(s,a.owner));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
      const camp=W.occ[capP]===undefined&&at!==capP?capP:mine.slice().sort((x     ,y     )=>y.str-x.str||x.id-y.id)[0].at;if(a.at!==camp){const p=pathTo(w,a.at,camp,(i       )=>i===at||closedTo(s,a.owner)(i));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
@@ -279,8 +332,8 @@ export function validateWar(w    ,sim    ){const W=sim.game.war,e         =[];if
 void [root,YEAR,peaceCost];
 // ---- whole-realm orders for the player: one decision, not one per province ------------------------------------------
 // Several armies standing in one place become one: the men, their morale and drill averaged by numbers; vehicles only if every column has them.
-export function mergeHost(s    ,id       ){const g=s.sim.game,W=ensureWar(g),a=W.armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
- const rest=W.armies.filter((b     )=>b.owner===a.owner&&b.at===a.at&&b!==a&&!b.path.length);if(a.path.length)throw Error('Halt the army first; only armies standing in one place can join.');if(!rest.length)throw Error('There is no other army here to join.');
+export function mergeHost(s    ,id       ,only          ){const g=s.sim.game,W=ensureWar(g),a=W.armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
+ const rest=W.armies.filter((b     )=>b.owner===a.owner&&b.at===a.at&&b!==a&&!b.path.length&&(!only||only.includes(b.id)));if(a.path.length)throw Error('Halt the army first; only armies standing in one place can join.');if(!rest.length)throw Error('There is no other army here to join.');
  const all=[a,...rest],n=all.reduce((t       ,b     )=>t+b.str,0),mean=(f                 )=>all.reduce((t       ,b     )=>t+f(b)*b.str,0)/n;
  const biggest=all.reduce((x     ,y     )=>y.str>x.str?y:x);a.morale=mean(b=>b.morale);a.drill=mean(b=>b.drill??10);a.arms=mean(b=>b.arms??1);a.motor=all.every(b=>b.motor);a.dry=all.some(b=>b.dry);a.siege=Math.max(...all.map(b=>b.siege));a.training=all.every(b=>b.training);a.cmd=biggest.cmd;a.fought=Math.max(...all.map(b=>b.fought||0));
  {const D=(g.drafted??={});for(const b of rest)if(b.home!==a.home){const here=Math.max(D[a.home]||0,livingFrom(s.world,g,a.home));D[a.home]=here+b.str;const there=Math.max(D[b.home]||0,livingFrom(s.world,g,b.home));D[b.home]=Math.max(0,there-b.str);if(D[b.home]<1)delete D[b.home];}}a.str=n;a.name=biggest.name;for(const b of rest)W.armies.splice(W.armies.indexOf(b),1);return {merged:all.length,str:n};}
