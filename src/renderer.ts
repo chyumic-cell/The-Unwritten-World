@@ -382,12 +382,12 @@ export class Renderer{
    // a battle is remembered from its start: the figures it began with, and as many of them lying dead as the host has really lost
    let nn=n,dead=0;if(m.fighting&&!afloat){let f=this.fights.get(m.armyId);if(!f){f={str0:m.str||1,n0:n};this.fights.set(m.armyId,f);}f.str0=Math.max(f.str0,m.str||0);f.n0=Math.max(f.n0,n);nn=f.n0;dead=Math.max(0,Math.min(nn-1,Math.round(nn*(1-(m.str||0)/f.str0))));Object.assign(f,{L,color:m.color,x:at[0],y:at[1],dir});}else this.fights.delete(m.armyId);
    if(sparse&&nn>3){dead=Math.round(dead*3/nn);nn=3;}
-   const siege=!!m.siege&&!afloat&&!m.fighting;if(siege)moving=true;const [tsx,tsy]=siege?this.screen(A.x,A.y):[0,0];
-   for(const kc of copies){const x=sx+kc*W*3*this.scale,y=sy;if(x<-80||y<-60||x>width+80||y>height+60)continue;
-    if(siege)drawSiege(c,tsx+kc*W*3*this.scale,tsy,x,y,u,now,m.armyId,!!m.motor);
+   const siege=!!m.siege&&!afloat&&!m.fighting;if(siege)moving=true;const [tsx,tsy]=siege?this.screen(A.x,A.y):[0,0],phi=k%2?Math.PI:0,rr=u*(2.8+Math.floor(k/2)*1.3);
+   for(const kc of copies){const tx=tsx+kc*W*3*this.scale,x=siege?tx+Math.cos(phi)*rr*1.9:sx+kc*W*3*this.scale,y=siege?tsy+u*.2:sy;if(x<-80||y<-60||x>width+80||y>height+60)continue;
+    if(siege)drawSiege(c,tx,tsy,phi,rr,u,now,m.armyId,!!m.motor,m.color,this.tilt);
     if(m.armyId===this.selArmy){c.save();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.ellipse(x,y+2,u*1.3,u*.45,0,0,7);c.stroke();c.restore();}
     if(styleOfView(this.state.view).flat){const half=drawUnitMark(c,x,y,u,m.way,{style:styleOfView(this.state.view).id,color:m.color,count:Number(m.str??m.count)||0,moving:going,dir,t:now,afloat,selected:m.armyId===this.selArmy});boxes.push({x,y:y-u*.35,r:u*1.05,hw:half+u*.4,m});continue;}
-    const half=drawHost(c,x,y,u,L,m.color,{n:m.fighting&&!afloat?nn:sparse?Math.min(3,n):n,moving:going&&!m.fighting,t:now,dir:siege?(tsx<sx?-1:1):m.fighting?dir:at[2],motor:m.motor,sea:afloat,seed:m.armyId,tilt:this.tilt,fight:(!!m.fighting||siege)&&!afloat,dead});
+    const half=drawHost(c,x,y,u,L,m.color,{n:m.fighting&&!afloat?nn:sparse?Math.min(3,n):n,moving:going&&!m.fighting,t:now,dir:siege?(tsx<sx?-1:1):m.fighting?dir:at[2],motor:m.motor,sea:afloat,seed:m.armyId,tilt:this.tilt,fight:(!!m.fighting||siege)&&!afloat,dead,ring:siege&&!styleOfView(this.state.view).flat?{x:tx,y:tsy,r:rr,phi}:undefined});
     c.save();c.font=`700 ${Math.round(11*sizeK)}px Georgia`;c.textAlign='center';c.textBaseline='middle';const t=typeof m.count==='number'?m.count.toLocaleString():String(m.count),tw=c.measureText(t).width+10,ty=y+u*.38;c.fillStyle='rgba(8,20,26,.94)';c.strokeStyle=m.color;c.lineWidth=1.8;c.beginPath();c.roundRect(x-tw/2,ty,tw,14*sizeK,6);c.fill();c.stroke();c.fillStyle='#fff';c.fillText(t,x,ty+7*sizeK);c.restore();
     boxes.push({x,y:y-u*.4,r:u*.75,hw:Math.max(half,tw/2),m});}}
   void drawClash; // the soldiers themselves now do the fighting (troops.ts)
