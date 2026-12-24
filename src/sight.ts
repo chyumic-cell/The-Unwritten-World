@@ -1,4 +1,5 @@
 import {shipment} from './commerce.ts';
+import {note} from './trace.ts';
 import {embassies} from './missions.ts';
 import {chartMarkets,mapQuotes} from './charts.ts';
 // What each court can see. One rule for everyone, player and AI alike:
@@ -148,7 +149,7 @@ export function spiesMonth(s:any){const g=s.sim.game,w=s.world,sim=s.sim,L=ensur
  for(const a of roots){if(a===pr||r()>.02)continue;if(purse(s,a)<250||spiesOf(g,a).length>=Math.min(2,spyLimit(s,a)))continue;
   const near=neighboursOfRealm(w,a).filter(o=>!insight(s,a,o)).sort((x,y)=>realm(w,y).length-realm(w,x).length)[0];let to=near?capitalOf(w,g,near):-1;
   if(to<0){const d=reachOf(w,a),edge=w.provinces.map((_:any,i:number)=>i).filter((i:number)=>d[i]===KNOWN);if(edge.length)to=edge[Math.floor(r()*edge.length)];}
-  if(to>=0)try{sendSpy(s,a,to);}catch{}}
+  if(to>=0){note('spy',{a,to,target:sovereign(w,to)});try{sendSpy(s,a,to);}catch{}}}
  chartMarkets(s);}
 export function validateSpies(w:any,g:any){return ((g.spies||[]) as Spy[]).filter(x=>!w.provinces[x.at]||!w.provinces[x.target]).map(x=>'spy place '+x.id);}
 // ---- where a campaign begins ------------------------------------------------------------------------------------------

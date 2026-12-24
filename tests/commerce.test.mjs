@@ -75,7 +75,7 @@ test('Goods and city panels show fee details, route controls and month-end figur
   const panel=initRealmUi({$:node,esc:String,state:()=>s,current:()=>world.provinces[0],icon:()=>''});
   panel.openTab('goods');
   const html=node('realmBody').innerHTML;
-  assert.match(html,/Trade routes/);assert.match(html,/Domestic companies/);
+  assert.match(html,/Contract routes/);assert.match(html,/Domestic companies/);
   assert.match(html,/births/);assert.match(html,/data-freightmap/);
   assert.match(panel.intel(world.provinces[0]),/arrived/);
  }finally{delete globalThis.document;delete globalThis.addEventListener;}

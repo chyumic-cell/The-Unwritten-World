@@ -7,6 +7,8 @@ import {kinship,bondOf} from '../src/bonds.ts';import {willingness,coalitionMont
 const make=(seed='tr1')=>{const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});return s;};
 const clean=s=>[...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)];const pr=s=>playerRoot(s.world,s.sim.game);
 const nbs=(s,r=pr(s))=>neighboursOfRealm(s.world,r);
+// Two countries' towns trading with each other, as town trade (citytrade.ts) would set it: coin a month, both ways.
+const trades=(s,a,b,k=1)=>{const g=s.sim.game,P=r=>realm(s.world,r).reduce((t,i)=>t+s.world.provinces[i].population,0);(g.pairTrade??={})[a<b?a+'|'+b:b+'|'+a]=Math.max(2,Math.round(k*.006*Math.sqrt(P(a)*P(b))));};
 const grow=(s,n)=>{const g=s.sim.game;while(realm(s.world,pr(s)).length<n)joinRealms(s,capitalOf(s.world,g,nbs(s)[0]),g.player.prov,'test');};
 
 test('a realm that annexes another keeps its reputation, treaties, truces, trade and wars',()=>{const s=make(),g=s.sim.game,[a,b,c]=nbs(s);
@@ -14,16 +16,15 @@ test('a realm that annexes another keeps its reputation, treaties, truces, trade
  joinRealms(s,capitalOf(s.world,g,b),0,'test');assert.notEqual(pr(s),old,'the id did change');assert.equal(opinion(g,a,pr(s)),-60);assert(hasDeal(g,pr(s),c));assert.equal(warOf(g,a,pr(s))?.id,wr.id);assert.equal(g.treaties[c],s.sim.day+3600);assert.deepEqual(clean(s),[]);});
 
 import {shipment} from '../src/commerce.ts';
-test('trade pays gross income less delivery fees and credits customs to hosts; the player is never signed up unasked',()=>{const s=make(),g=s.sim.game;grow(s,12);const b=nbs(s).sort((x,y)=>realm(s.world,x).length-realm(s.world,y).length)[0];
- proposeDeal(s,b);assert.throws(()=>proposeDeal(s,b),/already trade/);const v=dealValue(s,pr(s),b);assert(v>0);assert(v*12/yearlyIncome(s,b)>v*12/yearlyIncome(s,pr(s))*2);
- const c0=g.treasury[0],c1=g.treasury[capitalOf(s.world,g,b)];s.sim.day=30;tradeMonth(s);const incoming=shipment(s,b,pr(s),v),outgoing=shipment(s,pr(s),b,v);
- const net=r=>Math.max(0,v-r.total),customs=r=>net(r)?r.legs[0].customs:0;
- assert.equal(g.treasury[0],c0+net(incoming)+customs(outgoing));assert.equal(g.treasury[capitalOf(s.world,g,b)],c1+net(outgoing)+customs(incoming));
+test('a trade pact pays no coin by itself; trade between countries is worth more to the small one; the player is never signed up unasked',()=>{const s=make(),g=s.sim.game;grow(s,12);const b=nbs(s).sort((x,y)=>realm(s.world,x).length-realm(s.world,y).length)[0];
+ proposeDeal(s,b);assert.throws(()=>proposeDeal(s,b),/already trade/);trades(s,pr(s),b);const v=dealValue(s,pr(s),b);assert(v>0);assert(v*12/yearlyIncome(s,b)>v*12/yearlyIncome(s,pr(s))*2);
+ const c0=g.treasury[0],c1=g.treasury[capitalOf(s.world,g,b)];s.sim.day=30;tradeMonth(s);
+ assert.equal(g.treasury[0],c0);assert.equal(g.treasury[capitalOf(s.world,g,b)],c1);void shipment;
  const t=make('tr2');for(let y=0;y<4;y++)advanceGame(t,360);for(const d of ensureTrade(t.sim.game).deals)if(d.a===pr(t)||d.b===pr(t))assert(t.sim.game.decisions.some(q=>['trade','event'].includes(q.kind)&&['accept','pact'].includes(q.chosen)),'only by the player\'s own yes');});
 
 test('others follow sanctions only when it is worth substantially more than it costs; a weak realm only hurts itself',()=>{const s=make(),g=s.sim.game;
  const strong=pr(s);grow(s,40);const big=pr(s);void strong;const pick=nbs(s).map(t=>[t,nbs(s,t).filter(x=>x!==big&&nbs(s).includes(x))]).find(([,xs])=>xs.length);assert(pick,'found a target with a neighbour that also borders us');
- const [target,[x]]=pick;openDeal(s,big,target);openDeal(s,big,x);openDeal(s,x,target);const v=weigh(s,big,target,x);
+ const [target,[x]]=pick;trades(s,big,target);trades(s,big,x);trades(s,x,target);const v=weigh(s,big,target,x);
  assert(v.need>=v.lose*1.5+1,'following must beat the loss by far, plus the cost of harming a neighbour');assert.equal(v.follow,v.keep>=v.need);
  // friendship with the target makes following dearer
  const n0=v.need;addOpinion(g,x,target,80);assert(weigh(s,big,target,x).need>n0);addOpinion(g,x,target,-80);
@@ -34,10 +35,10 @@ test('others follow sanctions only when it is worth substantially more than it c
  lift(s,q.id);assert(!blocked(g,big,target));assert.deepEqual(clean(s),[]);});
 
 test('when another realm demands that the player join sanctions, the player decides',()=>{const s=make(),g=s.sim.game,[a]=nbs(s),t=nbs(s,a).find(x=>x!==pr(s)&&nbs(s).includes(x))||nbs(s)[1];
- openDeal(s,pr(s),a);openDeal(s,pr(s),t);openDeal(s,a,t);impose(s,a,t,true);const d=openDecisions(g).find(q=>q.kind==='sanction');assert(d);assert(!blocked(g,pr(s),t),'nothing is cut until you answer');resolve(s,d.id,'refuse');assert(blocked(g,pr(s),a));assert(!blocked(g,pr(s),t));assert.deepEqual(clean(s),[]);});
+ trades(s,pr(s),a);trades(s,pr(s),t);trades(s,a,t);impose(s,a,t,true);const d=openDecisions(g).find(q=>q.kind==='sanction');assert(d);assert(!blocked(g,pr(s),t),'nothing is cut until you answer');resolve(s,d.id,'refuse');assert(blocked(g,pr(s),a));assert(!blocked(g,pr(s),t));assert.deepEqual(clean(s),[]);});
 
 test('sanctions and trade weaken a coalition member\'s will to march; discord splits allies who do not share a border',()=>{const s=make(),g=s.sim.game;grow(s,30);g.player.infamy=40;const ms=nbs(s).slice(0,3);for(const m of ms)addOpinion(g,m,pr(s),-60);g.coalition={members:[...ms],next:1e9,warned:1,out:{},};
- const m=ms[0],w0=willingness(s,m);assert(w0.march);openDeal(s,pr(s),m);const w1=willingness(s,m);assert(w1.will<w0.will,'depending on your trade holds it back');
+ const m=ms[0],w0=willingness(s,m);assert(w0.march);openDeal(s,pr(s),m);trades(s,pr(s),m,3);const w1=willingness(s,m);assert(w1.will<w0.will,'depending on your trade holds it back');
  playerSanction(s,m,false);assert(willingness(s,m).will<w0.will,'sanctions hold it back');
  g.treasury[0]+=1e5;const before=g.coalition.members.length;let left=false;for(let k=0;k<12&&!left;k++){g.discordAt=undefined;s.sim.day+=360;sowDiscord(s,ms[1],ms[2]);left=g.coalition.members.length<before;}assert(left,'one of the two walks out');});
 

@@ -7,4 +7,5 @@ for(const name of await readdir('src')) if(name.endsWith('.ts')) {
  await writeFile(`dist/src/${name.replace('.ts','.js')}`,js);
 }
 for(const name of ['index.html','style.css']) await copyFile(name,`dist/${name}`);
+await mkdir('dist/audio',{recursive:true});for(const name of await readdir('audio'))await copyFile(`audio/${name}`,`dist/audio/${name}`);
 console.log('Built dependency-free offline application in dist/.');
