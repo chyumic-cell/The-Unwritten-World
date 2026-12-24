@@ -43,7 +43,7 @@ test('sanctions and trade weaken a coalition member\'s will to march; discord sp
  g.treasury[0]+=1e5;const before=g.coalition.members.length;let left=false;for(let k=0;k<12&&!left;k++){g.discordAt=undefined;s.sim.day+=360;sowDiscord(s,ms[1],ms[2]);left=g.coalition.members.length<before;}assert(left,'one of the two walks out');});
 
 test('attacking one member makes each of the others choose for itself',()=>{const s=make(),g=s.sim.game;grow(s,30);g.player.infamy=40;const ms=nbs(s).slice(0,4);for(const m of ms)addOpinion(g,m,pr(s),-80);g.coalition={members:[...ms],next:1e9,warned:1,out:{}};
- const wr=declareWar(s,pr(s),ms[0],'ambition');s.sim.day=30;coalitionMonth(s);assert.equal(wr.rally,true);const n=g.notices.filter(x=>x.kind==='coalition').at(-1);assert.match(n.text,/marched to defend|stood aside/);});
+ const wr=declareWar(s,pr(s),ms[0],'ambition');s.sim.day=30;coalitionMonth(s);assert.equal(wr.rallied,true);const n=g.notices.filter(x=>x.kind==='coalition').at(-1);assert.match(n.text,/marched to defend|stood aside/);});
 
 test('bonds: kin are easier to hold, and shared history binds strangers too, without running away',()=>{const s=make(),g=s.sim.game;grow(s,20);const mine=realm(s.world,pr(s)).filter(i=>i!==0),k=mine.map(i=>[i,kinship(s.world,g,i,0)]).sort((a,b)=>a[1]-b[1]);const [low]=k[0],[high]=k.at(-1);g.bond=[];for(const i of mine)g.bond[i]={cap:0,since:0};
  const at=(i,y)=>bondOf(s.world,g,i,y*360).bond;assert(at(high,0)>at(low,0));assert(at(low,60)>at(low,20)&&at(low,20)>at(low,0));assert(at(low,60)-at(low,30)<at(low,30)-at(low,0),'history levels off');assert(at(low,500)<=1);assert(at(low,80)>.5,'after generations even strangers settle');});

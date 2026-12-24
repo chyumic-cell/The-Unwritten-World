@@ -29,7 +29,7 @@ export const BUILD=[0,.015,.012,.012,.014,.02,.025];
    their crowded towns, shared by size. The player's own coin is the player's to spend. */
 function buildGrants(s:any){const w=s.world,g=s.sim.game,P=w.provinces,pr=g.player&&!g.player.over?playerRoot(w,g):null;
  for(const rt of new Set<string>(P.map((_:any,i:number)=>sovereign(w,i)))){if(rt===pr)continue;const R=realm(w,rt),purse=R.reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]),0),income=R.reduce((t:number,i:number)=>t+Math.max(0,g.last?.[i]?.income||0),0),spare=purse-Math.max(500,income*24);if(spare<=0)continue;
-  const crowd=R.filter((i:number)=>P[i].population/Math.max(1,capacity(P[i]))>=.6),tot=crowd.reduce((t:number,i:number)=>t+P[i].population,0);if(!tot)continue;let give=spare*.1;
+  const crowd=R.filter((i:number)=>P[i].population/Math.max(1,capacity(P[i]))>=.6),tot=crowd.reduce((t:number,i:number)=>t+P[i].population,0);if(!tot)continue;let give=spare*.25;
   for(const i of R){if(give<=0)break;const take=Math.min(Math.max(0,g.treasury[i]),give*Math.max(0,g.treasury[i])/purse);g.treasury[i]-=take;give-=0;(g.spentBuild??={})[rt]=(g.spentBuild[rt]||0)+take;
    const each=take;for(const j of crowd)(g.buildFund??=[])[j]=((g.buildFund?.[j])||0)+each*P[j].population/tot;}}}
 export function homesMonth(s:any){if(s.sim.day%360<30)buildGrants(s);const w=s.world,g=s.sim.game,P=w.provinces,W=g.war,siege=new Set<number>();for(const a of W?.armies||[])if(besieging(s,a))siege.add(a.at);

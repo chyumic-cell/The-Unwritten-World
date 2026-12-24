@@ -93,7 +93,7 @@ function activeNames(g:any,skip=-1){return new Set(g.faiths.filter((x:any)=>!x.e
 // The original religion's name stays; at most two words go before it, one of them a place. The first splits of a religion are
 // Eastern and Western; later ones take the name of a town or land of the world. A child does not carry its parent's words.
 export function nameFor(s:any,par:any,home:number,cause:string,founder:string,id:number){const w=s.world,g=s.sim.game,root=g.faiths[rootOf(g,par.id)],base=root.base||root.name,r=rng(w.settings.seed+'/dname/'+id);
- const used=activeNames(g,id),family=g.faiths.filter((x:any)=>rootOf(g,x.id)===root.id&&!x.extinct);
+ const used=new Set<string>(g.faiths.filter((x:any)=>x.id!==id).map((x:any)=>x.name)) /* dead faiths keep their names in the chronicles too */,family=g.faiths.filter((x:any)=>rootOf(g,x.id)===root.id&&!x.extinct);
  const geos:string[]=[];
  if(par.id===root.id){const at=root.seat>=0?root.seat:(root.home??home),dx=wdx(w.provinces[home].x-w.provinces[at].x),dir=dx>=0?'Eastern':'Western';if(!family.some((x:any)=>x.desc?.[0]===dir))geos.push(dir);}
  const keepGeo=par.desc?.[0]&&!['Eastern','Western'].includes(par.desc[0])&&km(w,home,par.home??home)<900;
