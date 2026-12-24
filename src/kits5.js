@@ -2,7 +2,7 @@
 // Foreign rule, tongue and custom, colonies and citizens, the ruler's person, the court and the army. Each choice costs
 // something somewhere, and most say something about the ruler: codes h honest, a competent, g strong, j just, e generous, l liked.
 export const KITS5      =[
-{id:'tongue',cat:'People',w:.3,t:'In {p}, {a} {b}.',
+{id:'tongue',cat:'People',w:.3,when:'tongues',t:'In {p}, {a} {b}.',
  A:['the clerks','the judges','the tax collectors','the priests','the schoolmasters','the market wardens','the army recruiters','the harbour officials'],
  B:['will only use the rulers\' tongue','refuse to hear petitions in the local tongue','are mocked for not speaking the local tongue','have begun teaching only the rulers\' tongue','write the laws in a language few here read','are being replaced by locals who speak both tongues'],
  C:['a local elder','a bilingual clerk','the governor','a schoolmaster','an old interpreter'],
@@ -16,7 +16,7 @@ export const KITS5      =[
  D:['The custom is kept, and so is the grudge.','Officials now wear the masks too.','The old ways went underground.','Travellers come to see it.'],
  o:[['Protect the custom by law','They are grateful; the officials grumble.','s2 c-.01 j3 l3 g-1','kind','The custom in {p} was protected by law.'],['Ban it','Order in the rulers\' eyes; anger here.','s-4 j-4 l-4 g2','harsh','The custom in {p} was banned, and {c} protested.'],['Leave it to local judges','Quiet; the officials feel undercut.','s1 a-1 c-.01','cautious','Local judges decided the matter in {p}.']],
  f:['Join the festival yourself','Fine those who kept it','Look away']},
-{id:'citizens',cat:'Court',w:.25,t:'Leading families of {p} ask to be counted as {a}. {b}.',
+{id:'citizens',cat:'Court',w:.25,when:'subjects',t:'Leading families of {p} ask to be counted as {a}. {b}.',
  A:['full citizens','free subjects','members of the old nobility','voters in the city','officers in the army','priests of the realm\'s faith'],
  B:['They have served loyally for years','The capital\'s families are against it','They offer a gift of coin','They hint at trouble if refused','Their neighbours watch closely'],
  C:['a capital noble','their spokesman','your chancellor','a jealous neighbour','the governor'],
