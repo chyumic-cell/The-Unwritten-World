@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';
-import {initGame,startCampaign,playerRoot,sovereign,validateGame} from '../src/game.ts';
+import {initGame,startCampaign,playerRoot,sovereign,validateGame,resolve} from '../src/game.ts';
 import {declareWar,atWar,ensureWar,neighboursOfRealm} from '../src/war.ts';import {opinion} from '../src/events.ts';
 import {credibility,ensureOaths,oathRefusal} from '../src/oaths.ts';
 const make=(seed='oaths')=>{const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);return s;};
@@ -18,5 +18,6 @@ test('a defender too busy to come breaks its word: remembered, hated, pact void,
  ensureOaths(g)[c].broke=3;assert.ok(credibility(g,c)<.45);assert.match(oathRefusal(g,c)||'',/broken/);assert.deepEqual(validateGame(s.world,s.sim),[]);});
 test('when the player is sworn, the player is brought into the war at once and told urgently',()=>{const s=make('oaths3');startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});const g=s.sim.game,pr=playerRoot(s.world,g);
  const [a,b]=four(s,[pr]);swear(s,pr,b);declareWar(s,a,b,'border');
- assert.ok(atWar(g,pr,a),'the player joined the defence');const n=g.notices.find(x=>x.urgent&&/defence pact/.test(x.text));assert.ok(n,'an urgent notice explains it');assert.equal(ensureOaths(g)[pr].kept,1);
+ assert.ok(atWar(g,pr,a),'the player joined the defence');const call=g.decisions.find(x=>x.status==='open'&&x.evId==='pactCall');assert.ok(call,'the ally asks the player to honour the pact');
+ resolve(s,call.id,'honour');assert.equal(ensureOaths(g)[pr].kept,1);
  assert.ok(ensureWar(g).wars.some(x=>x.open&&[x.a,x.b].includes(pr)));});

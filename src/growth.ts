@@ -41,7 +41,7 @@ export function qolOf(s:any,i:number){const w=s.world,g=s.sim.game,G=ensureGrowt
   {label:'Law and order',v:Math.round((g.stab[i]-50)*.25)},
   {label:'Cost of living',v:Math.round(-(col-100)*.35)},
   {label:'Trade with nearby towns',v:Math.round(Math.min(10,(g.tradeSum?.[i]||0)*2))},
-  ...PROGRAMMES.filter(q=>(pl[q.key]||0)>0&&q.pull[pl[q.key]]).map(q=>({label:q.label,v:q.pull[pl[q.key]]})),...(rt===playerRoot(w,g)?qolParts(s,i):[])];
+  ...PROGRAMMES.filter(q=>(pl[q.key]||0)>0&&q.pull[pl[q.key]]).map(q=>({label:q.label,v:q.pull[pl[q.key]]})),...qolParts(s,i)];
  const safety=(war?-16:0)+(occupied?-26:0)+(siege?-12:0)+(fighting?-8:0)-Math.round((g.worn?.[i]||0)*.2);
  parts.push({label:safety?'War and danger':'Safety',v:safety||4});
  const score=Math.round(clamp(50+parts.reduce((t,q)=>t+q.v,0),0,100));
@@ -56,10 +56,10 @@ export function aiGrowthPolicy(s:any,rt:string):Policy{const w=s.world,g=s.sim.g
  for(let level=1;level<=3;level++)for(const k of AI_ORDER){const old=pol[k];pol[k]=level;if(unitCost(pol)>budget){pol[k]=old;return pol;}}return pol;}
 export function growthMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,G=ensureGrowth(s),pr=playerRoot(w,g),adj=adjacency(w),n=w.provinces.length;let lapsed=false;
  const mine=pr?new Set<number>(realm(w,pr)):new Set<number>();
- G.ai={};for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i))))if(rt!==pr&&!(g.player&&!g.player.over&&rt===pr))G.ai[rt]=aiGrowthPolicy(s,rt);
+ G.ai={};for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i))))if(rt!==pr&&!(g.player&&!g.player.over&&rt===pr))G.ai[rt]=g.budgets?{farm:0,industry:0,settlers:0}/* other courts now spend through the budget bars too (budgets.ts aiBudget) */:aiGrowthPolicy(s,rt);
  for(let i=0;i<n;i++){const pop=w.provinces[i].population,on=mine.has(i)?G.policy:G.ai[sovereign(w,i)]||null;let f=0,d=0;
   if(on){const cost=Math.round(pop*unitCost(on));if(cost>0){const k=!mine.has(i)&&g.treasury[i]<cost?capitalOf(w,g,sovereign(w,i)):i;/* other courts pay from the capital's chest where a district has none */if(g.treasury[k]>=cost){g.treasury[k]-=cost;f=on.farm||0;d=on.industry||0;if(g.last?.[k]){g.last[k].works=(g.last[k].works||0)+cost;g.last[k].close-=cost;}/* the ledger of whichever town paid */}else if(mine.has(i))lapsed=true;}}
-  if(mine.has(i)&&g.budgets){f=3*(g.budgets.stock.farms?.[i]||0);d=3*(g.budgets.stock.industry?.[i]||0);}/* the player's farms and workshops are paid through the budget bars */
+  if(g.budgets){f=3*(g.budgets.stock.farms?.[i]||0);d=3*(g.budgets.stock.industry?.[i]||0);}/* the player's farms and workshops are paid through the budget bars */
   G.farmland[i]=clamp(G.farmland[i]+.01*f-.002,0,1);G.industry[i]=clamp(G.industry[i]+.01*d-.002,0,1);/* trade builds workshops by itself, up to half the way */{const tj=Math.min(.5,(g.tradeSum?.[i]||0)*.06);if(G.industry[i]<tj)G.industry[i]=Math.min(tj,G.industry[i]+.004);}}
  G.lapsed=lapsed;
  for(let i=0;i<n;i++)G.qol[i]=qolOf(s,i).score;

@@ -2,7 +2,7 @@
 // rule, so a new way of choosing rulers unsettles the realm for a while. The way it is defended is only a matter of coin.
 import {clamp} from './core.ts';
 import {YEAR,LEADERSHIP,SUCCESSION,DEFENSE,addEvent,heirs} from './sim.ts';
-import {realm,capitalOf,validateCharter} from './game.ts';
+import {realm,capitalOf,validateCharter,playerRoot} from './game.ts';
 export const REFORM_YEARS=5,CALM_NEEDED=30;
 const SHOCK:Record<string,[number,number]>={council:[4,2],chief:[6,3],dynasty:[10,6]};
 const ANGER:Record<string,[string,number,string]>={council:['nobles',25,'The old families'],chief:['nobles',10,'The old families'],dynasty:['commons',25,'The common people']};
@@ -15,7 +15,7 @@ export function reformPlan(s:any,rt:string,to:any){const w=s.world,sim=s.sim,g=s
 export function reform(s:any,rt:string,to:any){const v=reformPlan(s,rt,to);if(v.no)throw Error(v.no);const w=s.world,sim=s.sim,g=sim.game,cap=capitalOf(w,g,rt),id=w.provinces[cap].id,l=realm(w,rt);
  let due=v.coin;for(const i of [cap,...l.filter((i:number)=>i!==cap)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(due<=0)break;}
  for(const i of l)g.stab[i]=clamp(g.stab[i]-(i===cap?v.here:v.wide),0,100);
- if(v.anger)for(const f of g.factions||[])if(f.kind===v.anger[0])f.discontent=clamp(f.discontent+v.anger[1],0,95);
+ if(v.anger&&g.player&&rt===playerRoot(w,g))for(const f of g.factions||[]) /* the factions are the player's own */if(f.kind===v.anger[0])f.discontent=clamp(f.discontent+v.anger[1],0,95);
  sim.charters[id]={...v.next};if(g.player&&g.player.prov===cap)g.player.charter={...v.next};
  // the ruler stays; a council's first term starts now
  if(v.lead&&sim.leaders[id])sim.leaders[id].since=v.next.lead==='council'?sim.day:sim.leaders[id].since;

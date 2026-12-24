@@ -8,6 +8,8 @@ import {localShares} from './world.ts';
 import {adjacency,addEvent,age,elect,MONTH} from './sim.ts';
 import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.ts';
 import {declareWar,neighboursOfRealm,ensureWar,raiseArmy,maxRaise,makePeace,warOf,cameHome} from './war.ts';
+import {keep,breakOath} from './oaths.ts';
+import {resetStanding,crossBorder} from './citizens.ts';
 import {dealRefusal,openDeal} from './trade.ts';
 import {balance} from './evbalance.ts';import {BUDGET_EVENTS} from './budgets.ts';import {officialOf} from './governance.ts';
 export type Fx={morale?:number;nat?:number;loyal?:number;graft?:number;mood?:any;next?:{id:string;months:number;data?:any};coin?:number;food?:number;stab?:number;pop?:number;op?:number;works?:number;act?:string;risk?:{p:number;fx:Fx;text:string};text?:string};
@@ -46,6 +48,11 @@ function act(s:any,i:number,a:string,r:()=>number,x:any):string{const w=s.world,
  if(a==='exile'&&x.person){x.person.x=sim.day;return `${x.person.n} ${x.person.f} was exiled`;}
  if(a==='muster'){const rt=sovereign(w,i),cp=capitalOf(w,g,rt),n=Math.min(maxRaise(w,g,sim,cp),Math.floor(g.treasury[cp]/.5*.8));if(n>=20){try{raiseArmy(s,cp,n);return `${n} soldiers were mustered at ${w.provinces[cp].name}`;}catch(e:any){return e.message;}}return 'no soldiers could be raised';}
  if(a==='betroth'&&x.other)return betroth(s,i,x.other,(j:number)=>sovereign(w,j),(r:string)=>realm(w,r),(r:string)=>capitalOf(w,g,r));
+ if(a==='citgrant'){resetStanding(g,i);return `everyone in ${p.name} is a citizen now`;}
+ if(a==='coupleThere'&&x.person&&x.person2){const m=x.person,t=x.person2,to=t.home??t.p;crossBorder(s,m);m.home??=m.p;m.p=to;t.p=to;addOpinion(g,sovereign(w,to),x.root,5);return `${m.n} and ${t.n} settle in ${w.provinces[to].name}`;}
+ if(a==='coupleHere')return 'they make their home in your realm';
+ if(a==='honourpact'&&x.ally){keep(s,x.root,x.ally);return `you stand by ${realmName(w,g,x.ally)}`;}
+ if(a==='refusepact'&&x.ally&&x.other){const wr=warOf(g,x.root,x.other);if(wr){wr.score=0;makePeace(s,wr.id);}breakOath(s,x.root,x.ally,'refused the call');return `you stayed out of ${realmName(w,g,x.ally)}'s war and broke your oath`;}
  if(a==='whitepeace'&&x.other){const wr=warOf(g,x.root,x.other);if(wr){wr.score=0;makePeace(s,wr.id);return 'peace was bought';}return '';}
  if(a==='war'&&x.other){const g=s.sim.game,pr=g.player&&!g.player.over?playerRoot(s.world,g):null;if(x.other===pr&&s.sim.day<360*8)return 'their council chose not to march yet';try{declareWar(s,x.root,x.other,'border');return 'war was declared';}catch{return '';}}
  if(a==='found'||a==='adopt'||a==='purge'||a==='fervour'||a==='schism')return eventFaith(s,i,a,a==='found'&&x.person?`${x.person.n} ${x.person.f}`:'');
@@ -134,7 +141,6 @@ const DECK:{id:string;cat:string;w:(c:Ctx)=>number;make:(c:Ctx)=>{text:string;op
 // ---- generated stories: every kit is one deck entry that tells a different version each time it is drawn ----
 export const KITS:Kit[]=[...KITS1,...KITS2,...KITS3,...KITS4,...KITS5,...KITS6,...KITS7];
 const KW:Record<string,(c:Ctx)=>number>={'':()=>1,peace:c=>c.atWar?0:1,war:c=>c.atWar?1:0,hungry:c=>c.hungry?2.5:.25,faith:c=>c.faith>=0?1.4:.1,armies:c=>c.armies>0?1.2:0};
-DECK.push(...BUDGET_EVENTS);/* events that over-spending makes likely */
 for(const k of KITS)DECK.push({id:'s:'+k.id,cat:k.cat,w:c=>c.chain?1:k.w*(KW[k.when||'']?.(c)??1),make:c=>{const g=c.g;g.storySeen??={};const seen:string[]=g.storySeen[c.root]??=[];
  const made:any=makeStory(k,c,c.chain,(n:number)=>{let v=Math.floor(c.r()*n);for(let t=0;t<14&&seen.includes(k.id+':'+v);t++)v=Math.floor(c.r()*n);seen.push(k.id+':'+v);if(seen.length>600)seen.splice(0,seen.length-600);return v;});return made;}});
 export const DECK_SIZE=DECK.length;
@@ -146,7 +152,7 @@ function ctxFor(s:any,i:number,r:()=>number,month:number):Ctx{const w=s.world,si
  return {s,w,sim,g,i,p,r,m:month%12,pop:p.population,ld,root:rt,stab:g.stab[i],tax:g.tax[i],hungry:g.food[i]/Math.max(1,p.population)<2,neigh,cult:top(0),lang:top(1),faith:f,devout:g.devout[i],faithName:f>=0?g.faiths[f].name:'',armies:ensureWar(g).armies.filter((a:any)=>a.owner===rt).length,atWar:ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt))};}
 export function drawEvent(s:any,i:number,month:number,r:()=>number){const g=s.sim.game;ensureFaith(g,s.world.provinces.length);const c=ctxFor(s,i,r,month);
  g.evHist??={};const hk=(id:string)=>c.root+':'+id,seen=(id:string)=>(g.evHist[hk(id)]||[]).filter((m:number)=>m>month-60).length;
- const live=DECK.map(e=>({e,wt:(g.cool2[e.id+':'+i]||0)>month?0:Math.max(0,e.w(c))*Math.pow(.45,seen(e.id))})).filter(x=>x.wt>0);if(!live.length)return null;
+ const live=DECK.concat(BUDGET_EVENTS)/* events that spending makes likely; read late, after budgets.ts has loaded */.map(e=>({e,wt:(g.cool2[e.id+':'+i]||0)>month?0:Math.max(0,e.w(c))*Math.pow(.45,seen(e.id))})).filter(x=>x.wt>0);if(!live.length)return null;
  let t=live.reduce((a,x)=>a+x.wt,0)*r();for(const x of live){t-=x.wt;if(t<=0){const made=x.e.make(c);if(!made)return null;g.cool2[x.e.id+':'+i]=month+18;g.evHist[hk(x.e.id)]=[...(g.evHist[hk(x.e.id)]||[]).filter((m:number)=>m>month-60),month];
   made.options=balance(noFreeLunch(made.options).map(o=>withMood(o,x.e.cat)),x.e.cat,{...c,other:made.other,mayor:i!==capitalOf(c.w,c.g,c.root)&&!!c.sim.leaders[c.p.id]},Math.floor(r()*12)).map(o=>({...o,detail:o.detail+effectLine(o.fx,c.pop)}));return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
 // Doing nothing is a choice too: a neutral answer that changes nothing costs some calm, so there is never a free safe option.
@@ -160,7 +166,7 @@ function effectLine(fx:Fx,pop=1000){const bits:string[]=[],sg=(v:number)=>v>0?'+
  if(fx.morale)bits.push(`${sg(fx.morale)}${fx.morale} army morale`);if(fx.loyal)bits.push(`the mayor ${fx.loyal>0?'more':'less'} loyal`);if(fx.graft)bits.push(`the mayor ${fx.graft>0?'more':'less'} corrupt`);
  if(fx.act&&ACTWORDS[fx.act])bits.push(ACTWORDS[fx.act]);if(fx.mood)for(const k of Object.keys(fx.mood))if(fx.mood[k]){const W=MOOD_WORDS[k as keyof typeof MOOD_WORDS];bits.push(`seen as ${(fx.mood[k]>0?W[0]:W[1]).toLowerCase()}`);}if(fx.op)bits.push(`${fx.op>0?'+':''}${fx.op} relations`);if(fx.next)bits.push(`more will come of this in about ${fx.next.months} month${fx.next.months===1?'':'s'}`);if(fx.risk)bits.push(`${Math.round(fx.risk.p*100)}% chance: ${fx.risk.text.replace(/\.$/,'').toLowerCase()}`);return bits.length?` [${bits.join('; ')}]`:'';}
 export function applyEvent(s:any,d:any,keyName:string){const w=s.world,sim=s.sim,g=sim.game,i=d.place??d.prov,opt=d.options.find((o:EOpt)=>o.key===keyName);if(!opt)throw Error('Not an option');
- const r=rng(w.settings.seed+'/event/'+d.id),x:any={root:sovereign(w,i),other:d.other,person:d.person?sim.people[d.person-1]:null,person2:d.person2?sim.people[d.person2-1]:null};
+ const r=rng(w.settings.seed+'/event/'+d.id),x:any={root:sovereign(w,i),other:d.other,ally:d.ally,person:d.person?sim.people[d.person-1]:null,person2:d.person2?sim.people[d.person2-1]:null};
  const fx=structuredClone(opt.fx) as Fx;if(fx.act==='taxcut'){g.tax[i]=Math.max(.05,g.tax[i]-.03);fx.act='';}
  if(fx.act==='tutor'&&x.person){const k=x.person.sk.indexOf(Math.max(...x.person.sk.slice(0,4)));x.person.sk[k]+=.8;fx.act='';}
  const bits=applyFx(s,i,fx,r,x);if((d.evId==='envoy'||d.evId==='caravan')&&keyName==='pact'&&d.other){const me=sovereign(w,i),no=dealRefusal(s,d.other,me);if(!no){openDeal(s,d.other,me);bits.push('a standing trade deal is open');}}

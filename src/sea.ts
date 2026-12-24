@@ -34,8 +34,21 @@ export function landOf(w:any):number[]{return memo(w,'_land',()=>{const adj=adja
   if(end>=0){const cells:number[]=[];for(let u=end;u>=0;u=from[u])cells.push(u);cells.reverse();r=cells.filter((_,k)=>k%3===0||k===cells.length-1).map(c=>[c%W,Math.floor(c/W)] as [number,number]);}
   M.set(key,r);}
  return r&&a>b?r.slice().reverse():r;}
+// What the player has charted at sea, cell by cell (1 = charted), handed over by the map whenever the black changes.
+// Ships drawn on the map keep to charted water: the shortest way through it, hugging the edge of the black, never into it.
+// Only explorers lift the black. Kept outside the world, so the game itself and the computer's countries never depend on it.
+let SIGHT:Uint8Array|null=null,SKEY='';const CHARTED=new WeakMap<any,Map<string,any>>();
+export function seaSight(m:Uint8Array|null,key:string){if(key===SKEY&&(m===null)===(SIGHT===null))return;SIGHT=m;SKEY=key;}
+function chartedPath(w:any,a:number,b:number):[number,number][]|null{const S=SIGHT;if(!S)return seaPath(w,a,b);let M=CHARTED.get(w);if(!M||(M as any)._k!==SKEY){M=new Map();(M as any)._k=SKEY;CHARTED.set(w,M);}const key=a<b?a+'/'+b:b+'/'+a;let r=M.get(key);
+ if(r===undefined){r=null;const h=w.height,z=w.zones,n=h.length,from=new Int32Array(n).fill(-2),q:number[]=[],lo=a<b?a:b,goal=a<b?b:a;
+  for(let i=0;i<n;i++)if(z[i]===lo)for(const j of neighbors(i))if(h[j]<=0&&from[j]===-2){from[j]=-1;q.push(j);}
+  let end=-1;for(let t=0;t<q.length&&end<0;t++){const u=q[t];for(const j of neighbors(u)){if(z[j]===goal){end=u;break;}if(h[j]<=0&&from[j]===-2&&S[j]===1){from[j]=u;q.push(j);}}}
+  if(end>=0){const cells:number[]=[];for(let u=end;u>=0;u=from[u])cells.push(u);cells.reverse();r=cells.filter((_,k)=>k%3===0||k===cells.length-1).map(c=>[c%W,Math.floor(c/W)] as [number,number]);}
+  else r=seaPath(w,lo,goal); /* no charted way joins them: the old way, rather than no ship at all */
+  M.set(key,r);}
+ return r&&a>b?r.slice().reverse():r;}
 // A point part way along a voyage, from the site of one province to the site of another through the water (wrap-aware).
-export function alongSea(w:any,a:number,b:number,A:{x:number;y:number},B:{x:number;y:number},prog:number):{x:number;y:number;dir:number}|null{const P=seaPath(w,a,b);if(!P)return null;
+export function alongSea(w:any,a:number,b:number,A:{x:number;y:number},B:{x:number;y:number},prog:number):{x:number;y:number;dir:number}|null{const P=chartedPath(w,a,b);if(!P)return null;
  const pts:[number,number][]=[[A.x,A.y]];for(const q of [...P,[B.x,B.y] as [number,number]]){const l=pts[pts.length-1];pts.push([l[0]+wdx(q[0]-l[0]),l[1]+wdy(q[1]-l[1])]);}
  const seg=pts.slice(1).map((q,k)=>Math.hypot(q[0]-pts[k][0],q[1]-pts[k][1])),total=seg.reduce((t,x)=>t+x,0)||1;let d=Math.max(0,Math.min(1,prog))*total;
  for(let k=0;k<seg.length;k++){if(d<=seg[k]||k===seg.length-1){const f=seg[k]?Math.min(1,d/seg[k]):0,p=pts[k],q=pts[k+1];return {x:p[0]+(q[0]-p[0])*f,y:p[1]+(q[1]-p[1])*f,dir:q[0]>=p[0]?1:-1};}d-=seg[k];}
