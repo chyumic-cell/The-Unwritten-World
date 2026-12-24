@@ -233,7 +233,7 @@ export function coalitionMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player|
  if(sim.day%YEAR===0&&(d.share>=.1||past>=2))for(const o of near){if(c.members.includes(o)||lordOf(g,o)===pr||(g.treaties[o]||0)>sim.day||(c.out[o]||0)>sim.day)continue;if(opinion(g,o,pr)<fear){c.members.push(o);joined.push(o);}}
  if(joined.length)notify(g,sim,'coalition',capitalOf(w,g,pr),`${joined.map(o=>realmName(w,g,o)).join(', ')} ${joined.length===1?'has':'have'} joined the coalition against you. It now counts ${c.members.length} realm${c.members.length===1?'':'s'}.`);
  // Attack one member and the others must decide, each for itself, whether to come to its aid.
- for(const wr of W.wars.filter((x    )=>x.open&&x.a===pr&&c.members.includes(x.b)&&!x.rally)){wr.rally=true;const R=rng(w.settings.seed+'/rally/'+wr.id),came         =[],stayed         =[];
+ for(const wr of W.wars.filter((x    )=>x.open&&x.a===pr&&c.members.includes(x.b)&&!x.rallied)){wr.rallied=true;const R=rng(w.settings.seed+'/rally/'+wr.id),came         =[],stayed         =[];
   for(const m of c.members){if(m===wr.b||fighting(m,pr))continue;const v=willingness(s,m),cap=d.share<.1?Math.min(2,past):99;if(came.length<cap&&v.march&&!isAside(g,m,wr.b,sim.day)&&R()<(d.share<.1?.2+v.will*.3:.35+v.will*.5)){try{declareWar(s,m,pr,'defend',true);came.push(m);continue;}catch{}}stayed.push(m);}
   const list=(l         )=>l.map(o=>realmName(w,g,o)).join(', ');if(came.length||stayed.length)notify(g,sim,'coalition',capitalOf(w,g,pr),(came.length?`${list(came)} marched to defend ${realmName(w,g,wr.b)}.`:'')+(stayed.length?` ${list(stayed)} stood aside.`:''));if(came.length)c.next=Math.max(c.next,sim.day+YEAR*3);}
  // strike when together they are strong enough, or when the player is already busy in another war
