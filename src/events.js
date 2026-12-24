@@ -9,7 +9,7 @@ import {adjacency,addEvent,age,elect,MONTH} from './sim.js';
 import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.js';
 import {declareWar,neighboursOfRealm,ensureWar,raiseArmy,maxRaise,makePeace,warOf,cameHome} from './war.js';
 import {dealRefusal,openDeal} from './trade.js';
-import {balance} from './evbalance.js';import {officialOf} from './governance.js';
+import {balance} from './evbalance.js';import {BUDGET_EVENTS} from './budgets.js';import {officialOf} from './governance.js';
                                                                                                                                                                                                                                                                     
                                                                             
 const TENETS                      ={Harvest:'blesses the fields: more grain each month',Charity:'feeds the poor: steadier stability',Trade:'honours honest dealing: a trickle of coin',Warrior:'prizes courage: armies fight harder',Scholar:'prizes learning: better administration'};
@@ -134,6 +134,7 @@ const DECK                                                                      
 // ---- generated stories: every kit is one deck entry that tells a different version each time it is drawn ----
 export const KITS      =[...KITS1,...KITS2,...KITS3,...KITS4,...KITS5,...KITS6,...KITS7];
 const KW                               ={'':()=>1,peace:c=>c.atWar?0:1,war:c=>c.atWar?1:0,hungry:c=>c.hungry?2.5:.25,faith:c=>c.faith>=0?1.4:.1,armies:c=>c.armies>0?1.2:0};
+DECK.push(...BUDGET_EVENTS);/* events that over-spending makes likely */
 for(const k of KITS)DECK.push({id:'s:'+k.id,cat:k.cat,w:c=>c.chain?1:k.w*(KW[k.when||'']?.(c)??1),make:c=>{const g=c.g;g.storySeen??={};const seen         =g.storySeen[c.root]??=[];
  const made    =makeStory(k,c,c.chain,(n       )=>{let v=Math.floor(c.r()*n);for(let t=0;t<14&&seen.includes(k.id+':'+v);t++)v=Math.floor(c.r()*n);seen.push(k.id+':'+v);if(seen.length>600)seen.splice(0,seen.length-600);return v;});return made;}});
 export const DECK_SIZE=DECK.length;
