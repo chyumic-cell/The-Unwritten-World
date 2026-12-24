@@ -91,7 +91,7 @@ function askRights(s:any,rt:string,i:number){const w=s.world,v=grantView(s,rt,i)
 // ---- The people who hold the offices
 export const isDecree=(g:any,rt:string)=>!!g.decree?.[rt];
 // 0 honest to 10 rotten. A fixed part of who someone is.
-export const corruption=(q:any)=>q?Math.round(clamp((q.id*7919%11)*.55+(q.tr.includes(0)?2:0)+(q.tr.includes(3)?1.5:0)-(q.tr.includes(2)?2:0)-(q.tr.includes(1)?1:0)-(q.tr.includes(5)?1:0),0,10)):0;
+export const corruption=(q:any)=>q?Math.round(clamp((q.id*7919%11)*.55+(q.tr.includes(0)?2:0)+(q.tr.includes(3)?1.5:0)-(q.tr.includes(2)?2:0)-(q.tr.includes(1)?1:0)-(q.tr.includes(5)?1:0)+(q.cx||0),0,10)):0;
 // How much a leader is one of the people they rule: shared customs, language, ethnicity and faith, and years in one realm.
 export function fitOf(w:any,g:any,q:any,i:number,day:number){const home=q.home??q.p;if(home===i)return 1;const y=Math.min(bondOf(w,g,home,day).years,bondOf(w,g,i,day).years);return clamp(kinship(w,g,home,i)*.75+.25*(1-Math.exp(-y/60)),0,1);}
 const boss=(w:any,sim:any,i:number)=>{const l=sim.leaders[w.provinces[i].id];return l?{q:sim.people[l.id-1],placed:!!l.placed}:null;};

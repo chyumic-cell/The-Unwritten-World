@@ -9,7 +9,8 @@ import {adjacency,addEvent,age,elect,MONTH} from './sim.ts';
 import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.ts';
 import {declareWar,neighboursOfRealm,ensureWar,raiseArmy,maxRaise,makePeace,warOf,cameHome} from './war.ts';
 import {dealRefusal,openDeal} from './trade.ts';
-export type Fx={mood?:any;next?:{id:string;months:number;data?:any};coin?:number;food?:number;stab?:number;pop?:number;op?:number;works?:number;act?:string;risk?:{p:number;fx:Fx;text:string};text?:string};
+import {balance} from './evbalance.ts';import {officialOf} from './governance.ts';
+export type Fx={morale?:number;nat?:number;loyal?:number;graft?:number;mood?:any;next?:{id:string;months:number;data?:any};coin?:number;food?:number;stab?:number;pop?:number;op?:number;works?:number;act?:string;risk?:{p:number;fx:Fx;text:string};text?:string};
 export type EOpt={key:string;label:string;detail:string;fx:Fx;tone?:string};
 const TENETS:Record<string,string>={Harvest:'blesses the fields: more grain each month',Charity:'feeds the poor: steadier stability',Trade:'honours honest dealing: a trickle of coin',Warrior:'prizes courage: armies fight harder',Scholar:'prizes learning: better administration'};
 const SYL=['ka','el','or','ta','shi','ven','du','ma','ri','os','an','ul','be','th','ia','no','sa','ze'];
@@ -21,6 +22,7 @@ export const opinion=(g:any,a:string,b:string)=>(g.opin||{})[key(a,b)]||0;
 export const addOpinion=(g:any,a:string,b:string,d:number)=>{g.opin??={};for(const k of [key(a,b),key(b,a)])g.opin[k]=clamp((g.opin[k]||0)+d,-100,100);};
 const fmt=(n:number)=>Math.round(n).toLocaleString('en-US');
 // ---- applying effects -------------------------------------------------------------------------------------------
+const ACTWORDS:Record<string,string>={drill:'armies drill hard',drilllight:'armies drill a little',morale:'+20 army morale',desert:'about 12% of soldiers go home',muster:'soldiers are mustered',taxcut:'lower taxes here',fervour:'faith grows'};
 function applyFx(s:any,i:number,fx:Fx,r:()=>number,x:any):string[]{const w=s.world,sim=s.sim,g=sim.game,p=w.provinces[i],out:string[]=[];
  if(fx.coin){const c=fx.coin<0?-Math.min(g.treasury[i],-fx.coin):fx.coin;g.treasury[i]+=c;out.push(`${c>=0?'+':''}${fmt(c)} coin`);}
  if(fx.food){const f=fx.food<0?-Math.min(g.food[i],-fx.food):fx.food;g.food[i]+=f;out.push(`${f>=0?'+':''}${fmt(f)} grain`);}
@@ -29,6 +31,11 @@ function applyFx(s:any,i:number,fx:Fx,r:()=>number,x:any):string[]{const w=s.wor
  if(fx.works){g.works[i]=Math.max(0,g.works[i]+fx.works);out.push(`${fx.works>0?'+':''}${Math.round(fx.works*100)}% works`);}
  if(fx.pop){const n=Math.round(fx.pop);if(n<0){const d=Math.min(-n,Math.floor(p.population*.2));p.population-=d;sim.ledger.deaths[i]+=d;out.push(`${d} died`);}
   else{const src=adjacency(w)[i].filter((j:number)=>w.provinces[j].population>400).sort((a:number,b:number)=>w.provinces[b].population-w.provinces[a].population)[0];if(src!==undefined){const m=Math.min(n,Math.floor(w.provinces[src].population*.05));w.provinces[src].population-=m;sim.ledger.moveOut[src]+=m;p.population+=m;sim.ledger.moveIn[i]+=m;out.push(`${m} settlers arrived from ${w.provinces[src].name}`);}}}
+ if(fx.morale){const rt=sovereign(w,i);let n=0;for(const ar of ensureWar(g).armies)if(ar.owner===rt){n++;ar.morale=clamp(ar.morale+fx.morale,0,100);}if(n)out.push(`${fx.morale>0?'+':''}${fx.morale} army morale`);}
+ if(fx.nat){const rt=sovereign(w,i);for(const j of realm(w,rt))g.stab[j]=clamp(g.stab[j]+fx.nat,0,100);out.push(`${fx.nat>0?'+':''}${fx.nat} stability in every town of the realm`);}
+ if(fx.loyal||fx.graft){const l=sim.leaders[p.id],q=l?sim.people[l.id-1]:null;if(q&&q.d===null){const who=`${q.n} ${q.f}`;
+  if(fx.loyal){const o=officialOf(s,q);o.loyal=clamp(o.loyal+fx.loyal,0,100);out.push(`${who}, who runs ${p.name}, is ${fx.loyal>0?'more':'less'} loyal (${fx.loyal>0?'+':''}${fx.loyal})`);}
+  if(fx.graft){q.cx=clamp((q.cx||0)+fx.graft,-5,5);out.push(`${who} grows ${fx.graft>0?'more':'less'} corrupt`);}}}
  if(fx.op&&x.other){addOpinion(g,x.root,x.other,fx.op);out.push(`${fx.op>0?'+':''}${fx.op} opinion of ${realmName(w,g,x.other)}`);}
  if(fx.act){const t=act(s,i,fx.act,r,x);if(t)out.push(t);}
  if(fx.risk&&r()<fx.risk.p){out.push(fx.risk.text);out.push(...applyFx(s,i,fx.risk.fx,r,x));}
@@ -140,12 +147,17 @@ export function drawEvent(s:any,i:number,month:number,r:()=>number){const g=s.si
  g.evHist??={};const hk=(id:string)=>c.root+':'+id,seen=(id:string)=>(g.evHist[hk(id)]||[]).filter((m:number)=>m>month-60).length;
  const live=DECK.map(e=>({e,wt:(g.cool2[e.id+':'+i]||0)>month?0:Math.max(0,e.w(c))*Math.pow(.45,seen(e.id))})).filter(x=>x.wt>0);if(!live.length)return null;
  let t=live.reduce((a,x)=>a+x.wt,0)*r();for(const x of live){t-=x.wt;if(t<=0){const made=x.e.make(c);if(!made)return null;g.cool2[x.e.id+':'+i]=month+18;g.evHist[hk(x.e.id)]=[...(g.evHist[hk(x.e.id)]||[]).filter((m:number)=>m>month-60),month];
-  made.options=noFreeLunch(made.options).map(o=>withMood(o,x.e.cat)).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
+  made.options=balance(noFreeLunch(made.options).map(o=>withMood(o,x.e.cat)),x.e.cat,{...c,other:made.other,mayor:i!==capitalOf(c.w,c.g,c.root)&&!!c.sim.leaders[c.p.id]},Math.floor(r()*12)).map(o=>({...o,detail:o.detail+effectLine(o.fx,c.pop)}));return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
 // Doing nothing is a choice too: a neutral answer that changes nothing costs some calm, so there is never a free safe option.
 export function noFreeLunch(opts:EOpt[]):EOpt[]{return opts.map(o=>{const f=o.fx;if((o.tone==='neutral'||o.tone==='cautious')&&!f.coin&&!f.stab&&!f.pop&&!f.food&&!f.works&&!f.op&&!f.act&&!f.next&&!f.risk)return {...o,fx:{...f,stab:-2},detail:o.detail+' Being seen to do nothing costs you.'};return o;});}
 // Every choice also says something about the ruler: its tone and the kind of event move public opinion of the ruler, shown with the choice.
 const withMood=(o:EOpt,cat:string):EOpt=>{const m:any=toneMood(o.tone||'',cat);for(const k of Object.keys(o.fx.mood||{}))m[k]=(m[k]||0)+o.fx.mood[k];return {...o,fx:{...o.fx,mood:m}};};
-function effectLine(fx:Fx){const bits:string[]=[];if(fx.stab)bits.push(`${fx.stab>0?'+':''}${fx.stab} stability`);if(fx.mood)for(const k of Object.keys(fx.mood))if(fx.mood[k]){const W=MOOD_WORDS[k as keyof typeof MOOD_WORDS];bits.push(`seen as ${(fx.mood[k]>0?W[0]:W[1]).toLowerCase()}`);}if(fx.op)bits.push(`${fx.op>0?'+':''}${fx.op} relations`);if(fx.next)bits.push(`more will come of this in about ${fx.next.months} month${fx.next.months===1?'':'s'}`);if(fx.risk)bits.push(`${Math.round(fx.risk.p*100)}% chance: ${fx.risk.text.replace(/\.$/,'').toLowerCase()}`);return bits.length?` [${bits.join('; ')}]`:'';}
+function effectLine(fx:Fx,pop=1000){const bits:string[]=[],sg=(v:number)=>v>0?'+':'';
+ if(fx.coin)bits.push(`${sg(fx.coin)}${fmt(fx.coin)} coin`);if(fx.food)bits.push(`${sg(fx.food)}${fmt(fx.food)} grain`);if(fx.works)bits.push(`${sg(fx.works)}${Math.round(fx.works*100)}% works`);
+ if(fx.pop)bits.push(fx.pop<0?`about ${fmt(Math.min(-fx.pop,pop*.2))} die`:`up to ${fmt(fx.pop)} settlers come`);
+ if(fx.stab)bits.push(`${sg(fx.stab)}${fx.stab} stability here`);if(fx.nat)bits.push(`${sg(fx.nat)}${fx.nat} stability in every town`);
+ if(fx.morale)bits.push(`${sg(fx.morale)}${fx.morale} army morale`);if(fx.loyal)bits.push(`the mayor ${fx.loyal>0?'more':'less'} loyal`);if(fx.graft)bits.push(`the mayor ${fx.graft>0?'more':'less'} corrupt`);
+ if(fx.act&&ACTWORDS[fx.act])bits.push(ACTWORDS[fx.act]);if(fx.mood)for(const k of Object.keys(fx.mood))if(fx.mood[k]){const W=MOOD_WORDS[k as keyof typeof MOOD_WORDS];bits.push(`seen as ${(fx.mood[k]>0?W[0]:W[1]).toLowerCase()}`);}if(fx.op)bits.push(`${fx.op>0?'+':''}${fx.op} relations`);if(fx.next)bits.push(`more will come of this in about ${fx.next.months} month${fx.next.months===1?'':'s'}`);if(fx.risk)bits.push(`${Math.round(fx.risk.p*100)}% chance: ${fx.risk.text.replace(/\.$/,'').toLowerCase()}`);return bits.length?` [${bits.join('; ')}]`:'';}
 export function applyEvent(s:any,d:any,keyName:string){const w=s.world,sim=s.sim,g=sim.game,i=d.place??d.prov,opt=d.options.find((o:EOpt)=>o.key===keyName);if(!opt)throw Error('Not an option');
  const r=rng(w.settings.seed+'/event/'+d.id),x:any={root:sovereign(w,i),other:d.other,person:d.person?sim.people[d.person-1]:null,person2:d.person2?sim.people[d.person2-1]:null};
  const fx=structuredClone(opt.fx) as Fx;if(fx.act==='taxcut'){g.tax[i]=Math.max(.05,g.tax[i]-.03);fx.act='';}
