@@ -1,4 +1,5 @@
 import {shipment} from './commerce.js';
+import {adjacency} from './sim.js';
 // Roads that grow out of use. Every pair of neighbouring provinces builds up traffic each month, from how many
 // people live at both ends and how their rulers get on: one realm, trade partners, plain peace, or war. Traffic
 // that keeps coming wears a dirt path into a road, then a paved road, then a highway; a road nobody uses fades.
@@ -12,7 +13,7 @@ export const TOP=ROAD_NAMES.length-1;
 // The worn traffic at which each kind of road appears, and how much quicker each makes a march by land.
 export const ROAD_AT=[0,15,70,220,520,1100,2000,3600];
 export const ROAD_PACE=[1,.95,.9,.85,.78,.72,.64,.58];
-const FADE=.99,PER=300;
+const FADE=.99,PER=1500,LINK_WEAR=4;/* everyday travel alone wears only tracks and dirt roads: the paved roads and highways are where the towns trade */
 // wear: the traffic worn into each way now. peak: the best road ever built there; it is never lost, only left to
 // crumble, so a highway on a border that closed stays as a broken highway with a track running over it.
                                                                                                                      
@@ -46,9 +47,13 @@ export function roadsMonth(s    ){const w=s.world,g=s.sim.game,R=ensureRoads(s),
 
  const route=(x       ,y       )=>({ca:capitalOf(w,g,x),p:shipment(s,x,y,1).path.slice(1)});
  const haul=(x       ,y       ,goods       )=>{const {p,ca}=route(x,y);let at=ca;for(const n of p){marched.set(key(at,n),(marched.get(key(at,n))||0)+goods);at=n;}};
- for(const d of ensureTrade(g).deals){if(blocked(g,d.a,d.b))continue;haul(d.a,d.b,dealValue(s,d.a,d.b)/8);}
- // what the contracts carry, goods for coin or goods for goods, travels the same way: the bigger the shipment, the busier the road
- for(const d of ensureGoods(g,w).deals){if(blocked(g,d.from,d.to))continue;haul(d.from,d.to,contractWorth(s,d)/8);}
+ /* roads follow the towns' own trade: pacts and contracts between crowns do not wear them (their goods ride the same roads the towns built) */void route;void haul;
+ /* the towns' own merchants wear their roads too: a busy link between two towns becomes a busy road, a dying one crumbles */
+ const A=adjacency(w);
+ for(const l of Object.values     (g.links||{})){const v=l.s*LINK_WEAR;if(!(v>0))continue;
+  if(A[l.a]?.includes(l.b)){marched.set(key(l.a,l.b),(marched.get(key(l.a,l.b))||0)+v);continue;}
+  /* two steps apart: through the bigger town between them */let mid=-1;for(const m of A[l.a]||[])if(A[m]?.includes(l.b)&&(mid<0||w.provinces[m].population>w.provinces[mid].population))mid=m;if(mid<0)continue;
+  for(const k of [key(l.a,mid),key(mid,l.b)])marched.set(k,(marched.get(k)||0)+v);}
  for(const [k,n] of Object.entries(R.passages||{}))marched.set(k,(marched.get(k)||0)+n);R.passages={};
  let changed=false;
  for(const e of w.edges){const k=key(e.a,e.b),old=R.wear[k]||0;const tr=traffic(s,e.a,e.b),closed=tr===0&&sovereign(w,e.a)!==sovereign(w,e.b),v=old*(closed?.9:FADE)+tr+(marched.get(k)||0);

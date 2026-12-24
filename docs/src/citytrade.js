@@ -29,12 +29,14 @@ export function cityTradeMonth(s    ){const w=s.world,g=s.sim.game,sim=s.sim,P=w
  for(let i=0;i<P.length;i++){if(P[i].population<100||r()>.08)continue;let best=-1,bw=0;for(const [j,h] of near2(adj,i)){if(P[j].population<100||L[key(i,j)]||sanctioned(g,sovereign(w,i),sovereign(w,j)))continue;const v=worth(s,i,j,h)*(.5+r());if(v>bw){bw=v;best=j;}}
   if(best>=0&&bw>.05)L[key(i,best)]={a:Math.min(i,best),b:Math.max(i,best),s:.02,since:sim.day,coin:0,moved:0,carry:0};}
  const hopsOf=(a       ,b       )=>adj[a].includes(b)?1:2;const T=new Array(P.length).fill(0);
+ /* this month's account of foreign trade for every crown: what its towns earn from it and what its customs take */
+ const CT                                                         =g.cityCustoms={};const acc=(rt       )=>CT[rt]??={links:0,earn:0,customs:0};
  for(const [k,l] of Object.entries(L)){const {a,b}=l;if(!P[a]||!P[b]||P[a].population<=0&&P[b].population<=0){delete L[k];continue;}
   if(sanctioned(g,sovereign(w,a),sovereign(w,b))){l.s*=.8;l.coin=0;if(l.s<.01)delete L[k];continue;}
   const target=worth(s,a,b,hopsOf(a,b))*access(s,a,b).f;l.s+=(target-l.s)*.05;if(l.s<.01){delete L[k];continue;}
   // coin for both towns' treasuries
   const c=l.s*4,ac=access(s,a,b);g.treasury[a]=(g.treasury[a]||0)+c;g.treasury[b]=(g.treasury[b]||0)+c;l.coin=c;
-  /* customs go to each crown on what comes in */if(!ac.same){for(const [x,rr] of [[a,ac.ra],[b,ac.rb]]                     )if(rr>0){const k=capitalOf(w,g,sovereign(w,x));g.treasury[k]=(g.treasury[k]||0)+c*rr*4;}}
+  /* customs go to each crown on what comes in */if(!ac.same){for(const [x,rr] of [[a,ac.ra],[b,ac.rb]]                     ){const rt=sovereign(w,x),A=acc(rt);A.links++;A.earn+=c;if(rr>0){const k=capitalOf(w,g,rt);g.treasury[k]=(g.treasury[k]||0)+c*rr*4;A.customs+=c*rr*4;}}}
   T[a]+=l.s;T[b]+=l.s;
   // a little of each other's ways, carried by traders who stay a while
   const n=Math.min(P[a].population,P[b].population)*.00008*Math.min(l.s,4);if(n>0){mixIn(w,g,a,b,n,true);mixIn(w,g,b,a,n,true);}
