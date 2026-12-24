@@ -381,3 +381,16 @@ body:not(.phone) .mapPicker{left:16px;right:auto;bottom:66px}
 body:not(.phone) .mapPicker{right:auto!important}
 /* Just the X: no circle, still on the right and still there when you scroll */
 :is(#inspectorClose,#chronicleClose,#realmClose,#optionsClose){background:transparent!important;border:0!important;box-shadow:none;border-radius:0;font-size:30px;color:#f3e6c8;text-shadow:0 1px 4px #000,0 0 8px #000}
+/* Map key rows: a colour square and a word */
+#legend .keyrow{display:flex;align-items:center;gap:7px;margin:2px 0;font-size:12px}
+#legend .keyrow i{display:inline-block;width:14px;height:14px;border-radius:3px;flex:none;box-shadow:0 0 0 1px #0006}
+#legend small{display:block;opacity:.8;margin:3px 0 4px}
+/* Desktop: the map key sits on the left above the map drop-downs, clear of the ruler panel on the right */
+body:not(.phone) #legend{left:16px!important;right:auto!important;top:auto!important;bottom:122px!important;max-height:calc(100dvh - 300px);overflow:auto}
+/* Phone: while the map is coloured by something, its key shows small on the left, opposite the drop-downs */
+.phone.keyed #legend{display:block;position:fixed;left:8px;right:auto;top:auto;bottom:calc(var(--nav,56px) + 208px);max-width:44vw;max-height:30vh;overflow:auto;z-index:11;padding:6px 8px;border-radius:8px}
+.phone.keyed #legend .borderKey,.phone.keyed #legend #borderKeys,.phone.keyed #legend details{display:none}
+.phone.keyed:has(:is(#inspector,#realm,#chronicle):not([hidden])) #legend,.phone.keyed.showMe #legend{display:none}
+.phone.keyed #legend{bottom:calc(var(--nav,56px) + 8px);max-height:24vh;font-size:12px;padding:5px 8px}
+.phone.keyed:not(:has(#mapOptions:not([hidden]))) #legend :is(.armykey,small,br){display:none}
+.phone.keyed #legend .keyrow{margin:1px 0}

@@ -23,7 +23,8 @@ export function hash(s:string){let h=2166136261;for(const c of s)h=Math.imul(h^c
 export function rng(seed:string){let a=hash(seed);return ()=>{a+=0x6D2B79F5;let t=a;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return ((t^t>>>14)>>>0)/4294967296;};}
 export function noise(seed:string){const r=rng(seed),t=Float32Array.from({length:65536},r);return (x:number,y:number)=>{let i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;u=u*u*(3-2*u);v=v*v*(3-2*v);const at=(a:number,b:number)=>t[(a&255)+(b&255)*256];return lerp(lerp(at(i,j),at(i+1,j),u),lerp(at(i,j+1),at(i+1,j+1),u),v)*2-1;};}
 export function sample(a:ArrayLike<number>,x:number,y:number,w=W,h=H){x=clamp(x,0,w-1.001);y=clamp(y,0,h-1.001);const i=Math.floor(x),j=Math.floor(y),u=x-i,v=y-j;return lerp(lerp(a[j*w+i],a[j*w+i+1],u),lerp(a[(j+1)*w+i],a[(j+1)*w+i+1],u),v);}
-export const palette=['#54a797','#d29b61','#9389ba','#be7077','#6c9fc1','#c3b26b','#88a469','#b97fa0','#7db6b9','#b27f62','#669d81','#b0a384','#8298c3','#aa7a91','#a196c5','#c1a27f','#6c9e96','#b99b74','#96ab83','#829bad'];
+/* Twenty colours that are easy to tell apart, so every people, tongue and faith reads as its own patch on the map. */
+export const palette=['#e6194b','#3cb44b','#ffe119','#4363d8','#f58231','#911eb4','#42d4f4','#f032e6','#bfef45','#fabed4','#469990','#dcbeff','#9a6324','#fffac8','#800000','#aaffc3','#808000','#ffd8b1','#2f4bb3','#a9a9a9'];
 export function rgb(hex:string){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));}
 export function nationalColor(index:number){const hue=(index*137.50776405)%360,s=.32,l=.54;const f=(n:number)=>{const k=(n+hue/30)%12;return 255*(l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1)));};return [f(0),f(8),f(4)];}
 export const names=['Avara','Beren','Ceyra','Daven','Esral','Faerin','Gareth','Hesha','Istren','Joval','Kaeri','Lethan','Meren','Nerai','Oshal','Pavel','Querin','Ruvan','Seyla','Taren'];
