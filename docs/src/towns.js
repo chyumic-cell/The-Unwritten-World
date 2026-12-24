@@ -2,7 +2,7 @@
 // the country around; a forgotten border town slowly empties. Nothing jumps: a town takes about fifteen years to go half
 // the way to the size its place in the world supports.
 import {clamp,gap} from './core.js';
-import {adjacency} from './sim.js';
+import {adjacency,capacity,addEvent} from './sim.js';import {learningOf} from './budgets.js';import {besieging} from './war.js';
 import {seaLanes} from './sea.js';
 import {realm,sovereign,capitalOf} from './game.js';
 import {governors,mixIn} from './offices.js';
@@ -18,8 +18,24 @@ export function centrality(s    ){const w=s.world,g=s.sim.game,adj=adjacency(w),
   const d=deals.get(rt)||0;if(d&&(i===cap||port[i]))add(Math.min(.3,d*.07),'trade treaties');{const tr=g.tradeSum?.[i]||0;if(tr>0)add(Math.min(.6,tr*.06),'trade with nearby towns: imported food and work feed more people');}if(g.stab[i]<35)add(-.15,'unrest');if(g.war?.occ?.[i]!==undefined)add(-.3,'occupied by an enemy');
   out.push({value:clamp(v,.55,3.4),why});}
  return out;}
-export function townsMonth(s    ){const c=centrality(s);s.world.provinces.forEach((p    ,i       )=>{const now=centreOf(p);p.pull=now+(c[i].value-now)*.004;});spillMonth(s);}
-// A town with no plot left builds skyscrapers and sends people over its border at once, one for each it houses in a tower. They become residents of the neighbouring district, with
+export function townsMonth(s    ){const c=centrality(s);s.world.provinces.forEach((p    ,i       )=>{const now=centreOf(p);p.pull=now+(c[i].value-now)*.004;});spillMonth(s);homesMonth(s);}
+/* Building and losing homes. A town that is nearly full and doing well builds more, a year's worth spread over the
+   months: a little for any town, much more for one in a trade that pays (high tech and finance most), more with learning
+   and trade, and more again where people are spilling in from a packed city next door to build suburbs. There is no top:
+   a great city keeps growing as long as it has work, food and peace. Hunger, deep unrest and an enemy in the streets stop
+   the building; a siege and an occupation burn and pull homes down, and a town half empty lets its empty homes fall in. */
+export const BUILD=[0,.015,.012,.012,.014,.02,.025];
+export function homesMonth(s    ){const w=s.world,g=s.sim.game,P=w.provinces,W=g.war,siege=new Set        ();for(const a of W?.armies||[])if(besieging(s,a))siege.add(a.at);
+ const pulling=new Set        ();for(const p of P)for(const k of Object.keys(p.suburbs||{}))pulling.add(Number(k));
+ for(let i=0;i<P.length;i++){const p=P[i],h=p.homes??1,x=p.population/Math.max(1,capacity(p)),fed=g.food[i]/Math.max(1,p.population)>=1,occ=W?.occ?.[i]!==undefined;
+  if(siege.has(i)||occ){const loss=siege.has(i)?.015:.008;p.homes=Math.max(.3,h*(1-loss));(g.razed??=[])[i]=((g.razed[i]||0)+loss);continue;}
+  if(x<.5&&h>1){p.homes=Math.max(1,h-(h-1)*.004);continue;}
+  if(x<.7||!fed||g.stab[i]<35)continue;
+  const sub=p.suburbs&&Object.keys(p.suburbs).length?.01:0,rate=.004+(BUILD[g.sector?.[i]??0]||0)+learningOf(s,i)/100*.02+Math.min(.01,(g.tradeSum?.[i]||0)*.001)+sub+(pulling.has(i)?.005:0);
+  p.homes=h*(1+rate/12);}
+ // a town that lost a tenth of its homes to war in a year: the chronicle remembers it
+ if(s.sim.day%360<30&&g.razed){for(let i=0;i<P.length;i++)if((g.razed[i]||0)>=.1)addEvent(s.sim,s.sim.day,'razed',i,[],`War burned and pulled down about ${Math.round(Math.min(.9,g.razed[i])*100)}% of the homes in ${P[i].name}. It will take years to rebuild.`);g.razed=[];}}
+// A town whose homes are all taken, building as fast as it can, sends the people it cannot house over its border, one for each it houses in a tower. They become residents of the neighbouring district, with
 // their own ways, and settle first beside the city they left. Few cross into another realm.
-export function spillMonth(s    ){const w=s.world,g=s.sim.game,P=w.provinces,L=s.sim.ledger,adj=adjacency(w),full=P.map((p    )=>roomFor(w,p));for(let i=0;i<P.length;i++){const p=P[i],gone=adj[i].reduce((t       ,j       )=>t+(P[j].suburbs?.[i]||0),0),over=p.population-full[i]-gone;if(over<=0)continue;const mine=sovereign(w,i),to=adj[i].map((j       )=>[j,Math.max(0,full[j]-P[j].population)*(sovereign(w,j)===mine?1:.12)]),sum=to.reduce((t       ,x         )=>t+x[1],0);if(sum<=0)continue;const move=Math.min(over*.03,sum*.02);
+export function spillMonth(s    ){const w=s.world,g=s.sim.game,P=w.provinces,L=s.sim.ledger,adj=adjacency(w),full=P.map((p    )=>capacity(p)*.97);void roomFor;for(let i=0;i<P.length;i++){const p=P[i],over=p.population-full[i];if(over<=0)continue;const mine=sovereign(w,i),to=adj[i].map((j       )=>[j,Math.max(0,full[j]-P[j].population)*(sovereign(w,j)===mine?1:.12)]),sum=to.reduce((t       ,x         )=>t+x[1],0);if(sum<=0)continue;const move=Math.min(over*.03,sum*.02);
   for(const [j,v] of to){const n=Math.floor(move*v/sum);if(n<1)continue;mixIn(w,g,i,j,n);p.population-=n;P[j].population+=n;L.moveOut[i]+=n;L.moveIn[j]+=n;P[j].suburbs={...(P[j].suburbs||{}),[i]:(P[j].suburbs?.[i]||0)+n};}}}

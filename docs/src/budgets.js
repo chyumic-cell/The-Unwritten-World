@@ -161,7 +161,7 @@ export function budgetsMonth(s    ){const w=s.world,g=s.sim.game,me=g.player&&!g
   if(cost>0&&payer>=0){g.treasury[payer]-=cost;if(g.last?.[payer]){g.last[payer].works=(g.last[payer].works||0)+cost;g.last[payer].close-=cost;}got=f.got;if(f.kept>0)kept[rt]=(kept[rt]||0)+f.kept*p.population/100;}
   else if(cost>0){if(rt===me)short=true;}else got=f.got;
   for(const sv of SERVICES){const A=B.stock[sv.key],target=got?(got[sv.key]||0)/sv.max:0;A[i]=clamp(A[i]+(target-A[i])/sv.lag*(target<A[i]?1.5:1),0,1);}
-  const L=B.learning,aim=10+55*Math.min(1.15,benefitOf(s,'schools',i))+25*Math.min(1.15,benefitOf(s,'scholars',i))*Math.min(1,B.stock.schools[i]*2);L[i]=clamp(L[i]+(aim-L[i])/90,0,100);
+  const L=B.learning;let aim=10+55*Math.min(1.15,benefitOf(s,'schools',i))+25*Math.min(1.15,benefitOf(s,'scholars',i))*Math.min(1,B.stock.schools[i]*2);{/* suburbs: people who came out of a learned city bring their schooling, and the city's schools are a walk away */const sb=s.world.provinces[i].suburbs;if(sb){const pop=Math.max(1,s.world.provinces[i].population);let lift=0;for(const [c,n] of Object.entries        (sb)){const share=Math.min(1,n/pop),Lc=L[Number(c)]??10;if(Lc>aim)lift+=(Lc-aim)*share*.6;}aim=Math.min(100,aim+lift);}}L[i]=clamp(L[i]+(aim-L[i])/90,0,100);
   p.mortK=mortalityK(s,i);}
  B.short=short;B.kept=kept;}
 // --- the screen ----------------------------------------------------------------------------------------------------------

@@ -8,6 +8,7 @@
 // districts and colonies still need the ruler's grant. Under any law a district that is nearly all citizens loses its
 // subject standing by itself.
 import {sovereign,realm,capitalOf} from './game.js';
+import {note} from './trace.js';
 import {similarity} from './world.js';
 import {clamp} from './core.js';
 import {coloniesOf} from './colonies.js';
@@ -48,7 +49,7 @@ export function aiCitLaw(s    ,rt       ,ruler    ){const w=s.world,g=s.sim.game
   time:sub>=.03||fill<.45?1+clamp((.55-fill)*5,0,1.2)+(sub>=.1&&subStab<55?.5:0)-fear/30+(tr(4)?.3:0)+(tr(6)?.3:0):0 /* an empty realm draws settlers */};
  let best=was;for(const k of Object.keys(score))if(score[k]>score[best])best=k;
  const at=(g.citLawAt??={})[rt];if(best===was||score[best]<score[was]+.4||at!==undefined&&day-at<YEAR_DAYS*20){if(!g.citLaw?.[rt])(g.citLaw??={})[rt]='grant';return;}
- setCitLaw(s,rt,best);g.citLawAt[rt]=day;}
+ note('citLaw',{rt,from:was,to:best,score,subjects:Math.round(sub*100),subjectStab:Math.round(subStab),fill:Math.round(fill*100),fear:Math.round(fear)});setCitLaw(s,rt,best);g.citLawAt[rt]=day;}
 // Once a year: subjects turn into citizens as the law says, and a district of (nearly) only citizens stops being a subject district.
 export function citizensYear(s    ,rt       ,day       ){const w=s.world,g=s.sim.game,law=citLaw(g,rt),rate=law==='birth'?.035:law==='time'?.1:0;
  const col=new Set        ();try{for(const [,l] of coloniesOf(s,rt))for(const i of l)col.add(i);}catch{}

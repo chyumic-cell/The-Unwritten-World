@@ -1,6 +1,6 @@
 import {rights,shipment,routeText} from './commerce.js';
 import {worth} from './goods.js';
-import {dealValue} from './trade.js';
+import {dealValue,pactNet} from './trade.js';
 import {immediate,landWorth,giveableLand} from './dealscreen.js';import {aidView} from './aid.js';const n0=(n       )=>Math.round(n).toLocaleString('en-US');
 import {mapQuotes,describeMap} from './charts.js';
 // The deal screen, drawn: two columns (what you give, what they give), a plain list of what each side can put on the table,
@@ -38,8 +38,7 @@ export function openDealScreen(c                                                
    if(cargo)lines.push(dir+' shipment · '+routeText(s,cargo));
    for(const good of x.lux)lines.push(dir+' '+good+' per month · '+routeText(s,shipment(s,from,to,Math.round(worth(s,to,good,1)),x)));
    if(d.trade){
-    const gross=dealValue(s,from,to),r=shipment(s,from,to,gross,x);
-    lines.push(dir+' trade pact · '+routeText(s,r)+' · net '+(r.path.length?Math.max(0,gross-r.total):0)+' coin/month');
+    if(dir==='Inbound')lines.push('Trade pact · the towns of both countries trade half as much again (about '+pactNet(s,pr,rt)+' coin a month more for your towns)');
    }
   }
   return lines.join('\n');

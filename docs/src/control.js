@@ -7,6 +7,7 @@
 //   Holding tighter brings in more coin and leaves governors less to steal or squander, but people and governors resent it;
 // letting go calms people and costs coin, and governors grow powerful.
 import {clamp} from './core.js';
+import {note} from './trace.js';
 import {YEAR} from './sim.js';
 import {realm,capitalOf} from './game.js';
 import {chain} from './politics.js';
@@ -36,4 +37,4 @@ export function setControl(s    ,rt       ,n       ,forced=false){const w=s.worl
 // soft one softer. Only a ruthless and ambitious ruler of a small realm goes all the way to dictator.
 export function aiControl(s    ,rt       ){const w=s.world,sim=s.sim,g=sim.game,R=realm(w,rt);if(!R.length)return;const l=sim.leaders[w.provinces[capitalOf(w,g,rt)].id],q=l?sim.people[l.id-1]:null,tr=(k       )=>!!q?.tr?.includes(k);
  const calm=R.reduce((t       ,i       )=>t+g.stab[i],0)/R.length;let n=5+(tr(3)?2:0)+(tr(0)?1:0)+(tr(8)?1:0)-(tr(1)?1:0)-(tr(4)?1:0)-(R.length>30?2:R.length>12?1:0);
- if(calm<45)n+=tr(3)?1:-1;n=clamp(n,1,tr(3)&&tr(0)&&R.length<=12?10:9);const now=controlOf(g,rt);if(n===now||(g.control?.[rt]!==undefined&&Math.abs(n-now)<2))return;try{setControl(s,rt,n,true);}catch{}}
+ if(calm<45)n+=tr(3)?1:-1;n=clamp(n,1,tr(3)&&tr(0)&&R.length<=12?10:9);const now=controlOf(g,rt);if(n===now||(g.control?.[rt]!==undefined&&Math.abs(n-now)<2))return;note('control',{rt,from:now,to:n,calm:Math.round(calm),towns:R.length});try{setControl(s,rt,n,true);}catch{}}

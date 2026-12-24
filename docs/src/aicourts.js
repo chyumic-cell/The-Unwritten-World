@@ -2,6 +2,7 @@
 // gifts, share maps with close friends, invite settlers, reform how they are led and defended, give back towns and stage false flags.
 // Each court weighs each tool once a month at a small chance, so the world changes steadily rather than all at once.
 import {realm,playerRoot,capitalOf,sovereign,notify,realmName} from './game.js';
+import {note} from './trace.js';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.js';
 import {opinion,addOpinion,warOnPlayer} from './events.js';
 import {foesOf} from './aid.js';
@@ -29,7 +30,7 @@ export function aiCourtsMonth(s    ){const w=s.world,g=s.sim.game,sim=s.sim,P=w.
     if(friend===pr)notify(g,sim,'diplomacy',fc,`${C.name} sent you ${sum.toLocaleString()} coin of war funds to stand with you against ${foesOf(g,friend).map(o=>nm(w,g,o)).join(', ')}.`);else addEvent(sim,sim.day,'diplomacy',fc,[],`${C.name} sent ${sum.toLocaleString()} coin of war funds to ${nm(w,g,friend)}.`);}}}
   const lq=sim.leaders[C.id],q=lq?sim.people[lq.id-1]:null,tr=(k       )=>!!q?.tr?.includes(k),pop=R.reduce((t       ,i       )=>t+P[i].population,0),purse=R.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]||0),0);
   // 4. Customs, once a year: a court short of coin or wary of strangers taxes what comes in; one living on trade keeps it low.
-  if(sim.day%YEAR<30){const deals=(g.trade?.deals||[]).filter((d    )=>d.a===rt||d.b===rt).length;let k=2;if(purse<pop*.05)k++;if(tr(8))k++;if(tr(3)&&purse<pop*.1)k++;if(tr(4)&&tr(9))k--;if(deals>=6)k--;(g.customs??={})[rt]=CUSTOMS[clamp(k,0,4)];}
+  if(sim.day%YEAR<30){const deals=(g.trade?.deals||[]).filter((d    )=>d.a===rt||d.b===rt).length;let k=2;if(purse<pop*.05)k++;if(tr(8))k++;if(tr(3)&&purse<pop*.1)k++;if(tr(4)&&tr(9))k--;if(deals>=6)k--;if((g.customs?.[rt])!==CUSTOMS[clamp(k,0,4)])note('customs',{rt,to:CUSTOMS[clamp(k,0,4)],deals});(g.customs??={})[rt]=CUSTOMS[clamp(k,0,4)];}
   // 5. Gifts: courting a much bigger neighbour it does not yet like, at most once a year each.
   if(r()<.015){const gift=g.aiGiftAt??={},o=neighboursOfRealm(w,rt).filter(o=>!atWar(g,rt,o)&&realm(w,o).length>=R.length*1.5&&opinion(g,rt,o)>-30&&opinion(g,rt,o)<50&&(gift[rt+'>'+o]??-1e9)<sim.day-YEAR).sort((a,b)=>realm(w,b).length-realm(w,a).length)[0];
    if(o){const cost=Math.max(60,Math.round((g.treasury[cap]||0)*.05)),oc=capitalOf(w,g,o);if((g.treasury[cap]||0)>=cost*3){g.treasury[cap]-=cost;g.treasury[oc]=(g.treasury[oc]||0)+cost;gift[rt+'>'+o]=sim.day;addOpinion(g,rt,o,10);
