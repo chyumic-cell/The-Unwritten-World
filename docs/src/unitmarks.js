@@ -42,21 +42,35 @@ export function drawUnitMark(c                         ,x       ,y       ,size  
  const wave=()=>{c.beginPath();for(let i=-1;i<=1;i+=.25){const wx=i*a*1.3,wy=b+size*.28+Math.sin(i*9+o.t*3)*size*.05;i===-1?c.moveTo(wx,wy):c.lineTo(wx,wy);}c.stroke();};
  const arrow=()=>{if(!o.moving)return;const d=o.dir>=0?1:-1;c.beginPath();c.moveTo(d*(a+size*.18),-b*.45);c.lineTo(d*(a+size*.45),0);c.lineTo(d*(a+size*.18),b*.45);c.stroke();};
  if(o.style==='digital'){
-  c.globalCompositeOperation='lighter';const glow=`rgba(${Math.round(r*.4+60)},${Math.round(gn*.4+150)},255,`,k=size*.3;
+  c.globalCompositeOperation='lighter';const glow=`rgba(${Math.min(255,r+40)},${Math.min(255,gn+40)},${Math.min(255,bl+40)},`,k=size*.3;
   c.shadowColor=glow+'.9)';c.shadowBlur=size*.35;c.strokeStyle=glow+'.95)';c.fillStyle=glow+'.95)';c.lineWidth=lw;
   // corner brackets, not a whole frame
   c.beginPath();for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){c.moveTo(sx*a,sy*b+(-sy)*k);c.lineTo(sx*a,sy*b);c.lineTo(sx*a+(-sx)*k,sy*b);}c.stroke();
-  c.fillStyle=`rgba(${r},${gn},${bl},.16)`;c.fillRect(-a,-b,a*2,b*2);c.fillStyle=glow+'.95)';
+  c.globalCompositeOperation='source-over';c.fillStyle=`rgba(${r},${gn},${bl},.85)`;c.fillRect(-a,-b,a*2,b*2);c.strokeRect(-a,-b,a*2,b*2);c.globalCompositeOperation='lighter';c.fillStyle='rgba(255,255,255,.95)';c.strokeStyle='rgba(255,255,255,.95)';c.fillStyle=glow+'.95)';
   c.lineWidth=lw*.8;sign(c,s,a*.78,b*.78);
   if(o.moving||o.selected){const p=(o.t*1.2)%1;c.strokeStyle=glow+`${(.6*(1-p)).toFixed(2)})`;c.beginPath();c.ellipse(0,0,a*(1.2+p*.7),b*(1.2+p*.7),0,0,7);c.stroke();}
   c.strokeStyle=glow+'.95)';c.lineWidth=lw;arrow();if(o.afloat)wave();
   c.shadowBlur=0;c.globalCompositeOperation='source-over';c.font=`600 ${Math.round(size*.42)}px Consolas,'Lucida Console',monospace`;c.textAlign='center';c.textBaseline='middle';
   c.fillStyle='rgba(160,240,255,.95)';c.fillText(ech,0,-b-size*.32);c.fillStyle='rgba(2,10,18,.8)';const tw=c.measureText(label).width+8;c.fillRect(-tw/2,b+size*.2,tw,size*.5);c.fillStyle='#b8f4ff';c.fillText(label,0,b+size*.46);
   c.restore();return Math.max(a,tw/2)+size*.2;}
- const med=o.style==='medieval',ink=med?'#3b2413':'#16222c';
+ /* The medieval map: a painted wooden piece, half chess pawn and half toy soldier, in its side's colour on a round base. */
+ if(o.style==='medieval'){const h=size*1.25,ink='#2a1a0e',lit=`rgb(${Math.min(255,r+70)},${Math.min(255,gn+70)},${Math.min(255,bl+70)})`;c.translate(0,size*.55);c.lineWidth=lw;c.strokeStyle=ink;
+  if(o.selected){c.strokeStyle='#fff6d0';c.lineWidth=lw*2.4;c.beginPath();c.ellipse(0,0,size*.7,size*.26,0,0,7);c.stroke();c.strokeStyle=ink;c.lineWidth=lw;}
+  c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(size*.08,size*.04,size*.6,size*.2,0,0,7);c.fill();
+  const g=c.createLinearGradient(-size*.5,0,size*.5,0);g.addColorStop(0,lit);g.addColorStop(.45,o.color);g.addColorStop(1,`rgb(${r*.55|0},${gn*.55|0},${bl*.55|0})`);c.fillStyle=g;
+  c.beginPath();c.ellipse(0,0,size*.5,size*.17,0,0,7);c.fill();c.stroke(); /* base */
+  c.beginPath();c.moveTo(-size*.42,-size*.04);c.lineTo(-size*.22,-h*.42);c.lineTo(-size*.3,-h*.5);c.lineTo(-size*.14,-h*.62);c.lineTo(size*.14,-h*.62);c.lineTo(size*.3,-h*.5);c.lineTo(size*.22,-h*.42);c.lineTo(size*.42,-size*.04);c.closePath();c.fill();c.stroke(); /* body and shoulders */
+  c.beginPath();c.arc(0,-h*.75,size*.17,0,7);c.fill();c.stroke(); /* head */
+  c.beginPath();c.moveTo(-size*.22,-h*.78);c.quadraticCurveTo(0,-h*1.02,size*.22,-h*.78);c.closePath();c.fill();c.stroke(); /* helmet */
+  const d=o.dir>=0?1:-1;c.beginPath();c.moveTo(d*size*.34,-size*.02);c.lineTo(d*size*.34,-h*1.08);c.stroke(); /* spear */
+  c.fillStyle=o.color;c.beginPath();c.moveTo(d*size*.34,-h*1.08);c.lineTo(d*size*.78,-h*.98);c.lineTo(d*size*.34,-h*.86);c.closePath();c.fill();c.stroke(); /* pennant */
+  if(o.afloat){c.strokeStyle='#2d5a7a';c.beginPath();for(let i=-1;i<=1;i+=.25){const wx=i*size*.7,wy=size*.12+Math.sin(i*9+o.t*3)*size*.05;i===-1?c.moveTo(wx,wy):c.lineTo(wx,wy);}c.stroke();}
+  c.font=`700 ${Math.round(size*.42)}px 'Palatino Linotype',Georgia,serif`;c.textAlign='center';c.textBaseline='middle';const tw=c.measureText(label).width+8,ty=size*.24;c.fillStyle='rgba(240,226,193,.94)';c.strokeStyle=ink;c.lineWidth=1;c.beginPath();c.rect(-tw/2,ty,tw,size*.5);c.fill();c.stroke();c.fillStyle=ink;c.fillText(label,0,ty+size*.26);
+  c.restore();return Math.max(size*.6,tw/2)+size*.2;}
+ const med=false,ink='#16222c';
  if(med){c.strokeStyle=ink;c.lineWidth=lw*.8;c.beginPath();c.moveTo(-a,b);c.lineTo(-a,-b-size*.75);c.stroke();c.fillStyle=o.color;c.beginPath();c.moveTo(-a,-b-size*.75);c.lineTo(-a+size*.55,-b-size*.6);c.lineTo(-a,-b-size*.45);c.closePath();c.fill();c.stroke();} // a pennant on a staff
  if(o.selected){c.strokeStyle=med?'#b8452f':'#ffffff';c.lineWidth=lw*2.6;c.strokeRect(-a-lw*1.5,-b-lw*1.5,(a+lw*1.5)*2,(b+lw*1.5)*2);}
- c.fillStyle=med?`rgb(${Math.round(232*.6+r*.4)},${Math.round(214*.6+gn*.4)},${Math.round(170*.6+bl*.4)})`:`rgb(${Math.round(255*.45+r*.55)},${Math.round(255*.45+gn*.55)},${Math.round(255*.45+bl*.55)})`;
+ c.fillStyle=med?`rgb(${Math.round(232*.6+r*.4)},${Math.round(214*.6+gn*.4)},${Math.round(170*.6+bl*.4)})`:`rgb(${Math.round(255*.2+r*.8)},${Math.round(255*.2+gn*.8)},${Math.round(255*.2+bl*.8)})`;
  c.strokeStyle=ink;c.lineWidth=lw;c.beginPath();c.rect(-a,-b,a*2,b*2);c.fill();c.stroke();
  c.fillStyle=ink;sign(c,s,a,b);arrow();if(o.afloat){c.strokeStyle=med?'#2d5a7a':'#1a6fb0';wave();}
  c.font=med?`700 ${Math.round(size*.42)}px 'Palatino Linotype',Georgia,serif`:`700 ${Math.round(size*.4)}px 'Segoe UI',Arial,sans-serif`;c.textAlign='center';c.textBaseline='middle';c.fillStyle=ink;
