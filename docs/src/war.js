@@ -46,6 +46,11 @@ export function rallyArmy(s    ,id       ){const g=s.sim.game,W=ensureWar(g),a=W
 export function disband(s    ,id       ,quiet=false){const g=s.sim.game,W=ensureWar(g),i=W.armies.findIndex((a     )=>a.id===id);if(i<0)throw Error('No such army');const a=W.armies[i];
  /* volunteers lent to another court go home to the realm that sent them */const lent=(g.volunteers||[]).find((x    )=>x.army===a.id),from=lent&&realm(s.world,lent.from).length?capitalOf(s.world,g,lent.from):-1;if(lent){g.volunteers=g.volunteers.filter((x    )=>x!==lent);if(from>=0&&g.player&&!g.player.over&&lent.from===playerRoot(s.world,g))notify(g,s.sim,'war',from,`${Math.floor(a.str)} of the ${lent.size} volunteers you sent abroad came home.`);}
  const back=from>=0?from:a.home;s.world.provinces[back].population+=a.str;cameHome(g,lent?back:a.home,a.str);s.sim.ledger.moveIn[back]+=a.str;W.returned+=a.str;W.armies.splice(i,1);if(!quiet)addEvent(s.sim,s.sim.day,'army',back,[],`${a.name} was disbanded and ${a.str} soldiers went home to ${s.world.provinces[back].name}.`);}
+// An army standing where it may no longer be (a peace, a lapsed passage, a friendship gone sour) leaves at once: home around
+// closed land, or back across the land it stands in, never into a third realm. With no way at all, the soldiers go home on their own.
+function leaveClosed(s    ,a     ){const w=s.world,host=sovereign(w,a.at),shut=closedTo(s,a.owner);if(a.at===a.home){return;}
+ let p=pathTo(w,a.at,a.home,shut);if(!p){p=pathTo(w,a.at,a.home,(i       )=>shut(i)&&sovereign(w,i)!==host);if(p)a.withdraw=host;}
+ if(!p||!p.length){disband(s,a.id);return;}a.path=p;a.left=legFor(w,a,p[0]);a.siege=0;}
 // Men who leave an army alive, as deserters or wounded, are residents of their home district again.
 function goHome(s    ,a     ,n       ){if(n<=0)return;const W=s.sim.game.war;cameHome(s.sim.game,a.home,n);s.world.provinces[a.home].population+=n;s.sim.ledger.moveIn[a.home]+=n;W.returned+=n;a.str-=n;}
 // Days for one step. A sea crossing takes twice as long, plus a fortnight to find ships and load them.
@@ -151,7 +156,11 @@ export function makePeace(s    ,warId       ,why='peace'){const W=ensureWar(s.si
   if(!crush)text=why==='ceded'&&!taken?`${realmName(w,g,wr.a)} and ${realmName(w,g,wr.b)} made peace on agreed terms.`:why==='ceded'?`${realmName(w,g,loser)} gave up ${taken} province${taken===1?'':'s'} to ${realmName(w,g,winner)} to end the war while it still had an army.`:why==='stuck'&&!taken?`${realmName(w,g,wr.a)} could not take ${realmName(w,g,wr.b)}'s land and pulled its armies back. Both are worn down by the war.`:`${realmName(w,g,winner)} won the war: ${taken?`${taken} province${taken===1?'':'s'} changed hands`:'no province changed hands'}${paid?`${taken?' and':', but'} ${paid} coin was paid in reparations`:''}.`;}
  else{text='The war ended in a stalemate and both sides went home.';if(sim.day-wr.start<90)for(const i of realm(w,wr.a))g.stab[i]=clamp(g.stab[i]-5,0,100);}
  for(const [p,r] of Object.entries(W.occ))if(r===wr.a||r===wr.b)if(!W.wars.some((x    )=>x.open&&(x.a===r||x.b===r)))delete W.occ[p];
- for(const a of [...W.armies])if(!atWarAny(g,a.owner)&&a.at!==a.home&&sovereign(w,a.at)!==a.owner){a.path=pathTo(w,a.at,a.home,closedTo(s,a.owner))||pathTo(w,a.at,a.home)||[];a.left=a.path.length?legFor(w,a,a.path[0]):0;} // home by open land or by sea where it can
+ /* home by open land or by sea where it can; an army caught in the land it was fighting may withdraw across that land, never
+    into a third realm that has not opened its borders. With no such way home, the soldiers are sent home on their own. */
+ for(const a of [...W.armies])if(!atWarAny(g,a.owner)&&a.at!==a.home&&sovereign(w,a.at)!==a.owner){const host=sovereign(w,a.at),shut=closedTo(s,a.owner);
+  let p=pathTo(w,a.at,a.home,shut);if(!p&&!mayPass(s,a.owner,a.at)){p=pathTo(w,a.at,a.home,(i       )=>shut(i)&&sovereign(w,i)!==host);if(p)a.withdraw=host;}
+  if(!p){disband(s,a.id);continue;}a.path=p;a.left=p.length?legFor(w,a,p[0]):0;}
  if(winner&&loser)conquered(s,lost.filter(x=>x.was===loser&&sovereign(w,x.i)===winner).map(x=>x.i),winner);
  addEvent(sim,sim.day,'peace',capitalOf(w,g,winner||wr.a),[],text);
  for(const r of [wr.a,wr.b])if(g.player&&!g.player.over&&r===playerRoot(w,g))notify(g,sim,'peace',capitalOf(w,g,r),text);return text;}
@@ -163,7 +172,12 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
  const w=s.world,sim=s.sim,g=sim.game,r=rng(w.settings.seed+'/war/'+sim.day);
  for(const a of W.armies)a.way??=wayIndex(w,g,a.owner);
  // movement
- for(const a of W.armies){if(!a.path.length){a.left=0;continue;}if(--a.left>0)continue;const next=a.path.shift() ;recordRoadPassage(s,a.at,next,a.str);const hostileHere=W.armies.some((b     )=>b.at===next&&atWar(g,a.owner,b.owner));if(isSea(w,a.at,next))a.morale=Math.max(20,a.morale-15*armyWay(a).sea);a.at=next;a.siege=0; // soldiers land seasick and scattered
+ for(const a of [...W.armies]){if(!a.path.length){a.left=0;if(!mayPass(s,a.owner,a.at)&&!(a.withdraw&&sovereign(w,a.at)===a.withdraw))leaveClosed(s,a);continue;}if(--a.left>0)continue;
+  /* the border is checked again at every step: a war may have ended, a passage lapsed or a friendship soured since the march began */
+  if(a.withdraw&&sovereign(w,a.at)!==a.withdraw)delete a.withdraw;
+  if(!mayPass(s,a.owner,a.path[0])&&!(a.withdraw&&sovereign(w,a.path[0])===a.withdraw)){const goal=a.path[a.path.length-1],np=goal===a.path[0]?null:pathTo(w,a.at,goal,closedTo(s,a.owner));
+   if(np&&np.length&&mayPass(s,a.owner,np[0])){a.path=np;a.left=legFor(w,a,np[0]);}else{a.path=[];a.left=0;}continue;}
+  const next=a.path.shift() ;recordRoadPassage(s,a.at,next,a.str);const hostileHere=W.armies.some((b     )=>b.at===next&&atWar(g,a.owner,b.owner));if(isSea(w,a.at,next))a.morale=Math.max(20,a.morale-15*armyWay(a).sea);a.at=next;a.siege=0; // soldiers land seasick and scattered
   if(a.path.length)a.left=legFor(w,a,a.path[0]);else a.left=0;void hostileHere;}
  // battles: hostile armies sharing a province fight until one yields
  const byProv=new Map               ();for(const a of W.armies){if(!byProv.has(a.at))byProv.set(a.at,[]);byProv.get(a.at) .push(a);}
