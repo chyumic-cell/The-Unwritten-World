@@ -1,7 +1,7 @@
 import {ensureRel,faithMonth} from './faith.js';
 import {clearFloor} from './sim.js';import {aiCourtsMonth} from './aicourts.js';import {cityTradeMonth} from './citytrade.js';import {aidMonth} from './aid.js';import {draftMonth} from './war.js';import {validateOaths} from './oaths.js';
 import {beginCommerce,closeCommerce} from './commerce.js';
-import {resolveSailor} from './charts.js';
+import {resolveSailor,resolveHomeSailor} from './charts.js';
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
@@ -78,7 +78,7 @@ function economy(w    ,sim    ,g    ,month       ){
   const foodOpen=g.food[i];let food=foodOpen+harvest;const eaten=Math.min(food,need);food-=eaten;
   const unfed=need-eaten,cap=need*12,rotted=Math.floor(Math.min(food,cap)*.01+Math.max(0,food-cap)*.08);food-=rotted; // grain beyond a year of need spoils quickly
   // Tax receipts, guard upkeep (paid only from money actually held), granary and public-works spending.
-  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+.3*(g.growth?.industry?.[i]||0))*(you&&sovereign(w,i)===you?incomeK({world:w,sim},i):1));
+  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+.3*(g.growth?.industry?.[i]||0))*incomeK({world:w,sim},i));
   coin+=receipts;
   const guards=Math.min(coin,Math.round(p.population*GUARD_COST[ch.defense]));coin-=guards;
   const a=g.alloc[i],gSpend=food>need*12?0:Math.min(coin,Math.round(receipts*a.granary)),bought=gSpend*GRAIN_PER_COIN;coin-=gSpend;food+=bought;
@@ -158,7 +158,7 @@ export function resolve(s    ,id       ,key       ,byDeadline=false){
  else if(d.kind==='marriage'||d.kind==='poach'){result=resolveCourt(s,d,key);}
  else if(d.kind==='flight'){result=resolveFlight(s,d,key);}else if(d.kind==='theatre'){result=resolveTheatre(s,d,key);}
  else if(d.kind==='colony'){result=resolveColony(s,d,key);}
- else if(d.kind==='sailor'){result=resolveSailor(s,d,key);}
+ else if(d.kind==='sailor'){result=resolveSailor(s,d,key);}else if(d.kind==='homesailor'){result=resolveHomeSailor(s,d,key);}
  else if(d.kind==='terms'){result=resolveTerms(s,d,key);}
  else if(d.kind==='event'){result=applyEvent(s,d,key);}
  else throw Error('Unknown decision kind');

@@ -1,0 +1,39 @@
+// How tightly a ruler holds the realm, on a scale of ten notches. It takes the place of the old choice between letting the
+// districts run themselves, sharing power and ruling from the centre, and of rule by decree at the very top.
+//   The further up the scale, the further down the ladder of the realm the ruler's own word reaches: at the bottom only the
+// realm as a whole, then the great provinces, then the divisions inside them, and at ten every town by name (a dictator, who
+// also names every governor and mayor). Below the reach of the ruler's word, governors decide: they take the money they are
+// sent and divide it as they see fit, well or badly, honestly or not (see budgets.ts).
+//   Holding tighter brings in more coin and leaves governors less to steal or squander, but people and governors resent it;
+// letting go calms people and costs coin, and governors grow powerful.
+import {clamp} from './core.js';
+import {YEAR} from './sim.js';
+import {realm,capitalOf} from './game.js';
+import {chain} from './politics.js';
+export const NOTCHES=10;
+export function controlOf(g    ,rt       )       {const c=g.control?.[rt];if(c!==undefined)return c;if(g.decree?.[rt])return 10;const gr=g.grip?.[rt];return gr==='tight'?7:gr==='loose'?2:5;}
+export const gripFor=(n       )=>n<=3?'loose':n>=7?'tight':'shared';
+// what a notch means, in words
+export function controlWords(n       ){return n===10?'Dictator: you decide for every town and name every governor and mayor. People resent it.':n>=7?'Rule from the centre: your word reaches deep; more coin, less theft, more resentment.':n>=4?'Share power: you set the realm and its provinces; governors run the rest.':'Let them run themselves: you set only the realm; governors do as they think best. Calmer, and less coin.';}
+// how many levels of the ladder below the crown the ruler's own word reaches, for a realm with `levels` division levels;
+// levels+1 means every town
+export function reachOf(n       ,levels       ){if(n>=10)return levels+1;return Math.min(levels,Math.floor(n/10*(levels+1)));}
+// the division nodes over a town, highest first (the crown and the town itself left out)
+export function bossesOf(w    ,i       )         {const c=chain(w,w.provinces[i].id);return c.slice(1,-1).reverse();}
+// how freely governors under this ruler spend: from almost entirely their own way at 0 to not at all at 10
+export const freedomOf=(n       )=>clamp(.9-n*.085,.05,.9);
+export function setControl(s    ,rt       ,n       ,forced=false){const w=s.world,sim=s.sim,g=sim.game;n=Math.round(n);if(!(n>=0&&n<=NOTCHES))throw Error('Choose a notch from 0 to 10.');
+ const now=controlOf(g,rt);if(n===now)throw Error('You already rule that way.');const at=(g.controlAt??={})[rt];if(!forced&&at!==undefined&&sim.day-at<YEAR/2)throw Error('You changed this less than half a year ago. People need time to get used to it.');
+ g.controlAt[rt]=sim.day;(g.control??={})[rt]=n;g.grip??={};g.grip[rt]=gripFor(n);const mine=realm(w,rt),d=n-now;
+ // tightening angers governors and towns, loosening calms them
+ for(const i of mine)g.stab[i]=clamp(g.stab[i]-(d>0?d*1.2:d*.5),0,100);
+ if(d>0)for(const i of mine){const l=sim.leaders[w.provinces[i].id],o=l?g.officials?.[l.id]:null;if(o)o.loyal=clamp(o.loyal-d*2,0,100);}/* this realm's officials only */
+ if(n===10&&!g.decree?.[rt]){(g.decree??={})[rt]=sim.leaders[w.provinces[capitalOf(w,g,rt)].id]?.id||1;(g.decreeAt??={})[rt]=sim.day;}
+ if(n<10&&g.decree?.[rt]){delete g.decree[rt];for(const i of mine){const l=sim.leaders[w.provinces[i].id];if(l&&!g.subject?.[i])delete l.placed;}}
+ return `From now on: ${controlWords(n)}`;}
+// How a court the player does not run chooses its grip, every five years: a ruthless or ambitious ruler holds tight, a
+// compassionate or reformist one lets go; a great realm cannot be run from one desk, and unrest makes a hard ruler harder and a
+// soft one softer. Only a ruthless and ambitious ruler of a small realm goes all the way to dictator.
+export function aiControl(s    ,rt       ){const w=s.world,sim=s.sim,g=sim.game,R=realm(w,rt);if(!R.length)return;const l=sim.leaders[w.provinces[capitalOf(w,g,rt)].id],q=l?sim.people[l.id-1]:null,tr=(k       )=>!!q?.tr?.includes(k);
+ const calm=R.reduce((t       ,i       )=>t+g.stab[i],0)/R.length;let n=5+(tr(3)?2:0)+(tr(0)?1:0)+(tr(8)?1:0)-(tr(1)?1:0)-(tr(4)?1:0)-(R.length>30?2:R.length>12?1:0);
+ if(calm<45)n+=tr(3)?1:-1;n=clamp(n,1,tr(3)&&tr(0)&&R.length<=12?10:9);const now=controlOf(g,rt);if(n===now||(g.control?.[rt]!==undefined&&Math.abs(n-now)<2))return;try{setControl(s,rt,n,true);}catch{}}
