@@ -58,7 +58,8 @@ function hat(m     ,h       ,col         ,z       ){const H=(c         ,r=.112,t
  switch(h){
   case 'goggles':H([92,74,56]);blk(m,.09,0,z+.1,.03,.16,.045,[140,220,255]);break;
   case 'crest':H([150,160,166]);blk(m,0,0,z+.2,.2,.03,.08,[194,58,48]);break;
-  case 'visor':blk(m,0,0,z+.02,.24,.24,.24,[126,134,140]);blk(m,.12,0,z+.12,.01,.18,.03,[20,20,20]);break;
+  case 'visor':{const st=[126,134,140];cone(m,0,0,z+.0,.125,.15,st,10,.122);cone(m,0,0,z+.15,.122,.06,st,10,.085);cone(m,0,0,z+.21,.085,.035,mul(st,1.08),10,.001); /* a rounded steel helmet */
+   ext(m,.1,.135,[[-.1,z+.03],[-.11,z+.1],[-.08,z+.16],[.08,z+.16],[.11,z+.1],[.1,z+.03]],mul(st,.9)); /* face plate with cut corners */blk(m,.137,0,z+.105,.008,.15,.025,[20,20,20]); /* visor slit */break;}
   case 'brodie':cone(m,0,0,z+.15,.2,.02,[110,118,80],10,.2);H([110,118,80],.11,.06);break;
   case 'hood':cone(m,-.01,0,z+.02,.14,.24,[61,74,50],8,.04);break;
   case 'cap':blk(m,0,0,z+.15,.21,.21,.07,mul(col,.6));blk(m,.12,0,z+.15,.07,.15,.015,[24,24,24]);break;
@@ -144,20 +145,48 @@ function vehicleMesh(m     ,kind       ,col         ){const body=mul(col,.9),dar
   case 'sail':blk(m,0,0,.1,.7,.3,.08,dark);for(const x of [-.32,.34])for(const y of [-.16,.16])drum(m,x,y,.08,.08,.05,tyre);blk(m,-.02,0,.18,.04,.04,1.1,WOOD);face(m,[[0,0,1.26],[0,.42,.42],[0,0,.38]],[238,228,198]);face(m,[[0,0,1.26],[0,0,.38],[0,.42,.42]],[226,214,184]);blk(m,.0,.16,.8,.02,.1,.1,col);break;
   case 'gun':for(const y of [-.18,.18])drum(m,-.12,y,.18,.18,.05,[70,60,50]);blk(m,-.3,0,.12,.4,.1,.06,WOOD);{const f=m.vertices.length;drum(m,0,0,0,.075,.7,[85,96,74],false,9);xf(m,f,p=>{const q=swing(1.0,0,0)(p);return [q[0]-.05,q[1],q[2]+.26];});}blk(m,-.2,0,.28,.24,.2,.12,col);break;
   case 'bike':for(const x of [-.3,.32])drum(m,x,0,.14,.14,.06,tyre);blk(m,0,0,.24,.5,.08,.1,body);blk(m,.26,0,.28,.06,.06,.24,[60,60,60]);blk(m,.26,0,.5,.04,.26,.03,[60,60,60]);blk(m,-.08,0,.32,.26,.12,.06,dark);break;}}
-// Boats for crossing water, bow towards +x: a longboat with a sail for the sea raiders, a landing craft for peoples who
-// ride machines, and a patched motor launch for everyone else.
-function boatMesh(m     ,L     ,col         ){const kind=L.head==='horns'?'long':['truck','tank','wagon','gun','sail'].includes(L.ride)?'craft':'launch',hull=kind==='long'?[112,78,48]:kind==='craft'?[96,104,96]:[150,140,120],len=1.7,bw=.56,h=.24;
- const bowX=len/2+(kind==='craft'?0:.3),P=(x       ,y       ,z       )=>[x,y,z];
- // hull sides, bottom and deck, narrowing to the bow and a little at the stern
- const ring=(x       ,k       )=>[P(x,-bw/2*k,h),P(x,bw/2*k,h),P(x,bw/2*k*.7,0),P(x,-bw/2*k*.7,0)];
- const st=ring(-len/2,.85),mid=ring(len/2,1);face(m,[st[0],mid[0],mid[3],st[3]],mul(hull,.9));face(m,[st[1],st[2],mid[2],mid[1]],hull);face(m,[st[3],mid[3],mid[2],st[2]],mul(hull,.6));face(m,[st[0],st[1],st[2],st[3]],mul(hull,.8));
- if(kind==='craft'){face(m,[mid[0],mid[1],P(len/2+.1,bw/2,h*.5),P(len/2+.1,-bw/2,h*.5)],mul(hull,1.05));face(m,[mid[3],mid[2],P(len/2+.1,bw/2,h*.5),P(len/2+.1,-bw/2,h*.5)],mul(hull,.75));}
- else{const b=P(bowX,0,h*1.15);face(m,[mid[0],b,mid[3]],mul(hull,.9));face(m,[mid[1],mid[2],b],hull);face(m,[mid[3],b,mid[2]],mul(hull,.6));face(m,[mid[0],mid[1],b],mul(hull,1.1));}
- face(m,[P(-len/2+.02,-bw/2*.8,h-.02),P(len/2,-bw/2*.95,h-.02),P(len/2,bw/2*.95,h-.02),P(-len/2+.02,bw/2*.8,h-.02)],kind==='long'?[160,122,80]:[120,112,98]);
- blk(m,0,bw/2-.01,h-.04,len,.03,.05,mul(col,.9)); // a stripe of the owner's colour along the side
- if(kind==='long'){for(let i=0;i<4;i++)drum(m,-.55+i*.34,bw/2+.01,h+.02,.09,.03,i%2?mul(col,.8):[214,196,150],true,8);blk(m,0,0,h,.05,.05,1.1,WOOD);blk(m,0,0,h+.5,.03,.7,.03,WOOD);face(m,[P(.02,-.34,h+.98),P(.02,.34,h+.98),P(.02,.38,h+.42),P(.02,-.38,h+.42)],col);face(m,[P(.02,-.34,h+.98),P(.02,-.38,h+.42),P(.02,.38,h+.42),P(.02,.34,h+.98)],mul(col,.85));}
- else if(kind==='craft'){blk(m,-len/2+.22,0,h,.32,bw*.7,.34,mul(col,.75));blk(m,-len/2+.33,0,h+.2,.02,bw*.5,.1,[150,215,240]);}
- else{blk(m,-len/2+.25,0,h,.3,bw*.6,.26,[188,178,150]);blk(m,-len/2+.4,0,h+.12,.02,bw*.4,.08,[150,215,240]);blk(m,-len/2-.06,0,h-.18,.1,.12,.3,[60,60,60]);box(m,-len/2+.6,-.1,h,.16,.12,.06,[120,82,50]);}}
+// Boats for crossing water, bow towards +x: a fast open skiff for the sea raiders, a landing craft for peoples who
+// ride machines, and a patched motor launch for everyone else. Built like the trucks: hull sections with their bottom
+// corners cut, tapering to the bow, so no edge is a plain box corner.
+function boatMesh(m     ,L     ,col         ){const kind=L.head==='horns'?'long':['truck','tank','wagon','gun','sail'].includes(L.ride)?'craft':'launch';
+ const hull=kind==='long'?[206,204,192]/* sun-faded fibreglass */:kind==='craft'?mix(col,OLIVE,.55):[164,152,128],dk=mul(hull,.7),h=.26;
+ // a hull cross-section of half-width w, bottom at z0, chamfer k: clockwise from the front, like cut()
+ const sec=(w       ,z0       ,k       )=>[[-w+k,z0],[-w,z0+k],[-w,h],[w,h],[w,z0+k],[w-k,z0]];
+ if(kind==='craft'){/* flat, square-ended, with a ramp at the bow and armour plates on the sides */
+  ext(m,-.85,.55,sec(.3,0,.08),hull);ext(m,.55,.8,sec(.3,0,.08),mul(hull,.95),sec(.3,.14,.04)); /* hull, its bow rising */
+  {const f=m.vertices.length;ext(m,0,.06,[[-.27,0],[-.27,.3],[.27,.3],[.27,0]],mul(hull,.85));xf(m,f,p=>[.8+p[0]*.6-p[2]*.35,p[1],h+p[0]*.4+p[2]*.6]);} /* the ramp, leaning forward */
+  for(const s of [-1,1])blk(m,-.05,s*.305,h-.02,1.3,.02,.14,mul(hull,.82)); /* side armour */
+  for(const y of [-.1,.1])blk(m,-.15,y,h,1.38,.008,.004,mul(hull,.62));for(const x of [-.4,0,.35])blk(m,x,0,h,.008,.58,.004,mul(hull,.62)); /* seams between the deck sheets */
+  ext(m,-.82,-.42,cut(.42,h,.34,.08),mul(hull,.9)); /* wheelhouse */face(m,[[-.42,-.15,h+.26],[-.42,.15,h+.26],[-.42,.15,h+.18],[-.42,-.15,h+.18]],[150,215,240]); /* its windows */
+  blk(m,-.62,0,h+.34,.05,.05,.22,[50,52,48]);blk(m,-.62,0,h+.56,.18,.02,.02,[50,52,48]); /* mast and yard */
+  blk(m,.3,0,h,.12,.12,.1,[60,62,58]);{const f=m.vertices.length;drum(m,0,0,0,.025,.32,[56,58,54],false,6);xf(m,f,p=>[.36+p[2],p[1],h+.1+p[0]]);} /* a gun on a post */
+  for(const s of [-1,1])drum(m,-.1,s*.32,h-.08,.05,.04,[40,40,38],true,6); /* fenders */
+ }else if(kind==='long'){/* the sea raiders' boat, half pirate skiff and half raider longship: a fast open skiff of sun-faded fibreglass with a sharp bow, two big
+   outboard engines, fuel drums and jerrycans, and a boarding ladder with hooks lying along the side; long, to carry many */
+  const from=m.vertices.length;
+  ext(m,-.85,.4,sec(.24,0,.12),hull);ext(m,.4,.92,sec(.24,0,.12),mul(hull,.96),sec(.02,.14,.01)); /* hull, sharpening to the bow */
+  blk(m,-.2,0,h-.02,1.15,.38,.02,[92,98,104]); /* the open well inside */
+  for(const s of [-1,1])blk(m,-.05,s*.242,h-.07,1.35,.012,.05,mul(col,.9)); /* a stripe of the side's colour */
+  for(const x of [-.55,-.15,.2])blk(m,x,0,h-.01,.05,.4,.05,mul(hull,.85)); /* thwarts */
+  for(const y of [-.1,.1]){blk(m,-.92,y,h-.24,.08,.09,.26,[46,46,46]);blk(m,-.9,y,h+.02,.16,.13,.12,[230,230,226]);blk(m,-.83,y,h+.08,.02,.13,.02,[200,40,36]);} /* two outboard engines */
+  drum(m,-.62,.08,h-.02,.09,.2,[50,82,128],false,9);drum(m,-.62,-.12,h-.02,.09,.2,[176,64,40],false,9); /* fuel drums */
+  for(const x of [.05,.15])blk(m,x,-.13,h-.02,.08,.06,.12,[204,170,40]); /* jerrycans */
+  {const f=m.vertices.length;for(const y of [-.035,.035])blk(m,0,y,0,.9,.012,.012,[190,194,196]);for(let k=0;k<7;k++)blk(m,-.4+k*.13,0,0,.012,.08,.012,[190,194,196]);xf(m,f,p=>[p[0]+.1,p[1]+.16,p[2]+h+.03]);
+   for(const y of [.125,.195])blk(m,.58,y,h+.03,.03,.012,.08,[150,150,150]);} /* the boarding ladder and its hooks */
+  side(m,-.025,.025,[[.86,h-.02],[.98,h+.16],[.97,h+.34],[.9,h+.4],[.86,h+.33],[.92,h+.26],[.9,h+.12],[.8,h+.02]],[84,80,76]); /* a raised prow of welded plate, like a raider's figurehead */
+  for(const s of [-1,1]){const f=m.vertices.length;drum(m,0,0,0,.016,.2,[150,140,120],false,6);xf(m,f,p=>[.94-p[2]*.2,s*(.02+p[2]*.45),h+.36+p[2]*.55+p[0]]);} /* horns of bent pipe on it */
+  xf(m,from,p=>[p[0]*1.35,p[1],p[2]]); /* a third longer than the other boats: room for five */
+ }else{/* a motor launch: a rounded hull, a cabin with windows, rails, a funnel, fenders and a life ring */
+  ext(m,-.85,.35,sec(.28,0,.1),hull);ext(m,.35,.62,sec(.28,0,.1),mul(hull,.97),sec(.18,.05,.07));ext(m,.62,.88,sec(.18,.05,.07),mul(hull,.94),sec(.03,.16,.02));
+  blk(m,-.05,0,h-.03,1.5,.5,.03,[126,110,86]); /* deck */for(const s of [-1,1])blk(m,0,s*.285,h-.06,1.5,.015,.05,mul(col,.9)); /* a stripe of the owner's colour */
+  ext(m,-.7,-.12,cut(.4,h,.28,.07),[214,204,176]);ext(m,-.7,-.12,cut(.44,h+.28,.04,.015),mul(hull,.75)); /* cabin and its roof */
+  for(const s of [-1,1])for(const x of [-.6,-.42,-.24])face(m,s<0?[[x,-.201,h+.2],[x+.12,-.201,h+.2],[x+.12,-.201,h+.12],[x,-.201,h+.12]]:[[x,.201,h+.12],[x+.12,.201,h+.12],[x+.12,.201,h+.2],[x,.201,h+.2]],[150,215,240]); /* windows */
+  face(m,[[-.12,-.16,h+.22],[-.12,.16,h+.22],[-.12,.16,h+.12],[-.12,-.16,h+.12]],[150,215,240]); /* windscreen */
+  drum(m,-.5,0,h+.4,.05,.18,mul(col,.7),false,8);drum(m,-.5,0,h+.5,.055,.02,[40,40,40],false,8); /* funnel */
+  for(const s of [-1,1]){blk(m,.3,s*.25,h+.08,.6,.012,.012,[200,200,196]);for(const x of [.05,.3,.55])blk(m,x,s*.25,h,.012,.012,.09,[200,200,196]);} /* rails */
+  for(const s of [-1,1])for(const x of [-.5,0])drum(m,x,s*.3,h-.1,.045,.035,[40,40,38],true,6); /* fenders */
+  drum(m,-.86,0,h-.02,.07,.025,[232,90,60],true,8); /* life ring on the stern */
+  blk(m,-.92,0,h-.22,.08,.1,.22,[60,60,60]); /* outboard motor */}}
 // Sandbags before a dug-in line.
 function sandbagMesh(m     ,w       ){for(let i=0;i<Math.ceil(w/.26);i++)for(let j=0;j<2;j++)blk(m,.0,-w/2+i*.26+(j?.13:0),j*.11,.16,.24,.12,j?[185,167,125]:[168,150,107]);}
 // ---- sprites ------------------------------------------------------------------------------------------------------------
@@ -181,11 +210,11 @@ export function drawHost(c                         ,x       ,y       ,u       ,L
  const spots=formation(L.form,o.n,o.seed).map(([fx,fy],i)=>({fx,fy,i})).sort((a,b)=>a.fy-b.fy);let half=.3;for(const s of spots)half=Math.max(half,Math.abs(s.fx)+.35);
  const dpr=(typeof window!=='undefined'&&window.devicePixelRatio)||1,px=Math.max(8,Math.round(u*1.18*Math.min(2,dpr)/2)*2),k=px/(u*1.18),col=hexRgb(color),ck=color+JSON.stringify(L);
  // on water the host goes in boats, three soldiers to a boat, in a column with wakes behind them
- if(o.sea){const boats=Math.max(1,Math.ceil(o.n/3)),bp=Math.round(px*1.35),bs=sprite('b'+ck,bp,m=>{boatMesh(m,L,col);for(const bx of [-.45,0,.4]){const f=m.vertices.length;soldierMesh(m,{...L,ride:''},col,0);xf(m,f,p=>[p[0]*.85+bx,p[1]*.85,p[2]*.85+.22]);}});
-  for(let i=boats-1;i>=0;i--){const bx=x+(-i*1.7+(boats-1)*.85)*o.dir*u,by=y+(i%2?.42:-.05)*u;
-   if(o.moving){c.save();c.strokeStyle='rgba(235,245,250,.75)';c.lineWidth=Math.max(1,u*.05);const sw=Math.sin(o.t*6+i)*u*.04;c.beginPath();c.moveTo(bx-o.dir*u*.75,by-u*.02);c.lineTo(bx-o.dir*u*1.6,by-u*.2+sw);c.moveTo(bx-o.dir*u*.75,by+u*.06);c.lineTo(bx-o.dir*u*1.6,by+u*.26-sw);c.stroke();c.restore();}
+ if(o.sea){const raid=L.head==='horns',seats=raid?[-.85,-.45,-.05,.35,.72]:[-.45,0,.4],boats=1/* one boat for the whole army: only a picture */,bp=Math.round(px*1.35),bs=sprite('b'+ck,bp,m=>{boatMesh(m,L,col);for(const bx of seats){const f=m.vertices.length;soldierMesh(m,{...L,ride:''},col,0);xf(m,f,p=>[p[0]*.85+bx,p[1]*.85,p[2]*.85+.22]);}});
+  for(let i=boats-1;i>=0;i--){const gap=raid?2.9:1.7,bx=x+(-i*gap+(boats-1)*gap/2)*o.dir*u,by=y+(i%2?.42:-.05)*u;
+   if(o.moving){c.save();c.strokeStyle='rgba(235,245,250,.75)';c.lineWidth=Math.max(1,u*.05);const sw=Math.sin(o.t*6+i)*u*.04;c.beginPath();const st=raid?1.05:.75;c.moveTo(bx-o.dir*u*st,by-u*.02);c.lineTo(bx-o.dir*u*(st+.85),by-u*.2+sw);c.moveTo(bx-o.dir*u*st,by+u*.06);c.lineTo(bx-o.dir*u*(st+.85),by+u*.26-sw);c.stroke();c.restore();}
    put(c,bs,bx,by+Math.sin(o.t*2.2+i)*u*.025,o.dir,bp/(u*1.9));}
-  return Math.max(half,boats*.85+.9)*u;}
+  return Math.max(half,boats*(raid?1.45:.85)+.9)*u;}
  const wheeled=o.motor||['truck','tank','wagon','sail','gun'].includes(L.ride),vk=L.ride==='bike'||L.ride==='skis'||L.ride==='sandbags'||!L.ride?(o.motor?'truck':''):L.ride;
  if(L.ride==='sandbags'&&!o.moving&&!o.sea)put(c,sprite('bags'+half.toFixed(1),px,m=>sandbagMesh(m,half*1.7)),x+.45*u*o.dir,y,o.dir,k);
  // the banner, carried at the head of the host
@@ -236,7 +265,7 @@ function planeMesh(m     ,col         ){const paint=mix(col,[120,124,120],.3),dk
  side(m,-.012,.012,[[-.48,Z+.06],[-.62,Z+.34],[-.68,Z+.34],[-.66,Z+.06]],dk); /* tail fin */
  drum(m,-.64,0,Z,.075,.05,[50,50,48],true,8);{const f=m.vertices.length;drum(m,0,0,0,.06,.04,[255,150,60],false,8);xf(m,f,p=>[-.66-p[2],p[1],Z+p[0]]);} /* exhaust nozzle and its glow */}
 export function drawPlane(c                         ,x       ,y       ,u       ,dir       ,color       ,tilt=35){renderTilt=Math.round(tilt/3)*3;
- const dpr=(typeof window!=='undefined'&&window.devicePixelRatio)||1,px=Math.max(10,Math.round(u*1.6*Math.min(2,dpr)/2)*2);put(c,sprite('plane'+color,px,m=>planeMesh(m,hexRgb(color)),0),x,y,dir,px/(u*1.6)); /* no shadow of its own: it is in the air */}
+ const dpr=(typeof window!=='undefined'&&window.devicePixelRatio)||1,px=Math.max(10,Math.round(u*1.6*Math.min(2,dpr)/2)*2);put(c,sprite('plane'+color,px,m=>{planeMesh(m,hexRgb(color));const k=Math.cos(-TURN),s=Math.sin(-TURN);m.vertices=m.vertices.map(([x,y,z])=>[x*k-y*s,x*s+y*k,z]);/* undo the soldiers' quarter turn: the nose points the way it flies */},0),x,y,dir,px/(u*1.6)); /* no shadow of its own: it is in the air */}
 // A small picture of a way's soldiers, for the cards.
 const pics=new Map               ();
 export function hostPicture(L     ,color       ,w=120,h=64){const k=JSON.stringify(L)+color+w;let u=pics.get(k);if(u)return u;if(typeof document==='undefined')return '';const q=document.createElement('canvas');q.width=w*2;q.height=h*2;const c=q.getContext('2d') ;c.scale(2,2);

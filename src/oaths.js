@@ -3,7 +3,8 @@
 //  - a defender already fighting the attacker has kept the oath;
 //  - a defender bound by its own treaty with the attacker, or paid to stand aside, is excused (that was the scope);
 //  - an AI defender comes if the two of them together are not hopeless against the attacker, else it breaks its word;
-//  - the player, when sworn, is brought into the war at once and the clock stops so the player sees why.
+//  - the player, when sworn, is brought into the war at once and asked to honour the pact. Saying nothing honours it;
+//    refusing makes peace with the attacker and counts as a broken oath, exactly as it does for a computer court.
 // A broken oath is remembered for good: every court reads a realm's record (kept against broken) before it swears a
 // pact or a treaty with it, and the abandoned realm hates the oath-breaker for years.
 import {capitalOf,playerRoot,notify,realmName} from './game.js';
@@ -33,7 +34,11 @@ export function honourOaths(s    ,aRoot       ,bRoot       ){const w=s.world,g=s
  for(const o of guardsOf(g,bRoot,day)){if(o===aRoot||o===bRoot)continue;
   if(atWar(g,o,aRoot)){keep(s,o,bRoot);came.push(o);continue;}
   if((g.treaties?.[o]||0)>day&&aRoot===pr||o===pr&&(g.treaties?.[aRoot]||0)>day||isAside(g,o,bRoot,day)||isAside(g,o,aRoot,day)){excused.push(o);continue;}
-  if(o===pr){try{declareWar(s,o,aRoot,'defend',true);keep(s,o,bRoot);came.push(o);notify(g,s.sim,'war',capitalOf(w,g,o),`Your defence pact with ${nm(s,bRoot)} has brought you into its war: ${nm(s,aRoot)} attacked it. Make peace when you can; leaving early is not an oath broken, refusing to come would have been.`);g.notices[g.notices.length-1].urgent=true;}catch{excused.push(o);}continue;}
+  if(o===pr){try{declareWar(s,o,aRoot,'defend',true);came.push(o);const cap=capitalOf(w,g,o);
+   g.decisions.push({id:g.nextDecision++,kind:'event',cat:'War',evId:'pactCall',prov:cap,place:cap,day,deadline:day+30,other:aRoot,ally:bRoot,status:'open',
+    text:`${nm(s,bRoot)} calls on you to honour your defence pact: ${nm(s,aRoot)} has declared war on them. Your realm is now at war with ${nm(s,aRoot)}.`,
+    options:[{key:'refuse',label:'Refuse',detail:`Make peace with ${nm(s,aRoot)} at once. Your oath is broken: ${nm(s,bRoot)} will hate you (−45), the pact ends, and every court trusts your word less.`,fx:{act:'refusepact'},tone:'cautious'},
+     {key:'honour',label:'Honour the pact',detail:`Fight beside ${nm(s,bRoot)}. Your word is worth more to every court (+15 with them).`,fx:{act:'honourpact'},tone:'bold'}]});}catch{excused.push(o);}continue;}
   const joint=(warPower(s,bRoot)+warPower(s,o))/Math.max(1,warPower(s,aRoot));
   if(!busy(g,o,aRoot)&&joint>=.45){try{declareWar(s,o,aRoot,'defend',true);keep(s,o,bRoot);came.push(o);continue;}catch{}}
   breakOath(s,o,bRoot,busy(g,o,aRoot)?'busy with another war':'afraid of the attacker');broke.push(o);}

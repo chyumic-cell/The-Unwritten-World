@@ -4,7 +4,7 @@ import {realm,sovereign,playerRoot,capitalOf,notify} from './game.js';
 import {routes,isSea,landOf} from './sea.js';
 import {atWar} from './war.js';
 import {opinion} from './events.js';
-import {sharedSight,memoryAt,purse,pay,           } from './sight.js';
+import {sharedSight,memoryAt,purse,pay,chartWater,           } from './sight.js';
 
                                  
 function chart(s    ,rt       )       {
@@ -57,14 +57,14 @@ export function surveyMonth(s    ,rt       ,work    ){
  const A      =g.knowledge[rt];
  if(work.to===undefined||A[work.to]){
   const known=Object.keys(A).map(Number),visited=new Set(known.map(i=>land[i]));
-  let best=Infinity,to=-1,sea=false;
+  let best=Infinity,to=-1,sea=false,from=-1;
   for(const i of known)for(const j of adj[i]){
    if(A[j])continue;
    const water=isSea(w,i,j),score=(!visited.has(land[j])?0:water?2:1);
-   if(score<best){best=score;to=j;sea=water;}
+   if(score<best){best=score;to=j;sea=water;from=i;}
   }
   if(to<0)return false;
-  work.to=to;work.sea=sea;
+  work.to=to;work.sea=sea;work.from=from;
   work.months=duration(P.length,sea);
   work.done=0;work.paid=0;
  }
@@ -73,12 +73,13 @@ export function surveyMonth(s    ,rt       ,work    ){
  if(work.paused)return true;
  if(work.done+1<work.months&&g.player&&rt===playerRoot(w,g)&&rng(w.settings.seed+"/sailor/"+s.sim.day)()<1/36)sailorOffer(s,rt);
  work.paid+=due;work.spent=(work.spent||0)+due;
+ if(work.sea&&g.player&&rt===playerRoot(w,g))voyage(s,rt,work,A,adj);
  if(++work.done<work.months)return true;
- const i=work.to;
+ const i=work.to;if(work.sea&&work.from>=0)chartWater(s,work.from,i); /* the waters crossed are charted, and the black lifts from them */
  A[i]={...memoryAt(s,i),cost:work.paid};
  work.found=(work.found||0)+1;
  if(g.player&&rt===playerRoot(w,g))notify(g,s.sim,'diplomacy',i,
-  `Foreign Ministry: ${work.sea?'Landfall at':'Surveyed'} ${P[i].name} for ${work.paid} coin. ${Object.keys(A).length} of ${P.length} places mapped.`);
+  `Foreign Ministry: ${work.sea?"From sailors' charts, we found":'Surveyed'} ${P[i].name} for ${work.paid} coin. ${Object.keys(A).length} of ${P.length} places mapped.`);
  delete work.to;work.done=0;
  return Object.keys(A).length<P.length;
 }
@@ -128,7 +129,7 @@ export function sailorOffer(s    ,rt       ){
  const coin=price({[i]:report},A,market(s),w).coin;
  g.decisions.push({id:g.nextDecision++,kind:'sailor',cat:'Foreign Ministry',prov:g.player.prov,
   day:sim.day,deadline:sim.day+60,status:'open',target:i,report,coin,
-  text:`Our explorers meet a sailor who claims to have reached ${continent?'another continent':'an uncharted island'}. He lays out a salt-stained chart but keeps the bearings covered. He wants ${coin} coin for a copy.`,
+  text:`In the harbour, our explorers meet a sailor who claims to have reached ${continent?'another continent':'an uncharted island'}. He lays out a salt-stained chart but keeps the bearings covered. He wants ${coin} coin for a copy.`,
   options:[{key:'buy',label:`Buy the chart · ${coin} coin`,detail:'Learn one landing place and get an introduction to its court. Our team can survey inland from there.'},
    {key:'pass',label:'Decline',detail:'Keep the money and continue exploring.'}]});
 }
@@ -141,3 +142,31 @@ export function resolveSailor(s    ,d    ,key       ){
  A[d.target]={...d.report};
  return `The sailor marked ${w.provinces[d.target].name} on our chart for ${d.coin} coin. His introduction identifies the court of ${d.report.n}.`;
 }
+// One of our own sailors comes home with a chart of far waters and brings it to court. Whatever we answer, we keep the chart;
+// rewarding them costs a little and pleases the capital. Silence just takes it.
+function homeSailor(s    ,rt       ,other                  ){const w=s.world,g=s.sim.game,sim=s.sim;
+ if(g.decisions.some((d    )=>d.kind==='homesailor'&&d.status==='open'))return;
+ const water           =[];for(let k=0;k<3;k++){const o=other();if(o&&!water.some(x=>x[0]===o[0]&&x[1]===o[1]))water.push(o);}if(!water.length)return;
+ const cap=capitalOf(w,g,rt),from=w.provinces[water[0][0]]?.name??'our coast';
+ g.decisions.push({id:g.nextDecision++,kind:'homesailor',cat:'Foreign Ministry',prov:cap,day:sim.day,deadline:sim.day+45,status:'open',water,
+  text:`A sailor of ours from ${w.provinces[cap].name} is back from waters no one we know has sailed, far past ${from}. They have drawn what they saw and bring the chart to court.`,
+  options:[{key:'reward',label:'Reward them · 8 coin',detail:'We get the chart, and the capital hears that the court honours its own sailors (+2 stability there).'},
+   {key:'take',label:'Take the chart',detail:'We get the chart and pay nothing.'}]});}
+export function resolveHomeSailor(s    ,d    ,key       ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g);if(!rt||g.player?.over)return 'The chart was lost.';
+ for(const [a,b] of d.water||[])chartWater(s,a,b);
+ if(key==='reward'&&pay(s,rt,8)){const cap=capitalOf(w,g,rt);g.stab[cap]=Math.min(100,g.stab[cap]+2);return 'The sailor was rewarded, and their chart is ours. More of the sea is mapped.';}
+ return 'The chart is ours. More of the sea is mapped.';}
+// Our explorers never sail and need no steering: they sit in the harbours, talk to sailors, and buy what they know. Month by
+// month the black over the oceans lifts from what they learn, and now and then something turns up in the ports.
+function voyage(s    ,rt       ,work    ,A      ,adj           ){const w=s.world,g=s.sim.game,P=w.provinces,r=rng(w.settings.seed+'/voyage/'+s.sim.day+'/'+work.to),at=work.to;
+ const other=()=>{const c         =[];for(const i of Object.keys(A).map(Number))for(const j of adj[i]||[])if(!A[j]&&isSea(w,i,j))c.push(i*100000+j);if(!c.length)return null;const k=c[Math.floor(r()*c.length)];return [Math.floor(k/100000),k%100000];};
+ if(r()<.5){const o=other();if(o)chartWater(s,o[0],o[1]);} /* a stretch of open water described by sailors each month or so */
+ if(r()>=.2)return;const say=(t       )=>notify(g,s.sim,'diplomacy',at,'Harbour talk: '+t);const roll=r();
+ if(roll<.18){if(pay(s,rt,6)){const o=other();if(o)chartWater(s,o[0],o[1]);const o2=other();if(o2)chartWater(s,o2[0],o2[1]);say('an old captain sold us his sailing directions for 6 coin. More of the sea is mapped.');}else say('an old captain offered his sailing directions, but we could not pay his price.');}
+ else if(roll<.32){work.months++;say("the chart we bought from a sailor was a drunkard's fancy. A month was wasted checking it.");}
+ else if(roll<.48){const o=other();if(o){chartWater(s,o[0],o[1]);const o2=other();if(o2)chartWater(s,o2[0],o2[1]);}say('fishermen back from far waters told us where they had been, for a few meals. More of the sea is mapped.');}
+ else if(roll<.62){work.done=Math.min(work.months-1,work.done+1);say('a ship\'s pilot sold us a logbook of the route. We gain a month.');}
+ else if(roll<.74){const cap=capitalOf(w,g,rt);g.treasury[cap]+=25;say('a merchant paid 25 coin for a copy of the charts we already hold.');}
+ else if(roll<.86){work.months++;pay(s,rt,3);say('the sailors in port fell silent when our people asked questions: someone paid them not to talk. Bribes cost 3 coin and a month.');}
+ else if(roll<.95)homeSailor(s,rt,other);
+ else say(`sailors swear they saw smoke on the horizon, far past ${P[work.from]?.name??'the last known coast'}: someone lives out there.`);}

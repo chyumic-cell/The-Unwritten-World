@@ -4,7 +4,7 @@ import {activeRoutes,shipment} from './commerce.js';
 import {drawUnitMark} from './unitmarks.js';
 import {roadList} from './roads.js';import {drawRoads,ROAD_WIDE,roadUnit,ROAD_BEND,drawFlatRoads} from './roadart.js';
 import {playerSight,          } from './sight.js';
-import {seaLanes,alongSea,isSea} from './sea.js';
+import {seaLanes,alongSea,isSea,seaSight} from './sea.js';
 import {LADDER,styleFor,isHigh,borderStyles,simplifyLine,sharedArcs,loopsAround,                        } from './borders.js';
 const arcMemo=new WeakMap           ();
 import {W,H,setGrid,setWrap,wrapOf,WRAP,wdx,wdy,clamp,lerp,sample,palette,rgb,nationalColor,neighbors,rng} from './core.js';
@@ -18,7 +18,7 @@ import {regard} from './regions.js';
 import {building,settlement,trees,ruin,broadleaf,conifer,rasterModel} from './models.js';
 
 export const effectiveTilt=(cam    )=>cam.tilt*clamp((cam.zoom-.5)/1.2,0,1);
-export const defaultCamera=()=>({zoom:2.25,panX:0,panY:0,tilt:35,relief:1,auto:true});
+export const defaultCamera=()=>({zoom:2.25,panX:0,panY:0,tilt:35,relief:.33,auto:true});
 const parentDepth=(v    )=>Math.max(1,v.depth);
 export const defaultView=()=>({style:'living',woods:true,symbols:true,wrap:false,mode:'Terrain',borders:'Every province',depth:4,opacity:.7,names:true,settlements:true,infrastructure:true,reference:'p0',scope:'Settlement',factor:-1,distant:false,parent:''});
 
@@ -117,10 +117,10 @@ export class Renderer{
  constructor(canvas                  ,state    ){this.canvas=canvas;this.ctx=canvas.getContext('2d') ;this.state=state;this.mini.width=340;this.mini.height=224;}
  sight           =null;fogKey='';fogCells                =null;
  // How hidden every map cell is, 0 to 255. Sea belongs to the nearest seen shore for a short way out, then to the unknown.
- fogOf(w    ){const v=this.sight=playerSight(this.state);if(!v){this.fogCells=null;this.fogKey='';return;}const wake         =this.state.sim?.game?.wake||[],key=w.settings.seed+W+v.lv.join('')+'~'+wake.length;if(key===this.fogKey&&this.fogCells)return;this.fogKey=key;const n=W*H,a=new Uint8Array(n).fill(255),d=new Int16Array(n).fill(-1);
+ fogOf(w    ){const v=this.sight=playerSight(this.state);if(!v){this.fogCells=null;this.fogKey='';seaSight(null,'');return;}const wake         =this.state.sim?.game?.wake||[],key=w.settings.seed+W+v.lv.join('')+'~'+wake.length;if(key===this.fogKey&&this.fogCells)return;this.fogKey=key;const n=W*H,a=new Uint8Array(n).fill(255),d=new Int16Array(n).fill(-1);
   for(const [want,val,sea] of [[1,118,13],[2,0,9]]){d.fill(-1);const q         =[];for(let i=0;i<n;i++){const z=w.zones[i];if(z>=0&&v.lv[z]>=want){d[i]=0;a[i]=Math.min(a[i],val);q.push(i);}}for(let h=0;h<q.length;h++){const i=q[h];if(d[i]>=sea)continue;for(const j of neighbors(i))if(d[j]<0&&w.zones[j]<0){d[j]=d[i]+1;a[j]=Math.min(a[j],val);q.push(j);}}}
   /* waters crossed by the player's fleets and sea trade stay charted, a few cells either side of the way */{const d2=new Int16Array(n).fill(-1),q         =[];for(const c of wake)if(c>=0&&c<n&&d2[c]<0){d2[c]=0;a[c]=Math.min(a[c],118);q.push(c);}for(let h=0;h<q.length;h++){const i=q[h];if(d2[i]>=5)continue;for(const j of neighbors(i))if(d2[j]<0&&w.zones[j]<0){d2[j]=d2[i]+1;a[j]=Math.min(a[j],118);q.push(j);}}}
-  let s=Float32Array.from(a);for(let p=0;p<2;p++){const t=s.slice();for(let i=0;i<n;i++){let x=s[i]*2,c=2;for(const j of neighbors(i)){x+=s[j];c++;}t[i]=x/c;}s=t;}this.fogCells=Uint8Array.from(s,x=>Math.round(x));}
+  let s=Float32Array.from(a);for(let p=0;p<2;p++){const t=s.slice();for(let i=0;i<n;i++){let x=s[i]*2,c=2;for(const j of neighbors(i)){x+=s[j];c++;}t[i]=x/c;}s=t;}this.fogCells=Uint8Array.from(s,x=>Math.round(x));seaSight(Uint8Array.from(this.fogCells,x=>x<200?1:0),key);}
  // Laid over the finished picture through the pick buffer, so hills in hidden land stay hidden at any tilt.
  paintFog(g                         ,pick           ,bw       ,bh       ){const f=this.fogCells,F=styleOfView(this.state.view).fog;if(!f)return;const st=bw>800?4:1,ow=Math.ceil(bw/st),oh=Math.ceil(bh/st),im=new ImageData(ow,oh),D=im.data;
   for(let y=0;y<oh;y++)for(let x=0;x<ow;x++){const k=(y*ow+x)*4,c=pick[Math.min(bh-1,y*st)*bw+Math.min(bw-1,x*st)],al=c<0?255:f[c],u=c<0?x*.05:(c%W)*.09,t=c<0?y*.05:(c/W|0)*.09,m=nz(u,t)*.6+nz(u*2.7+9,t*2.7)*.4;D[k]=F[0]+m*24;D[k+1]=F[1]+m*21;D[k+2]=F[2]+m*18;D[k+3]=al;}
@@ -131,10 +131,14 @@ export class Renderer{
   i?path.lineTo(px,py):path.moveTo(px,py);});}
  outline(w    ,inside                    ){const path=new Path2D();for(const l of loopsAround(this.arcs(w),inside)){this.trace(path,l);path.closePath();}return path;}
  outlines=new Map               ();
- // Your own land has a gold rim on the inside of its border; the district you chose glows.
+ // Your realm has a thin blue line on each side of its border and realms at war with you a red one; the district you chose is outlined.
  paintOutlines(c                         ,bf       ){const s=this.state,w=s.world,g=s.sim?.game,px=(n       )=>n/this.scale,get=(key       ,f           )=>{let p=this.outlines.get(key);if(!p){if(this.outlines.size>12)this.outlines.clear();this.outlines.set(key,p=f());}return p;};c.save();c.setLineDash([]);
-  if(g?.player&&!g.player.over){const mine=new Set(realm(w,playerRoot(w,g) )),p=get('mine'+w.revision+':'+mine.size,()=>this.outline(w,z=>mine.has(z)));c.save();c.clip(p,'evenodd');for(const [width,al] of [[26,.1],[17,.16],[10,.3],[5.5,.95]]         ){c.strokeStyle=`rgba(255,196,64,${al})`;c.lineWidth=px(width*Math.max(.55,bf));c.stroke(p);}c.restore();}
-  const sel=w.provinces.find((p    )=>p.id===s.selected);if(sel&&(!this.sight||this.sight.lv[sel.index])){const p=get('sel'+sel.id,()=>this.outline(w,z=>z===sel.index));c.fillStyle='rgba(255,246,206,.17)';c.fill(p,'evenodd');c.globalCompositeOperation='lighter';for(const [width,al] of [[30,.06],[21,.09],[13,.16],[7,.32]]         ){c.strokeStyle=`rgba(255,226,150,${al})`;c.lineWidth=px(width);c.stroke(p);}c.globalCompositeOperation='source-over';c.strokeStyle='#fff6d8';c.lineWidth=px(2.6);c.stroke(p);this.glowPath=p;}else this.glowPath=null;
+  const sel=w.provinces.find((p    )=>p.id===s.selected);if(sel&&(!this.sight||this.sight.lv[sel.index])){const p=get('sel'+sel.id,()=>this.outline(w,z=>z===sel.index));c.fillStyle='rgba(255,246,206,.08)';c.fill(p,'evenodd');for(const [width,al] of [[12,.08],[6,.16]]         ){c.strokeStyle=`rgba(240,214,150,${al})`;c.lineWidth=px(width);c.stroke(p);}c.strokeStyle='rgba(250,238,205,.85)';c.lineWidth=px(2);/* a quiet mark for the chosen district */c.stroke(p);this.glowPath=p;}else this.glowPath=null;
+  // your realm: a thin blue line on each side of the black border; realms at war with you: the same in red
+  if(g?.player&&!g.player.over){const me=playerRoot(w,g) ,mine=new Set(realm(w,me)),foes=[...new Set((g.war?.wars||[]).filter((x    )=>x.open&&(x.a===me||x.b===me)).map((x    )=>x.a===me?x.b:x.a))].sort()            ;
+   const pair=(p       ,col       )=>{c.strokeStyle=col;c.lineWidth=px(5.2*Math.max(.6,bf));c.stroke(p);c.strokeStyle='rgba(16,14,12,.95)';c.lineWidth=px(2.2*Math.max(.6,bf));c.stroke(p);};
+   for(const f of foes){const land=new Set(realm(w,f));if(!land.size)continue;pair(get('foe'+f+':'+w.revision+':'+land.size,()=>this.outline(w,z=>land.has(z))),'rgba(214,58,48,.9)');}
+   pair(get('mine'+w.revision+':'+mine.size,()=>this.outline(w,z=>mine.has(z))),'rgba(70,140,235,.95)');}
   c.restore();}
  glowPath            =null;
  get cache(){return {width:W*3,height:H*3*this.angle+110};}
@@ -363,7 +367,8 @@ export class Renderer{
     boxes.push({x:bx,y:by2,r:R+(m.kind==='army'?5:0),m});});
    const h=clamp(19*sizeK,16,23),fs=clamp(12*sizeK,11,14);let y=base-(shown.length?R+(shown.some((m    )=>m.kind==='army')?R*.7:0)+h*.5+3:0);
    for(const m of signs.slice(0,5)){c.save();c.font=`600 ${fs}px system-ui,sans-serif`;const tw=c.measureText(m.sign).width,wd=tw+h+13,l=x-wd/2;c.fillStyle='rgba(20,30,38,.93)';c.strokeStyle=m.color;c.lineWidth=1.6;c.beginPath();c.roundRect(l,y-h/2,wd,h,h/2);c.fill();c.stroke();c.fillStyle='#fff';c.textAlign='left';c.textBaseline='middle';c.fillText(m.sign,l+h+5,y+.5);c.restore();disc(m,l+h/2,y,h/2+1);boxes.push({x,y,r:h/2,hw:wd/2,m});y-=h+3;}}
-  this.drawHosts(c,width,height,copies,sizeK,R,sparse,boxes);this.markerBoxes=boxes;}
+  this.air=[];this.drawHosts(c,width,height,copies,sizeK,R,sparse,boxes);for(const f of this.air)f();this.air=[];this.markerBoxes=boxes;}
+ air             =[];
  // Armies as soldiers on the ground beside their town, or walking the road to the next one. A few figures stand for the
  // host, drawn in its people's way of war, with the true number under them. Positions ease, so a march is a walk.
  drawHosts(c                         ,width       ,height       ,copies         ,sizeK       ,R       ,sparse        ,boxes      ){const w=this.state.world,now=performance.now()/1000,per=new Map               (),u=clamp(28*sizeK,22,36)*(sparse?.7:1),k3=3*this.scale,seen=new Set        ();let moving=false;
@@ -384,7 +389,7 @@ export class Renderer{
    if(sparse&&nn>3){dead=Math.round(dead*3/nn);nn=3;}
    const siege=!!m.siege&&!afloat&&!m.fighting;if(siege)moving=true;const [tsx,tsy]=siege?this.screen(A.x,A.y):[0,0],phi=k%2?Math.PI:0,rr=u*(2.8+Math.floor(k/2)*1.3);
    for(const kc of copies){const tx=tsx+kc*W*3*this.scale,x=siege?tx+Math.cos(phi)*rr*1.9:sx+kc*W*3*this.scale,y=siege?tsy+u*.2:sy;if(x<-80||y<-60||x>width+80||y>height+60)continue;
-    if(siege)drawSiege(c,tx,tsy,phi,rr,u,now,m.armyId,!!m.motor,m.color,this.tilt);
+    if(siege)drawSiege(c,tx,tsy,phi,rr,u,now,m.armyId,!!m.motor,m.color,this.tilt,this.air);
     if(m.armyId===this.selArmy){c.save();c.strokeStyle='#fff';c.lineWidth=2.5;c.beginPath();c.ellipse(x,y+2,u*1.3,u*.45,0,0,7);c.stroke();c.restore();}
     if(styleOfView(this.state.view).flat){const half=drawUnitMark(c,x,y,u,m.way,{style:styleOfView(this.state.view).id,color:m.color,count:Number(m.str??m.count)||0,moving:going,dir,t:now,afloat,selected:m.armyId===this.selArmy});boxes.push({x,y:y-u*.35,r:u*1.05,hw:half+u*.4,m});continue;}
     const half=drawHost(c,x,y,u,L,m.color,{n:m.fighting&&!afloat?nn:sparse?Math.min(3,n):n,moving:going&&!m.fighting,t:now,dir:siege?(tsx<sx?-1:1):m.fighting?dir:at[2],motor:m.motor,sea:afloat,seed:m.armyId,tilt:this.tilt,fight:(!!m.fighting||siege)&&!afloat,dead,ring:siege&&!styleOfView(this.state.view).flat?{x:tx,y:tsy,r:rr,phi}:undefined});
