@@ -1,4 +1,5 @@
 import {ensureRel,faithMonth} from './faith.ts';
+import {note} from './trace.ts';
 import {clearFloor} from './sim.ts';import {aiCourtsMonth} from './aicourts.ts';import {cityTradeMonth} from './citytrade.ts';import {aidMonth} from './aid.ts';import {draftMonth} from './war.ts';import {validateOaths} from './oaths.ts';
 import {beginCommerce,closeCommerce} from './commerce.ts';
 import {resolveSailor,resolveHomeSailor} from './charts.ts';
@@ -237,7 +238,8 @@ export function makePact(s:any,host:number,joiner:number,enemy:string){const w=s
 function aiPolicy(w:any,sim:any,g:any,i:number){
  const p=w.provinces[i],ld=lead(sim,w,i),months=g.food[i]/Math.max(1,p.population);
  // Same levers the player has: tax rate and two spending shares.
- if(g.stab[i]<45&&g.tax[i]>.06)g.tax[i]=Math.max(.05,g.tax[i]-.02);else if(g.stab[i]>68&&g.treasury[i]>p.population*.4&&g.tax[i]<.28&&(ld?.tr.includes(0)||ld?.tr.includes(6)))g.tax[i]=Math.min(.3,g.tax[i]+.01);
+ const tax0=g.tax[i]; if(g.stab[i]<45&&g.tax[i]>.06)g.tax[i]=Math.max(.05,g.tax[i]-.02);else if(g.stab[i]>68&&g.treasury[i]>p.population*.4&&g.tax[i]<.28&&(ld?.tr.includes(0)||ld?.tr.includes(6)))g.tax[i]=Math.min(.3,g.tax[i]+.01);
+ if(g.tax[i]!==tax0)note('tax',{i,from:tax0,to:g.tax[i],stab:Math.round(g.stab[i])});
  g.alloc[i]=months<2?{granary:.5,works:.1}:months<4?{granary:.3,works:.2}:{granary:.1,works:.35};}
 function aiChoose(s:any,d:any){const w=s.world,sim=s.sim,g=sim.game,i=d.prov,p=w.provinces[i],ld=lead(sim,w,i),bold=ld?.tr.includes(7),cautious=ld?.tr.includes(8),ruthless=ld?.tr.includes(3);
  if(d.kind==='famine'){const h=grainHelp(s,i);return h.canSend&&h.spare>=h.need*.5?'send':h.coin>=h.cost*.6?'buy':'ration';}

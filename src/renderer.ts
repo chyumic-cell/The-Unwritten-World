@@ -1,6 +1,6 @@
 import {drawSiege} from './siegefx.ts';
 import {faithPaint} from './faith.ts';
-import {activeRoutes,shipment} from './commerce.ts';
+import {activeRoutes,shipment} from './commerce.ts';import {SECTOR_COLOURS} from './citytrade.ts';
 import {drawUnitMark} from './unitmarks.ts';
 import {roadList} from './roads.ts';import {drawRoads,ROAD_WIDE,roadUnit,ROAD_BEND,drawFlatRoads} from './roadart.ts';
 import {playerSight,type Sight} from './sight.ts';
@@ -149,7 +149,7 @@ export class Renderer{
   // Keep at least a fifth of the world in view so the map can never be lost off-screen.
   const cx=wrap?ox:clamp(ox,width*.2-cw,width*.8),cy=WRAP.y?oy:clamp(oy,height*.2-ch,height*.8);cam.panX+=cx-ox;cam.panY+=cy-oy;this.ox=cx;this.oy=cy;}
  colorGrid(){
-  const {world:w,view:v}=this.state,ordersKey=v.mode==='Ministries'?placed(this.state).map(q=>q.key+q.work.at).join():'',key=JSON.stringify([ordersKey,v.style,v.woods,['Population','Contentment','Regard'].includes(v.mode)?Math.floor((this.state.sim?.day||0)/30):0,v.mode==='Regard'?this.state.selected:0,v.mode,v.opacity,v.reference,v.scope,v.factor,v.depth,v.parent,v.mode==='Religion'?[this.state.sim?.game?.rel?.ver,(v as any).faithView,(v as any).faithSel,this.state.sim?.game?.faith]:0,['Political','Administration'].includes(v.mode)&&this.sight?this.sight.seen.map((q:any,i:number)=>this.sight!.stale[i]?q.c:0).join():0]);if(this.colorWorld===w&&this.colorKey===key)return false;this.colorWorld=w;this.colorKey=key;
+  const {world:w,view:v}=this.state,ordersKey=v.mode==='Ministries'?placed(this.state).map(q=>q.key+q.work.at).join():'',key=JSON.stringify([ordersKey,v.style,v.woods,['Population','Contentment','Regard','Trade'].includes(v.mode)?Math.floor((this.state.sim?.day||0)/30):0,v.mode==='Regard'?this.state.selected:0,v.mode,v.opacity,v.reference,v.scope,v.factor,v.depth,v.parent,v.mode==='Religion'?[this.state.sim?.game?.rel?.ver,(v as any).faithView,(v as any).faithSel,this.state.sim?.game?.faith]:0,['Political','Administration'].includes(v.mode)&&this.sight?this.sight.seen.map((q:any,i:number)=>this.sight!.stale[i]?q.c:0).join():0]);if(this.colorWorld===w&&this.colorKey===key)return false;this.colorWorld=w;this.colorKey=key;
   const colors=this.colors,dim=['Culture','Language','Ethnicity','Religion'].indexOf(v.mode),pal=palette.map(rgb),home=referencePopulation(w,v.reference,v.scope),
   political=w.provinces.map((p:any)=>{const ancestors=chain(w,p.id).reverse();let id=root(w,p.id);if(v.mode==='Provinces')return nationalColor(p.index);if(this.sight?.stale[p.index])return nationalColor(this.sight.seen[p.index]!.c);if(v.mode==='Administration'){const parent=v.parent,at=parent?ancestors.indexOf(parent):-1;id=at>=0?ancestors[at+1]||parent:ancestors[Math.min(v.depth,ancestors.length-1)];}const sovereign=root(w,p.id),color=nationalColor(w.nodes[sovereign].color);if(v.mode==='Administration'){let c=color as number[];const lv=ancestors.slice(1,-1),TINT=[[214,96,74],[84,150,196],[222,176,72],[112,170,104],[164,112,186],[70,164,158]];lv.slice(0,parentDepth(v)).forEach((u:string,k:number)=>{const q=w.nodes[u].color%6;if(k===0)c=c.map((n,j)=>n*.5+TINT[q][j]*.5);else{const d=[-24,16,-8,28,2,-34][q]/k;c=c.map((n,j)=>clamp(n+d+(j===q%3?14/k:0),0,255));}});return c;}void id;return color;});
   const bcol=styleOfView(v).flat?landTints(styleOfView(v),w,v.woods!==false):biomeColors(w),blend=(a:number[],b:number[],t:number)=>a.map((c,i)=>lerp(c,b[i],t));
@@ -158,6 +158,7 @@ export class Renderer{
   const st=styleOfView(v),known=(k:number)=>!this.sight||this.sight.lv[k]>0&&!this.sight.stale[k];let scaleOf:((k:number)=>number[])|null=null;
   if(v.mode==='Population'){const d=w.provinces.map((p:any)=>p.population/Math.max(1,p.footprint.length)),top=d.slice().sort((a:number,b:number)=>a-b)[Math.floor(d.length*.96)]||1;scaleOf=k=>ramp(st.people,Math.sqrt(d[k]/top));}
   else if(v.mode==='Contentment'&&gm?.stab)scaleOf=k=>ramp(st.calm,(gm.stab[k]-15)/75);
+  else if(v.mode==='Trade'&&gm?.sector){const cols=SECTOR_COLOURS.map(rgb);scaleOf=k=>tone(st,cols[gm.sector[k]||0]);} /* each district in the colour of its sector of business */
   /* What the chosen place thinks of every other: green is friendly, red is hostile, no colour is indifferent. */
   let regardOf:((k:number)=>number)|null=null;if(v.mode==='Regard'&&gm){const sel=Math.max(0,w.provinces.findIndex((p:any)=>p.id===this.state.selected)),memo=new Map<number,number>();regardOf=k=>{let r=memo.get(k);if(r===undefined){r=k===sel?999:regard(this.state,sel,k).v;memo.set(k,r);}return r;};}
   // Where the ministries work: their colours on your own pale land, everything else drained of colour.
@@ -346,6 +347,20 @@ export class Renderer{
    c.restore();
   }
  }
+ // The Trade view: a line for every pair of towns that trade, thicker for more coin, in the colour of what goes the main way,
+ // with an arrow toward the buyer.
+ drawTradeLinks(c:CanvasRenderingContext2D,copies:number[]){const s=this.state,w=s.world,g=s.sim?.game;if(s.view.mode!=='Trade'||!g?.links)return;
+  c.save();c.lineCap='round';
+  /* every route except food, which nearly every town sells; the chosen district shows all its own links, food too, and the rest fade */
+  const sel=w.provinces.findIndex((p:any)=>p.id===s.selected),all=Object.values<any>(g.links).filter((l:any)=>(l.ab||0)+(l.ba||0)>.2); 
+  for(const l of all){const v=(l.ab||0)+(l.ba||0),a=l.a,b=l.b,mine=a===sel||b===sel;if(this.sight&&(!this.sight.lv[a]||!this.sight.lv[b]))continue;
+   const main=(l.ab||0)>=(l.ba||0),k=main?l.kab:l.kba,from=main?a:b,to=main?b:a,col=SECTOR_COLOURS[k>=0?k:0],food=!(k>0);if(food&&!mine)continue;const wd=1+Math.min(7,Math.sqrt(v)*.9);c.globalAlpha=sel>=0&&!mine?.3:1;
+   for(const kc of copies){const pa=siteOf(w,w.provinces[from]),pb=siteOf(w,w.provinces[to]),pt=(px:number,py:number)=>{const [x,y]=this.screen(px,py);return [x+kc*W*3*this.scale,y];};
+    const [x,y]=pt(pa.x,pa.y),[u,q]=pt(pa.x+wdx(pb.x-pa.x),pa.y+wdy(pb.y-pa.y)),len=Math.hypot(u-x,q-y);if(len<2)continue;
+    c.strokeStyle='rgba(20,24,32,.75)';c.lineWidth=wd+2.5;c.beginPath();c.moveTo(x,y);c.lineTo(u,q);c.stroke();
+    c.strokeStyle=col;c.lineWidth=wd;c.stroke();
+    if(len>24){const ang=Math.atan2(q-y,u-x),mx=x+(u-x)*.6,my=y+(q-y)*.6,h=4+wd*.8;c.fillStyle=col;c.beginPath();c.moveTo(mx+Math.cos(ang)*h,my+Math.sin(ang)*h);c.lineTo(mx+Math.cos(ang+2.5)*h,my+Math.sin(ang+2.5)*h);c.lineTo(mx+Math.cos(ang-2.5)*h,my+Math.sin(ang-2.5)*h);c.fill();}}}
+  c.globalAlpha=1;c.restore();}
  drawMarkers(c:CanvasRenderingContext2D,width:number,height:number,copies:number[]){const w=this.state.world,cell=3*this.scale,sizeK=Math.max(.72,Math.min(1.3,cell/7)),R=11*sizeK,lift=(24+10*this.angle)*sizeK,sparse=cell<4,boxes:any[]=[];
   // sea lanes: the crossings merchants and armies can use
   {c.save();c.strokeStyle='rgba(226,238,240,.42)';c.lineWidth=1.6;c.setLineDash([3,7]);c.lineCap='round';for(const l of seaLanes(w)){if(this.sight&&(!this.sight.lv[l.a]||!this.sight.lv[l.b]))continue;const A=w.provinces[l.a],B=w.provinces[l.b];for(const kc of copies){const o=kc*W*3*this.scale,[x0,y0]=this.screen(A.x,A.y),[x1,y1]=this.screen(A.x+wdx(B.x-A.x),A.y+wdy(B.y-A.y)),bend=Math.hypot(x1-x0,y1-y0)*.12;c.beginPath();c.moveTo(x0+o,y0);c.quadraticCurveTo((x0+x1)/2+o,(y0+y1)/2-bend,x1+o,y1);c.stroke();}}c.restore();}
@@ -443,7 +458,7 @@ export class Renderer{
   const {world:w,view:v}=this.state,shown=(p:any)=>p&&(!this.sight||this.sight.lv[p.index])?p:null,selected=shown(w.provinces.find((p:any)=>p.id===this.state.selected)),home=shown(w.provinces.find((p:any)=>p.id===v.reference)),cell=3*this.scale;
   if(st.flat)drawGrid(this,c,st,width,height);{if(v.names)drawNames(this,c,st,width,height,copies,new Set([selected,home].filter(Boolean)));}
   if(v.mode==='Resources')this.drawGoods(c,width,height,copies);
-  this.drawPings(c,width,height,copies);this.drawFreight(c,copies);if(v.symbols!==false)this.drawMarkers(c,width,height,copies);else this.markerBoxes=[];
+  this.drawPings(c,width,height,copies);this.drawFreight(c,copies);this.drawTradeLinks(c,copies);if(v.symbols!==false)this.drawMarkers(c,width,height,copies);else this.markerBoxes=[];
   for(const kc of copies)for(const p of [selected,home].filter(Boolean)){const at=siteOf(w,p),[x0,y]=this.screen(at.x,at.y),x=x0+kc*W*3*this.scale;if(x<0||y<0||x>width||y>height)continue;
    if(!v.names){c.font='600 14px Georgia';c.textAlign='center';const label=p.name+(p.id===this.state.home?' ★':'');c.lineWidth=3;c.strokeStyle='#0e2935e8';c.strokeText(label,x,y-18);c.fillStyle='#ffe6ad';c.fillText(label,x,y-18);}}
   });

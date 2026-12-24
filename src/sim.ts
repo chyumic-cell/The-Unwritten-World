@@ -13,7 +13,9 @@ const adjMemo=new WeakMap<any,number[][]>();
 export function adjacency(w:any):number[][]{const cached=adjMemo.get(w.edges);if(cached)return cached;const adj:number[][]=w.provinces.map(()=>[]);for(const e of w.edges){adj[e.a].push(e.b);adj[e.b].push(e.a);}adjMemo.set(w.edges,adj);return adj;}
 export const age=(sim:any,p:any)=>((p.d??sim.day)-p.b)/YEAR;
 const dominantCulture=(p:any)=>{const s=p.shares[0]||[];let k=0;for(let i=1;i<s.length;i++)if(s[i]>s[k])k=i;return k;};
-export function capacity(p:any){return Math.round(p.initialPopulation*1.8*(p.pull??1));}
+/* the homes a district has: what its land first held, how much its place draws, and every home built since (p.homes,
+   1 at the start, no upper limit: crowded, prosperous towns keep building, out and then up; war tears homes down, towns.ts) */
+export function capacity(p:any){return Math.round(p.initialPopulation*1.8*(p.pull??1)*(p.homes??1));}
 export function initSim(w:any,notables=15){
  const seed=w.settings.seed,r=rng(seed+'/sim/init'),sim:any={version:1,day:0,nextId:1,people:[],events:[],leaders:{},notables,
   ledger:{births:w.provinces.map(()=>0),deaths:w.provinces.map(()=>0),moveIn:w.provinces.map(()=>0),moveOut:w.provinces.map(()=>0)},stats:{},initial:w.provinces.map((p:any)=>p.population)};
