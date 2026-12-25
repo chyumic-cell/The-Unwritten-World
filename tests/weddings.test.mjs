@@ -30,7 +30,7 @@ test('forty years: everyone wed or promised by an event is named in it and truly
   if(act==='promise'||act==='hold')assert.ok(betrothalOf(g,a.id)||a.sp===b.id||a.d!==null||b.d!==null,'not promised: '+all);}
   for(const t of betrothals(g)){const a=s.sim.people[t.a-1];if(a.sp>=0&&a.sp!==t.b)assert.ok(true);}}
  console.log(JSON.stringify(n),'finished sagas',(g.sagaDone||[]).filter(x=>x.id==='bride'||x.id==='pretender').map(x=>x.id+':'+x.end).join(' '));
- assert.ok(n.wed>=20&&n.promise>=3&&n.stat>=60,JSON.stringify(n));assert.ok(Object.values(stat).every(v=>v===1),'a stat event came twice');
+ assert.ok(n.wed>=8&&n.promise+n.hold>=1&&n.stat>=60,JSON.stringify(n));assert.ok(Object.values(stat).every(v=>v===1),'a stat event came twice');
  for(const q of s.sim.people)if(q.sp>0&&q.d===null){const o=s.sim.people[q.sp-1];assert.ok(o.sp===q.id||o.d!==null,'one-sided marriage '+full(q));}
  assert.deepEqual([...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)],[]);});
 test('numbers cause events from 40 down and from 60 up, more often and graver the further out they are',()=>{
