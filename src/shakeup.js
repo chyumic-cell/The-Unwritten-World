@@ -34,7 +34,7 @@ export function shakeupMonth(s    ){const sim=s.sim,g=sim.game;if(sim.day%YEAR!=
 function tell(s    ,i       ,kind       ,text       ,rt       ){const g=s.sim.game,sim=s.sim;addEvent(sim,sim.day,kind,i,[],text);const pr=g.player&&!g.player.over?playerRoot(s.world,g):null;if(pr&&rt===pr)notify(g,sim,kind==='secession'?'secession':'revolt',i,text);return text;}
 // carve some districts off a realm as a new country; true if it happened
 function carve(s    ,group         ,name       ){let w=s.world;const g=s.sim.game,seed=group[0];try{s.world=command(w,{type:'split',id:w.provinces[seed].id,name});w=s.world;g.capital[sovereign(w,seed)]=seed;
- for(const j of group.slice(1)){try{s.world=command(s.world,{type:'split',id:s.world.provinces[j].id,name:s.world.provinces[j].name});joinRealms(s,j,seed,'broke away together');}catch{}}
+ for(const j of group.slice(1)){try{s.world=command(s.world,{type:'split',id:s.world.provinces[j].id,name:s.world.provinces[j].name});g.capital[sovereign(s.world,j)]=j;joinRealms(s,j,seed,`${s.world.provinces[j].name} and ${s.world.provinces[seed].name} broke away together`);}catch{}}
  for(const i of group){g.stab[i]=55;if(g.low)g.low[i]=0;}const P=s.world.provinces[seed];if(s.sim.leaders[P.id]?.placed)elect(s.world,s.sim,seed,false,'when the province broke away');return sovereign(s.world,seed);}catch{return null;}}
 function strike(s    ,kind       ,roots         ,r           ,quiet       )       {const w=s.world,sim=s.sim,g=sim.game,P=w.provinces,rt=roots[0],R=realm(w,rt),cap=capitalOf(w,g,rt),C=P[cap],me=g.player&&!g.player.over?g.player.prov:-1,adj=adjacency(w),L=landOf(w),name=realmName(w,g,rt);
  if(R.length<3&&kind!=='rival')return '';
@@ -52,7 +52,7 @@ function strike(s    ,kind       ,roots         ,r           ,quiet       )     
   return tell(s,cap,'revolt',`Officials of ${name} fled with ${lost.toLocaleString()} coin, half of everything the crown had put by. The streets are angry.`,rt);}
  if(kind==='blight'){const pool=R.filter((i       )=>i!==cap).sort((a       ,b       )=>loose(b)-loose(a));if(!pool.length)return '';const group=grow(pool[0],Math.max(3,Math.ceil(R.length/5)),()=>true);
   for(const i of group){g.food[i]=Math.floor(g.food[i]*.1);g.stab[i]=Math.max(0,g.stab[i]-10);}
-  return tell(s,pool[0],'famine',`Blight rotted the grain stores of ${group.map(i=>P[i].name).join(', ')} in ${name}. Hunger is coming.`,rt);}
+  return tell(s,pool[0],'famine',`Blight rotted the grain stores of ${group.length>4?group.slice(0,3).map(i=>P[i].name).join(', ')+` and ${group.length-3} other towns`:group.map(i=>P[i].name).join(', ')} in ${name}. Hunger is coming.`,rt);}
  if(kind==='rival'){const foe=roots.slice(1).find(o=>!atWar(g,o,rt));if(!foe)return '';try{declareWar(s,foe,rt,'supremacy');}catch{return '';}
   return tell(s,capitalOf(w,g,foe),'war',`${realmName(w,g,foe)} would no longer live in the shadow of ${name}, and went to war to break it.`,rt);}
  if(kind==='civilwar'){const G=governors(w,g,rt).filter((v    )=>v.seat!==cap&&!v.provs.includes(me)).sort((a    ,b    )=>b.provs.length-a.provs.length)[0];

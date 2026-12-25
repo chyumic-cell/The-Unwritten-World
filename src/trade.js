@@ -19,7 +19,8 @@ export function reach(w    ,a       ,b       ){const n=neighboursOfRealm(w,a);if
 // What two countries' towns trade with each other in a month, both ways (citytrade.ts), remembered while sanctions or war stop it.
 export const pairTrade=(g    ,a       ,b       )=>g.pairTrade?.[a<b?a+'|'+b:b+'|'+a]||0;
 // The countries a realm's towns trade with.
-export function partnersOf(g    ,rt       ){const out         =[];for(const k of Object.keys(g.pairTrade||{})){const [a,b]=k.split('|');if(a===rt)out.push(b);else if(b===rt)out.push(a);}return out;}
+const PARTNERS=new WeakMap                          (); // read once from each month's list of trades
+export function partnersOf(g    ,rt       ){const T=g.pairTrade;if(!T)return [];let m=PARTNERS.get(T);if(!m){m=new Map();const put=(a       ,b       )=>{const l=m .get(a);if(l)l.push(b);else m .set(a,[b]);};for(const k of Object.keys(T)){const [a,b]=k.split('|');put(a,b);if(b!==a)put(b,a);}PARTNERS.set(T,m);}return (m.get(rt)||[]).slice();}
 // coin a month that each side's towns earn from their trade with the other. A trade pact pays nothing by itself: it makes the
 // merchants of both sides trade half as much again, and that is where its worth lies.
 export function dealValue(s    ,a       ,b       ){void TRADE_RATE;void reach;void pop;return Math.round(pairTrade(s.sim.game,a,b)/2);}

@@ -17,7 +17,7 @@ import {WAYS,wayIndex,armyWay} from './ways.js';import {hostPicture} from './tro
 // War interface: the War tab (raise armies, wars, declarations, relations), the floating army card, and march orders
 // with a route preview and ETA before anything is committed. Reads and writes real state through war.ts only.
 import {age,dateText,TRAITS} from './sim.js';
-import {faceSvg} from './face.js';
+import {facePic} from './face.js';
 import {realm,playerRoot,sovereign,capitalOf,sendGift,giftOffer,GIFTS,realmName} from './game.js';
 import {tradeView,forecast,proposeDeal,playerSanction,sanctionRefusal,sanctionOn,lift,dealRefusal,pactNet,hasDeal,pain,yearlyIncome,reach} from './trade.js';
 import {coalitionView,fearOf,statecraftCost,signTreaty,bribeOut,sowDiscord,demandSubmission} from './factions.js';
@@ -44,7 +44,7 @@ export function initWarUi(c    ){
   const str=mine?n0(a.str):'about '+n0(Math.round(a.str/10)*10),atWarNow=!mine&&mineRoot()&&warOf(g,a.owner,mineRoot() );
   cardSig=sigOf(a);el.hidden=false;el.classList.toggle('waiting',ordering&&!preview);el.classList.toggle('previewing',!!preview);
   el.innerHTML=`<div class="grab">≡ ${mine?'YOUR ARMY':'FOREIGN ARMY'}</div><button class="x" id="armyX" aria-label="Close">×</button><div class="body">
-  <div class="armyHead"><span class="face">${cm?faceSvg(cm,age(s.sim,cm),{size:64}):''}</span><div><b>${esc(a.name)}</b><br><small>${esc(own(a.owner))} · ${esc(v.cmdName)}${cm?` · Military ${pts(cm.sk[2])}`:''}</small></div></div>
+  <div class="armyHead"><span class="face">${cm?facePic(cm,age(s.sim,cm),{size:64}):''}</span><div><b>${esc(a.name)}</b><br><small>${esc(own(a.owner))} · ${esc(v.cmdName)}${cm?` · Military ${pts(cm.sk[2])}`:''}</small></div></div>
   <div class="facts"><div><b>${str}</b><span>SOLDIERS${mine?'':' (ESTIMATE)'}</span></div><div><b>${mine?Math.round(a.morale)+'%':a.morale>66?'high':a.morale>33?'shaken':'low'}</b><span>MORALE</span></div><div><b>${esc(v.where)}</b><span>LOCATION</span></div>${mine?`<div><b>${Math.round(a.drill??10)}</b><span>DRILL</span></div>`:''}</div>${mine&&(!a.kind||a.kind==='army')?`<div class="row"><button id="armyRally" title="Pay a bonus and speak to the men: morale rises at once for about a month, then falls back a little below where it was. Once every two months.">Rally (+${Math.round(Math.min(25,100-a.morale))} morale, ${n0(rallyCost(a))} coin)</button></div>`:''}
   ${a.training&&!a.path.length?'<div class="warn">This army is drilling in camp. Drilling does not stop it marching: order a march and the drill ends. Press Stop drilling to end it without moving.</div>':''}<div class="lifeNote">${a.path.length?`Marching to <b>${esc(v.dest )}</b> · arrives in ${v.eta} days`:siegeText(a,s)}</div>
   ${wayCard(armyWay(a),hexOf(w,a.owner),`Fights as ${armyWay(a).name}`,!atWarNow&&!mine)}
