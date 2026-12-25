@@ -193,16 +193,23 @@ function sandbagMesh(m     ,w       ){for(let i=0;i<Math.ceil(w/.26);i++)for(let
 // The view tilts the models a little down, and turns them a third of the way towards the viewer.
 let renderTilt=35;const TURN=-.55;
 const turn=(m     )=>{const c=Math.cos(TURN),s=Math.sin(TURN);m.vertices=m.vertices.map(([x,y,z])=>[x*c-y*s,x*s+y*c,z]);return m;};
-                                                               
+                                                                                    
+// Making a figure takes a moment, so the map allows only so much of it in one drawing: a figure not ready yet is shown
+// in another size, or comes with the next drawing.
+export const figureTime={left:Infinity,late:false};const latest=new Map               ();
 const cache=new Map               ();
 function sprite(key       ,px       ,build               ,shadow        )            {if(typeof document==='undefined')return null;const k=key+':'+px+':'+renderTilt;let s=cache.get(k);if(s){cache.delete(k);cache.set(k,s);}/* recently used move to the back, so the oldest go first */;if(s)return s;
+ if(figureTime.left<=0){figureTime.late=true;const o=latest.get(key+':'+renderTilt);return o?{...o,f:o.px /px}:null;}const t0=performance.now();
  const m=mesh();build(m);turn(m);const size=Math.ceil(px*2.6),r=rasterModel(m,renderTilt,px,size,{outline:.55,shadow}),cv=document.createElement('canvas');cv.width=cv.height=size;
  // a pale rim around the figure itself (not its shadow), so a host stands out on any ground
  const rim=new Uint8ClampedArray(r.rgba.length),R=Math.max(1,Math.round(px/22)),solid=(i       )=>r.rgba[i*4+3]>60&&r.rgba[i*4]+r.rgba[i*4+1]+r.rgba[i*4+2]>30;
- for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;if(solid(i))continue;let near=false;for(let dy=-R;dy<=R&&!near;dy++)for(let dx=-R;dx<=R;dx++){const X=x+dx,Y=y+dy;if(X>=0&&Y>=0&&X<size&&Y<size&&solid(Y*size+X)){near=true;break;}}if(near){rim[i*4]=240;rim[i*4+1]=232;rim[i*4+2]=208;rim[i*4+3]=110;}}
+ // spread sideways, then up and down: the same rim as looking at every neighbour of every point, for a fraction of the work
+ const wide=new Uint8Array(size*size),full=new Uint8Array(size*size),body=new Uint8Array(size*size);for(let i=0;i<body.length;i++)if(solid(i)){body[i]=1;const y=i/size|0,x=i-y*size;for(let X=Math.max(0,x-R);X<=Math.min(size-1,x+R);X++)wide[y*size+X]=1;}
+ for(let i=0;i<wide.length;i++)if(wide[i]){const y=i/size|0,x=i-y*size;for(let Y=Math.max(0,y-R);Y<=Math.min(size-1,y+R);Y++)full[Y*size+x]=1;}
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){const i=y*size+x;if(body[i])continue;if(full[i]){rim[i*4]=240;rim[i*4+1]=232;rim[i*4+2]=208;rim[i*4+3]=110;}}
  const g=cv.getContext('2d') ,tmp=document.createElement('canvas');tmp.width=tmp.height=size;tmp.getContext('2d') .putImageData(new ImageData(r.rgba       ,size,size),0,0);g.putImageData(new ImageData(rim,size,size),0,0);g.drawImage(tmp,0,0);
- s={c:cv,ax:r.anchor[0],ay:r.anchor[1],s:size};if(cache.size>2400){let n=600;for(const old of cache.keys()){cache.delete(old);if(--n<=0)break;}}cache.set(k,s);return s;}
-const put=(c                         ,s            ,x       ,y       ,dir       ,scale       )=>{if(!s)return;c.save();c.translate(x,y);c.scale(dir/scale,1/scale);c.drawImage(s.c,-s.ax,-s.ay);c.restore();};
+ s={c:cv,ax:r.anchor[0],ay:r.anchor[1],s:size,px};if(latest.size>1200)latest.clear();latest.set(key+':'+renderTilt,s);figureTime.left-=performance.now()-t0;if(cache.size>2400){let n=600;for(const old of cache.keys()){cache.delete(old);if(--n<=0)break;}}cache.set(k,s);return s;}
+const put=(c                         ,s            ,x       ,y       ,dir       ,scale       )=>{if(!s)return;scale*=s.f||1;c.save();c.translate(x,y);c.scale(dir/scale,1/scale);c.drawImage(s.c,-s.ax,-s.ay);c.restore();};
                                                                                                                                                                                                                                
 // Draws a host standing or marching with its feet around (x,y). u is a figure's height in pixels. Returns its half-width.
 export function drawHost(c                         ,x       ,y       ,u       ,L     ,color       ,o         ){
@@ -234,7 +241,7 @@ export function drawHost(c                         ,x       ,y       ,u       ,L
    // the last `dead` figures stand for the men this host has lost in this battle: they fall and stay down. A host wiped out
    // (o.since given) loses them one after another on the spot instead of vanishing.
    const lost=(o.dead||0)>0&&s.i>=o.n-(o.dead||0),fall=!lost?0:o.since===undefined?1:Math.max(0,Math.min(1,(o.since-(o.n-1-s.i)*.45)*3));
-   if(fall>0){const sp=sprite('s'+ck+'-1',px,m=>soldierMesh(m,L,col,0));if(sp){c.save();c.translate(sx,sy);c.rotate(-o.dir*fall*1.4);c.scale(o.dir/k,1/k);c.drawImage(sp.c,-sp.ax,-sp.ay);c.restore();}
+   if(fall>0){const sp=sprite('s'+ck+'-1',px,m=>soldierMesh(m,L,col,0));if(sp){c.save();c.translate(sx,sy);c.rotate(-o.dir*fall*1.4);c.scale(o.dir/k/(sp.f||1),1/k/(sp.f||1));c.drawImage(sp.c,-sp.ax,-sp.ay);c.restore();}
     if(fall<1){c.save();c.fillStyle=`rgba(150,120,90,${.6*(1-fall)})`;c.beginPath();c.ellipse(sx-o.dir*u*.2,sy-u*.1,u*(.25-fall*.1),u*.12,0,0,7);c.fill();c.restore();}continue;}
    if(gun){const kick=cyc<.1?(1-cyc/.1)*u*.06:0;sx-=o.dir*kick;put(c,sprite('a'+ck,px,m=>soldierMesh(m,L,col,0,false,true)),sx,sy,o.dir,k);
     const mx=sx+o.dir*u*.42,my=sy-u*.66;

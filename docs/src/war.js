@@ -235,11 +235,11 @@ function battle(s    ,prov       ,A       ,B       ,r           ){const w=s.worl
  const F=(W.fights??={});let ft=F[prov];if(!ft||ft.over||sim.day-ft.last>3){ft=F[prov]={day:sim.day,sa:nA,sb:nB,dead:0,last:sim.day};const txt=`${A[0].name} and ${B[0].name} met in battle at ${pr.name}.`;addEvent(sim,sim.day,'battle',prov,[],txt);for(const rr of new Set([A[0].owner,B[0].owner]))if(g.player&&!g.player.over&&rr===playerRoot(w,g))notify(g,sim,'battle',prov,txt+' The fighting will go on for days.');}
  ft.last=sim.day;const loseFrac=clamp(.2+.25*ratio,.15,.5)*.2,winFrac=clamp(.05+.14*ratio,.04,.2)*.2;
  const wa=armyWay(A[0]),wb=armyWay(B[0]),dW=aWins0?wa:wb,dL=aWins0?wb:wa;
- const hit=(L       ,f       )=>{for(const a of L){const d=Math.max(1,Math.round(a.str*f*(.8+.4*r()))),hurt=Math.floor(d*.4);a.str-=d-hurt;wear(g,a.home,Math.min(12,(d-hurt)/Math.max(50,w.provinces[a.home].population)*220));ft.dead+=d-hurt;W.fallen+=d-hurt;goHome(s,a,hurt);a.fought++;}};
+ const hit=(L       ,f       )=>{for(const a of L){const d=Math.min(a.str,Math.max(1,Math.round(a.str*f*(.8+.4*r()))))/* never more than are left */,hurt=Math.floor(d*.4);a.str-=d-hurt;wear(g,a.home,Math.min(12,(d-hurt)/Math.max(50,w.provinces[a.home].population)*220));ft.dead+=d-hurt;W.fallen+=d-hurt;goHome(s,a,hurt);a.fought++;}};
  hit(L20,loseFrac*dL.hurt*dW.bite*dW.bleed*(dL.rout==='melt'?.7:1));hit(W20,winFrac*dW.hurt*dL.bleed);
  for(const a of L20)a.morale=clamp(a.morale-(dL.rout?5:8),0,100);for(const a of W20)a.morale=clamp(a.morale-1.5,0,100);
  const nerve=(L       )=>L.reduce((t,a)=>t+a.morale*a.str,0)/Math.max(1,men(L)),brokeA=nerve(A)<=0||men(A)<ft.sa*.4||men(A)<=0,brokeB=nerve(B)<=0||men(B)<ft.sb*.4||men(B)<=0; /* a side breaks when its spirit is gone, or it has lost six men in ten */
- if(!brokeA&&!brokeB)return; // still fighting tomorrow
+ if(!brokeA&&!brokeB){W.armies=W.armies.filter((a     )=>a.str>0);return;} // still fighting tomorrow, without the bands that were wiped out today
  ft.over=true;delete F[prov];const aWins=brokeA===brokeB?nerve(A)>=nerve(B):brokeB,W2=aWins?A:B,L2=aWins?B:A,dead=ft.dead,vW=aWins?wa:wb,vL=aWins?wb:wa;
  // A beaten army is finished: whoever is left goes home to their province's people. Only that province can raise another, and not at once.
  const broken       =[];for(const a of L2){broken.push(a);(W.beaten??={})[a.home]=sim.day+MONTH*3;}

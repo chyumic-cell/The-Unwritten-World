@@ -1,5 +1,5 @@
 import {openOf} from './desk.js';
-import {ensureRel,faithMonth} from './faith.js';
+import {ensureRel,faithSteps} from './faith.js';
 import {note} from './trace.js';import {shakeupMonth} from './shakeup.js';
 import {clearFloor} from './sim.js';import {aiCourtsMonth} from './aicourts.js';import {cityTradeSteps} from './citytrade.js';import {aidMonth} from './aid.js';import {draftMonth} from './war.js';import {validateOaths} from './oaths.js';
 import {beginCommerce,closeCommerce} from './commerce.js';
@@ -10,8 +10,8 @@ import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
 import {capitalMonth,resolveFlight} from './capital.js';import {theatreMonth,resolveTheatre} from './theatre.js';import {ownersMonth} from './handover.js';import {budgetsMonth,incomeK,calmParts} from './budgets.js';
 import {kinWord} from './kin.js';import {betrothalsMonth,betrothalOf} from './betrothal.js';import {growthMonth,qolOf} from './growth.js';
 import {refugeesMonth,resolveRefugees} from './refugees.js';
-import {townsMonth} from './towns.js';import {townsYear,updateBuildings} from './cities.js';
-import {goodsMonth,resolveGoods,luxuryCalm,validateGoods} from './goods.js';
+import {townsMonth} from './towns.js';import {townsYear,updateBuildings,buildingSteps} from './cities.js';
+import {goodsSteps,resolveGoods,luxuryCalm,validateGoods} from './goods.js';
 import {officesMonth,officeEffects,resolveOffice,validateOffices,tradeMingle} from './offices.js';import {moodMonth} from './mood.js';
 import {councilMonth,resolveCourt,validateCouncil,councilView} from './council.js';import {resolveDeep} from './deepstate.js';
 import {spiesDay,spiesMonth,validateSpies,mustKnow,recordKnowledge} from './sight.js';
@@ -55,12 +55,16 @@ export const sovereign=(w    ,i       )=>owners(w).sov[i];
 // A realm keeps the name it first had, as the Romans of the east kept theirs long after Rome was lost: losing or moving
 // the capital does not rename it. A new realm that rises in a town another realm is still named after is told apart.
 export function realmName(w    ,g    ,rootId       )       {const m=(g.realmNames??={});let v=m[rootId];if(v)return v;
- const base=w.provinces[capitalOf(w,g,rootId)]?.name||'an unknown realm',taken=new Set(Object.entries(m).filter(([k])=>k!==rootId&&w.nodes?.[k]).map(([,x])=>x));
- v=taken.has(base)?'Free '+base:base;m[rootId]=v;(g.realmSeats??={})[rootId]=capitalOf(w,g,rootId);return v;}
+ if(g.capital[rootId]===undefined&&!/^g\d+$/.test(rootId)){const i=owners(w).realms.get(rootId)?.[0];return i===undefined?'an unknown realm':w.provinces[i].name;} // born this moment, its seat not chosen yet: nothing is written down
+ const base=w.provinces[capitalOf(w,g,rootId)]?.name||'an unknown realm',living=owners(w).realms,taken=new Set(Object.entries(m).filter(([k])=>k!==rootId&&living.has(k)).map(([,x])=>x));
+ v=[base,'Free '+base,'New '+base].find(x=>!taken.has(x))||'Free '+base;m[rootId]=v;(g.realmSeats??={})[rootId]=capitalOf(w,g,rootId);return v;}
 // Whoever holds the town a realm is named after claims to be that realm, with a right to all its lands. The old court
 // never accepts it; the claim is only a reason for war, and it lapses after twenty years.
 export const seatClaim=(s    ,a       ,b       )=>{const c=s.sim.game.seatClaims?.[a];return !!c&&c.over===b&&c.until>s.sim.day;};
-export function nameRealms(s    ){const w=s.world,g=s.sim.game;for(const p of w.provinces){const rt=sovereign(w,p.index??w.provinces.indexOf(p));if(!g.realmNames?.[rt])realmName(w,g,rt);}}
+export function nameRealms(s    ){const w=s.world,g=s.sim.game;
+ // Worlds from before 25 December: growing countries were wrongly renamed "Free" after their first conquest. Given back once.
+ if(!g.namesMended){g.namesMended=true;const m=g.realmNames||{},living=[...owners(w).realms.keys()]            ;for(const k of living){const v=m[k];if(v?.startsWith('Free ')&&!living.some(q=>m[q]===v.slice(5)))m[k]=v.slice(5);}}
+ for(const p of w.provinces){const rt=sovereign(w,p.index??w.provinces.indexOf(p));if(!g.realmNames?.[rt])realmName(w,g,rt);}}
 export function capitalOf(w    ,g    ,rootId       ){const c=g.capital[rootId];if(c!==undefined)return c;const m=/^g(\d+)$/.exec(rootId);return m?Number(m[1]):0;}
 export function realm(w    ,rootId       ){return (owners(w).realms.get(rootId)||[]).slice();}
 export const playerRoot=(w    ,g    )=>g.player?root(w,w.provinces[g.player.prov].id):null;
@@ -68,12 +72,12 @@ const lead=(sim    ,w    ,i       )=>leaderOf(sim,w.provinces[i].id);
 const skill=(p    ,k       )=>p?p.sk[k]:3;
 
 // ---- The monthly economy ------------------------------------------------------------------------------
-function economy(w    ,sim    ,g    ,month       ){
+function* economy(w    ,sim    ,g    ,month       )                          {
  const r=rng(w.settings.seed+'/game/economy/'+month),m=month%12,season=1+.22*Math.cos((m-6.5)/12*Math.PI*2),n=w.provinces.length;
  const you=g.player&&!g.player.over?playerRoot(w,g):null,bitter=you?Math.round(defiance({world:w,sim}).name*20):0;
  const luxury=new Map               (),lux=(rt       )=>{let v=luxury.get(rt);if(v===undefined)luxury.set(rt,v=luxuryCalm({world:w,sim},rt));return v;};
  const income=new Array(n).fill(0),office=officeEffects(w,g,sim);
- for(let i=0;i<n;i++){const p=w.provinces[i],L=g.last[i],ld=lead(sim,w,i),ch=sim.charters[p.id];
+ yield;for(let i=0;i<n;i++){if(i%80===79)yield;const p=w.provinces[i],L=g.last[i],ld=lead(sim,w,i),ch=sim.charters[p.id];
   const open=g.treasury[i];let coin=open;
   // Food: harvest, then consumption, then rot. Shortage is the fraction of residents left unfed.
   const harvest=Math.round(p.initialPopulation*1.6*season*clamp(.9+.12*(r()+r()+r()-1.5)*2,.6,1.2)*(1+Math.min(.25,g.works[i]))*(1+.2*(g.growth?.farmland?.[i]||0))*(1+(skill(ld,4)-5)*.01)*Math.max(.8,p.pull??1)),need=p.population;
@@ -171,12 +175,12 @@ export function resolve(s    ,id       ,key       ,byDeadline=false){
 // Merge two sovereign realms by agreement; `capitalProv` keeps the capital. Uses the same political command as the sandbox.
 export function joinRealms(s    ,absorbed       ,capitalProv       ,why       ){{const g=s.sim.game,w=s.world;for(const i of realm(w,sovereign(w,absorbed)))g.stab[i]=clamp(g.stab[i]-(why==='conquest'?20:6),0,100);}
  const w=s.world,g=s.sim.game,a=sovereign(w,absorbed),b=sovereign(w,capitalProv);if(a===b)throw Error('Already one realm');
- const name=w.provinces[capitalProv].name+' Union';
+ const name=w.provinces[capitalProv].name+' Union',winner=realmName(w,g,b),loser=realmName(w,g,a);
  s.world=command(w,{type:'unite',ids:[b,a],name});
  const nr=root(s.world,s.world.provinces[capitalProv].id);g.capital[nr]=capitalOf(w,g,b);
  rekeyRealm(g,b,nr);absorbRealm(g,a,nr,s.sim.day); // the surviving realm keeps its friends, enemies, treaties and wars
- addEvent(s.sim,s.sim.day,'union',capitalProv,[],`${why}. They are now the ${name}.`);
- return `${why}. They are now the ${name}.`;}
+ const text=why==='conquest'?`${winner} conquered the last of ${loser}.`:`${why}.`;addEvent(s.sim,s.sim.day,'union',capitalProv,[],text);
+ return text;}
 
 // Would the realm of `joiner` agree to join the realm of `host`? The joiner's own condition and leader decide.
 // Same function for every asker, human or AI.
@@ -315,14 +319,14 @@ function unrest(s    ){let w=s.world;const sim=s.sim,g=sim.game,r=rng(w.settings
 export function* stepDays(s    ,days       )                          {clearFloor(s.world);
  ensureWar(s.sim.game);ensureFaith(s.sim.game,s.world.provinces.length);ensureRel(s);ensureRoads(s);if(!s.sim.game.structures)updateBuildings(s);
  for(let d=0;d<days;d++){const sim=s.sim,g=sim.game;
-  if(sim.day%MONTH===MONTH-1){economy(s.world,sim,g,Math.floor(sim.day/MONTH));yield;}
+  if(sim.day%MONTH===MONTH-1){yield* economy(s.world,sim,g,Math.floor(sim.day/MONTH));yield;}
   sim.day++;if(g.rel)g.rel.day=sim.day;warDay(s);spiesDay(s);if(sim.day%MONTH!==0)collectNotices(s); // news of the day reaches the court the same day
   // a general given command looks at the war every five days, not only when the month turns
   if(g.player?.general&&!g.player.over&&sim.day%5===0&&sim.day%MONTH!==0)aiWar(s,Math.floor(sim.day/MONTH)*1000+sim.day%MONTH,playerRoot(s.world,g));
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.slice()]));
-   nameRealms(s);stepMonth(w,sim);yield;if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
-   betrothalsMonth(s);yield;growthMonth(s);budgetsMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;goodsMonth(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;shakeupMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));yield;faithMonth(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;updateBuildings(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
+   nameRealms(s);yield;stepMonth(w,sim);yield;if(sim.day%(MONTH*3)===0){stepQuarter(w,sim);yield;}if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
+   betrothalsMonth(s);yield;growthMonth(s);yield;budgetsMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;yield* goodsSteps(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;shakeupMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));yield;yield* faithSteps(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;yield* buildingSteps(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.map((n       ,i       )=>n-before[k][i])]));
    if(g.player?.over)return;}
   else{if(sim.day%7===0)expireAndAuto(s);
