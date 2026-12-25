@@ -72,7 +72,7 @@ export const KITS4      =[
  o:[['Close the roads and the harbour','Fewer die; trade suffers.','c-.04 p-.001 s-1','cautious','The roads of {p} were closed against the {a}.'],['Pay healers and build a sick-house','Expensive; saves lives.','c-.06 p-.001 s2 e3','kind','The sick-house in {p} fought the {a}.'],['Keep trade open','Coin keeps coming; more die.','c.01 p-.005 s-3 a-3 l-2','harsh','Trade went on through the {a}.']],
  f:['Honour the healers','Expel the foreigners blamed for it','Let the fear fade']},
 {id:'envoy',cat:'Diplomacy',w:.25,when:'peace',t:'An envoy from {n} at {p} {a}. {b}.',
- A:['insulted your ruler at dinner','refused to bow','was caught reading your letters','asked for a child of your house in marriage','offered a secret alliance','demanded the return of an exile','brought a gift too generous to be innocent','asked for passage for an army'],
+ A:['insulted your ruler at dinner','refused to bow','was caught reading your letters','sang under your window all night','offered a secret alliance','demanded the return of an exile','brought a gift too generous to be innocent','asked for passage for an army'],
  B:['The court waits to see what you do','Their ruler will hear of it within the week','Your ministers are divided','The people have heard the story','It may have been a test'],
  C:['your chancellor','the envoy\'s secretary','a court lady','a spy of yours','the envoy'],
  D:['The envoy was recalled.','Letters between the courts grew colder.','The neighbours laughed about it.','It was never spoken of again.'],
