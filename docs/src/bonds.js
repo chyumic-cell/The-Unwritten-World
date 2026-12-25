@@ -5,7 +5,7 @@
 // The two are combined so that either can carry a province, and the result is bounded: 0 (strangers held by force) to 1.
 import {clamp} from './core.js';import {YEAR} from './sim.js';import {root} from './politics.js';
 const capOf=(g    ,rt       )=>{const c=g.capital[rt];if(c!==undefined)return c;const m=/^g(\d+)$/.exec(rt);return m?Number(m[1]):0;};
-const same=(w    ,a       ,b       ,d       )=>{const x=(w.provinces[a].populationShares||w.provinces[a].shares)[d]||[],y=(w.provinces[b].populationShares||w.provinces[b].shares)[d]||[];if(!x.length||!y.length)return .5;return x.reduce((t       ,v       ,k       )=>t+Math.min(v,y[k]||0),0);};
+const same=(w    ,a       ,b       ,d       )=>{const x=(w.provinces[a].populationShares||w.provinces[a].shares)[d]||[],y=(w.provinces[b].populationShares||w.provinces[b].shares)[d]||[];if(!x.length||!y.length)return .5;let t=0;for(let k=0;k<x.length;k++)t+=Math.min(x[k],y[k]||0);return t;};
 export const HISTORY_YEARS=35,HISTORY_WEIGHT=.7;
 export function kinship(w    ,g    ,i       ,cap       ){if(i===cap)return 1;const f=g.faith?.[i]>=0&&g.faith?.[cap]>=0?(g.faith[i]===g.faith[cap]?1:0):same(w,i,cap,3);
  return clamp(.3*same(w,i,cap,0)+.25*same(w,i,cap,1)+.25*same(w,i,cap,2)+.2*f,0,1);}

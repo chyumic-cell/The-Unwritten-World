@@ -80,7 +80,7 @@ export function sagasMonth(s    ,month       ){sagaHook.fn=onSagaAnswer;const w=
   const lost=castLost(s,run);if(lost){g.sagaRuns=runsOf(g).filter(x=>x!==run);if(run.ids.bride)g.betrothals=betrothals(g).filter((t    )=>!(t.hold&&t.a===run.ids.groom&&t.b===run.ids.bride));const T=`${filler(SAGAS.find(x=>x.id===run.id) ,run,s)(SAGAS.find(x=>x.id===run.id) .title)}: ${lost}`;addEvent(sim,sim.day,'decision',run.place,[],T);if(run.root===pr)notify(g,sim,'event',run.place,T);continue;}
   const dd    =chapterDecision(s,run,month);if(!dd)continue;g.decisions.push(dd);run.waiting=dd.id;
   if(run.root!==pr){const c=ctxOf(s,dd.place,month);const k=aiPick({options:dd.options,cat:dd.cat,id:dd.evId},c);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}
- for(const rt of new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)))){if(runsOf(g).some(x=>x.root===rt))continue;const chance=rt===pr?.05:.025;if(r()>chance)continue;
+ for(const rt of new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)))){if(runsOf(g).some(x=>x.root===rt))continue;const chance=rt===pr?.05:.008;if(r()>chance)continue;
   const seen=g.sagaSeen?.[rt]||[],pool=SAGAS.filter(x=>x.w>0&&!seen.includes(x.id)),list=pool.length?pool:SAGAS.filter(x=>x.w>0),tot=list.reduce((t,x)=>t+x.w,0);let k=r()*tot,pick=list[0];for(const x of list){k-=x.w;if(k<=0){pick=x;break;}}
   start(s,rt,pick.id,null,month);}}
 // called by applyEvent once a saga chapter is answered (by anyone: the player, the council, or a computer court)

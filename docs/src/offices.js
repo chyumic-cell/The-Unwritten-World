@@ -44,7 +44,7 @@ export function garrison(w    ,g    ,i       ){const rt=sovereign(w,i);let n=0;f
 // their customs, language, looks and faith. They grow and earn more, and old and new residents quarrel for a generation.
 export const strainOfMixing=(g    ,i       )=>g.mixing?.[i]||0;
 // `n` people of district i join district j: its customs shift a little towards theirs, and tension rises if they differ.
-export function mixIn(w    ,g    ,i       ,j       ,n       ,calm=false){carryStanding(w,g,i,j,n);const P=w.provinces,f=n/(P[j].population+n),unlike=1-kinship(w,g,i,j);for(const key of ['shares','populationShares'])P[j][key]=P[j][key].map((m    ,d       )=>m&&P[i][key][d]?m.map((v       ,k       )=>v+(P[i][key][d][k]-v)*f):m);
+export function mixIn(w    ,g    ,i       ,j       ,n       ,calm=false){carryStanding(w,g,i,j,n);const P=w.provinces,f=n/(P[j].population+n),unlike=1-kinship(w,g,i,j);for(const key of ['shares','populationShares']){const from=P[i][key],old=P[j][key],now=new Array(old.length);for(let d=0;d<old.length;d++){const m=old[d],x=from[d];if(!m||!x){now[d]=m;continue;}const l=new Array(m.length);for(let k=0;k<m.length;k++)l[k]=m[k]+(x[k]-m[k])*f;now[d]=l;}P[j][key]=now;}
  if(unlike>.12&&!calm){g.mixing??={};g.mixing[j]=Math.min(100,(g.mixing[j]||0)+f*unlike*900);}}
 // Trade carries people too: merchants, sailors and their families settle in each other's capitals, both ways, a few each
 // month for every standing trade deal, and with them a little of their descent, tongue and ways.
