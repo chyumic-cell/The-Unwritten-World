@@ -1,4 +1,4 @@
-import {identityNames,newFaithName} from './naming.ts';import {KITS1} from './kits1.ts';import {KITS2} from './kits2.ts';import {KITS3} from './kits3.ts';import {KITS4} from './kits4.ts';import {KITS5} from './kits5.ts';import {KITS6} from './kits6.ts';import {KITS7} from './kits7.ts';import {shiftMood,toneMood,MOOD_WORDS} from './mood.ts';import {makeStory,variantsOf,type Kit} from './stories.ts';import {betroth} from './betrothal.ts';import {courtCouple,promiseCouple,townCouple,homeCouple,introduce,freeToWed,wedPair,promisePair,partPair,nameCouples} from './weddings.ts';import {readyStats,makeStat} from './statevents.ts';
+import {identityNames,newFaithName} from './naming.ts';import {KITS1} from './kits1.ts';import {KITS2} from './kits2.ts';import {KITS3} from './kits3.ts';import {KITS4} from './kits4.ts';import {KITS5} from './kits5.ts';import {KITS6} from './kits6.ts';import {KITS7} from './kits7.ts';import {shiftMood,toneMood,MOOD_WORDS} from './mood.ts';import {makeStory,variantsOf,type Kit} from './stories.ts';import {betroth} from './betrothal.ts';import {courtCouple,promiseCouple,townCouple,homeCouple,introduce,freeToWed,wedPair,promisePair,partPair,nameCouples} from './weddings.ts';import {readyStats,makeStat,mayCome,PACE} from './statevents.ts';
 // The event deck, faith and relations. Every event is built from live state (who lives here, what they believe, who
 // borders you, who hates whom) and every option states its cost. AI realms draw from the same deck and answer by the
 // ruler's character, so a world keeps producing trouble and opportunity whether or not the player is looking.
@@ -173,9 +173,14 @@ export function drawEvent(s:any,i:number,month:number,r:()=>number){const g=s.si
  let t=live.reduce((a,x)=>a+x.wt,0)*r();for(const x of live){t-=x.wt;if(t<=0){const made=x.e.make(c);if(!made)return null;g.cool2[x.e.id+':'+i]=month+18;g.evHist[hk(x.e.id)]=[...(g.evHist[hk(x.e.id)]||[]).filter((m:number)=>m>month-60),month];
   made.options=withPrayer(made.options,x.e,c);made.options=finishOptions(made,x.e.cat,c,r);return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}}return null;}
 const finishOptions=(made:any,cat:string,c:Ctx,r:()=>number):EOpt[]=>balance(noFreeLunch(made.options).map(o=>withMood(o,cat)),cat,{...c,other:made.extra?.other??made.other,mayor:c.i!==capitalOf(c.w,c.g,c.root)&&!!c.sim.leaders[c.p.id]},Math.floor(r()*12)).map(o=>({...o,detail:o.detail+effectLine(o.fx,c.pop)}));
-// A one-time event that one of this court's stats has set off, or null. It is struck off the list as soon as it is drawn.
-export function drawStat(s:any,i:number,month:number,r:()=>number){const g=s.sim.game,c=ctxFor(s,i,r,month),L=readyStats(c);if(!L.length)return null;const x=L[Math.floor(r()*L.length)];((g.statDone??={})[c.root]??=[]).push(x.e.id);
- const made:any=makeStat(x,c);made.options=finishOptions(made,x.e.cat,c,r);return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}
+// A one-time event that one of this court's stats has set off, or null. The further its numbers are past 40 or 60, the likelier.
+// share is how much of that chance this court feels. It is struck off the list as soon as it is drawn.
+export function drawStat(s:any,i:number,month:number,r:()=>number,share=1){const g=s.sim.game,rt=sovereign(s.world,i),mine=!!g.player&&!g.player.over&&rt===playerRoot(s.world,g),rt0=mine?'@you':rt,when:number[]=(g.statWhen??={})[rt0]??=[];/* yours follow you, even if your country changes its name or seat */
+ if(mine)(g.statDone??={})['@you']??=[...(g.statDone[rt]||[])];if(!mayCome(when,month))return null;const c=ctxFor(s,i,r,month),{list:L,chance}=readyStats(c,rt0);if(!L.length||r()>=chance*share)return null;let t=L.reduce((a,x)=>a+x.w,0)*r(),x=L[L.length-1];for(const y of L){t-=y.w;if(t<=0){x=y;break;}}((g.statDone??={})[rt0]??=[]).push(x.e.id);g.statWhen[rt0]=[...when.filter(m=>month-m<PACE.span),month];
+ const made:any=makeStat(x,c);made.options=finishOptions(made,x.e.cat,c,r);
+ /* at the far ends, looking away has its price */
+ if(x.e.level===3){const o=made.options.at(-1),n=(o.fx.stab||0)-3;o.fx={...o.fx,stab:n};o.detail=x.e.o[2][1]+' It is too big to leave at that.'+effectLine(o.fx,c.pop);}
+ return {id:x.e.id,cat:x.e.cat,...made,ctx:c};}
 // Doing nothing is a choice too: a neutral answer that changes nothing costs some calm, so there is never a free safe option.
 /* A devout answer where one belongs. Matters of faith, and the disasters and feasts where people turn to their gods, get
    an answer of prayer and offerings if they had none: it costs a little coin, steadies the town and deepens its faith. */
@@ -213,10 +218,11 @@ export function eventsMonth(s:any,month:number){const w=s.world,sim=s.sim,g=sim.
   // follow-ups that earlier choices set in motion come first
   const due=(g.chains||[]).filter((q:any)=>q.due<=month&&sovereign(w,q.place)===rt);for(const q of due){g.chains=g.chains.filter((z:any)=>z!==q);const def=DECK.find(e=>e.id===q.id);if(!def)continue;const c=ctxFor(s,q.place,r,month);c.chain=q;const made=def.make(c);if(!made)continue;made.options=noFreeLunch(made.options).map(o=>withMood(o,def.cat)).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));
    const dd:any={id:g.nextDecision++,kind:'event',cat:def.cat,evId:def.id,prov:i,place:q.place,day:sim.day,deadline:sim.day+MONTH*2,text:(q.place!==i?`[${w.provinces[q.place].name}] `:'')+made.text,options:made.options,status:'open',...(made.extra||{})};g.decisions.push(dd);if(!mine){const k=aiPick({...made,id:def.id,cat:def.cat},c);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}
-  // a one-time event from the stats: about one a year for you, rarer at other courts
-  if(r()<(mine?.09:.03)&&!(mine&&g.decisions.filter((d:any)=>d.status==='open'&&d.cat).length>=4)){const ev:any=drawStat(s,i,month,r);if(ev){const dd:any={id:g.nextDecision++,kind:'event',cat:ev.cat,evId:ev.id,prov:i,place:i,day:sim.day,deadline:sim.day+MONTH*2,text:ev.text,options:ev.options,status:'open',...(ev.extra||{})};g.decisions.push(dd);
+  // a one-time event from the stats: the further they stray, the more of them; rarer at other courts
+  let busy=false;/* a month that brings one of these brings the player no other new event */
+  if((mine||r()<.35)&&!(mine&&g.decisions.filter((d:any)=>d.status==='open'&&d.cat).length>=4)){const ev:any=drawStat(s,i,month,r);if(ev){busy=mine;const dd:any={id:g.nextDecision++,kind:'event',cat:ev.cat,evId:ev.id,prov:i,place:i,day:sim.day,deadline:sim.day+MONTH*2,text:ev.text,options:ev.options,status:'open',...(ev.extra||{})};g.decisions.push(dd);
    if(!mine||g.player.council){const k=aiPick(ev,ev.ctx);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}}
-  for(let draw=0;draw<(mine?2:1);draw++){const chance=mine?(draw===0?(sim.day-(g.player.since||0)<3600?.6:.3):Math.min(.12,.02+members.length*.003)):.1;
+  for(let draw=0;draw<(busy?0:mine?2:1);draw++){const chance=mine?(draw===0?(sim.day-(g.player.since||0)<3600?.6:.3):Math.min(.12,.02+members.length*.003)):.1;
   if(r()>chance)continue;if(mine&&g.decisions.filter((d:any)=>d.status==='open'&&d.cat).length>=4)continue;
   const place=mine?pick(members,r):i,ev=drawEvent(s,place,month,r);if(!ev)continue;
   if(mine&&!g.player.council){const dd:any={id:g.nextDecision++,kind:'event',cat:ev.cat,evId:ev.id,prov:i,place,day:sim.day,deadline:sim.day+MONTH*2,text:(place!==i?`[${w.provinces[place].name}] `:'')+ev.text,options:ev.options,status:'open',...(ev.extra||{})};g.decisions.push(dd);}
