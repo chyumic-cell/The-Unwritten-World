@@ -1,8 +1,8 @@
 // Betrothals are real: two named people, promised to each other, who are wed when both have come of age.
 // Nothing is invented: both must be alive, unmarried, unrelated by blood, and of the right age.
 import {age,addEvent} from './sim.js';
-import {blood} from './kin.js';
-                                                                                 
+import {blood} from './kin.js';import {wedPair} from './weddings.js';
+                                                                                               
 export const WED_AGE=18;
 export const betrothals=(g    )=>(g.betrothals??=[])               ;
 export const betrothalOf=(g    ,id       )=>betrothals(g).find(x=>x.a===id||x.b===id)||null;
@@ -16,9 +16,9 @@ export function betroth(s    ,from       ,other       ,sovereignOf              
  betrothals(g).push({a:a.id,b:b.id,day:sim.day,houseA:w.provinces[from].name,houseB:w.provinces[b.p].name});
  addEvent(sim,sim.day,'betrothal',from,[a.id,b.id],`${a.n} ${a.f}, child of ${ruler.n} ${ruler.f}, was betrothed to ${b.n} ${b.f} of ${w.provinces[b.p].name}. They will wed when both are ${WED_AGE}.`);
  return `${a.n} ${a.f} was betrothed to ${b.n} ${b.f}`;}
-export function betrothalsMonth(s    ){const sim=s.sim,g=sim.game,L=betrothals(g);if(!L.length)return;
- g.betrothals=L.filter((t          )=>{const a=sim.people[t.a-1],b=sim.people[t.b-1];if(!a||!b)return false;
-  if(a.d!==null||b.d!==null){addEvent(sim,sim.day,'betrothal',a.p,[a.id,b.id],`The betrothal of ${a.n} ${a.f} and ${b.n} ${b.f} ended with a death.`);return false;}
-  if(a.sp>=0||b.sp>=0)return false;
-  if(age(sim,a)>=WED_AGE&&age(sim,b)>=WED_AGE){a.sp=b.id;b.sp=a.id;b.p=a.p;addEvent(sim,sim.day,'marriage',a.p,[a.id,b.id],`${a.n} ${a.f} and ${b.n} ${b.f} were wed, as promised when they were betrothed.`);return false;}
-  return true;});}
+export function betrothalsMonth(s    ){const sim=s.sim,g=sim.game,L=betrothals(g).slice();if(!L.length)return;const drop=(t          )=>{g.betrothals=betrothals(g).filter(x=>x!==t);},full=(q    )=>`${q.n} ${q.f}`;
+ for(const t of L){const a=sim.people[t.a-1],b=sim.people[t.b-1];if(!a||!b){drop(t);continue;}const end=(why       )=>{drop(t);addEvent(sim,sim.day,'betrothal',a.p,[a.id,b.id],`The betrothal of ${full(a)} and ${full(b)} ended ${why}.`);};
+  if(a.d!==null||b.d!==null){end('with a death');continue;}if(a.x||b.x){end('when one of them was banished');continue;}
+  if(a.sp===b.id){drop(t);continue;}if(a.sp>=0||b.sp>=0){end(`when ${full(a.sp>=0?a:b)} married another`);continue;}
+  if(t.hold&&sim.day-t.day<1800)continue;/* a storyline sets the day */
+  if(age(sim,a)>=WED_AGE&&age(sim,b)>=WED_AGE)wedPair(s,[a.id,b.id],'They were promised to each other when they were betrothed.');}}

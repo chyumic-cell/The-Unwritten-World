@@ -7,7 +7,7 @@ import {resolveSailor,resolveHomeSailor} from './charts.js';
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
 import {capitalMonth,resolveFlight} from './capital.js';import {theatreMonth,resolveTheatre} from './theatre.js';import {ownersMonth} from './handover.js';import {budgetsMonth,incomeK,calmParts} from './budgets.js';
-import {kinWord} from './kin.js';import {betrothalsMonth} from './betrothal.js';import {growthMonth,qolOf} from './growth.js';
+import {kinWord} from './kin.js';import {betrothalsMonth,betrothalOf} from './betrothal.js';import {growthMonth,qolOf} from './growth.js';
 import {refugeesMonth,resolveRefugees} from './refugees.js';
 import {townsMonth} from './towns.js';import {townsYear,updateBuildings} from './cities.js';
 import {goodsMonth,resolveGoods,luxuryCalm,validateGoods} from './goods.js';
@@ -376,7 +376,7 @@ function collectNotices(s    ){try{const o0=s.sim.day%7===0||!s.sim.game.player?
  for(const e of sim.events.slice(-fresh)){if(e.kind==='death'&&l&&e.people.some((p       )=>kin.has(p)||p===heirNow)){const q=dead(e.people.find((p       )=>kin.has(p)||p===heirNow)),rel=q?kinWord(sim,l,q)||'relative':'relative',o=successionOutlook(s),next=o?.heirs?.[0],was=q&&q.id===heirNow;
    const why=was?(next?`They were your heir. The line now passes to ${next.n} ${next.f}${kinWord(sim,l,next)?', your '+kinWord(sim,l,next):''}, aged ${Math.floor(age(sim,next))}.`:'They were your heir, and there is no one left in line: if the ruler dies now, the campaign ends. Marry, or have children, soon.'):rel.match(/wife|husband/)?'Your spouse is gone: the ruler may marry again, and any marriage alliance that came with them weakens.':rel.match(/son|daughter|child/)?(next?`Your heir is still ${next.n} ${next.f}.`:'No heir remains.'):'The court mourns.';
    notify(g,sim,'death',e.province,`${e.text} ${q?q.n+' was the ruler\'s '+rel+'.':''} ${why}`);bigNotice(g);continue;}
-  const mine=rl.includes(e.province);if((mine&&ALWAYS.has(e.kind))||e.people.some((p       )=>kin.has(p))&&['death','birth','marriage'].includes(e.kind)||(e.kind==='death'&&(e.province===pl.prov||/fell in battle/.test(e.text)&&mine)))notify(g,sim,e.kind,e.province,e.text);}}
+  const mine=rl.includes(e.province);if((mine&&ALWAYS.has(e.kind))||e.people.some((p       )=>kin.has(p))&&['death','birth','marriage','betrothal'].includes(e.kind)||(e.kind==='death'&&(e.province===pl.prov||/fell in battle/.test(e.text)&&mine)))notify(g,sim,e.kind,e.province,e.text);}}
 // An empty seat at the head of a realm of several provinces is filled by a real notable from anywhere in it.
 function fillSeats(s    ){const w=s.world,sim=s.sim,g=sim.game;if(sim.day%YEAR!==0)return;const taken=new Set((Object.values(sim.leaders)         ).map(z=>z?.id));let pool           =null;
  for(const rt of new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)))){const rl=realm(w,rt),cap=capitalOf(w,g,rt),id=w.provinces[cap].id;if(rl.length<2||lead(sim,w,cap)||g.player&&!g.player.over&&g.player.prov===cap)continue;
@@ -410,7 +410,7 @@ function checkPlayer(s    ){const w=s.world,sim=s.sim,g=sim.game,pl=g.player;if(
 export function arrangeMarriage(s    ){const w=s.world,sim=s.sim,g=sim.game,pl=g.player;if(!pl||pl.over)throw Error('No campaign');const l=lead(sim,w,pl.prov);if(!l)throw Error('No ruler');if(l.sp>=0)throw Error('The ruler is already married');
  const cost=Math.round(w.provinces[pl.prov].population*.05)+10;if(g.treasury[pl.prov]<cost)throw Error(`Needs ${cost} coin`);
  const adj=adjacency(w),places=[pl.prov,...adj[pl.prov]],a=age(sim,l);
- const cands=sim.people.filter((q    )=>q.d===null&&!q.x&&q.sp<0&&q.s!==l.s&&places.includes(q.p)&&q.id!==l.id&&q.fa!==l.fa&&q.id!==l.fa&&q.id!==l.mo&&age(sim,q)>=18&&Math.abs(age(sim,q)-a)<=15&&(l.fa<0||q.fa<0||q.fa!==l.fa)).sort((x    ,y    )=>Math.abs(age(sim,x)-a)-Math.abs(age(sim,y)-a)||x.id-y.id);
+ const cands=sim.people.filter((q    )=>q.d===null&&!q.x&&q.sp<0&&!betrothalOf(g,q.id)&&q.s!==l.s&&places.includes(q.p)&&q.id!==l.id&&q.fa!==l.fa&&q.id!==l.fa&&q.id!==l.mo&&age(sim,q)>=18&&Math.abs(age(sim,q)-a)<=15&&(l.fa<0||q.fa<0||q.fa!==l.fa)).sort((x    ,y    )=>Math.abs(age(sim,x)-a)-Math.abs(age(sim,y)-a)||x.id-y.id);
  const q=cands[0];if(!q)throw Error('No suitable unmarried partner lives nearby');
  g.treasury[pl.prov]-=cost;l.sp=q.id;q.sp=l.id;if(q.p!==l.p)q.p=l.p; // the spouse comes to the ruler's court
  addEvent(sim,sim.day,'marriage',l.p,[l.id,q.id],`${l.n} ${l.f} married ${q.n} ${q.f}, an alliance arranged for ${fmt(cost)} coin.`);return q;}

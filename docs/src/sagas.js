@@ -12,6 +12,8 @@ import {sovereign,realm,capitalOf,realmName,playerRoot,notify} from './game.js';
 import {neighboursOfRealm} from './war.js';
 import {addEvent,MONTH} from './sim.js';
 import {rng} from './core.js';
+import {courtCouple,townCouple,houseOf,rulerOf,freeToWed,nameOf,introduce,relOf} from './weddings.js';
+import {rulesElsewhere} from './sim.js';import {betrothals} from './betrothal.js';
 // an answer: label, what it means, effects (c coin, f grain, p people, s stability, w works, h/a/g/j/e/l moods,
 // o opinion of the other court, A:act), its tone, how it turns the dials ('loyal+2 danger-1 #spared'), and an ending
 // to go to at once ('' = carry on)
@@ -28,17 +30,33 @@ export function turn(spec       ,d                      ,m                      
 export function pickVersion(ch          ,d                      ,m                      ){return ch.find(v=>holds(v.if,d,m))||ch[ch.length-1];}
 // the dial that has gone past its limit, if any: 'loyal+' or 'danger-'
 export function overLimit(sg     ,d                      ){for(const k of Object.keys(sg.dials)){const v=d[k]??0;if(v>=LIMIT&&sg.ends[k+'+'])return k+'+';if(v<=-LIMIT&&sg.ends[k+'-'])return k+'-';}return '';}
-function effects(code       ,pop       ){const acts         =[];let op=0;const rest=code.split(' ').filter(t=>{if(t.startsWith('A:')){acts.push(t.slice(2));return false;}if(/^o-?\d/.test(t)){op+=Number(t.slice(1));return false;}return true;}).join(' ');
- const fx    =fxOf(rest,pop);if(op)fx.op=op;if(acts.length)fx.act=acts[0];for(const k of ['coin','food','pop'])if(fx[k])fx[k]=Math.round(fx[k]);return fx;}
+// Sagas about marriages are played by real people. 'A:wed:groom:bride' weds the two who hold those parts; a run begun before
+// this was so has no cast, and tells its story with the old names and without the deed.
+const personOf=(s    ,id    )=>id>0?s.sim.people[id-1]:null;
+const CAST                                                                                                            ={
+ bride:(s,rt)=>{for(const o of neighboursOfRealm(s.world,rt)){const c=courtCouple(s,rt,o,1);if(c)return {ids:{groom:c.a.id,bride:c.b.id},other:o,place:c.a.p};}return null;},
+ pretender:(s,rt,r)=>{const R=realm(s.world,rt);for(let k=0;k<4;k++){const i=R[Math.floor(r()*R.length)],c=townCouple(s,i,r);if(c&&s.sim.day-c.a.b<=35*360)return {ids:{who:c.a.id},place:i};}return null;}};
+// the pretender's match, and the daughter the people would give him, are found when the question comes up
+function recast(s    ,run    ){if(run.id!=='pretender'||run.ch!==6||!run.ids?.who||run.m.match||run.m.daughter)return;const who=personOf(s,run.ids.who),r=rng(s.world.settings.seed+'/cast/'+run.n);if(!freeToWed(s,who))return;const near=(q    )=>Math.abs(q.b-who.b)<=15*360;
+ const c=[0,1,2,3].map(()=>townCouple(s,who.p,r,[who.id])).find(c=>c&&near(c.b));if(c){run.ids.match=c.b.id;run.m.match=1;}
+ const l=rulerOf(s,run.root),d=houseOf(s,run.root).find(q=>q.id!==l?.id&&!q.s&&freeToWed(s,q)&&s.sim.day-q.b>=18*360&&near(q)&&!rulesElsewhere(s.sim,q));if(!d)return;const o=[0,1,2].map(()=>townCouple(s,d.p,r,[who.id])).find(c=>c&&Math.abs(c.a.b-d.b)<=15*360);if(o){run.ids.daughter=d.id;run.ids.suitor=o.a.id;run.m.daughter=1;}}
+// why the story cannot go on: someone in it has died, been sent away, or married elsewhere
+function castLost(s    ,run    )       {if(!run.ids)return '';for(const k of ['groom','bride','who']){const q=personOf(s,run.ids[k]);if(!q)continue;if(q.d!==null)return `${nameOf(q)} has died, and the story ends there.`;if(q.x&&run.id!=='exilereturn')return `${nameOf(q)} was banished, and the story ends there.`;}
+ const a=personOf(s,run.ids.groom),b=personOf(s,run.ids.bride);if(a&&b&&a.sp!==b.id&&(run.ch>=4||a.sp>=0||b.sp>=0))return `${nameOf(a)} and ${nameOf(b)} are not to be a couple after all.`;return '';}
+function castWords(s    ,run    )                      {const I=run.ids;if(!I)return {};const O                      ={},P=(k       )=>personOf(s,I[k]),g=P('groom'),b=P('bride'),w=P('who');
+ if(w){O.who=w.n;O.whofull=nameOf(w);}if(b&&g){const l=rulerOf(s,run.root);O.bride=b.n;O.bridefull=`${nameOf(b)} (aged ${Math.floor((s.sim.day-b.b)/360)})`;O.groom=g.n;O.groomis=l&&l.id===g.id?'you':`${relOf(s,g,run.root,true)} ${nameOf(g)}`;O.land=s.world.provinces[b.home??b.p].name;}
+ for(const k of ['match','daughter','suitor']){const q=P(k);if(q){O[k]=q.n;O[k+'is']=introduce(s,q,k==='daughter');}}return O;}
+function effects(code       ,pop       ,ids                       ){const acts         =[];let op=0,pair              =null;const rest=code.split(' ').filter(t=>{if(t.startsWith('A:')){const [a,x,y]=t.slice(2).split(':');if(!x)acts.push(a);else if(ids?.[x]&&(!y||ids[y])){acts.push(a);if(y)pair=[ids[x],ids[y]];}return false;}if(/^o-?\d/.test(t)){op+=Number(t.slice(1));return false;}return true;}).join(' ');
+ const fx    =fxOf(rest,pop);if(op)fx.op=op;if(acts.length)fx.act=acts[0];if(pair)fx.pair=pair;for(const k of ['coin','food','pop'])if(fx[k])fx[k]=Math.round(fx[k]);return fx;}
 function filler(sg     ,run    ,s    ){const w=s.world,g=s.sim.game,V=sg.V[run.v%sg.V.length]||{},P=w.provinces[run.place],ruler=(()=>{const l=s.sim.leaders[w.provinces[capitalOf(w,g,run.root)]?.id];const q=l?s.sim.people[l.id-1]:null;return q?q.n+' '+q.f:'the ruler';})();
- const other=run.other&&realm(w,run.other).length?realmName(w,g,run.other):'a neighbouring court',faith=(()=>{try{return ctxOf(s,run.place,0).faithName||'the old faith';}catch{return 'the old faith';}})();
- return (t       )=>t.replace(/\{([a-zA-Z]+)\}/g,(m0,k)=>k==='p'?P?.name||'the town':k==='n'?other:k==='ruler'?ruler:k==='faith'?faith:k==='realm'?realmName(w,g,run.root):V[k]??m0).replace(/^./,m=>m.toUpperCase()).replace(/([.!?]\s+)([a-z])/g,(m0,a,b)=>a+b.toUpperCase());}
+ const C=castWords(s,run),other=run.other&&realm(w,run.other).length?realmName(w,g,run.other):'a neighbouring court',faith=(()=>{try{return ctxOf(s,run.place,0).faithName||'the old faith';}catch{return 'the old faith';}})();
+ return (t       )=>t.replace(/\{([a-zA-Z]+)\}/g,(m0,k)=>k==='p'?P?.name||'the town':k==='n'?other:k==='ruler'?ruler:k==='faith'?faith:k==='realm'?realmName(w,g,run.root):C[k]??V[k]??m0).replace(/^./,m=>m.toUpperCase()).replace(/([.!?]\s+)([a-z])/g,(m0,a,b)=>a+b.toUpperCase());}
 // one chapter as a decision for the court that is living the saga
-function chapterDecision(s    ,run    ,month       ){const w=s.world,sim=s.sim,g=sim.game,sg=SAGAS.find(x=>x.id===run.id);if(!sg)return null;const ver=pickVersion(sg.ch[run.ch],run.d,run.m),F=filler(sg,run,s),pop=w.provinces[run.place]?.population||1000;
- const options       =ver.o.map((o,k)=>({key:'o'+k,label:F(o[0]),detail:F(o[1]),fx:effects(o[2],pop),tone:o[3]}        )).map(o=>({...o,detail:o.detail+effectLine(o.fx,pop)}));
+function chapterDecision(s    ,run    ,month       ){const w=s.world,sim=s.sim,g=sim.game,sg=SAGAS.find(x=>x.id===run.id);if(!sg)return null;recast(s,run);const ver=pickVersion(sg.ch[run.ch],run.d,run.m),F=filler(sg,run,s),pop=w.provinces[run.place]?.population||1000;
+ const options       =ver.o.map((o,k)=>({key:'o'+k,label:F(o[0]),detail:F(o[1]),fx:effects(o[2],pop,run.ids),tone:o[3]}        )).map(o=>({...o,detail:o.detail+effectLine(o.fx,pop)}));
  /* an unanswered chapter takes the last answer: put the quietest one there (neutral, else cautious) */
  const quiet=options.findIndex(o=>o.tone==='neutral')>=0?options.findIndex(o=>o.tone==='neutral'):options.findIndex(o=>o.tone==='cautious');if(quiet>=0&&quiet<options.length-1)options.push(...options.splice(quiet,1));
- const cap=capitalOf(w,g,run.root);return {id:g.nextDecision++,kind:'event',cat:sg.cat,evId:'saga:'+sg.id,saga:run.n,prov:cap,place:run.place,other:run.other,day:sim.day,deadline:sim.day+MONTH*3,
+ const cap=capitalOf(w,g,run.root);return {id:g.nextDecision++,kind:'event',cat:sg.cat,evId:'saga:'+sg.id,saga:run.n,prov:cap,place:run.place,other:run.other,...(run.ids?{person:run.ids.who||run.ids.groom,person2:run.ids.bride||run.ids.match}:{}),day:sim.day,deadline:sim.day+MONTH*3,
   text:`${F(sg.title)} · chapter ${run.ch+1}. ${F(ver.t)}`,options,status:'open'};}
 const runsOf=(g    )=>(g.sagaRuns??=[])         ;
 // a court's answer turns the dials; the saga ends, or the next chapter is set for some months on
@@ -48,16 +66,18 @@ export function sagaChose(s    ,d    ,key       ){const g=s.sim.game,run=runsOf(
  run.ch++;run.due=Math.floor(s.sim.day/MONTH)+3+((run.n*7+run.ch*5)%6);}
 function finish(s    ,run    ,sg     ,end       ){const w=s.world,sim=s.sim,g=sim.game,e=sg.ends[end]||sg.ends.done;run.over=end;g.sagaRuns=runsOf(g).filter(x=>x!==run);(g.sagaDone??=[]).push({id:sg.id,root:run.root,end,day:sim.day,path:run.path.join('')});if(g.sagaDone.length>200)g.sagaDone.shift();
  if(!e)return;const F=filler(sg,run,s),text=`${F(sg.title)}: ${F(e[0])}`,pop=w.provinces[run.place]?.population||1000;
- if(e[1]){const tmp    ={id:-run.n,place:run.place,prov:run.place,other:run.other,options:[{key:'end',label:F(sg.title),detail:'',fx:effects(e[1],pop),tone:'neutral'}]};try{applyEvent(s,tmp,'end');}catch{}}
+ if(e[1]){const tmp    ={id:-run.n,place:run.place,prov:run.place,other:run.other,person:run.ids?.who,options:[{key:'end',label:F(sg.title),detail:'',fx:effects(e[1],pop,run.ids),tone:'neutral'}]};try{applyEvent(s,tmp,'end');}catch{}}
  addEvent(sim,sim.day,'decision',run.place,[],text);const pr=g.player&&!g.player.over?playerRoot(w,g):null;if(pr&&run.root===pr)notify(g,sim,'event',run.place,text);
  if(e[2])start(s,run.root,e[2],run,Math.floor(sim.day/MONTH)+24+((run.n*13)%36));}
 function start(s    ,rt       ,id       ,from    ,due       ){const w=s.world,g=s.sim.game,R=realm(w,rt);if(!R.length)return null;const sg=SAGAS.find(x=>x.id===id);if(!sg)return null;
- const r=rng(w.settings.seed+'/saga/'+id+'/'+s.sim.day+'/'+rt),place=from&&sovereign(w,from.place)===rt?from.place:R[Math.floor(r()*R.length)],nb=neighboursOfRealm(w,rt),other=from?.other&&realm(w,from.other).length?from.other:nb.length?nb[Math.floor(r()*nb.length)]:null;
- g.sagaN=(g.sagaN||0)+1;const run={n:g.sagaN,id,v:from?from.v:Math.floor(r()*Math.max(1,sg.V.length)),root:rt,place,other,ch:0,d:{...sg.dials},m:{...(from?.m||{})},path:[],due,from:from?.id};runsOf(g).push(run);
+ const cast=!from&&CAST[id]?CAST[id](s,rt,rng(w.settings.seed+'/cast/'+id+'/'+s.sim.day+'/'+rt)):null;if(!from&&CAST[id]&&!cast)return null;/* no one could play the parts */
+ const r=rng(w.settings.seed+'/saga/'+id+'/'+s.sim.day+'/'+rt),place=cast?.place!==undefined?cast.place:from&&sovereign(w,from.place)===rt?from.place:R[Math.floor(r()*R.length)],nb=neighboursOfRealm(w,rt),other=cast?.other?cast.other:from?.other&&realm(w,from.other).length?from.other:nb.length?nb[Math.floor(r()*nb.length)]:null;
+ g.sagaN=(g.sagaN||0)+1;const run={n:g.sagaN,id,v:from?from.v:Math.floor(r()*Math.max(1,sg.V.length)),root:rt,place,other,...(cast||from?.ids?{ids:{...(cast?.ids||from.ids)}}:{}),ch:0,d:{...sg.dials},m:{...(from?.m||{})},path:[],due,from:from?.id};runsOf(g).push(run);
  ((g.sagaSeen??={})[rt]??=[]).push(id);if(g.sagaSeen[rt].length>40)g.sagaSeen[rt].shift();return run;}
 // monthly: chapters that are due become decisions; now and then a court with no saga under way begins one
 export function sagasMonth(s    ,month       ){sagaHook.fn=onSagaAnswer;const w=s.world,sim=s.sim,g=sim.game;if(!SAGAS.length)return;const r=rng(w.settings.seed+'/sagas/'+month),pr=g.player&&!g.player.over?playerRoot(w,g):null;
  for(const run of runsOf(g).slice()){if(!realm(w,run.root).length){g.sagaRuns=runsOf(g).filter(x=>x!==run);continue;}if(run.due>month||run.waiting)continue;if(sovereign(w,run.place)!==run.root)run.place=capitalOf(w,g,run.root);
+  const lost=castLost(s,run);if(lost){g.sagaRuns=runsOf(g).filter(x=>x!==run);if(run.ids.bride)g.betrothals=betrothals(g).filter((t    )=>!(t.hold&&t.a===run.ids.groom&&t.b===run.ids.bride));const T=`${filler(SAGAS.find(x=>x.id===run.id) ,run,s)(SAGAS.find(x=>x.id===run.id) .title)}: ${lost}`;addEvent(sim,sim.day,'decision',run.place,[],T);if(run.root===pr)notify(g,sim,'event',run.place,T);continue;}
   const dd    =chapterDecision(s,run,month);if(!dd)continue;g.decisions.push(dd);run.waiting=dd.id;
   if(run.root!==pr){const c=ctxOf(s,dd.place,month);const k=aiPick({options:dd.options,cat:dd.cat,id:dd.evId},c);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}
  for(const rt of new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)))){if(runsOf(g).some(x=>x.root===rt))continue;const chance=rt===pr?.05:.025;if(r()>chance)continue;
