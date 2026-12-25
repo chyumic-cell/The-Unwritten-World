@@ -153,7 +153,9 @@ function borderVillages(w:any){
 export function localShares(world:any,x:number,y:number,d:number){const field=world.fields[d];if(!field)return null;const out:number[]=[];
  const pools=world.originPools?.[d],town=pools?world.provinces[world.zones[Math.round(y)*W+Math.round(x)]]:undefined,region=town?.origin;
  if(town?.valley?.[d])return town.valley[d];
- let sum=0;for(let k=0;k<20;k++){const v=region!==undefined&&pools[k]!==region?0:sample(field.subarray(k*FW*FH,(k+1)*FW*FH),x/4,y/4,FW,FH);out.push(v);sum+=v;}return region!==undefined?contactShares(out):out.map(v=>v/(sum||1));}
+ // the same reading as sample(), with the place found once for all twenty layers
+ const X=clamp(x/4,0,FW-1.001),Y=clamp(y/4,0,FH-1.001),i=Math.floor(X),j=Math.floor(Y),u=X-i,t=Y-j,at=j*FW+i,layer=FW*FH;
+ let sum=0;for(let k=0;k<20;k++){const q=k*layer+at,v=region!==undefined&&pools[k]!==region?0:lerp(lerp(field[q],field[q+1],u),lerp(field[q+FW],field[q+FW+1],u),t);out.push(v);sum+=v;}return region!==undefined?contactShares(out):out.map(v=>v/(sum||1));}
 export function overlap(a:number[]|null,b:number[]|null){if(!a||!b)return null;return a.reduce((s,v,k)=>s+Math.min(v,b[k]||0),0);}
 export function similarity(a:any,b:any,factor=-1){const scores=a.map((v:any,d:number)=>overlap(v,b[d]));const valid=scores.filter((v:any,d:number)=>v!==null&&(factor<0||factor===d));return {scores,value:valid.length?valid.reduce((s:number,v:number)=>s+v,0)/valid.length:null};}
 export function aggregatePopulation(provinces:any[]){const total=provinces.reduce((s,p)=>s+p.population,0);return [0,1,2,3].map(d=>{if(!total||provinces.every(p=>!(p.populationShares||p.shares)[d]))return null;const shares=new Array(20).fill(0);let known=0;for(const p of provinces){const src=(p.populationShares||p.shares)[d];if(!src)continue;known+=p.population;for(let k=0;k<20;k++)shares[k]+=src[k]*p.population;}return shares.map(n=>n/known);});}

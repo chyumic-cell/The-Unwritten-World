@@ -1,14 +1,14 @@
 import {pts,rarity,rareTag} from './core.ts';
 // The Family and People tabs: marry anyone off, see who comes after you, and look anybody up.
 import {age,SKILLS,TRAITS} from './sim.ts';
-import {faceSvg} from './face.ts';
+import {facePic} from './face.ts';
 import {realm,playerRoot,sovereign,capitalOf,successionOutlook} from './game.ts';
 import {levelOf,met} from './sight.ts';
 import {relatives,kinWord,claimWorth} from './kin.ts';
 import {SEATS,candidates,appoint} from './council.ts';
 import {household,unready,suitors,wed,folk,roleOf,divisionsOf,succession,heirChoices,nameHeir,claimants} from './people.ts';
 export function initPeopleUi(c:any){const {esc}=c,S=()=>c.state();let marrying:number|null=null,open:number|null=null,text='',where='mine',sort:any='able',shown=30,look:number|null=null;
- const nm=(q:any)=>esc(q.n+' '+q.f),yr=(q:any)=>Math.floor(age(S().sim,q)),face=(q:any,size=44)=>`<span class="face">${faceSvg(q,age(S().sim,q),{size})}</span>`;
+ const nm=(q:any)=>esc(q.n+' '+q.f),yr=(q:any)=>Math.floor(age(S().sim,q)),face=(q:any,size=44)=>`<span class="face">${facePic(q,age(S().sim,q),{size})}</span>`;
  const traits=(q:any)=>[...new Set(q.tr.map((t:number)=>TRAITS[t]))].join(', '),best=(q:any)=>{const k=q.sk.indexOf(Math.max(...q.sk));return `best at ${SKILLS[k].toLowerCase()} (${pts(q.sk[k])} of 100)`;};
  // Everyone's family, living and dead, with a button on every name.
  const span=(q:any)=>{const y=(d:number)=>{const n=Math.floor(d/360)+1;return n>0?'in year '+n:`${1-n} years before Year 1`;};return q.d===null?`${yr(q)}`:`(died at ${Math.floor(age(S().sim,q))}, ${y(q.d)})`;};

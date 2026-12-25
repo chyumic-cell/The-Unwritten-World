@@ -46,18 +46,19 @@ export function cityPlots(w:any,count?:(i:number)=>number):Built[][]{const L=lay
 export function townMix(p:any,parts=24):number[]{const s=p.shares?.[0];if(!s)return [0];const out:number[]=[],want=s.map((v:number)=>v*parts);while(out.length<parts){let k=0;for(let i=1;i<want.length;i++)if(want[i]>want[k])k=i;out.push(k);want[k]-=1;}return out;}
 // Physical buildings are saved per plot. Views never update this history.
 export type Structure={kind:number;since:number|null};
-export function updateBuildings(s:any,decay=false){const w=s.world,g=s.sim.game,day=s.sim.day;
+export function updateBuildings(s:any,decay=false){{const it=buildingSteps(s,decay);while(!it.next().done);}}
+export function* buildingSteps(s:any,decay=false):Generator<void,void,void>{const w=s.world,g=s.sim.game,day=s.sim.day;
  let changed=false;const desired=cityPlots(w),history=g.structures??=(desired.map(()=>({})) as Record<string,Structure>[]);
  // Older saves have only town-level capacity; retain those structures during migration.
  const legacy=g.built?cityPlots(w,i=>Math.max(homes(w,w.provinces[i]),g.built[i]||0)):desired;
- desired.forEach((plots,i)=>{const H=history[i]??={};if(!Object.keys(H).length)for(const q of legacy[i]){H[q.id]={kind:q.kind,since:null};changed=true;}
+ yield;for(let i=0;i<desired.length;i++){if(i%80===79)yield;const plots=desired[i];const H=history[i]??={};if(!Object.keys(H).length)for(const q of legacy[i]){H[q.id]={kind:q.kind,since:null};changed=true;}
   const want=new Map(plots.map(q=>[String(q.id),q.kind]));
   for(const q of plots){const old=H[q.id];if(!old||q.kind>=old.kind){if(!old||old.kind!==q.kind||old.since!==null)changed=true;H[q.id]={kind:q.kind,since:null};}}
   for(const [id,b] of Object.entries(H) as [string,Structure][]){const need=want.get(id)??-1;if(need>=b.kind)continue;
    if(b.since===null){b.since=day;changed=true;}
    if(decay&&day-b.since>=720){b.kind--;b.since=b.kind>need?day:null;changed=true;if(b.kind<0)delete H[id];}
   }
- });
+ }
  if(changed||g.buildingVersion===undefined)g.buildingVersion=(g.buildingVersion||0)+1; // the map is only redrawn when a building really changed
 }
 export function townsYear(s:any){updateBuildings(s,true);}

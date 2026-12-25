@@ -28,19 +28,19 @@ export const PROFILES:Profile[]=[
  {on:'p ph k th s b r m',vo:'a ai au o u',co:' t n m r',shapes:'CVC CV CV CV',lens:[2,3,3,3,4],fam:'an ath ya',place:'pura than sai nagar',pre:'Sri Maha',post:'pur nagar',faith:'ism ana',max:13},
  {on:'r rr t k n f h',vo:'a o e ei u',co:' r rt rn ll',shapes:'CVC CV CVC',lens:[1,1,2,2,3],fam:'arr ert ian',place:'tor fell nar wick',pre:'Kil Ard Dun',post:'wick ton',faith:'ism ites',max:11},
  {on:'l v h n s k g',vo:'ue oe ia a e o',co:'  l s ph',shapes:'CV CV CVC V',lens:[2,3,3,4,4],fam:'uel ias os',place:'huel osera ven polis',pre:'Neo Hel',post:'polis ia',faith:'ism ites ian',max:12}];
-const words=(s:string)=>s.split(' ');
+const cut=new Map<string,string[]>();const words=(s:string)=>{let l=cut.get(s);if(!l)cut.set(s,l=s.split(' '));return l;};
 const cap=(s:string)=>s.replace(/(^|[ '-])([a-zà-ÿ])/g,(_,a,b)=>a+b.toUpperCase());
 type Bank={given:string[];family:string[];places:string[]};
 const pickFrom=<T>(r:()=>number,a:T[])=>a[Math.floor(r()*a.length)];
 // Every syllable differs from its neighbour; no letter three times in a row; no unbroken stretch of consonants longer than three.
-const VOW=/[aeiouy]/;
-function clean(w:string,parts:string[],k:number){if(/(.)\1\1/.test(w)||/[aeiouy]{3}/.test(w)||new RegExp('[^aeiouy\' -]{'+(k===12?5:4)+'}').test(w))return false;
+const VOW=/[aeiouy]/,KNOT4=/[^aeiouy' -]{4}/,KNOT5=/[^aeiouy' -]{5}/;
+function clean(w:string,parts:string[],k:number){if(/(.)\1\1/.test(w)||/[aeiouy]{3}/.test(w)||(k===12?KNOT5:KNOT4).test(w))return false;
  for(let i=1;i<parts.length;i++)if(VOW.test(parts[i-1].slice(-1))&&VOW.test(parts[i][0]))return false; // no two vowels meeting between syllables
  const first=parts.map(x=>x.replace(/^(.)(h|k|g|s|r)?.*/,'$1')); return new Set(first).size===first.length||parts.length>4;} // syllables do not start alike
 function word(p:Profile,r:()=>number,short=false){const k=PROFILES.indexOf(p);for(let t=0;t<40;t++){
  const n=short?Math.min(2,pickFrom(r,p.lens)):pickFrom(r,p.lens),parts:string[]=[];
  for(let i=0;i<n;i++){const shape=pickFrom(r,words(p.shapes));let s='';
-  let seen=false;for(const ch of shape){if(ch==='V'){s+=pickFrom(r,words(p.vo));seen=true;}else s+=pickFrom(r,seen?p.co.split(' '):words(p.on));}
+  let seen=false;for(const ch of shape){if(ch==='V'){s+=pickFrom(r,words(p.vo));seen=true;}else s+=pickFrom(r,seen?words(p.co):words(p.on));}
   parts.push(s);if(i&&parts[i]===parts[i-1])parts[i]=pickFrom(r,words(p.vo))+pickFrom(r,words(p.on));}
  // the sounds of the last syllable decide how a name ends
  const j=p.join||'';let w=parts.join(j);if(!w)continue;
@@ -50,7 +50,7 @@ function word(p:Profile,r:()=>number,short=false){const k=PROFILES.indexOf(p);fo
 // All twenty banks at once, so that no name appears in two traditions.
 const all=new Map<string,Bank[]>();
 function build(seed:string):Bank[]{const taken=new Set<string>();return PROFILES.map((p,k)=>{const r=rng(seed+'/tradition-v3/'+k);
-  const fill=(make:()=>string)=>{const out:string[]=[];let a=0;while(out.length<200){const s=make();if(a++>60000)throw Error('Naming bank exhausted: '+k);if(taken.has(s)||out.includes(s))continue;taken.add(s);out.push(s);}return out;};
+  const fill=(make:()=>string)=>{const out:string[]=[];let a=0;while(out.length<200){const s=make();if(a++>60000)throw Error('Naming bank exhausted: '+k);if(taken.has(s))continue;taken.add(s);out.push(s);}return out;};
   const given=fill(()=>word(p,r)),family=fill(()=>{const t=r();const w=word(p,r,true);return cap(t<.55?w+pickFrom(r,words(p.fam)):t<.8?w:word(p,r,true)+' '+word(p,r,true)).replace(/(.)\1\1/g,'$1$1');});
   const stem=()=>word(p,r,true),place=()=>pickFrom(r,words(p.place)),
    places=fill(()=>{const t=r();let s:string;
