@@ -7,6 +7,7 @@
 //    refusing makes peace with the attacker and counts as a broken oath, exactly as it does for a computer court.
 // A broken oath is remembered for good: every court reads a realm's record (kept against broken) before it swears a
 // pact or a treaty with it, and the abandoned realm hates the oath-breaker for years.
+import {openOf} from './desk.ts';
 import {capitalOf,playerRoot,notify,realmName} from './game.ts';
 import {ensureWar,declareWar,atWar} from './war.ts';
 import {addOpinion} from './events.ts';
@@ -20,7 +21,7 @@ const rec=(g:any,rt:string)=>ensureOaths(g)[rt]??={kept:0,broke:0,last:-1,story:
 export const credibility=(g:any,rt:string)=>{const r=ensureOaths(g)[rt];return r?(r.kept+2)/(r.kept+r.broke+3):2/3;};
 export const credWord=(c:number)=>c>=.8?'keeps its word':c>=.6?'mostly keeps its word':c>=.4?'is known to break its word':'cannot be trusted to keep its word';
 const nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt);
-const busy=(g:any,rt:string,except:string)=>ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
+const busy=(g:any,rt:string,except:string)=>openOf(ensureWar(g).wars).some((x:any)=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
 
 export function keep(s:any,who:string,victim:string){const g=s.sim.game,r=rec(g,who);r.kept++;r.last=s.sim.day;r.story.push(`kept its oath to ${nm(s,victim)}`);if(r.story.length>6)r.story.shift();addOpinion(g,victim,who,15);}
 export function breakOath(s:any,who:string,victim:string,why:string){const g=s.sim.game,r=rec(g,who);r.broke++;r.last=s.sim.day;r.story.push(`abandoned ${nm(s,victim)}${why?' ('+why+')':''}`);if(r.story.length>6)r.story.shift();

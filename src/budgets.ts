@@ -7,6 +7,7 @@
 // What a town has moves its stability, its quality of life (and so who moves in), its tax receipts, how long its people
 // live, how learned they are, how corrupt its officials are, and how long its walls hold. Pushing a service past its sweet
 // spot also makes some events likely (see BUDGET_EVENTS), and those can cost more than the money.
+import {openOf} from './desk.ts';
 import {clamp} from './core.ts';
 import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
 import {capacity,SKILLS} from './sim.ts';import {corruption} from './offices.ts';
@@ -100,15 +101,16 @@ const HARMS=new Set(['police','courts','relief','culture','temples','heralds']);
 const sizeOf=(p:any)=>clamp(Math.log10(Math.max(10,p.population)/300)/2.6,0,1);/* 0 for a hamlet, 1 at about 120,000 */
 /* worked out once a day per town and service: needs change slowly, and many parts of the month ask */
 const SAT=new Map<string,number>(SKEYS.map((k,i)=>[k,i]));
-const NEEDS=new WeakMap<any,{day:number;m:Map<number,number>}>();
-export function needOf(s:any,k:string,i:number){let c=NEEDS.get(s.sim.game);if(!c||c.day!==s.sim.day){c={day:s.sim.day,m:new Map()};NEEDS.set(s.sim.game,c);}const key=i*32+(SAT.get(k)??-1);let v=c.m.get(key);if(v===undefined){v=needRaw(s,k,i);c.m.set(key,v);}return v;}
-function needRaw(s:any,k:string,i:number){const w=s.world,g=s.sim.game,p=w.provinces[i],size=sizeOf(p),crowd=clamp(p.population/Math.max(1,capacity(p)),0,1.5),
+const NEEDS=new WeakMap<any,{day:number;rows:Float64Array[]}>();
+export function needOf(s:any,k:string,i:number){let c=NEEDS.get(s.sim.game);const now=s.sim.day%30===0?s.sim.day-1:s.sim.day;/* the last day's reckoning and the new month's work are one sitting: asked once */if(!c||c.day!==now){c={day:now,rows:[]};NEEDS.set(s.sim.game,c);}const at=SAT.get(k);return at===undefined?.5:(c.rows[i]??=needRow(s,i))[at];}
+/* everything one town needs, worked out together and handed over as one packet */
+function needRow(s:any,i:number):Float64Array{const w=s.world,g=s.sim.game,p=w.provinces[i],size=sizeOf(p),crowd=clamp(p.population/Math.max(1,capacity(p)),0,1.5),
   poor=1-econOf(s,i)/100,hungry=g.food[i]/Math.max(1,p.population)<2?1:0,calm=(g.stab[i]??50)/100,me=sovereign(w,i),n=realm(w,me).length,
-  war=(g.war?.wars||[]).some((x:any)=>x.open&&(x.a===me||x.b===me)),graft=(()=>{const l=s.sim.leaders[p.id];return l?corruption(s.sim.people[l.id-1])/10:.3;})();
+  war=openOf(g.war?.wars).some((x:any)=>x.open&&(x.a===me||x.b===me)),graft=(()=>{const l=s.sim.leaders[p.id];return l?corruption(s.sim.people[l.id-1])/10:.3;})();
  const v:Record<string,number>={police:.08+.6*size+.15*(1-calm)+.1*poor,courts:.1+.35*size+.3*graft,relief:.05+.55*poor+.25*hungry,culture:.1+.6*(1-poor)+.1*size,
   temples:.1+.6*(g.devout?.[i]??.3),heralds:.1+.45*Math.min(1,n/40)+.2*(1-calm),health:.25+.55*crowd*(.5+.5*size),water:.15+.65*crowd*(.4+.6*size),housing:.15+.6*crowd,
   markets:.25+.45*(1-poor)+.2*size,farms:.3+.5*hungry,industry:.35+.4*size,settlers:.4,walls:.2+.5*(war?1:0),schools:.7,scholars:.6};
- return clamp(v[k]??.5,.06,.95);}
+ return Float64Array.from(SKEYS,k=>clamp(v[k]??.5,.06,.95));}
 // what a service gives, from what the town has against what it needs: up to 1 when it has enough; services that can do harm
 // turn sour well past the need; the others only give a little more for a lot more money
 export function benefitOf(s:any,k:string,i:number){const r=have(s,k,i)/needOf(s,k,i)+(k==='police'?.5:0);if(r<=1)return r;if(HARMS.has(k))return r<=1.2?1:Math.max(-1.5,1-(r-1.2)*2.5);return 1+.15*Math.min(1,r-1);}

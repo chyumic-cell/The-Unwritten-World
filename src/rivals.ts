@@ -2,6 +2,7 @@
 // border, recent conquests, a growing gap in strength, broken or missing ties), judges whether it could survive a war,
 // and acts on that judgement: strike first if it could win, arm and find an ally if it could hold, or buy time if it
 // would be crushed. Nothing is hidden from the player: every number here can be read in the Diplomacy tab.
+import {openOf} from './desk.ts';
 import {defiance} from './factions.ts';
 import {vigour} from './worn.ts';
 import {judged,insight} from './sight.ts';
@@ -18,7 +19,7 @@ export type Guard={a:string;b:string;until:number;cover?:string};
 export function ensureRivals(g:any){g.rivals??={};g.guards??=[];return g.rivals as Record<string,Rival>;}
 const nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt);
 const fmt=(n:number)=>Math.round(n).toLocaleString('en-US');
-const inWar=(g:any,rt:string,except?:string)=>ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
+const inWar=(g:any,rt:string,except?:string)=>openOf(ensureWar(g).wars).some((x:any)=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
 // People who could still be called up, plus soldiers already standing, who count for more the better they are drilled.
 export function warPower(s:any,rt:string){const w=s.world,g=s.sim.game;return realm(w,rt).reduce((t:number,i:number)=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)+ensureWar(g).armies.filter((a:any)=>a.owner===rt).reduce((t:number,a:any)=>t+a.str*3*(.85+(a.drill??10)/300)*(.55+.45*a.morale/100)/.83,0);}
 export const guardsOf=(g:any,rt:string,day:number)=>(g.guards||[]).filter((x:Guard)=>x.until>day&&(x.a===rt||x.b===rt)&&(!x.cover||x.cover===rt)).map((x:Guard)=>x.a===rt?x.b:x.a) as string[];

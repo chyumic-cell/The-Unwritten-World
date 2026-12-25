@@ -1,0 +1,15 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import '../src/events.ts';import {luck,luckThisMonth,LUCK_A_YEAR} from '../src/fortune.ts';import {openOf,livingIn,wholeNumbers} from '../src/desk.ts';
+import {rng} from '../src/core.ts';import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';import {initGame,advanceGame,startCampaign,validateGame,sovereign,playerRoot} from '../src/game.ts';
+test('luck goes both ways, about evenly, as often as a player meets an event',()=>{const r=rng('luck'),N=20000,sum={},up={},down={};let months=0;
+ for(let k=0;k<N;k++){if(luckThisMonth(r))months++;const f=luck(r,1000,false);for(const q of ['coin','stab','food','works','nat'])if(f[q]){sum[q]=(sum[q]||0)+f[q];(f[q]>0?up:down)[q]=((f[q]>0?up:down)[q]||0)+1;}}
+ assert.ok(Math.abs(months/N*12-LUCK_A_YEAR)<.3);for(const q of ['coin','stab'])assert.ok(up[q]/down[q]>.85&&up[q]/down[q]<1.18,q+' '+up[q]+'/'+down[q]);assert.ok(Math.abs(sum.stab/N)<.1);assert.ok(up.food&&down.food&&up.nat&&down.nat);});
+test('computer countries are never asked anything: no events, no sagas; only the player is',()=>{const s={world:generate({seed:'fort',count:100,pattern:'Mixed continents'})};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);
+ startCampaign(s,s.world.provinces.findIndex(p=>p.population>400),{lead:'council',succ:'ability',defense:'militia'});let mine=0;
+ for(let m=0;m<96&&!g.player.over;m++){advanceGame(s,30);const me=playerRoot(s.world,g);for(const d of g.decisions)if(d.kind==='event'&&d.day===s.sim.day){assert.equal(sovereign(s.world,d.prov),me,d.text);mine++;}assert.ok((g.sagaRuns||[]).every(x=>x.root===me));}
+ assert.ok(mine>10,'the player met only '+mine);assert.deepEqual([...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)],[]);});
+test('the desk hands out the same answers as the whole register',()=>{const wars=[{open:true,a:1},{open:false,a:2}];assert.equal(openOf(wars).length,1);wars[0].open=false;assert.equal(openOf(wars).length,0);wars.push({open:true,a:3});assert.equal(openOf(wars)[0].a,3);assert.equal(openOf(undefined).length,0);
+ const sim={day:5,people:[{id:1,d:null,p:2},{id:2,d:4,p:2},{id:3,d:null,x:3,p:2},{id:4,d:null,p:1}]};assert.deepEqual(livingIn(sim,2).map(q=>q.id),[1]);});
+test('a saved game goes on exactly as the running one',()=>{const s={world:generate({seed:'fort2',count:100,pattern:'Mixed continents'})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);advanceGame(s,30*30);
+ for(const cut of [0,13]){advanceGame(s,cut);const t=JSON.parse(JSON.stringify(s));advanceGame(s,150);advanceGame(t,150);assert.deepEqual(t.sim.game.treasury,s.sim.game.treasury,'after day '+cut);assert.deepEqual(t.sim.game.stab,s.sim.game.stab);assert.equal(t.sim.people.length,s.sim.people.length);}});
+test('no long decimals on the screen',()=>{assert.equal(wholeNumbers('at -21.84337787415485 and of X at -5.'),'at -22 and of X at -5.');assert.equal(wholeNumbers('at 9.99999.'),'at 10.');assert.equal(wholeNumbers('2.5 or 0.25, 1,234, v1.2345'),'2.5 or 0.25, 1,234, v1.2345');assert.equal(wholeNumbers('-0.0001'),'0');});

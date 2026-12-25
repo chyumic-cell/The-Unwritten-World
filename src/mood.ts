@@ -3,6 +3,7 @@
 // Each has a level the facts would give it (the ruler's own qualities, the governor, hunger, taxes, war, rights) and drifts
 // back toward it a tenth of the way each month, so events push it away and the facts slowly pull it home. A new ruler
 // starts mostly afresh. Together with quality of life, the economy and war weariness they set stability.
+import {openOf} from './desk.ts';
 import {faithMoodTerms} from './faith.ts';
 import {citShare,subjectHope} from './citizens.ts';import {clamp} from './core.ts';
 import {realm,sovereign,capitalOf} from './game.ts';
@@ -20,12 +21,15 @@ export function ensureMood(g:any,n:number){if(!g.mood||g.mood.honest?.length!==n
 
 const person=(sim:any,id?:number)=>id?sim.people[id-1]:null;
 // What the facts alone would make people think, with the reasons.
-export function moodBase(s:any,i:number):Record<Mood,{v:number;why:[string,number][]}>{const w=s.world,sim=s.sim,g=sim.game,rt=sovereign(w,i),cap=capitalOf(w,g,rt),
+type Realm={avgTax:number;war:boolean;score:number};
+// what is the same for every town of a country
+const realmFacts=(s:any,rt:string):Realm=>{const g=s.sim.game,mine=realm(s.world,rt),W=openOf(g.war?.wars);return {avgTax:mine.reduce((t:number,k:number)=>t+g.tax[k],0)/Math.max(1,mine.length),war:W.some((x:any)=>!x.quiet&&(x.a===rt||x.b===rt)),
+ score:W.filter((x:any)=>x.a===rt||x.b===rt).reduce((t:number,x:any)=>t+(x.a===rt?1:-1)*(x.score||0),0)};};
+export function moodBase(s:any,i:number,facts?:Realm):Record<Mood,{v:number;why:[string,number][]}>{const w=s.world,sim=s.sim,g=sim.game,rt=sovereign(w,i),cap=capitalOf(w,g,rt),
  ruler=person(sim,sim.leaders[w.provinces[cap].id]?.id),gov=person(sim,sim.leaders[w.provinces[i].id]?.id),local=gov&&gov.id!==ruler?.id?gov:null,
- hungry=Math.min(1,(sim.hunger?.[i]||0)*20),occ=g.war?.occ?.[i]!==undefined,war=(g.war?.wars||[]).some((x:any)=>x.open&&!x.quiet&&(x.a===rt||x.b===rt)),
- mine=realm(w,rt),avgTax=mine.reduce((t:number,k:number)=>t+g.tax[k],0)/Math.max(1,mine.length),sub=subjectOf(w,g,i),kin=cap===i?1:bondOf(w,g,i,sim.day).kin,
- faithOff=g.faith&&g.faith[i]>=0&&g.faith[cap]>=0&&g.faith[i]!==g.faith[cap],reign=ruler?Math.max(0,(sim.day-(ruler.since??sim.leaders[w.provinces[cap].id]?.since??sim.day))/YEAR):0,
- score=(g.war?.wars||[]).filter((x:any)=>x.open&&(x.a===rt||x.b===rt)).reduce((t:number,x:any)=>t+(x.a===rt?1:-1)*(x.score||0),0);
+ hungry=Math.min(1,(sim.hunger?.[i]||0)*20),occ=g.war?.occ?.[i]!==undefined,{avgTax,war,score}=facts||realmFacts(s,rt),
+ sub=subjectOf(w,g,i),kin=cap===i?1:bondOf(w,g,i,sim.day).kin,
+ faithOff=g.faith&&g.faith[i]>=0&&g.faith[cap]>=0&&g.faith[i]!==g.faith[cap],reign=ruler?Math.max(0,(sim.day-(ruler.since??sim.leaders[w.provinces[cap].id]?.since??sim.day))/YEAR):0;
  // how foreign the rulers are to these people: 0 for the same culture, descent and language as the capital, 1 for none in common
  const lived=(j:number,d:number)=>(w.provinces[j].populationShares||w.provinces[j].shares)[d]||[];/* who lives there now, not who lived there when the world began */
  const foreign=[0,1,2].map(d=>{if(i===cap)return 0;const x=lived(i,d),y=lived(cap,d);if(!x.length||!y.length)return 0;return clamp(1-x.reduce((t:number,v:number,k:number)=>t+Math.min(v,y[k]||0),0),0,1);});
@@ -46,7 +50,7 @@ export function moodBase(s:any,i:number):Record<Mood,{v:number;why:[string,numbe
 // Monthly: drift toward the facts. Returns nothing; stability reads the result through moodCalm.
 export function moodMonth(s:any){const w=s.world,g=s.sim.game,M=ensureMood(g,w.provinces.length);
  // a new ruler starts mostly afresh: seven tenths of the old opinion is forgotten
- const R=g.moodRuler??={};for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)))){const id=s.sim.leaders[w.provinces[capitalOf(w,g,rt)].id]?.id??0;if(R[rt]!==undefined&&R[rt]!==id)for(const i of realm(w,rt))for(const k of MOODS)M[k][i]=50+(M[k][i]-50)*.3;R[rt]=id;}for(let i=0;i<w.provinces.length;i++){const b=moodBase(s,i);for(const k of MOODS)M[k][i]=clamp(M[k][i]+(b[k].v-M[k][i])*.1,0,100);}}
+ const R=g.moodRuler??={};for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)))){const id=s.sim.leaders[w.provinces[capitalOf(w,g,rt)].id]?.id??0;if(R[rt]!==undefined&&R[rt]!==id)for(const i of realm(w,rt))for(const k of MOODS)M[k][i]=50+(M[k][i]-50)*.3;R[rt]=id;}const F=new Map<string,Realm>();for(let i=0;i<w.provinces.length;i++){const rt=sovereign(w,i);let f=F.get(rt);if(!f)F.set(rt,f=realmFacts(s,rt));const b=moodBase(s,i,f);for(const k of MOODS)M[k][i]=clamp(M[k][i]+(b[k].v-M[k][i])*.1,0,100);}}
 // How much public opinion adds to or takes from the stability a province drifts toward: each measure 20 points from the middle moves it 1.
 export function moodCalm(g:any,i:number){if(!g.mood)return 0;let t=0;for(const k of MOODS)t+=((g.mood[k][i]??50)-50)*.05;return t;}
 // An event's choice moves these. Codes: h honesty, a competence, q prosperity, d safety, j fairness, g pride.

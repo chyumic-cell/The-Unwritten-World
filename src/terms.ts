@@ -1,6 +1,7 @@
 // Land for peace. A court that is losing a war weighs it every season: what it stands to lose if it fights on, against
 // what it must sign away to stop now. It cedes land only when that is the lesser evil, and only if the enemy judges the
 // offer worth more than going on. It keeps its army, regroups, and may come back for what it gave up.
+import {openOf} from './desk.ts';
 import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
 import {ensureWar,makePeace} from './war.ts';
 import {warPower} from './rivals.ts';
@@ -82,5 +83,5 @@ export function mostDemand(s:any,wr:any):Deal|null{const me=playerRoot(s.world,s
 // Peace as things stand. A beaten enemy always takes it; one that is winning may not.
 export function peaceAsItStands(s:any,wr:any):{ok:boolean;why:string}{const g=s.sim.game,me=playerRoot(s.world,g)!,lead=wr.a===me?wr.score:-wr.score;if(lead>20)return {ok:true,why:'You keep the provinces you hold.'};const occ=ensureWar(g).occ,cap=capitalOf(s.world,g,me),foe=wr.a===me?wr.b:wr.a;return answerTo(s,wr,me,{...nothing(),land:realm(s.world,me).filter((i:number)=>i!==cap&&occ[i]===foe)});}
 function collect(s:any,pr:string|null){const g=s.sim.game,day=s.sim.day;g.levies=g.levies.filter((v:any)=>{const from=sovereign(s.world,v.from),to=sovereign(s.world,v.to);if(day>v.until||from===to)return false;const mine=from===pr||to===pr,nm=(i:number)=>s.world.provinces[i].name;
-  if(ensureWar(g).wars.some((x:any)=>x.open&&(x.a===from&&x.b===to||x.a===to&&x.b===from))){if(mine)notify(g,s.sim,'tribute',v.from,`War has ended the yearly payments between ${nm(v.from)} and ${nm(v.to)}.`);return false;}
+  if(openOf(ensureWar(g).wars).some((x:any)=>x.open&&(x.a===from&&x.b===to||x.a===to&&x.b===from))){if(mine)notify(g,s.sim,'tribute',v.from,`War has ended the yearly payments between ${nm(v.from)} and ${nm(v.to)}.`);return false;}
   if(purseOf(s,from)<v.amount){if(mine)notify(g,s.sim,'tribute',v.from,`${nm(v.from)} cannot pay the ${v.amount} coin it owes this year.`);return true;}let due=v.amount;for(const i of realm(s.world,from)){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}g.treasury[capitalOf(s.world,g,to)]+=v.amount;if(mine)notify(g,s.sim,'tribute',v.from,`${nm(v.from)} paid ${v.amount} coin of its war debt to ${nm(v.to)}.`);return true;});}

@@ -1,3 +1,4 @@
+import {openOf} from './desk.ts';
 import {citDraft,setCitDraft} from './citizens.ts';
 import {holyView} from './faith.ts';
 import {fallenFrom} from './war.ts';import {aidView,sendFunds,sendGrain,sendVolunteers,joinTheirWar,joinIsDefence,volunteersFrom,fundsGain,grainGain} from './aid.ts';const GAPTXT=(d:number)=>`recently; the next shipment can go in ${d} days`;import {ensureOaths,credibility,credWord} from './oaths.ts';
@@ -78,7 +79,7 @@ export function initWarUi(c:any){
  // ---- War tab -----------------------------------------------------------------------------------------------------
  function warHtml(){const s=S(),w=s.world,g=G(),W=ensureWar(g),rt=mineRoot()!,rl=realm(w,rt),mineArmies=W.armies.filter((a:any)=>a.owner===rt);
   const opts=rl.filter((i:number)=>maxRaise(w,g,s.sim,i)>=20);if(!opts.includes(raiseProv))raiseProv=opts.includes(g.player.prov)?g.player.prov:(opts[0]??-1);
-  const mx=raiseProv>=0?maxRaise(w,g,s.sim,raiseProv):0,wars=W.wars.filter((x:any)=>x.open&&(x.a===rt||x.b===rt)),foes=neighboursOfRealm(w,rt),rn=(r:string)=>realmName(w,g,r);
+  const mx=raiseProv>=0?maxRaise(w,g,s.sim,raiseProv):0,wars=openOf(W.wars).filter((x:any)=>x.open&&(x.a===rt||x.b===rt)),foes=neighboursOfRealm(w,rt),rn=(r:string)=>realmName(w,g,r);
   const strength=(r:string)=>realm(w,r).reduce((t:number,i:number)=>t+w.provinces[i].population,0);
   let h='';
   h+=`<details class="card"${wars.length||mineArmies.length?'':' open'}><summary><b>How to conquer land</b></summary><ol class="muted"><small><li><b>Pick a target.</b> You can only fight a realm that borders yours. Tap one of its towns on the map, then <b>Diplomacy → Declare war</b>, and give a grievance.</li><li><b>Raise soldiers.</b> Below, press <b>Muster half</b> or <b>Muster everyone</b>. Soldiers come out of your people and cost coin each month, so don't muster more than you need.</li><li><b>March.</b> Tap your army (on the map or in the list), press <b>March</b>, tap an enemy town, then confirm. Roads make marches quicker. To attack together, march several armies to the same town and press <b>Merge armies</b>.</li><li><b>Besiege.</b> Leave the army in the enemy town and watch the siege bar on the army card. When it fills, the town <b>becomes yours at once</b>: no peace deal needed. Take their capital and the rest of their realm keeps going under a new capital; take their last town and the whole realm is yours. Taking their capital counts for the most.</li><li><b>Make peace.</b> Nothing ends a war but you. Conquered towns are already yours; <b>Armies and peace</b> is for ending the fighting, and for asking coin, goods or border towns you have not yet taken. Taking too much too fast raises your infamy, and neighbours may join against you.</li></small></ol></details>`;
