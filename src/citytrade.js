@@ -83,13 +83,16 @@ export function bestOpening(s    ,i       ){const w=s.world,g=s.sim.game,P=w.pro
  return {k:bk,v:bv};}
 
 // ---- monthly --------------------------------------------------------------------------------------------------------
-export function cityTradeMonth(s    ){const w=s.world,g=ensureSectors(s),sim=s.sim,P=w.provinces,n=P.length,R=reachOf(w),qol=ensureGrowth(s).qol||[],siege=besieged(s),L                    =(g.links??={});
+export function cityTradeMonth(s    ){for(const _ of cityTradeSteps(s));}
+// the same month in slices, so the screen can draw between them
+export function* cityTradeSteps(s    )                          {const w=s.world,g=ensureSectors(s),sim=s.sim,P=w.provinces,n=P.length,R=reachOf(w),qol=ensureGrowth(s).qol||[],siege=besieged(s),L                    =(g.links??={});
  const earn=new Array(n).fill(0),bought=new Array(n).fill(0),flows=new Map                                                                      ();
  const CT                                                         =g.cityCustoms={},acc=(rt       )=>CT[rt]??={links:0,earn:0,customs:0},PT                      ={};
  if(siege.size)stat(g,'siegeTownMonths',siege.size);
- const yrs=P.map((_    ,i       )=>yearsIn(s,i)),seen=new Set        (),acx=(i       ,j       )=>access(s,i,j);month={g,terms:new Map(),mid:0};
+ const yrs=P.map((_    ,i       )=>yearsIn(s,i)),seen=new Set        (),ids=new Map               (),RID=P.map((_    ,i       )=>{const rt=sovereign(w,i);let v=ids.get(rt);if(v===undefined)ids.set(rt,v=ids.size);return v;}),RN=ids.size,TB      =new Array(RN*RN),acx=(i       ,j       )=>{const a=RID[i],b=RID[j];return a===b?SAME:TB[a*RN+b]??=access(s,i,j);};month={g,terms:new Map(),mid:0};
  /* each town's own pull is the same for every buyer: worked out once */const PULL=P.map((_    ,i       )=>pull(s,i,1,yrs[i]));
- for(let j=0;j<n;j++){if(P[j].population<50||siege.has(j))continue;
+ yield;
+ for(let j=0;j<n;j++){if(j%30===29)yield;if(P[j].population<50||siege.has(j))continue;
   for(let k=0;k<SECTORS.length;k++){const d=wants(g,P,j,k);if(!d)continue;
    const sellers                      =[];let all=0;
    for(const [i,h] of R[j]){const m=makes(g,i,k);if(!m||siege.has(i)||P[i].population<50)continue;const ac=acx(i,j);if(!ac.f)continue;const q=PULL[i]*(h===1?1:.6)*m*ac.f;sellers.push([i,q,ac]);all+=q;}
@@ -108,8 +111,8 @@ export function cityTradeMonth(s    ){const w=s.world,g=ensureSectors(s),sim=s.s
  /* suburbs: people who moved out of a packed city still work there and bring home part of what its trade earns */
  const cm=new Array(n).fill(0);for(let j=0;j<n;j++){const sb=P[j].suburbs;if(!sb||siege.has(j))continue;for(const [c0,k0] of Object.entries        (sb)){const c=Number(c0);if(!P[c]||siege.has(c)||sovereign(w,c)!==sovereign(w,j)&&atWar(g,sovereign(w,c),sovereign(w,j)))continue;const wage=earn[c]/Math.max(1,P[c].population)*Math.min(k0,P[j].population)*.5;if(wage>0){cm[j]+=wage;g.treasury[j]=(g.treasury[j]||0)+wage*PAY;}}}
  g.commute=cm.map((v       )=>Math.round(v*PAY*10)/10);
- const T=new Array(n).fill(0);
- for(const l of Object.values(L)){const {a,b}=l;if(!P[a]||!P[b]){continue;}const ls=l.s*MIX;/* mixing and moving at the scale links always had: a link's coin is not its crowd of traders */
+ const T=new Array(n).fill(0);let turn=0;yield;
+ for(const l of Object.values(L)){if(++turn%300===0)yield;const {a,b}=l;if(!P[a]||!P[b]){continue;}const ls=l.s*MIX;/* mixing and moving at the scale links always had: a link's coin is not its crowd of traders */
   // a little of each other's ways, carried by traders who stay a while: each pair of towns every third month, three months' worth
   const m=Math.min(P[a].population,P[b].population)*.00024*Math.min(ls,4);if(m>0&&(a+b+Math.floor(sim.day/30))%3===0){mixIn(w,g,a,b,m,true);mixIn(w,g,b,a,m,true);}
   // people move toward the better life
@@ -121,7 +124,7 @@ export function cityTradeMonth(s    ){const w=s.world,g=ensureSectors(s),sim=s.s
  g.townEarn=earn.map((v       )=>Math.round(v*10)/10);
  grainMarket(s,R,acx,siege);
  // once a year each town looks for an opening (a twelfth of the towns each month)
- month .mid=median(w);for(let i=0;i<n;i++)if((i+Math.floor(sim.day/30))%12===0)sectorYear(s,i);month=null;}
+ yield;month={g,terms:month?.g===g?month .terms:new Map(),mid:0};month.mid=median(w);for(let i=0;i<n;i++)if((i+Math.floor(sim.day/30))%12===0)sectorYear(s,i);month=null;}
 
 // Once a year: a farming town takes up a sector where it sees an opening; a town changing over moves on; a town too
 // small now for its trade falls back to farming. A town keeps its sector, unless it grows into medicine, finance or high tech.

@@ -1,3 +1,4 @@
+import {openOf} from './desk.js';
 import {rights,shipment,routeText} from './commerce.js';
 import {worth} from './goods.js';
 import {dealValue,pactNet} from './trade.js';
@@ -43,7 +44,7 @@ export function openDealScreen(c                                                
   }
   return lines.join('\n');
  };
- const draw=()=>{const quotes=mapQuotes(s,pr,rt),L=limits(s,rt),op=Math.round(opinion(g,rt,pr)),atWar=ensureWar(g).wars.some((x    )=>x.open&&(x.a===rt&&x.b===pr||x.a===pr&&x.b===rt)),mineLux=luxuriesOf(s,pr),theirLux=luxuriesOf(s,rt);
+ const draw=()=>{const quotes=mapQuotes(s,pr,rt),L=limits(s,rt),op=Math.round(opinion(g,rt,pr)),atWar=openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt&&x.b===pr||x.a===pr&&x.b===rt)),mineLux=luxuriesOf(s,pr),theirLux=luxuriesOf(s,rt);
   const col=(side                ,title       ,lim    ,lux         ,who       )=>{const x=d[side];const sl=(k                               ,label       )=>lim[k]>0?`<label style="display:block;margin:8px 0">${label} <small>· max ${lim[k].toLocaleString('en-US')}</small><input style="display:block;width:100%;min-height:42px;font-size:16px;touch-action:pan-y" type="text" inputmode="numeric" autocomplete="off" pattern="[0-9]*" data-side="${side}" data-k="${k}" value="${x[k]}"></label>`:`<small class="muted">${label}: none to spare</small><br>`;
    const ck=(k       ,label       ,hint       )=>`<label class="check" title="${esc(hint)}"><input type="checkbox" data-side="${side}" data-flag="${k}" ${(x       )[k]?'checked':''}> ${label}</label>`;
    return `<div class="dealcol"><h4>${title}</h4><h5>Money</h5>${sl('coin','Coin now')}${sl('tribute','Coin every year, for ten years')}<h5>Goods</h5>${sl('iron','Iron')}${sl('fuel','Fuel')}

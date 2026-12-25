@@ -1,5 +1,6 @@
 // False flag: pay your spymaster to stage an outrage that looks like another court's work. If it holds, the victim turns on the court you framed and a war on
 // the patsy costs you no infamy for a year. If it is found out, the victim turns on you, the framed court never forgives the attempt, and you may be at war.
+import {openOf} from './desk.js';
 import {realm,playerRoot,capitalOf,notify,realmName} from './game.js';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.js';
 import {opinion,addOpinion,warOnPlayer} from './events.js';
@@ -23,6 +24,6 @@ export function stageFlag(s    ,victim       ,framed       ){const v=flagView(s,
  const have=realm(w,pr).reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);if(have<cost)throw Error(`That costs ${cost} coin.`);let due=cost;for(const i of [capitalOf(w,g,pr),...realm(w,pr)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}
  const r=rng(w.settings.seed+'/flag/'+s.sim.day+victim+framed);g.falseFlags??=[];
  if(r()<v.risk){addOpinion(g,victim,pr,-45);addOpinion(g,framed,pr,-15);g.player.infamy=(g.player.infamy||0)+15;const msg=`Your agents were caught staging an outrage in ${nm(s,victim)} meant to be blamed on ${nm(s,framed)}. ${nm(s,victim)} (−45) and ${nm(s,framed)} (−15) will not forget it, and your name is blackened (+15 infamy).`;notify(g,s.sim,'diplomacy',g.player.prov,msg);
-  if(r()<.4&&!ensureWar(g).wars.some((x    )=>x.open&&(x.a===victim||x.b===victim))){try{declareWar(s,victim,playerRoot(s.world,g) ,'outrage');}catch{} /* a real war, so the player's pacts answer */}return msg;}
+  if(r()<.4&&!openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===victim||x.b===victim))){try{declareWar(s,victim,playerRoot(s.world,g) ,'outrage');}catch{} /* a real war, so the player's pacts answer */}return msg;}
  addOpinion(g,victim,framed,-35);g.falseFlags.push({victim,framed,until:s.sim.day+YEAR});/* an outrage that holds can start a real war: more likely the more the victim now hates the court it blames */const hate=opinion(g,victim,framed),war=r()<(hate<=-30?.5:.25)&&!atWar(g,victim,framed);let fought=false;if(war){try{declareWar(s,victim,framed,'outrage');fought=true;}catch{}}const msg=`The outrage in ${nm(s,victim)} is blamed on ${nm(s,framed)}. ${nm(s,victim)} now thinks far worse of them (−35).${fought?` ${nm(s,victim)} has declared war on ${nm(s,framed)}.`:` They have not gone to war over it, yet.`} If you strike ${nm(s,framed)} within a year, other courts will not hold it against you.`;notify(g,s.sim,'diplomacy',g.player.prov,msg);return msg;}
 export const framedByYou=(g    ,rt       ,day       )=>(g.falseFlags||[]).some((f    )=>f.framed===rt&&f.until>day);

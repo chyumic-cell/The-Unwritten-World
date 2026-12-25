@@ -2,6 +2,7 @@
 // border, recent conquests, a growing gap in strength, broken or missing ties), judges whether it could survive a war,
 // and acts on that judgement: strike first if it could win, arm and find an ally if it could hold, or buy time if it
 // would be crushed. Nothing is hidden from the player: every number here can be read in the Diplomacy tab.
+import {openOf} from './desk.js';
 import {defiance} from './factions.js';
 import {vigour} from './worn.js';
 import {judged,insight} from './sight.js';
@@ -18,7 +19,7 @@ const MONTH=30,YEAR=360;
 export function ensureRivals(g    ){g.rivals??={};g.guards??=[];return g.rivals                        ;}
 const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 const fmt=(n       )=>Math.round(n).toLocaleString('en-US');
-const inWar=(g    ,rt       ,except        )=>ensureWar(g).wars.some((x    )=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
+const inWar=(g    ,rt       ,except        )=>openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
 // People who could still be called up, plus soldiers already standing, who count for more the better they are drilled.
 export function warPower(s    ,rt       ){const w=s.world,g=s.sim.game;return realm(w,rt).reduce((t       ,i       )=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)+ensureWar(g).armies.filter((a    )=>a.owner===rt).reduce((t       ,a    )=>t+a.str*3*(.85+(a.drill??10)/300)*(.55+.45*a.morale/100)/.83,0);}
 export const guardsOf=(g    ,rt       ,day       )=>(g.guards||[]).filter((x      )=>x.until>day&&(x.a===rt||x.b===rt)&&(!x.cover||x.cover===rt)).map((x      )=>x.a===rt?x.b:x.a)            ;

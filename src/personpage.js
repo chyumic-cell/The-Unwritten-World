@@ -1,3 +1,4 @@
+import {wholeNumbers} from './desk.js';
 import {pts,rarity,rareTag} from './core.js';
 // A person's page: who they are, whom they are married or betrothed to, whether they rule, are a ruler's child, or can
 // truly claim a throne by blood. Everything here is read from the world as it is; no claim is ever made up.
@@ -7,7 +8,7 @@ import {kinWord,blood,claimWorth} from './kin.js';
 import {betrothalOf} from './betrothal.js';
 import {faceSvg} from './face.js';
 import {identityNames} from './naming.js';import {lineage,tongues,birthplace} from './heritage.js';import {loyaltyWhy} from './council.js';
-const esc=(t    )=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]          ));
+const esc=(t    )=>wholeNumbers(String(t)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]          ));
                                                                      
 // Every realm's ruler right now, from the realm's capital.
 export function rulers(s    )         {const w=s.world,g=s.sim.game,out         =[],seen=new Set        ();

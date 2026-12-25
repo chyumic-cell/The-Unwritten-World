@@ -1,3 +1,4 @@
+import {openOf} from './desk.js';
 import {kinship} from './bonds.js';
 // Making a place grow. Farming and industry can be subsidised, settlers can be offered incentives, and every province has a
 // "Quality of life" score that decides whether people move in or out: jobs, food, order, cost of living and safety.
@@ -29,12 +30,12 @@ export const unitCost=(pol       )=>PROGRAMMES.reduce((t,q)=>t+q.cost[pol[q.key]
 export function ensureGrowth(s    ){const g=s.sim.game,n=s.world.provinces.length;const G=(g.growth??={policy:{farm:0,industry:0,settlers:0},farmland:[],industry:[],qol:[],flow:[],lapsed:false});for(const k of KEYS)G.policy[k]??=0;
  for(const k of ['farmland','industry','qol','flow'])while(G[k].length<n)G[k].push(k==='qol'?50:0);return G;}
 export function setGrowthPolicy(s    ,patch                ){const G=ensureGrowth(s);if(s.sim.game.budgets){const map                      ={farm:'farms',industry:'industry',settlers:'settlers',housing:'housing',health:'health',schools:'schools',markets:'markets'};for(const k of Object.keys(patch)){const v=(patch       )[k];if(!Number.isInteger(v)||v<0||v>3)throw Error('Choose a level from none to heavy.');const b=map[k],sv=SERVICES.find(x=>x.key===b);if(sv)setBudget(s,'realm',b,Math.round(sv.max*v/3*100)/100);}return G.policy          ;}for(const k of Object.keys(patch)                    ){const v=patch[k]          ;if(!(k in G.policy))throw Error('Unknown policy');if(!Number.isInteger(v)||v<0||v>3)throw Error('Choose a level from none to heavy.');G.policy[k]=v;}return G.policy          ;}
-const atWar=(s    ,rt       )=>ensureWar(s.sim.game).wars.some((x    )=>x.open&&(x.a===rt||x.b===rt));
+const atWar=(s    ,rt       )=>openOf(ensureWar(s.sim.game).wars).some((x    )=>x.open&&(x.a===rt||x.b===rt));
                                          
 // Quality of life for one province, 0 to 100, with every reason as a signed number. Reads the world; changes nothing.
 export function qolOf(s    ,i       ){const w=s.world,g=s.sim.game,G=ensureGrowth(s),p=w.provinces[i],x=p.population/Math.max(1,capacity(p)),rt=sovereign(w,i),W=ensureWar(g);
  const need=Math.max(1,p.population),months=g.food[i]/need,unfed=g.last?.[i]?.unfed||0,pl       =rt===playerRoot(w,g)?G.policy:G.ai?.[rt]||{farm:0,industry:0,settlers:0};
- const war=atWar(s,rt),occupied=W.occ[i]!==undefined,siege=W.armies.some((a    )=>a.at===i&&a.siege>0),fighting=W.armies.some((a    )=>a.at===i&&a.owner!==rt&&W.wars.some((z    )=>z.open&&(z.a===a.owner&&z.b===rt||z.b===a.owner&&z.a===rt)));
+ const war=atWar(s,rt),occupied=W.occ[i]!==undefined,siege=W.armies.some((a    )=>a.at===i&&a.siege>0),fighting=W.armies.some((a    )=>a.at===i&&a.owner!==rt&&openOf(W.wars).some((z    )=>z.open&&(z.a===a.owner&&z.b===rt||z.b===a.owner&&z.a===rt)));
  const col=Math.round(78+clamp(x,0,1.6)*28+g.tax[i]*90+(war?10:0)+(unfed>0?14:0)+(occupied?12:0)-G.farmland[i]*12);
  const company=g.business?.[rt],commercial=Math.min(10,(company?.lux||0)*2+Math.min(2,Math.max(0,(company?.imports||0)-(company?.lux||0)))+Math.floor((company?.firms||0)/3));
  const parts       =[{label:'Imported goods and company jobs',v:commercial},{label:'Jobs and industry',v:Math.round(G.industry[i]*16)},
@@ -66,7 +67,7 @@ export function growthMonth(s    ){const w=s.world,g=s.sim.game,sim=s.sim,G=ensu
  for(let i=0;i<n;i++)G.qol[i]=qolOf(s,i).score;
  const L=sim.ledger,net=new Array(n).fill(0);
  for(let i=0;i<n;i++){const p=w.provinces[i];let best=-1,gap=0;for(const j of adj[i]){const q=w.provinces[j],kin=kinship(w,g,i,j),d=(G.qol[j]-G.qol[i])*(.25+.75*kin)-(1-kin)*12+(sovereign(w,i)!==sovereign(w,j)?lawDraw(g,sovereign(w,j)):0)/* a realm that promises citizenship draws people across its borders */;/* people go where their own kind live: a better life among strangers draws few */if(d<8||d<=gap)continue;
-   const ri=sovereign(w,i),rj=sovereign(w,j);if(ri!==rj&&ensureWar(g).wars.some((x    )=>x.open&&(x.a===ri&&x.b===rj||x.a===rj&&x.b===ri)))continue; // no one walks into the enemy's land
+   const ri=sovereign(w,i),rj=sovereign(w,j);if(ri!==rj&&openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===ri&&x.b===rj||x.a===rj&&x.b===ri)))continue; // no one walks into the enemy's land
    if(q.population>=capacity(q)*1.05)continue;best=j;gap=d;}
   if(best<0)continue;const mv=Math.min(Math.floor(p.population*.004*Math.min(7,1+(gap-8)/6)),Math.floor(p.population*.05));if(mv<=0)continue;
   carryWays(w,i,best,mv,g);p.population-=mv;w.provinces[best].population+=mv;L.moveOut[i]+=mv;L.moveIn[best]+=mv;net[i]-=mv;net[best]+=mv;

@@ -1,5 +1,6 @@
 // What is happening where, as map symbols. Every marker is derived from real simulation state; nothing decorative.
 // `sign` is the short wording written beside a symbol: only things that are yours, or need you, carry one.
+import {openOf} from './desk.js';
 import {playerSight} from './sight.js';
 import {realm,playerRoot,sovereign,capitalOf,realmName} from './game.js';
 import {adjacency} from './sim.js';
@@ -25,7 +26,7 @@ export function markersFor(s    )         {
  for(const x of g.spies||[])if(pl&&x.owner===playerRoot(w,g)&&!x.who)out.push({prov:x.at,kind:'spy',sign:x.path.length?'Spy on the road':'Your spy',title:'Your spy',detail:x.path.length?`On the way to ${sight&&!sight.lv[x.target]?'unexplored land':w.provinces[x.target].name}.`:`Watching ${w.provinces[x.at].name}.`,color:'#c9a6f2'});
  if(pl)for(const q of placed(s)){const def=SEATS[q.key],where=sight&&!sight.lv[q.at]?'unexplored land':w.provinces[q.at].name;out.push({prov:q.at,kind:q.key,sign:(q.work.own?'Unordered: ':'')+(q.work.end?'Packing up':q.waiting?'Getting ready':q.moving?'Agent on the road':q.job.sign),title:def.ministry+': '+q.job.label.toLowerCase(),detail:`${q.work.at<0?'For the whole realm, from your capital':q.moving?'On the way, now at '+where:'In '+where}. ${q.job.text}${q.work.job==='claim'?` ${Math.round(q.work.done)}% done.`:''} The ministry has ${g.officers[q.key].works.length} of ${teamsOf(s,q.key)} teams at work.`,color:q.work.own?'#ff6b6b':def.color});}
  for(const d of g.decisions){if(d.status!=='open')continue;if(g.player&&!mine.has(d.prov))continue;out.push({prov:d.prov,kind:d.kind==='raid'?'raid':'decision',title:d.kind==='raid'?'Raiders':'Decision waiting',sign:pl?(d.kind==='raid'?'Raiders':'Needs your answer'):undefined,detail:d.text,color:d.kind==='raid'?'#e07a5f':'#f2c14e'});}
- const W=g.war;if(W){const me=pl?playerRoot(w,g):null,foes=me?W.wars.filter((x    )=>x.open&&(x.a===me||x.b===me)).map((x    )=>x.a===me?x.b:x.a):[];
+ const W=g.war;if(W){const me=pl?playerRoot(w,g):null,foes=me?openOf(W.wars).filter((x    )=>x.open&&(x.a===me||x.b===me)).map((x    )=>x.a===me?x.b:x.a):[];
   /* Armies in the colour of their side: blue yours, red at war with you, purple your allies, orange everyone else. */
   const hexOf=(rt       )=>!me?'#'+nationalColor(w.nodes[rt].color).map((v       )=>Math.round(v).toString(16).padStart(2,'0')).join(''):rt===me?SIDE.mine:atWar(g,me,rt)?SIDE.enemy:(lordOf(g,rt)===me||lordOf(g,me)===rt||(g.treaties?.[rt]||0)>sim.day||foes.some((f       )=>atWar(g,rt,f)))?SIDE.ally:SIDE.other;
   for(const a of W.armies){const own=!!pl&&a.owner===playerRoot(w,g);if(!own&&!sees(a.at))continue;const cn=realmName(w,g,a.owner),exact=own||!g.player;
