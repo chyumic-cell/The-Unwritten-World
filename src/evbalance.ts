@@ -3,12 +3,12 @@
 // answers of one event end close in worth; and part of what they move is the thing the event is about: the army's spirit
 // in a matter of war, grain and coin on the land, the mayor's loyalty or his hand in the till at court, the whole realm's
 // calm in matters of faith and law. Written answers keep their own effects; this only adds and evens out.
-export type BFx={coin?:number;food?:number;stab?:number;pop?:number;works?:number;op?:number;mood?:any;morale?:number;nat?:number;loyal?:number;graft?:number;risk?:{p:number;fx:BFx;text:string};act?:string;next?:any};
+export type BFx={coin?:number;food?:number;stab?:number;pop?:number;works?:number;op?:number;mood?:any;morale?:number;nat?:number;loyal?:number;graft?:number;risk?:{p:number;fx:BFx;text:string};act?:string;pair?:number[];skill?:{k:number;v:number};next?:any};
 type Opt={key:string;label:string;detail:string;fx:BFx;tone?:string};
 const ACTS:Record<string,number>={drill:3,drilllight:1.5,morale:3,desert:-3,muster:2,taxcut:1,fervour:1.5,exile:-1};
 // worth of an effect, in points of one town's stability; pop is the town's people, so coin and grain scale with its size
 export function worth(fx:BFx,pop:number):number{const P=Math.max(200,pop);let v=0;
- v+=(fx.stab||0)+(fx.nat||0)*3+(fx.coin||0)/(P*.01)+(fx.food||0)/(P*.05)+(fx.works||0)*100+(fx.pop||0)/(P*.01)+(fx.op||0)*.2+(fx.morale||0)*.15+(fx.loyal||0)*.2-(fx.graft||0)*.8;
+ v+=(fx.stab||0)+(fx.nat||0)*3+(fx.coin||0)/(P*.01)+(fx.food||0)/(P*.05)+(fx.works||0)*100+(fx.pop||0)/(P*.01)+(fx.op||0)*.2+(fx.morale||0)*.15+(fx.loyal||0)*.2-(fx.graft||0)*.8+(fx.skill?.v||0)*4;
  if(fx.mood)for(const k of Object.keys(fx.mood))v+=(fx.mood[k]||0)*.3;
  if(fx.act)v+=ACTS[fx.act]??0;if(fx.risk)v+=fx.risk.p*worth(fx.risk.fx,pop);return v;}
 // the levers each kind of event may pull, best fitting first
@@ -32,4 +32,4 @@ export function balance(opts:Opt[],cat:string,c:any,seed:number):Opt[]{if(!opts.
  out.forEach((o,n)=>{const gap=top-W[n];if(gap>2.5)add(o.fx,levers[(n+seed+2)%levers.length],Math.min(6,gap-1.5),P);});
  return out;}
 function partsOf(fx:BFx,P:number):number[]{const L:number[]=[];for(const k of ['stab','nat','coin','food','works','pop','op','morale','loyal','graft']){const v=(fx as any)[k];if(v)L.push(worth({[k]:v} as any,P));}
- if(fx.mood)for(const k of Object.keys(fx.mood))if(fx.mood[k])L.push(fx.mood[k]*.3);if(fx.act&&ACTS[fx.act])L.push(ACTS[fx.act]);if(fx.risk)L.push(fx.risk.p*worth(fx.risk.fx,P));return L;}
+ if(fx.mood)for(const k of Object.keys(fx.mood))if(fx.mood[k])L.push(fx.mood[k]*.3);if(fx.act&&ACTS[fx.act])L.push(ACTS[fx.act]);if(fx.skill)L.push(fx.skill.v*4);if(fx.risk)L.push(fx.risk.p*worth(fx.risk.fx,P));return L;}

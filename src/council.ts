@@ -1,3 +1,4 @@
+import {betrothalOf} from './betrothal.ts';
 import {preachBoost} from './faith.ts';
 import {fragmentOnly,missionMonth,missionRefusal} from './missions.ts';
 import {surveyMonth} from './charts.ts';
@@ -124,7 +125,7 @@ export function raisePay(s:any,seat:string){const x=officers(s.sim.game)[seat];i
 // The ruling family for marriages: the ruler, children and grandchildren, brothers and sisters and their children.
 const family=(s:any,l:any)=>{const P=s.sim.people,sib=new Set(P.filter((q:any)=>l.fa>=0&&q.fa===l.fa&&q.id!==l.id).map((q:any)=>q.id)),kids=new Set(l.ch);
  return P.filter((q:any)=>alive(q)&&(q.id===l.id||kids.has(q.id)||sib.has(q.id)||kids.has(q.fa)||kids.has(q.mo)||sib.has(q.fa)||sib.has(q.mo)));};
-export function matches(s:any,rt:string){const pr=me(s),l=ruler(s,pr),o=ruler(s,rt);if(!l||!o||rt===pr)return [] as any[];const w=s.world,free=(q:any)=>q.sp<0&&age(s.sim,q)>=16 /* no upper age and no limit on the gap: a political match can join any two adults */,mine=family(s,l).filter(free).filter((q:any)=>sovereign(w,q.p)===pr),theirs=family(s,o).filter(free).filter((q:any)=>sovereign(w,q.p)===rt);
+export function matches(s:any,rt:string){const pr=me(s),l=ruler(s,pr),o=ruler(s,rt);if(!l||!o||rt===pr)return [] as any[];const w=s.world,free=(q:any)=>q.sp<0&&!betrothalOf(s.sim.game,q.id)&&age(s.sim,q)>=16 /* no upper age and no limit on the gap: a political match can join any two adults */,mine=family(s,l).filter(free).filter((q:any)=>sovereign(w,q.p)===pr),theirs=family(s,o).filter(free).filter((q:any)=>sovereign(w,q.p)===rt);
  // notables of the whole realm, those of the capital first: the best ten who are free to marry
  const nobles=(root:string,cap:number,kin:any[])=>{const home=new Set(realm(w,root));return s.sim.people.filter((q:any)=>alive(q)&&home.has(q.p)&&free(q)&&!kin.includes(q)&&q.id!==l.id&&q.id!==o.id).sort((a:any,b:any)=>(b.p===cap?3:0)+Math.max(...b.sk)-(a.p===cap?3:0)-Math.max(...a.sk)).slice(0,10);},court=nobles(rt,capitalOf(w,s.sim.game,rt),theirs),own=nobles(pr,s.sim.game.player.prov,mine),out:any[]=[];
  for(const a of [...mine,...own])for(const b of [...theirs,...court]){if(a.s===b.s||a.fa>=0&&a.fa===b.fa||a.fa===b.id||b.fa===a.id||a.mo===b.id||b.mo===a.id)continue;const kin=mine.includes(a),high=theirs.includes(b)&&kin,need=b.id===o.id&&!kin?40:(b.id===o.id?15:high?0:-15)-(a.id===l.id?10:0);out.push({a,b,high,need,rank:(b.id===o.id?4:high?2:0)+(a.id===l.id?1:0)});}
