@@ -535,13 +535,14 @@ export function faithMoodTerms(s:any,i:number):[string,number][]{const w=s.world
  return out;}
 
 // ---- the month -----------------------------------------------------------------------------------------------------------------
-export function faithMonth(s:any,month:number){const w=s.world,g=s.sim.game,R=ensureRel(s),n=w.provinces.length,adj=adjacency(w),day=s.sim.day;R.ver++;
+export function faithMonth(s:any,month:number){{const it=faithSteps(s,month);while(!it.next().done);}}
+export function* faithSteps(s:any,month:number):Generator<void,void,void>{const w=s.world,g=s.sim.game,R=ensureRel(s),n=w.provinces.length,adj=adjacency(w),day=s.sim.day;R.ver++;
  let C=census(s);refreshRulers(s,C);
  const prest:Record<string,number>={};for(const f of g.faiths)if(!f.extinct){const v=Math.round(100*Math.sqrt((C.tot[f.id]||0)/Math.max(1,C.world))+(f.seat>=0?10:0)+(f.legit||50)*.2);f.prestige=Math.round(((f.prestige||10)*.9+v*.1)*10)/10;prest[f.id]=.6+.8*clamp(f.prestige/50);}
- leadersMonth(s,C);
+ yield;leadersMonth(s,C);yield;
  const owner=C.owner,laws=R.law,seatAt:Record<number,number[]>={};for(const f of g.faiths)if(!f.extinct&&f.seat>=0)(seatAt[f.seat]??=[]).push(f.id);
  const off:Record<string,number>={};for(const rt of Object.keys(laws))if(laws[rt].off>=0&&!g.faiths[laws[rt].off]?.extinct)off[rt]=laws[rt].off;
- for(let i=0;i<n;i++){const F=R.f[i],pop=w.provinces[i].population,rt=owner[i],law=laws[rt],dv=g.devout[i]||0;
+ for(let i=0;i<n;i++){if(i%60===59)yield;const F=R.f[i],pop=w.provinces[i].population,rt=owner[i],law=laws[rt],dv=g.devout[i]||0;
   // contact with neighbours, holy places and the state
   const press:Record<string,number>={},nb=adj[i]||[];for(const j of nb){const Fj=R.f[j];for(const k in Fj)press[k]=(press[k]||0)+Fj[k]/nb.length;}
   for(const j of [i,...nb])for(const k of seatAt[j]||[])if((R.f[j][k]||0)>0)press[k]=(press[k]||0)+.3;
@@ -557,15 +558,15 @@ export function faithMonth(s:any,month:number){const w=s.world,g=s.sim.game,R=en
     if(rate>0){const to=off[rt]!==undefined&&perceive(g,d,off[rt])>.15?off[rt]:-1;moveShare(g,i,d,to,(F[d]||0)*rate);}}}
   for(const k of Object.keys(F))if(F[k]*pop<.5)delete F[k];
   sync(g,i);}
- identityLawsMonth(s,C);
- missionsMonth(s,C);
- disputesMonth(s,C);
- aiFaithMonth(s,month,C);aiCustody(s,month,C);
+ yield;identityLawsMonth(s,C);yield;
+ missionsMonth(s,C);yield;
+ disputesMonth(s,C);yield;
+ aiFaithMonth(s,month,C);yield;aiCustody(s,month,C);yield;
  if(month%3===0)relationsQuarter(s,C);
  if(month%12===6)pressureYear(s,C);
  separateYear(s,C);
  if(month%12===0)reunionYear(s,C);
- C=census(s);
+ yield;C=census(s);yield;
  for(const f of g.faiths){const n0=C.tot[f.id]||0;if(!f.extinct&&n0<.5){f.extinct=day;f.leader=null;f.seat=-1;log(s,f.id,`${f.name} died out: its last follower is gone. Its history remains.`);for(const m of R.m)if(m.d===f.id&&m.status==='active'){m.status='ended';m.why='the faith died out';}}
   f.foll=Math.round(n0);f.peak=Math.max(f.peak||0,f.foll);}
  if(month%12===0){R.prev={};for(const f of g.faiths)R.prev[f.id]=f.foll||0;}

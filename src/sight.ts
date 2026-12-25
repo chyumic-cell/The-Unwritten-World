@@ -75,7 +75,11 @@ export function recordKnowledge(s:any,only?:string[]){const w=s.world,g=s.sim.ga
  for(const rt of ids){if(!realm(w,rt).length)continue;const M=worldMap(s);const chart=K[rt]??={},lv=sharedSight(s,rt,true);for(let i=0;i<lv.length;i++)if(lv[i]){const q=M[i]??=memoryAt(s,i),old=chart[i];if(old){old.o=q.o;old.c=q.c;old.n=q.n;old.d=q.d;}else chart[i]={...q,cost:undefined};if(g.fragments?.[i]&&g.player&&rt===playerRoot(w,g))delete g.fragments[i];}}
  g.mapLinks=(g.mapLinks||[]).filter((l:any)=>realm(w,l.a).length&&realm(w,l.b).length&&!atWar(g,l.a,l.b));
 }
-export function playerSight(s:any):Sight|null {const w=s.world,g=s.sim.game;if(w.settings.demo||g.player?.over||!g.player&&g.start===undefined)return null;
+// While one screen is being drawn nothing in the world changes, so what you can see is worked out once for all of it.
+let held:{s:any;v?:Sight|null}|null=null;
+export function glance<T>(s:any,draw:()=>T):T{if(held?.s===s)return draw();const was=held;held={s};try{return draw();}finally{held=was;}}
+export function playerSight(s:any):Sight|null{if(held?.s!==s)return lookOut(s);if(held!.v===undefined)held!.v=lookOut(s);return held!.v!;}
+function lookOut(s:any):Sight|null {const w=s.world,g=s.sim.game;if(w.settings.demo||g.player?.over||!g.player&&g.start===undefined)return null;
  const rt=g.player?playerRoot(w,g):null,lv=rt?sharedSight(s,rt):Uint8Array.from(spread(w,[g.start]),d=>d<=CLEAR?2:d<=KNOWN?1:0),stale=new Uint8Array(lv.length),seen:(Memory|null)[]=new Array(lv.length).fill(null),chart=rt?g.knowledge?.[rt]:null;
  for(let i=0;i<lv.length;i++){const old=chart?.[i]||g.seen?.[i]||g.fragments?.[i];if(lv[i])seen[i]=memoryAt(s,i);else if(old){lv[i]=1;stale[i]=1;seen[i]=old;}}
  return {lv,stale,seen};

@@ -43,7 +43,8 @@ export function ensureSectors(s:any){const w=s.world,g=s.sim.game,n=w.provinces.
  if(!g.sector||g.sector.length!==n){g.sector=new Array(n).fill(0);g.secSince=new Array(n).fill(s.sim.day-360*20);g.secNext={};
   // the world does not begin empty: the biggest towns took up their trades first, then the next, each where an opening was left
   const order=[...Array(n).keys()].filter(i=>w.provinces[i].population>=100).sort((a,b)=>w.provinces[b].population-w.provinces[a].population);
-  for(const i of order){const best=bestOpening(s,i);if(best.k>0&&best.v>=.5)g.sector[i]=best.k;}}
+  const was=month;month={g,terms:was?.g===g?was!.terms:new Map(),mid:0};month.mid=median(w);
+  try{for(const i of order){const best=bestOpening(s,i);if(best.k>0&&best.v>=.5)g.sector[i]=best.k;}}finally{month=was;}}
  g.secNext??={};g.secSince??=new Array(n).fill(0);return g;}
 export const sectorOf=(g:any,i:number)=>g.sector?.[i]??0;
 
