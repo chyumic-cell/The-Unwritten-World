@@ -5,6 +5,7 @@
 //  purchase     buy a border province a realm does not hold dear.
 //  joint war    two realms agree on a common enemy and attack on the same day. Each keeps what it takes.
 //  stand aside  pay a court to stay out of your next war with a named enemy.
+import {openOf} from './desk.js';
 import {judged} from './sight.js';
 import {rng,clamp} from './core.js';
 import {addEvent} from './sim.js';
@@ -22,7 +23,7 @@ export const ensureWards=(g    )=>(g.wards??=[])          ;
 export const lordOf=(g    ,rt       )=>ensureWards(g).find(x=>x.ward===rt)?.lord??null;
 export const wardsOf=(g    ,rt       )=>ensureWards(g).filter(x=>x.lord===rt).map(x=>x.ward);
 const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
-const busy=(g    ,rt       )=>ensureWar(g).wars.some((x    )=>x.open&&(x.a===rt||x.b===rt));
+const busy=(g    ,rt       )=>openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt||x.b===rt));
 const purse=(s    ,rt       )=>realm(s.world,rt).reduce((t       ,i       )=>t+Math.max(0,s.sim.game.treasury[i]),0);
 function pay(s    ,from       ,to       ,sum       ){const w=s.world,g=s.sim.game;if(purse(s,from)<sum)throw Error(`That takes ${fmt(sum)} coin.`);let due=sum;for(const i of [capitalOf(w,g,from),...realm(w,from)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}g.treasury[capitalOf(w,g,to)]+=sum;}
 const me=(s    )=>{const g=s.sim.game;if(!g.player||g.player.over)throw Error('No campaign');return playerRoot(s.world,g) ;};
@@ -33,11 +34,11 @@ export function protectView(s    ,lord       ,rt       ){const w=s.world,g=s.sim
  if(lordOf(g,rt))return no(lordOf(g,rt)===lord?'They are already under your protection.':`They are protected by ${nm(s,lordOf(g,rt) )}.`);if(lordOf(g,lord))return no('A realm under protection cannot protect others.');if(wardsOf(g,rt).length)return no('They protect others themselves.');
  if(!neighboursOfRealm(w,lord).includes(rt))return no('They are out of reach.');if(atWar(g,lord,rt))return no('You are at war.');if(wardsOf(g,lord).length>=wardLimit(s,lord))return no(`Your ruler's diplomacy allows ${wardLimit(s,lord)} protected courts.`);
  const size=realm(w,rt).length,ratio=judged(s,rt,lord)/Math.max(1,warPower(s,rt));if(size>4||ratio<2.5)return no('They are too strong to need a protector.');
- const scared=ensureWar(g).wars.some((x    )=>x.open&&(x.a===rt||x.b===rt))?.35:neighboursOfRealm(w,rt).some(o=>o!==lord&&warPower(s,o)>warPower(s,rt)*2&&opinion(g,o,rt)<15)?.2:0,kin=kinship(w,g,capitalOf(w,g,rt),capitalOf(w,g,lord));
+ const scared=openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt||x.b===rt))?.35:neighboursOfRealm(w,rt).some(o=>o!==lord&&warPower(s,o)>warPower(s,rt)*2&&opinion(g,o,rt)<15)?.2:0,kin=kinship(w,g,capitalOf(w,g,rt),capitalOf(w,g,lord));
  const will=opinion(g,rt,lord)/100+scared+kin*.3+Math.min(.2,ratio/50)-infamyOf(g,w,lord)/70;return {ok:will>=.5,will,why:will>=.5?'They would accept.':opinion(g,rt,lord)<20?'They do not trust you enough yet.':infamyOf(g,w,lord)>20?'Your reputation frightens them.':'They see no need of a protector yet.'};}
 export function protect(s    ,lord       ,rt       ){const v=protectView(s,lord,rt);if(!v.ok)throw Error(v.why);const g=s.sim.game;ensureWards(g).push({lord,ward:rt,since:s.sim.day});addOpinion(g,rt,lord,10);if(g.coalition)g.coalition.members=g.coalition.members.filter((x       )=>x!==rt);
  addEvent(s.sim,s.sim.day,'treaty',capitalOf(s.world,g,rt),[],`${nm(s,rt)} accepted the protection of ${nm(s,lord)}.`);
- for(const x of ensureWar(g).wars.filter((x    )=>x.open&&x.b===rt&&x.a!==lord))if(!atWar(g,lord,x.a)&&!(lord===(g.player&&!g.player.over?playerRoot(s.world,g):null)))try{declareWar(s,lord,x.a,'defend',true);}catch{}
+ for(const x of openOf(ensureWar(g).wars).filter((x    )=>x.open&&x.b===rt&&x.a!==lord))if(!atWar(g,lord,x.a)&&!(lord===(g.player&&!g.player.over?playerRoot(s.world,g):null)))try{declareWar(s,lord,x.a,'defend',true);}catch{}
  return `${nm(s,rt)} is under your protection.`;}
 // Called when a protected court is attacked: its protector must march or lose its name.
 export function callLord(s    ,attacker       ,ward       ){const g=s.sim.game,lord=lordOf(g,ward);if(!lord)return;const W=ensureWards(g),pr=g.player&&!g.player.over?playerRoot(s.world,g):null;
@@ -98,18 +99,18 @@ const rallyCandidates=(s    ,asker       ,foe       )=>{const w=s.world,g=s.sim.
  return roots.filter(z=>z!==asker&&z!==foe&&opinion(g,z,foe)<=-20&&rallyWorth(s,z,asker,foe)>-9).sort((a,b)=>rallyWorth(s,b,asker,foe)-rallyWorth(s,a,asker,foe));};
 function joinIn(s    ,z       ,asker       ,foe       ){const wr    =declareWar(s,z,foe,'agreed',true);wr.joint=asker;addOpinion(s.sim.game,z,asker,12);return wr;}
 export function rallyMonth(s    ){const sim=s.sim,g=sim.game,W=ensureWar(g),w=s.world,r=rng(w.settings.seed+'/rally/'+sim.day),pr=g.player&&!g.player.over?playerRoot(w,g):null;
- for(const wr of W.wars.filter((x    )=>x.open&&!x.quiet)){for(const [asker,foe] of [[wr.a,wr.b],[wr.b,wr.a]]                     ){
+ for(const wr of openOf(W.wars).filter((x    )=>x.open&&!x.quiet)){for(const [asker,foe] of [[wr.a,wr.b],[wr.b,wr.a]]                     ){
   if(asker===pr||sim.day-((wr.rally??={})[asker]??wr.start)<MONTH*4||r()>.3)continue;wr.rally[asker]=sim.day;
   const z=rallyCandidates(s,asker,foe)[0];if(!z)continue;
   if(z===pr){if(g.decisions.some((d    )=>d.status==='open'&&d.kind==='rally'))continue;
-   g.decisions.push({id:g.nextDecision++,kind:'rally',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',from:asker,enemy:foe,text:`${nm(s,asker)} is at war with ${nm(s,foe)} and asks you to join it. You think of ${nm(s,foe)} at ${opinion(g,pr,foe)} and of ${nm(s,asker)} at ${opinion(g,pr,asker)}.`,options:[
+   g.decisions.push({id:g.nextDecision++,kind:'rally',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',from:asker,enemy:foe,text:`${nm(s,asker)} is at war with ${nm(s,foe)} and asks you to join it. You think of ${nm(s,foe)} at ${Math.round(opinion(g,pr,foe))} and of ${nm(s,asker)} at ${Math.round(opinion(g,pr,asker))}.`,options:[
     {key:'accept',label:'Join the war',detail:`War with ${nm(s,foe)} begins at once, with ${nm(s,asker)} at your side. They think much better of you (+12), and so does everyone else who hates ${nm(s,foe)}.`},
     {key:'decline',label:'Stay out of it',detail:`${nm(s,asker)} thinks a little less of you (-5).`}]});continue;}
   const v=rallyWorth(s,z,asker,foe);
   if(v>0){try{joinIn(s,z,asker,foe);const t=`${nm(s,asker)} persuaded ${nm(s,z)} to join its war on ${nm(s,foe)}.`;addEvent(sim,sim.day,'war',capitalOf(w,g,z),[],t);if(pr===foe||pr===asker)notify(g,sim,'war',capitalOf(w,g,pr),t);}catch{}}
   else addOpinion(g,z,asker,-3);}}}
 export function resolveRally(s    ,d    ,key       ){const g=s.sim.game,pr=me(s);if(!realm(s.world,d.from).length||!realm(s.world,d.enemy).length)return 'That war is over.';
- if(!ensureWar(g).wars.some((x    )=>x.open&&(x.a===d.from&&x.b===d.enemy||x.b===d.from&&x.a===d.enemy)))return 'That war is over.';
+ if(!openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===d.from&&x.b===d.enemy||x.b===d.from&&x.a===d.enemy)))return 'That war is over.';
  if(key!=='accept'){addOpinion(g,d.from,pr,-5);return 'You stayed out of it.';}try{joinIn(s,pr,d.from,d.enemy);return `You joined ${nm(s,d.from)} in its war on ${nm(s,d.enemy)}.`;}catch(e    ){return e.message;}}
 // The player asks others to join a war: each candidate weighs it the same way the AI does. Once every four months per war.
 export function askAllies(s    ,warId       ){const g=s.sim.game,pr=me(s),wr=ensureWar(g).wars.find((x    )=>x.id===warId&&x.open);if(!wr)throw Error('No such war');

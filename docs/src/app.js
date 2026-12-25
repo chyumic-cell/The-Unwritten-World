@@ -1,3 +1,4 @@
+import {wholeNumbers} from './desk.js';
 import {citizenships,grantPerson,movePerson} from './citizens.js';
 import {townFaithHtml,spreadDialog,faithLegend} from './faithui.js';import {ensureRel} from './faith.js';import {repairNumbers} from './repair.js';
 import {cityTradeView,townTrade,SECTORS,SECTOR_COLOURS,SECTOR_NOTES} from './citytrade.js';import {invite,inviteCheck,inviteCost,inviteCount,willing,INVITE_SHARES} from './invite.js';import {citShare} from './citizens.js';import {resettle,resettleSources,resettleCost,RESETTLE_SHARES,resettlePlan} from './resettle.js';import {ask as askBox} from './warui.js';import {claimants} from './people.js';import {pts,rarity,rareTag} from './core.js';import {identityNames} from './naming.js';
@@ -21,7 +22,7 @@ import {chain,children,root,command,validate} from './politics.js';
 import {encode,decode,saveLocal,loadLocal} from './persistence.js';import {initSound,setSound,soundOn} from './sound.js';
 import {rasterModel,settlement,trees,ruin} from './models.js';
 const $=(id       )=>document.getElementById(id)       ;
-const esc=(s    )=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ));
+const esc=(s    )=>wholeNumbers(String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] ));
 const pct=(n            )=>n===null?'Unavailable':(n*100).toFixed(1)+'%';
 const notablesFor=(n       )=>n<=300?15:n<=750?10:6;
 const adopt=(s    )=>{setGrid(s.world.grid[0],s.world.grid[1]);setWrap(wrapOf(s.world));if(s.camera?.auto){s.camera.zoom*=s.world.grid[0]/360;delete s.camera.auto;}if(!s.sim)s.sim=initSim(s.world,notablesFor(s.world.settings.count));if(!s.sim.game)s.sim.game=initGame(s.world,s.sim);const mended=repairNumbers(s);if(mended)setTimeout(()=>status(`This save held ${mended} broken numbers (from a fault in moving settlers, now fixed). They have been mended; towns that had lost count of their people were given a fair estimate.`),400);ensureRel(s);return s;};

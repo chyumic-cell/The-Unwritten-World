@@ -1,6 +1,7 @@
 // Helping a court at war without (or before) joining it: war funds, grain, volunteers, or joining the war on its side.
 // The helped court thinks better of you; every court it is fighting thinks worse. Volunteers fight under its banner and the
 // survivors come home when it is at peace (or after three years), adding to your capital's people.
+import {openOf} from './desk.js';
 import {realm,playerRoot,capitalOf,notify,realmName} from './game.js';
 import {ensureWar,atWar,declareWar,cameHome} from './war.js';
 import {opinion,addOpinion} from './events.js';
@@ -9,7 +10,7 @@ import {met} from './sight.js';
 import {clamp} from './core.js';
 import {YEAR} from './sim.js';
 const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
-export const foesOf=(g    ,rt       )=>[...new Set        (ensureWar(g).wars.filter((x    )=>x.open&&(x.a===rt||x.b===rt)).map((x    )=>x.a===rt?x.b:x.a))];
+export const foesOf=(g    ,rt       )=>[...new Set        (openOf(ensureWar(g).wars).filter((x    )=>x.open&&(x.a===rt||x.b===rt)).map((x    )=>x.a===rt?x.b:x.a))];
 const coinOf=(s    ,rt       )=>realm(s.world,rt).reduce((t       ,i       )=>t+Math.max(0,s.sim.game.treasury[i]||0),0);
 const grainOf=(s    ,rt       )=>realm(s.world,rt).reduce((t       ,i       )=>t+Math.max(0,s.sim.game.food[i]||0),0);
 function take(s    ,rt       ,key                  ,n       ){const w=s.world,g=s.sim.game;let due=n;for(const i of [capitalOf(w,g,rt),...realm(w,rt)]){const t=Math.min(due,Math.max(0,g[key][i]||0));g[key][i]-=t;due-=t;if(due<=0)break;}}
@@ -43,10 +44,10 @@ export function sendVolunteers(s    ,f       ,armyId       ,n       ){const v   
  a.str-=n;if(a.str<1)W.armies.splice(W.armies.indexOf(a),1);W.armies.push(b);(g.volunteers??=[]).push({army:b.id,from:pr,to:f,size:n,day:s.sim.day});
  const gain=Math.round(clamp(n/40,5,30));addOpinion(g,f,pr,gain);angerFoes(s,f,pr,10);
  return `${n} volunteers set out to fight for ${nm(s,f)}. They think better of you (+${gain}); their enemies think much worse (−10). The survivors come home when ${nm(s,f)} is at peace.`;}
-export function joinIsDefence(s    ,f       ,foe       ){const g=s.sim.game,war=ensureWar(g).wars.find((x    )=>x.open&&(x.a===f&&x.b===foe||x.a===foe&&x.b===f)),land=new Set(realm(s.world,f));return war?.b===f||ensureWar(g).armies.some((a    )=>a.owner===foe&&land.has(a.at));}
+export function joinIsDefence(s    ,f       ,foe       ){const g=s.sim.game,war=openOf(ensureWar(g).wars).find((x    )=>x.open&&(x.a===f&&x.b===foe||x.a===foe&&x.b===f)),land=new Set(realm(s.world,f));return war?.b===f||ensureWar(g).armies.some((a    )=>a.owner===foe&&land.has(a.at));}
 // Joining the war on their side, against one of their enemies.
 export function joinTheirWar(s    ,f       ,foe       ){const v    =aidView(s,f);if(!v.ok)throw Error(v.why);if(!v.foes.includes(foe))throw Error('They are not at war with that court.');const g=s.sim.game,pr=playerRoot(s.world,g) ;
- const war=ensureWar(g).wars.find((x    )=>x.open&&(x.a===f&&x.b===foe||x.a===foe&&x.b===f)),land=new Set(realm(s.world,f)),invaded=ensureWar(g).armies.some((a    )=>a.owner===foe&&land.has(a.at)),defending=war?.b===f||invaded;
+ const war=openOf(ensureWar(g).wars).find((x    )=>x.open&&(x.a===f&&x.b===foe||x.a===foe&&x.b===f)),land=new Set(realm(s.world,f)),invaded=ensureWar(g).armies.some((a    )=>a.owner===foe&&land.has(a.at)),defending=war?.b===f||invaded;
  declareWar(s,pr,foe,'defend',defending);addOpinion(g,f,pr,25);
  return `You declared war on ${nm(s,foe)} to stand with ${nm(s,f)}. ${nm(s,f)} will not forget it (+25).${defending?' Other courts see it as the defence of an ally: no stain on your name.':' They started that war and are not invaded, so other courts see you as joining an attack.'}`;}
 // Monthly: volunteers of a court now at peace (or after three years) come home, the survivors joining your capital's people.

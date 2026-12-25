@@ -29,8 +29,8 @@ export const roadPace=(w    ,a       ,b       )=>ROAD_PACE[roadLevel(w,a,b)];
 // A road never crosses into a realm that is hostile to you: across a border it is kept up only by realms that are not at war or on cold terms
 // (trade partners most of all), and when a realm splits, the roads between its halves are left to crumble while each half builds its own.
 export const friendly=(g    ,ra       ,rb       )=>ra===rb||!atWar(g,ra,rb)&&!blocked(g,ra,rb)&&(hasDeal(g,ra,rb)||opinion(g,ra,rb)>-25&&opinion(g,rb,ra)>-25);
-export function traffic(s    ,a       ,b       ){const w=s.world,g=s.sim.game,P=w.provinces,ra=sovereign(w,a),rb=sovereign(w,b);
- const k=ra===rb?1:!friendly(g,ra,rb)?0:hasDeal(g,ra,rb)?.8:.25;return k*Math.sqrt(Math.max(0,P[a].population)*Math.max(0,P[b].population))/PER;}
+export function traffic(s    ,a       ,b       ,known                    ){const w=s.world,g=s.sim.game,P=w.provinces,ra=sovereign(w,a),rb=sovereign(w,b);
+ let k=1;if(ra!==rb){/* the terms between two countries are the same for every road between them */const t=ra+'>'+rb,v=known?.get(t);if(v!==undefined)k=v;else{k=!friendly(g,ra,rb)?0:hasDeal(g,ra,rb)?.8:.25;known?.set(t,k);}}return k*Math.sqrt(Math.max(0,P[a].population)*Math.max(0,P[b].population))/PER;}
 
 // A new world starts with a fifth of the wear its traffic would bring: tracks and dirt roads, a little gravel.
 export function ensureRoads(s    )      {const g=s.sim.game,w=s.world;let R=g.roads                   ;
@@ -55,8 +55,8 @@ export function roadsMonth(s    ){const w=s.world,g=s.sim.game,R=ensureRoads(s),
   /* two steps apart: through the bigger town between them */let mid=-1;for(const m of A[l.a]||[])if(A[m]?.includes(l.b)&&(mid<0||w.provinces[m].population>w.provinces[mid].population))mid=m;if(mid<0)continue;
   for(const k of [key(l.a,mid),key(mid,l.b)])marched.set(k,(marched.get(k)||0)+v);}
  for(const [k,n] of Object.entries(R.passages||{}))marched.set(k,(marched.get(k)||0)+n);R.passages={};
- let changed=false;
- for(const e of w.edges){const k=key(e.a,e.b),old=R.wear[k]||0;const tr=traffic(s,e.a,e.b),closed=tr===0&&sovereign(w,e.a)!==sovereign(w,e.b),v=old*(closed?.9:FADE)+tr+(marched.get(k)||0);
+ let changed=false;const known=new Map               ();
+ for(const e of w.edges){const k=key(e.a,e.b),old=R.wear[k]||0;const tr=traffic(s,e.a,e.b,known),closed=tr===0&&sovereign(w,e.a)!==sovereign(w,e.b),v=old*(closed?.9:FADE)+tr+(marched.get(k)||0);
   if(levelOf(v)!==levelOf(old))changed=true;if(v<1)delete R.wear[k];else R.wear[k]=Math.round(v*10)/10;if(levelOf(v)>(R.peak[k]||0))R.peak[k]=levelOf(v);}
  if(changed)R.ver++;
  return changed;}
@@ -73,4 +73,4 @@ export function validateRoads(w    ,g    ){const e         =[],R=g.roads;if(!R)r
  for(const [k,p] of Object.entries(R.peak||{}))if(!ok.has(k)||!(p>=0&&p<=TOP))e.push('A built road is wrong: '+k);
  for(const [k,v] of Object.entries(R.wear)){if(!ok.has(k))e.push('A road joins provinces that do not touch: '+k);if(!(typeof v==='number'&&v>=0&&isFinite(v)))e.push('A road has a bad wear: '+k);}return e;}
 
-export function recordRoadPassage(s    ,a       ,b       ,people       ){if(!s.world.edges.some((e    )=>e.a===a&&e.b===b||e.a===b&&e.b===a))return;const R=ensureRoads(s),k=key(a,b);R.passages??={};R.passages[k]=(R.passages[k]||0)+people/200;}
+export function recordRoadPassage(s    ,a       ,b       ,people       ){if(!adjacency(s.world)[a]?.includes(b))return;const R=(s.sim.game.roads                   )||ensureRoads(s),k=key(a,b);R.passages??={};R.passages[k]=(R.passages[k]||0)+people/200;}

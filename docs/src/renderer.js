@@ -1,3 +1,4 @@
+import {openOf} from './desk.js';
 import {drawSiege} from './siegefx.js';
 import {faithPaint} from './faith.js';
 import {activeRoutes,shipment} from './commerce.js';import {SECTOR_COLOURS} from './citytrade.js';
@@ -135,7 +136,7 @@ export class Renderer{
  paintOutlines(c                         ,bf       ){const s=this.state,w=s.world,g=s.sim?.game,px=(n       )=>n/this.scale,get=(key       ,f           )=>{let p=this.outlines.get(key);if(!p){if(this.outlines.size>12)this.outlines.clear();this.outlines.set(key,p=f());}return p;};c.save();c.setLineDash([]);
   const sel=w.provinces.find((p    )=>p.id===s.selected);if(sel&&(!this.sight||this.sight.lv[sel.index])){const p=get('sel'+sel.id,()=>this.outline(w,z=>z===sel.index));c.fillStyle='rgba(255,246,206,.08)';c.fill(p,'evenodd');for(const [width,al] of [[12,.08],[6,.16]]         ){c.strokeStyle=`rgba(240,214,150,${al})`;c.lineWidth=px(width);c.stroke(p);}c.strokeStyle='rgba(250,238,205,.85)';c.lineWidth=px(2);/* a quiet mark for the chosen district */c.stroke(p);this.glowPath=p;}else this.glowPath=null;
   // your realm: a thin blue line on each side of the black border; realms at war with you: the same in red
-  if(g?.player&&!g.player.over){const me=playerRoot(w,g) ,mine=new Set(realm(w,me)),foes=[...new Set((g.war?.wars||[]).filter((x    )=>x.open&&(x.a===me||x.b===me)).map((x    )=>x.a===me?x.b:x.a))].sort()            ;
+  if(g?.player&&!g.player.over){const me=playerRoot(w,g) ,mine=new Set(realm(w,me)),foes=[...new Set(openOf(g.war?.wars).filter((x    )=>x.open&&(x.a===me||x.b===me)).map((x    )=>x.a===me?x.b:x.a))].sort()            ;
    const pair=(p       ,col       )=>{c.strokeStyle=col;c.lineWidth=px(5.2*Math.max(.6,bf));c.stroke(p);c.strokeStyle='rgba(16,14,12,.95)';c.lineWidth=px(2.2*Math.max(.6,bf));c.stroke(p);};
    for(const f of foes){const land=new Set(realm(w,f));if(!land.size)continue;pair(get('foe'+f+':'+w.revision+':'+land.size,()=>this.outline(w,z=>land.has(z))),'rgba(214,58,48,.9)');}
    pair(get('mine'+w.revision+':'+mine.size,()=>this.outline(w,z=>mine.has(z))),'rgba(70,140,235,.95)');}

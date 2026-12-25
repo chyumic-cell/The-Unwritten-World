@@ -1,6 +1,7 @@
 // War drives people from their homes. They walk to the nearest border that is not at war with them, and whoever rules
 // there must choose. Taking them in brings hunger, strange customs and sometimes fever. Turning them away costs lives, a
 // good name, and the respect of your own people, most of all if the refugees are your own kind.
+import {openOf} from './desk.js';
 import {clamp,rng} from './core.js';
 import {MONTH,YEAR,addEvent} from './sim.js';
 import {routes} from './sea.js';
@@ -28,7 +29,7 @@ export function settleRefugees(s    ,i       ,j       ,n       ,key       ){cons
  if(r()<(key==='camps'?.35:.18)){const dead=die(s,j,Math.round(P[j].population*.025));sick=` Fever came with them and killed ${fmt(dead)}.`;}
  if(from!==host)addOpinion(g,from,host,key==='camps'?8:20);
  const t=`${fmt(come)} people fleeing the war in ${P[i].name} found shelter in ${P[j].name}.${sick}`;addEvent(sim,sim.day,'migration',j,[],t);return t;}
-export function refugeesMonth(s    ){const g=s.sim.game,W=ensureWar(g),sim=s.sim;if(!W.wars.some((x    )=>x.open))return;const w=s.world,P=w.provinces,r=rng(w.settings.seed+'/flight/'+sim.day),adj=routes(w),live=g.player&&!g.player.over,pr=live?playerRoot(w,g):null;
+export function refugeesMonth(s    ){const g=s.sim.game,W=ensureWar(g),sim=s.sim;if(!openOf(W.wars).some((x    )=>x.open))return;const w=s.world,P=w.provinces,r=rng(w.settings.seed+'/flight/'+sim.day),adj=routes(w),live=g.player&&!g.player.over,pr=live?playerRoot(w,g):null;
  const struck=new Set        (Object.keys(W.occ).map(Number));for(const a of W.armies)if(!a.path.length&&atWar(g,a.owner,sovereign(w,a.at)))struck.add(a.at);
  for(const i of [...struck].sort((a,b)=>a-b)){const own=sovereign(w,i);if(sim.day-((g.fled??={})[i]??-1e9)<MONTH*10||P[i].population<400||r()>.45)continue;
   // the nearest quiet land, first abroad, else deeper in their own realm

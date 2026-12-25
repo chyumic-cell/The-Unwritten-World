@@ -1,5 +1,6 @@
 // The guide bar: one line at the top that always says what can be done next, with a button that does it.
 // It only points at things that exist in the game; it never plays for the player.
+import {openOf} from './desk.js';
 import {danger} from './capital.js';
 import {realm,playerRoot,openDecisions,capitalOf,realmName} from './game.js';
 import {councilView,officers,hasWork} from './council.js';
@@ -8,7 +9,7 @@ import {ensureWar} from './war.js';
                                                                                               
 // A line the player has put away stays away: idle-team lines for the whole campaign, the others for a year.
 export function putAway(g    ,key       ,day       ,years       ){(g.quiet??={})[key]=years?day+years*360:-1;}
-export function nextSteps(s    ,speed       )       {const g=s.sim.game,w=s.world,out       =[];if(!g.player||g.player.over)return out;officers(g);const rt=playerRoot(w,g) ,mine=realm(w,rt),W=ensureWar(g),wars=W.wars.filter((x    )=>x.open&&(x.a===rt||x.b===rt));
+export function nextSteps(s    ,speed       )       {const g=s.sim.game,w=s.world,out       =[];if(!g.player||g.player.over)return out;officers(g);const rt=playerRoot(w,g) ,mine=realm(w,rt),W=ensureWar(g),wars=openOf(W.wars).filter((x    )=>x.open&&(x.a===rt||x.b===rt));
  const asks=openDecisions(g).filter((d    )=>mine.includes(d.prov));if(asks.length)out.push({text:asks.length===1?'Someone is waiting for your answer.':`${asks.length} people are waiting for your answer.`,button:'Answer',go:'tab:decisions',hot:true});
  const taken=W.armies.find((a    )=>a.siege>0&&!a.path.length&&mine.includes(a.at)&&wars.some((q    )=>q.a===a.owner||q.b===a.owner));if(taken)out.push({text:`${w.provinces[taken.at].name} is under siege!${mine.length===1?' If it falls, the game is over.':''}`,button:'Peace terms',go:'tab:war:Wars',hot:true});
  if(wars.length&&!W.armies.some((a    )=>a.owner===rt))out.push({text:'You are at war and have no army.',button:'Raise an army',go:'tab:war:Raise an army',hot:true});

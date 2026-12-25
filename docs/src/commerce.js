@@ -1,5 +1,6 @@
 // Commercial permissions are directional. Neither permission moves an army.
 import {Heap} from './core.js';
+import {openOf} from './desk.js';
 import {routes} from './sea.js';
 import {legDays} from './war.js';
 import {capitalOf,sovereign,realm,playerRoot} from './game.js';
@@ -22,8 +23,7 @@ export function rights(s    ,host       ,guest       ,extra       ={}){
 const paths=new WeakMap                                                                                        ();
 /* Everyone this court will not trade with now, by war or sanctions: the same answer as asking blocked() about each in turn,
    but the wars and sanctions are read once for the whole journey. */
-const openWars=(g    )=>{let n=0;for(const x of g.war?.wars||[])if(x.open)n++;return n;};
-export function shutTo(g    ,p       ){const out=new Set        ();for(const x of g.war?.wars||[])if(x.open){if(x.a===p)out.add(x.b);else if(x.b===p)out.add(x.a);}
+export function shutTo(g    ,p       ){const out=new Set        ();for(const x of openOf(g.war?.wars)){if(x.a===p)out.add(x.b);else if(x.b===p)out.add(x.a);}
  for(const x of g.trade?.sanctions||[]){if(p===x.target){out.add(x.by);for(const f of x.followers)out.add(f);}if(p===x.by){out.add(x.target);for(const f of x.refusers)out.add(f);}else{if(x.followers.includes(p))out.add(x.target);if(x.refusers.includes(p))out.add(x.by);}}return out;}
 export function shipment(s    ,from       ,to       ,value       ,extra       ={}){
  const w=s.world,g=s.sim.game,adj=routes(w);
@@ -32,7 +32,7 @@ export function shipment(s    ,from       ,to       ,value       ,extra       ={
  const start=capitalOf(w,g,from),end=capitalOf(w,g,to);
  const fees=new Map            ();
  // routes and each country's rights are kept until borders, sanctions or rights change, or a year passes: redrawing thousands each month froze the game
- const stamp=[Math.floor(s.sim.day/30),w.revision,g.roads?.ver,g.marketRevision,g.trade?.sanctions?.length,Object.keys(g.commercial||{}).length,openWars(g)].join('/');/* everything a route depends on, and the month: a game loaded from a save at the month's turn finds the very same routes *//* a route through a land now at war or under sanctions is checked on every use below */
+ const stamp=[Math.floor(s.sim.day/30),w.revision,g.roads?.ver,g.marketRevision,g.trade?.sanctions?.length,Object.keys(g.commercial||{}).length,openOf(g.war?.wars).length].join('/');/* everything a route depends on, and the month: a game loaded from a save at the month's turn finds the very same routes *//* a route through a land now at war or under sanctions is checked on every use below */
  let cache=paths.get(g);
  if(!cache||cache.stamp!==stamp){cache={stamp,entries:new Map(),flags:new Map(),fstamp:''};paths.set(g,cache);}
  {const fs=[s.sim.day,w.revision].join('/');/* charges follow borders; the road itself is kept */if(cache.fstamp!==fs){cache.fstamp=fs;cache.flags=new Map();}}/* who may pass changes with every war: checked monthly and whenever a war starts or ends */
