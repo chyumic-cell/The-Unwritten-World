@@ -98,7 +98,7 @@ export function chartMarkets(s:any){
   if(!active[buyer]&&random()<.009&&purse(s,buyer)>600&&Object.keys(g.knowledge[buyer]).length<w.provinces.length)active[buyer]={};
   if(traded.has(buyer)||random()>.06)continue;
   const B:Chart=g.knowledge[buyer];
-  const sellers=[...new Set(Object.values(B).map(q=>q.o))].filter(r=>r!==buyer&&r!==pr&&m.roots.has(r)&&!traded.has(r)&&!atWar(g,r,buyer)&&opinion(g,r,buyer)>=0);
+  const sellers=[...new Set(Object.values(B).map(q=>q.o))].filter(r=>r!==buyer&&r!==pr&&g.knowledge[r]/* a country born this month has drawn no map yet */&&m.roots.has(r)&&!traded.has(r)&&!atWar(g,r,buyer)&&opinion(g,r,buyer)>=0);
   if(!sellers.length)continue;
   const seller=sellers[Math.floor(random()*sellers.length)],A:Chart=g.knowledge[seller];
   // courts trade fragments, not whole atlases: the few places that matter most to the buyer, priced as such

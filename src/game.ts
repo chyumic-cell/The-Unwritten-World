@@ -55,12 +55,16 @@ export const sovereign=(w:any,i:number)=>owners(w).sov[i];
 // A realm keeps the name it first had, as the Romans of the east kept theirs long after Rome was lost: losing or moving
 // the capital does not rename it. A new realm that rises in a town another realm is still named after is told apart.
 export function realmName(w:any,g:any,rootId:string):string{const m=(g.realmNames??={});let v=m[rootId];if(v)return v;
- const base=w.provinces[capitalOf(w,g,rootId)]?.name||'an unknown realm',taken=new Set(Object.entries(m).filter(([k])=>k!==rootId&&w.nodes?.[k]).map(([,x])=>x));
- v=taken.has(base)?'Free '+base:base;m[rootId]=v;(g.realmSeats??={})[rootId]=capitalOf(w,g,rootId);return v;}
+ if(g.capital[rootId]===undefined&&!/^g\d+$/.test(rootId)){const i=owners(w).realms.get(rootId)?.[0];return i===undefined?'an unknown realm':w.provinces[i].name;} // born this moment, its seat not chosen yet: nothing is written down
+ const base=w.provinces[capitalOf(w,g,rootId)]?.name||'an unknown realm',living=owners(w).realms,taken=new Set(Object.entries(m).filter(([k])=>k!==rootId&&living.has(k)).map(([,x])=>x));
+ v=[base,'Free '+base,'New '+base].find(x=>!taken.has(x))||'Free '+base;m[rootId]=v;(g.realmSeats??={})[rootId]=capitalOf(w,g,rootId);return v;}
 // Whoever holds the town a realm is named after claims to be that realm, with a right to all its lands. The old court
 // never accepts it; the claim is only a reason for war, and it lapses after twenty years.
 export const seatClaim=(s:any,a:string,b:string)=>{const c=s.sim.game.seatClaims?.[a];return !!c&&c.over===b&&c.until>s.sim.day;};
-export function nameRealms(s:any){const w=s.world,g=s.sim.game;for(const p of w.provinces){const rt=sovereign(w,p.index??w.provinces.indexOf(p));if(!g.realmNames?.[rt])realmName(w,g,rt);}}
+export function nameRealms(s:any){const w=s.world,g=s.sim.game;
+ // Worlds from before 25 December: growing countries were wrongly renamed "Free" after their first conquest. Given back once.
+ if(!g.namesMended){g.namesMended=true;const m=g.realmNames||{},living=[...owners(w).realms.keys()] as string[];for(const k of living){const v=m[k];if(v?.startsWith('Free ')&&!living.some(q=>m[q]===v.slice(5)))m[k]=v.slice(5);}}
+ for(const p of w.provinces){const rt=sovereign(w,p.index??w.provinces.indexOf(p));if(!g.realmNames?.[rt])realmName(w,g,rt);}}
 export function capitalOf(w:any,g:any,rootId:string){const c=g.capital[rootId];if(c!==undefined)return c;const m=/^g(\d+)$/.exec(rootId);return m?Number(m[1]):0;}
 export function realm(w:any,rootId:string){return (owners(w).realms.get(rootId)||[]).slice();}
 export const playerRoot=(w:any,g:any)=>g.player?root(w,w.provinces[g.player.prov].id):null;
@@ -171,12 +175,12 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
 // Merge two sovereign realms by agreement; `capitalProv` keeps the capital. Uses the same political command as the sandbox.
 export function joinRealms(s:any,absorbed:number,capitalProv:number,why:string){{const g=s.sim.game,w=s.world;for(const i of realm(w,sovereign(w,absorbed)))g.stab[i]=clamp(g.stab[i]-(why==='conquest'?20:6),0,100);}
  const w=s.world,g=s.sim.game,a=sovereign(w,absorbed),b=sovereign(w,capitalProv);if(a===b)throw Error('Already one realm');
- const name=w.provinces[capitalProv].name+' Union';
+ const name=w.provinces[capitalProv].name+' Union',winner=realmName(w,g,b),loser=realmName(w,g,a);
  s.world=command(w,{type:'unite',ids:[b,a],name});
  const nr=root(s.world,s.world.provinces[capitalProv].id);g.capital[nr]=capitalOf(w,g,b);
  rekeyRealm(g,b,nr);absorbRealm(g,a,nr,s.sim.day); // the surviving realm keeps its friends, enemies, treaties and wars
- addEvent(s.sim,s.sim.day,'union',capitalProv,[],`${why}. They are now the ${name}.`);
- return `${why}. They are now the ${name}.`;}
+ const text=why==='conquest'?`${winner} conquered the last of ${loser}.`:`${why}.`;addEvent(s.sim,s.sim.day,'union',capitalProv,[],text);
+ return text;}
 
 // Would the realm of `joiner` agree to join the realm of `host`? The joiner's own condition and leader decide.
 // Same function for every asker, human or AI.
