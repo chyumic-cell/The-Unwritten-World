@@ -1,38 +1,43 @@
-// One-time events, set off by the stats. When one of the ruler's ten skills, or one of the country's own numbers, is high or
-// low, something happens because of it: once, and never again in that country. The event opens by saying which stat did it.
+// One-time events, set off by the stats. Every number has a place on a scale of 100. At 40 and below, or 60 and above, it
+// starts to cause trouble (or luck): the further out it is, the more often, and the graver the matter. Each event comes
+// once, and never again in that country. The event opens by saying which stat did it.
 // Effects are written short: c coin, f grain, p people (fractions of the place), s stability, w works, h a g j e l what people
 // think of the ruler, o opinion of the neighbour {n}, k points on the ruler's own skill (kept for life), A: an act.
                                       
+import {DEEP} from './statevents2.js';
 import {fxOf} from './stories.js';
 import {SKILLS,age} from './sim.js';
 import {realm,realmName} from './game.js';
 import {learningOf} from './budgets.js';
 import {corruption} from './offices.js';
                                                             
-                                                                                     
+                                                                                                  
 const n0=(v       )=>Math.round(v).toLocaleString('en-US');
-// what each number is, when it counts as high or low, and how it is said
-                                                                              
+// what each number is, where it stands on the scale of 100, and how it is said
+                                                                                              
+export const LOW=40,HIGH=60;
+// between marks in a straight line: [value, place on the scale]
+const line=(...M                  )=>(v       )=>{if(v<=M[0][0])return M[0][1];for(let k=1;k<M.length;k++)if(v<=M[k][0])return M[k-1][1]+(M[k][1]-M[k-1][1])*(v-M[k-1][0])/(M[k][0]-M[k-1][0]);return M[M.length-1][1];},times=(n       )=>(v       )=>Math.max(0,Math.min(100,v*n));
 const towns=(c    )         =>c._R??=realm(c.w,c.root),sum=(c    ,f                   )=>towns(c).reduce((t       ,i       )=>t+f(i),0),people=(c    )=>c._pop??=sum(c,i=>c.w.provinces[i].population);
-const mood=(k       ,good       ,bad       ,hi       ,lo       ,of       )     =>({hi,lo,v:c=>c.g.mood?.[k]?sum(c,i=>c.g.mood[k][i])/towns(c).length:null,say:v=>`Your people think you ${v>=(hi+lo)/2?good:bad} (${of} ${n0(v)} of 100).`});
+const mood=(k       ,good       ,bad       ,of       )     =>({pct:times(1),own:true,v:c=>c.g.mood?.[k]?sum(c,i=>c.g.mood[k][i])/towns(c).length:null,say:v=>`Your people think you ${v>=50?good:bad} (${of} ${n0(v)} of 100).`});
 let table                         =null;/* made on first use: this file can load before sim.ts has */
 export const STATS=()                    =>table??={
- ...Object.fromEntries(SKILLS.map((name,k)=>[name.toLowerCase(),{hi:name==='Administration'?80:70,lo:35,v:(c    )=>c.ld?c.ld.sk[k]*10:null,say:(v       )=>`Your ${name} is ${n0(v)} of 100.`}])),
- calm:{hi:80,lo:60,v:c=>sum(c,i=>c.g.stab[i])/towns(c).length,say:v=>`Stability across your land is ${n0(v)} of 100.`},
- food:{hi:20,lo:5,v:c=>sum(c,i=>c.g.food[i])/Math.max(1,people(c)),say:v=>`Your granaries hold ${n0(v)} months of food.`},
- coin:{hi:20,lo:5,v:c=>{const inc=sum(c,i=>Math.max(0,c.g.last?.[i]?.income||0));return inc>0?sum(c,i=>c.g.treasury[i])/inc:null;},say:v=>`Your treasury holds ${n0(v)} months of income.`},
- tax:{hi:.25,lo:.06,v:c=>c.g.tax[c.i],say:v=>`The tax here is ${n0(v*100)}%.`},
- works:{hi:.6,lo:.015,v:c=>sum(c,i=>c.g.works[i])/towns(c).length,say:v=>`Your public works stand at ${n0(v*100)}%.`},
- learning:{hi:25,lo:10.5,v:c=>c.g.budgets?.learning?sum(c,i=>learningOf(c.s,i)*c.w.provinces[i].population)/Math.max(1,people(c)):null,say:v=>`Learning in your land is ${n0(v)} of 100.`},
- graft:{hi:5,lo:0,v:c=>c.ld?corruption(c.ld):null,say:v=>v>=5?`You are known to take gifts (corruption ${n0(v)} of 10).`:'You have never been bribed (corruption 0 of 10).'},
- people:{hi:20000,lo:1500,v:people,say:v=>`Your country has ${n0(v)} people.`},
- towns:{hi:5,lo:1,v:c=>towns(c).length,say:v=>v===1?'Your country is a single town.':`Your country has ${n0(v)} towns.`},
- city:{hi:15000,lo:0,v:c=>c.pop,say:v=>`Your capital has ${n0(v)} people.`},
- devout:{hi:.5,lo:.05,v:c=>c.faith>=0?c.devout:null,say:v=>`Devotion here is ${n0(v*100)}%.`},
- age:{hi:65,lo:25,v:c=>c.ld?age(c.sim,c.ld):null,say:v=>`You are ${n0(Math.floor(v))} years old.`},
- honest:mood('honest','honest','corrupt',66,54,'honesty'),able:mood('able','capable','incapable',58,44,'competence'),strong:mood('strong','strong','weak',55,43,'strength'),just:mood('just','just','cruel',62,48,'justice'),generous:mood('generous','generous','greedy',64,52,'generosity'),liked:mood('liked','likeable','hard to like',64,42,'popularity')};
-const E=(stat       ,hi        ,cat       ,t       ,...o      )                     =>({stat,hi,cat,t,o});
-const RAW                       =[
+ ...Object.fromEntries(SKILLS.map((name,k)=>[name.toLowerCase(),{pct:times(1),own:true,v:(c    )=>c.ld?c.ld.sk[k]*10:null,say:(v       )=>`Your ${name} is ${n0(v)} of 100.`}])),
+ calm:{pct:times(1),own:true,v:c=>sum(c,i=>c.g.stab[i])/towns(c).length,say:v=>`Stability across your land is ${n0(v)} of 100.`},
+ food:{pct:line([0,0],[3,10],[6,25],[10,40],[15,50],[20,60],[26,75],[40,100]),v:c=>sum(c,i=>c.g.food[i])/Math.max(1,people(c)),say:v=>`Your granaries hold ${n0(v)} months of food.`},
+ coin:{pct:line([0,0],[5,25],[8,40],[11,50],[16,60],[24,75],[40,100]),v:c=>{const inc=sum(c,i=>Math.max(0,c.g.last?.[i]?.income||0));return inc>0?sum(c,i=>c.g.treasury[i])/inc:null;},say:v=>`Your treasury holds ${n0(v)} months of income.`},
+ tax:{pct:line([.05,0],[.08,25],[.1,40],[.15,50],[.2,60],[.25,75],[.35,100]),v:c=>c.g.tax[c.i],say:v=>`The tax here is ${n0(v*100)}%.`},
+ works:{pct:times(100),own:true,v:c=>sum(c,i=>c.g.works[i])/towns(c).length,say:v=>`Your public works stand at ${n0(v*100)}%.`},
+ learning:{pct:times(1),own:true,v:c=>c.g.budgets?.learning?sum(c,i=>learningOf(c.s,i)*c.w.provinces[i].population)/Math.max(1,people(c)):null,say:v=>`Learning in your land is ${n0(v)} of 100.`},
+ graft:{pct:times(10),own:true,v:c=>c.ld?corruption(c.ld):null,say:v=>v>=5?`You are known to take gifts (corruption ${n0(v)} of 10).`:'You have never been bribed (corruption 0 of 10).'},
+ people:{pct:line([300,0],[1200,25],[2500,40],[3600,50],[6000,60],[15000,75],[50000,100]),v:people,say:v=>`Your country has ${n0(v)} people.`},
+ towns:{pct:line([1,20],[2,45],[3,60],[6,75],[15,90],[30,100]),v:c=>towns(c).length,say:v=>v===1?'Your country is a single town.':`Your country has ${n0(v)} towns.`},
+ city:{pct:line([300,0],[1500,25],[2500,40],[3400,50],[6000,60],[11000,75],[30000,100]),v:c=>c.pop,say:v=>`Your capital has ${n0(v)} people.`},
+ devout:{pct:times(100),own:true,v:c=>c.faith>=0?c.devout:null,say:v=>`Devotion here is ${n0(v*100)}%.`},
+ age:{pct:line([18,0],[25,20],[32,40],[45,50],[55,60],[65,75],[80,100]),v:c=>c.ld?age(c.sim,c.ld):null,say:v=>`You are ${n0(Math.floor(v))} years old.`},
+ honest:mood('honest','honest','corrupt','honesty'),able:mood('able','capable','incapable','competence'),strong:mood('strong','strong','weak','strength'),just:mood('just','just','cruel','justice'),generous:mood('generous','generous','greedy','generosity'),liked:mood('liked','likeable','hard to like','popularity')};
+const E=(stat       ,hi        ,cat       ,t       ,...o      )                             =>({stat,hi,cat,t,o});
+const RAW                               =[
  // ---- the ruler's ten skills, high and low ----
  E('diplomacy',true,'Diplomacy','Two foreign courts are close to war, and both ask you to judge between them. One of them is {n}.',['Judge fairly','Neither gets all it wants; both respect it.','j3 c-.02 k3','kind'],['Favour {n}','They will owe you.','o18 j-2','bold'],['Stay out of it','Their quarrel, not yours.','s1 g-1','cautious']),
  E('diplomacy',true,'Diplomacy','A young noble of {n} asks to study under you: nobody else, they say, talks a room round as you do.',['Take them as a pupil','A friend at their court for life.','o14 c-.02','kind'],['Use them to learn their court\'s secrets','Useful, and shabby.','k4 h-3','harsh'],['Teach them only a little','Keep your best tricks.','o5 a1 l-1','cautious']),
@@ -111,13 +116,25 @@ const RAW                       =[
  E('liked',true,'People','Half the babies born in {p} this year have your name. The other half are called after your horse.',['Give each a silver spoon','It adds up.','c-.03 l3','kind'],['Ask their parents to work on the roads','They come singing.','w.04 l-1','bold'],['Promote the horse','A rank, and a small hat.','l2 a-1 c-.005','neutral']),
  E('liked',false,'People','You walked through {p}, and it began to rain only on your side of the street. People took it as a sign.',['Hand out umbrellas','They keep them. They smile, a little.','c-.02 l4','kind'],['Say that you ordered the rain','The farmers half believe it.','g2 h-2 l1','bold'],['Stay indoors','Dry, and lonely.','a1 l-1 s1','cautious']),
 ];
-const count                      ={};
-export const STAT_EVENTS            =RAW.map(e=>{const k=`stat:${e.stat}:${e.hi?'high':'low'}`;count[k]=(count[k]||0)+1;return {...e,id:k+(count[k]>1?':'+count[k]:'')};});
+const count                      ={},SK=new Set(['diplomacy','administration','military','intelligence','economics','scholarship','charisma','courage','organization','judgment']);
+export const STAT_EVENTS            =[...RAW,...DEEP.map(([stat,hi,level,cat,t,...o])=>({stat,hi,level,cat,t,o:o         }))].map((e    )=>{const k=`stat:${e.stat}:${e.hi?'high':'low'}`;count[k]=(count[k]||0)+1;return {...e,level:e.level??(SK.has(e.stat)&&count[k]===1?1:2),id:k+(count[k]>1?':'+count[k]:'')};});
 const words=(e          )=>[e.t,...e.o.flatMap(o=>[o[0],o[1]])].join(' '),NEEDS=new Map(STAT_EVENTS.map(e=>[e.id,{n:words(e).includes('{n}')||e.o.some(o=>/(^| )o-?\d/.test(o[2])),faith:words(e).includes('{faith}')}]));
-// the events this court could have now: the number is past its mark, and the event has never happened here
-export function readyStats(c    )                         {const done=new Set(c.g.statDone?.[c.root]||[]),out                         =[],memo=new Map                    ();
- for(const e of STAT_EVENTS){if(done.has(e.id))continue;const S=STATS()[e.stat],need=NEEDS.get(e.id) ;if(need.n&&!c.neigh.length||need.faith&&c.faith<0)continue;if(!memo.has(e.stat))memo.set(e.stat,S.v(c));const v=memo.get(e.stat) ;if(v===null||!Number.isFinite(v)||(e.hi?v<S.hi:v>S.lo))continue;out.push({e,v});}return out;}
+// how far past its line a number is: 0 at 40 or 60, 1 at the very end
+export const pressure=(pct       )=>pct<=LOW?(LOW-pct)/LOW:pct>=HIGH?(pct-HIGH)/(100-HIGH):-1;
+const DEPTH=[0,0,.375,.7];/* levels 1, 2 and 3 open at 40/60, at 25/75, and at 12/88 */
+/* The pace: a year at least between two of these in one country, and five at most in any ten years, so never more than fifty
+   in a hundred years and never a heap of them at once. when is the months they came in, oldest first. */
+export const PACE={gap:12,most:5,span:120};
+export const mayCome=(when         ,month       )=>(when.length===0||month-when[when.length-1]>=PACE.gap)&&when.filter(m=>month-m<PACE.span).length<PACE.most;
+                                                             
+/* What this court's numbers could set off now, and the chance of it this month. Each number past its line adds its own
+   chance, small at the line and about eight times that at the far end. A deep number brings its graver matters first. */
+export function readyStats(c    ,key=c.root)                             {const done=new Set(c.g.statDone?.[key]||[]),by=new Map                (),T=STATS(),at=new Map                             ();
+ for(const e of STAT_EVENTS){if(done.has(e.id))continue;const need=NEEDS.get(e.id) ;if(need.n&&!c.neigh.length||need.faith&&c.faith<0)continue;if(!at.has(e.stat)){const v=T[e.stat].v(c);at.set(e.stat,v===null||!Number.isFinite(v)?null:[v,T[e.stat].pct(v)]);}
+  const x=at.get(e.stat);if(!x)continue;const [v,pct]=x,pr=pressure(pct);if(pr<0||e.hi!==(pct>=HIGH)||pr<DEPTH[e.level])continue;const L=by.get(e.stat)||[];L.push({e,v,pct,w:0});by.set(e.stat,L);}
+ let not=1;const list        =[];for(const L of by.values()){const pr=pressure(L[0].pct),p=.003+.02*pr*pr;not*=1-p;const top=Math.max(...L.map(x=>x.e.level)),S=L.filter(x=>x.e.level===top);for(const x of S){x.w=p/S.length;list.push(x);}}
+ return {list,chance:Math.min(.6,1-not)};}
 export function statEffects(code       ,stat       ,pop       ){let op=0,act='',k=0;const rest=code.split(' ').filter(t=>{if(t.startsWith('A:')){act=t.slice(2);return false;}if(/^o-?\d/.test(t)){op=Number(t.slice(1));return false;}if(/^k-?\d/.test(t)){k=Number(t.slice(1));return false;}return true;}).join(' ');
  const fx    =fxOf(rest,pop);for(const q of ['coin','food','pop'])if(fx[q])fx[q]=Math.round(fx[q]);if(op)fx.op=op;if(act)fx.act=act;const i=SKILLS.findIndex(x=>x.toLowerCase()===stat);if(k&&i>=0)fx.skill={k:i,v:k/10};return fx;}
-export function makeStat(x                       ,c    ){const {e,v}=x,other=NEEDS.get(e.id) .n?c.neigh[Math.floor(c.r()*c.neigh.length)]:null,F=(t       )=>t.replace(/\{p\}/g,c.w.provinces[c.i].name).replace(/\{n\}/g,other?realmName(c.w,c.g,other):'a neighbour').replace(/\{faith\}/g,c.faithName||'the old faith').replace(/^./,m=>m.toUpperCase());
- return {text:`${STATS()[e.stat].say(v)} ${F(e.t)}`,extra:{...(other?{other}:{}),stat:e.stat},options:e.o.map((o,k)=>({key:'o'+k,label:F(o[0]),detail:F(o[1]),fx:statEffects(o[2],e.stat,c.pop),tone:o[3]}        ))};}
+export function makeStat(x      ,c    ){const {e,v,pct}=x,S=STATS()[e.stat],said=S.own?S.say(v):S.say(v).replace(/\.$/,` (${n0(pct)} on a scale of 100).`),other=NEEDS.get(e.id) .n?c.neigh[Math.floor(c.r()*c.neigh.length)]:null,F=(t       )=>t.replace(/\{p\}/g,c.w.provinces[c.i].name).replace(/\{n\}/g,other?realmName(c.w,c.g,other):'a neighbour').replace(/\{faith\}/g,c.faithName||'the old faith').replace(/^./,m=>m.toUpperCase());
+ return {text:`${said} ${F(e.t)}`,extra:{...(other?{other}:{}),stat:e.stat},options:e.o.map((o,k)=>({key:'o'+k,label:F(o[0]),detail:F(o[1]),fx:statEffects(o[2],e.stat,c.pop),tone:o[3]}        ))};}
