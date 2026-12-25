@@ -72,7 +72,7 @@ function paintTerrain(w:any,lc:Float32Array,hmax:number,P:Paint,from=0,to=P.widt
    }
    const start=last===-2?row:Math.max(0,Math.min(row,last+1)),end=row<bh?row:bh-1;
    if(start<=end){
-    const pc=pick?(inX||wrap)&&(wrapY||y>=0&&y<=H-1)?Math.round(y)*W+Math.min(W-1,Math.round(xc)):-1:0;
+    const pc=pick?(inX||wrap)&&(wrapY||y>=0&&y<=H-1)?(Math.round(ys)%H)*W+Math.min(W-1,Math.round(xc)):-1:0; // the real cell, in every repeat of a joined world, so fog and taps find it
     for(let yy=start;yy<=end;yy++){const k=yy*bw+sx,d=k*4;data[d]=r;data[d+1]=g;data[d+2]=b;data[d+3]=255;if(pick)pick[k]=pc;}
    }
    last=row;
@@ -265,7 +265,7 @@ export class Renderer{
   if(!done){j.view=this.viewNow();Object.assign(this,mine);return;}
   this.job=null;if(j.main){if(j.draft){this.lines=null;this.started='';}else this.hurry=false;this.spare=mine.buf;this.view(this.vw,this.vh);this.onready?.();if(j.draft){this.refine();this.hurry=true;}}else Object.assign(this,mine);this.wanted=true;}
  // The whole world, small and soft: what is seen at the edges while the map is moved further than the sharp picture reaches.
- *wideSteps(key:string):Generator<void,void,void>{const w=this.state.world,st=styleOfView(this.state.view),scale=1000/(W*3),bw=1000,bh=Math.ceil((H*3*this.angle+110)*scale),image=new ImageData(bw,bh),pick=new Int32Array(bw*bh).fill(-1),P0={width:bw,height:bh,ox:0,oy:0,scale,angle:this.angle,up:this.up,detail:false,wrap:false,data:image.data,pick},tilt=this.tilt;
+ *wideSteps(key:string):Generator<void,void,void>{const w=this.state.world,st=styleOfView(this.state.view),scale=1000/(W*3),bw=1000,bh=Math.ceil((H*3*this.angle+110)*scale),image=new ImageData(bw,bh),pick=new Int32Array(bw*bh).fill(-1),P0={width:bw,height:bh,ox:0,oy:0,scale,angle:this.angle,up:this.up,detail:false,wrap:WRAP.x,wrapY:WRAP.y,data:image.data,pick},tilt=this.tilt;
   if(st.flat){const hs=new Float32Array(bw*bh);for(let y=0;y<bh;y+=32){paintFlat(w,st,this.landColors,P0,nz,{y0:y,y1:y+32,hs});yield;}}else for(let x=0;x<bw;x+=8){paintTerrain(w,this.landColors,this.hmax(w),P0,x,x+8);yield;}
   const show=document.createElement('canvas');show.width=bw;show.height=bh;const g=show.getContext('2d')!;g.putImageData(image,0,0);yield* this.fogSteps(g,pick,bw,bh);this.wide={ox:0,oy:0,scale,tilt,res:1,bw,bh,mx:0,my:0,show};this.wideKey=key;}
  // ---- moving about ------------------------------------------------------------------------------------------
@@ -514,7 +514,7 @@ export class Renderer{
   figureTime.left=Infinity;
   const readout=document.getElementById('cameraReadout'),said=`${Math.round(cam.zoom*100)}% · tilt ${Math.round(this.tilt)}° · 1 map unit ≈ ${this.state.world.settings.size} km`;if(readout&&readout.textContent!==said)readout.textContent=said;this.minimap(width,height);this.frames.push(performance.now()-start);if(this.frames.length>100)this.frames.shift();
  }
- living(c:CanvasRenderingContext2D,width:number,height:number){this.inRows(height,0,()=>{const copies=this.copies(width,0);this.drawPings(c,width,height,copies);this.drawFreight(c,copies);if(this.state.view.symbols!==false)this.drawMarkers(c,width,height,copies);else this.markerBoxes=[];});}
+ living(c:CanvasRenderingContext2D,width:number,height:number){const boxes:any[]=[];/* what can be tapped, in every repeat of the map */this.inRows(height,0,()=>{const copies=this.copies(width,0);this.drawPings(c,width,height,copies);this.drawFreight(c,copies);if(this.state.view.symbols!==false)this.drawMarkers(c,width,height,copies);else this.markerBoxes=[];boxes.push(...this.markerBoxes);});this.markerBoxes=boxes;}
  marks:any=null;marksAt=0;marksCanvas=document.createElement('canvas');
  paintMarks(width0:number,height0:number,dpr0:number,now:number){const dpr=Math.min(dpr0,2),mx=Math.round(width0*.12),my=Math.round(height0*.12),width=width0+2*mx,height=height0+2*my,cv=this.marksCanvas,bw=Math.round(width*dpr),bh=Math.round(height*dpr);if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}const c=cv.getContext('2d')!,boxes=this.markerBoxes;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,bw,bh);c.setTransform(dpr,0,0,dpr,0,0);
   this.marksAt=now;this.marks={ox:this.ox,oy:this.oy,scale:this.scale,res:dpr,bw,bh,mx,my,show:cv};this.ox+=mx;this.oy+=my;try{this.living(c,width,height);}finally{this.ox-=mx;this.oy-=my;this.markerBoxes=boxes;}}
