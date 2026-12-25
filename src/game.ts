@@ -1,6 +1,7 @@
+import {openOf} from './desk.ts';
 import {ensureRel,faithMonth} from './faith.ts';
 import {note} from './trace.ts';import {shakeupMonth} from './shakeup.ts';
-import {clearFloor} from './sim.ts';import {aiCourtsMonth} from './aicourts.ts';import {cityTradeMonth} from './citytrade.ts';import {aidMonth} from './aid.ts';import {draftMonth} from './war.ts';import {validateOaths} from './oaths.ts';
+import {clearFloor} from './sim.ts';import {aiCourtsMonth} from './aicourts.ts';import {cityTradeSteps} from './citytrade.ts';import {aidMonth} from './aid.ts';import {draftMonth} from './war.ts';import {validateOaths} from './oaths.ts';
 import {beginCommerce,closeCommerce} from './commerce.ts';
 import {resolveSailor,resolveHomeSailor} from './charts.ts';
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
@@ -182,7 +183,7 @@ export function joinRealms(s:any,absorbed:number,capitalProv:number,why:string){
 // A realm gives up its independence only to be saved. It must be under attack and losing, its people must share
 // yours in culture, blood and faith, and it must trust you. Then it offers a pact: rescue us and we will join you.
 const overlap=(w:any,a:number,b:number,d:number)=>{const x=w.provinces[a].shares[d]||[],y=w.provinces[b].shares[d]||[];if(!x.length||!y.length)return d===0?0:1;return x.reduce((t:number,v:number,k:number)=>t+Math.min(v,y[k]||0),0);};
-export function threatOf(s:any,rootId:string,exclude?:string){const g=s.sim.game,W=g.war;if(!W)return null;return W.wars.filter((x:any)=>x.open&&x.b===rootId&&x.a!==exclude).sort((x:any,y:any)=>y.score-x.score)[0]||null;}
+export function threatOf(s:any,rootId:string,exclude?:string){const g=s.sim.game,W=g.war;if(!W)return null;return openOf(W.wars).filter((x:any)=>x.open&&x.b===rootId&&x.a!==exclude).sort((x:any,y:any)=>y.score-x.score)[0]||null;}
 export function unionAppraisal(s:any,joiner:number,host:number){
  const w=s.world,sim=s.sim,g=sim.game,adj=adjacency(w),reasons:string[]=[],jr=sovereign(w,joiner),hr=sovereign(w,host),rj=realm(w,jr),rh=realm(w,hr);
  if(jr===hr)return {ok:false,score:0,reasons:['Already one realm.']};
@@ -241,7 +242,7 @@ function aiPolicy(w:any,sim:any,g:any,i:number){
  /* A court with more than three years' income put by, and no war on, has no use for heavier taxes: it lowers them a step
     each month and leaves the coin with its people, and it never raises them while it is that rich. */
  const rt=sovereign(w,i),rich=(()=>{const c=(g._rich??={day:-1,v:{}});if(c.day!==sim.day){c.day=sim.day;c.v={};}if(c.v[rt]===undefined){const R=realm(w,rt);let purse=0,inc=0;for(const j of R){purse+=Math.max(0,g.treasury[j]);inc+=Math.max(0,g.last?.[j]?.income||0);}
-  c.v[rt]=inc>0&&purse>inc*36&&!(g.war?.wars||[]).some((x:any)=>x.open&&(x.a===rt||x.b===rt));}return c.v[rt];})();
+  c.v[rt]=inc>0&&purse>inc*36&&!openOf(g.war?.wars).some((x:any)=>x.open&&(x.a===rt||x.b===rt));}return c.v[rt];})();
  const tax0=g.tax[i]; if(g.stab[i]<45&&g.tax[i]>.06)g.tax[i]=Math.max(.05,g.tax[i]-.02);else if(rich){if(g.tax[i]>.06)g.tax[i]=Math.max(.06,g.tax[i]-.01);}else if(g.stab[i]>68&&g.treasury[i]>p.population*.4&&g.tax[i]<.28&&(ld?.tr.includes(0)||ld?.tr.includes(6)))g.tax[i]=Math.min(.3,g.tax[i]+.01);
  if(g.tax[i]!==tax0)note('tax',{i,from:tax0,to:g.tax[i],stab:Math.round(g.stab[i])});
  g.alloc[i]=months<2?{granary:.5,works:.1}:months<4?{granary:.3,works:.2}:{granary:.1,works:.35};}
@@ -320,13 +321,13 @@ export function* stepDays(s:any,days:number):Generator<void,void,void>{clearFloo
   if(g.player?.general&&!g.player.over&&sim.day%5===0&&sim.day%MONTH!==0)aiWar(s,Math.floor(sim.day/MONTH)*1000+sim.day%MONTH,playerRoot(s.world,g));
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.slice()]));
-   nameRealms(s);stepMonth(w,sim);yield;updateBuildings(s);yield;if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
+   nameRealms(s);stepMonth(w,sim);yield;if(sim.day%(MONTH*3)===0)stepQuarter(w,sim);if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);}
    betrothalsMonth(s);yield;growthMonth(s);budgetsMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;goodsMonth(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;shakeupMonth(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));yield;faithMonth(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;updateBuildings(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.map((n:number,i:number)=>n-before[k][i])]));
    if(g.player?.over)return;}
   else{if(sim.day%7===0)expireAndAuto(s);
    // the slower monthly work is spread over the month, so the screen never stops at the month's turn
-   if(sim.day%MONTH===10)roadsMonth(s);else if(sim.day%MONTH===20){cityTradeMonth(s);townsMonth(s);updateBuildings(s);}}yield;}
+   if(sim.day%MONTH===10)roadsMonth(s);else if(sim.day%MONTH===20){yield* cityTradeSteps(s);yield;townsMonth(s);}}yield;}
 }
 export function advanceGame(s:any,days:number){nameRealms(s);const it=stepDays(s,days);while(!it.next().done){}}
 
@@ -384,7 +385,7 @@ function fillSeats(s:any){const w=s.world,sim=s.sim,g=sim.game;if(sim.day%YEAR!=
 // When one realm holds almost everything, the last small courts bow rather than fight. The player is asked, never told.
 function lastHoldouts(s:any){const w0=s.world,sim=s.sim,g=sim.game,n=w0.provinces.length;if(sim.day%YEAR!==0)return;const count=new Map<string,number>();w0.provinces.forEach((_:any,i:number)=>{const r=sovereign(w0,i);count.set(r,(count.get(r)||0)+1);});const [top,held]=[...count].sort((a,b)=>b[1]-a[1])[0];const late=lateAge(sim.day);if(held<n*(.85-.25*late)||count.size<2)return; // in the last age a clear master of the world is enough
  const pr=g.player&&!g.player.over?playerRoot(w0,g):null,r=rng(w0.settings.seed+'/holdouts/'+sim.day),cap=capitalOf(w0,g,top);
- for(const [rt,k] of count){if(rt===top||rt===pr||k>Math.max(3,n*(.05+.1*late))||r()>.3)continue;const seat=capitalOf(w0,g,rt),name=w0.provinces[seat].name;if((g.war?.wars||[]).some((x:any)=>x.open&&(x.a===rt||x.b===rt)))continue;
+ for(const [rt,k] of count){if(rt===top||rt===pr||k>Math.max(3,n*(.05+.1*late))||r()>.3)continue;const seat=capitalOf(w0,g,rt),name=w0.provinces[seat].name;if(openOf(g.war?.wars).some((x:any)=>x.open&&(x.a===rt||x.b===rt)))continue;
   if(top===pr){if(g.decisions.some((d:any)=>d.status==='open'&&d.kind==='homage'))continue;g.decisions.push({id:g.nextDecision++,kind:'homage',prov:cap,day:sim.day,deadline:sim.day+MONTH*2,status:'open',from:rt,text:`${name} stands almost alone in a world that is yours. Its court offers to join your realm rather than be the last to fight you.`,options:[{key:'accept',label:'Receive them',detail:`${k} province${k===1?'':'s'} join your realm. No war, no infamy.`},{key:'decline',label:'Not yet',detail:'They stay free for now.'}]});continue;}
   try{joinRealms(s,seat,cap,`${name}, one of the last free courts, bowed to ${w0.provinces[cap].name}`);}catch{}return;}}
 // The age ends when one realm rules every province, whether or not it is the player's.

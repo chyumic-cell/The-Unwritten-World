@@ -7,6 +7,7 @@
 // any court can send to any town, its own or foreign. Governments choose a state religion and the legal standing of every faith,
 // language and culture; bans work slowly and cost goodwill. Disputes grow into schisms through the choices of every court involved;
 // religious heads are characters who age, sour and die. Computer courts do all of this too.
+import {openOf} from './desk.ts';
 import {clamp,rng,gap,wdx,hash} from './core.ts';
 import {adjacency,nameBank,moveHooks} from './sim.ts';
 import {sovereign,realm,capitalOf,playerRoot,realmName,notify,bigNotice} from './game.ts';
@@ -496,7 +497,7 @@ export function custodyRefusal(s:any,rt:string,d:number,k:string,target?:string|
  if((k==='bless'||k==='condemn'||k==='depose')&&!f.leader)return 'The faith has no head just now.';if(k==='offerings'&&!(R.pilg[d]>0))return 'No pilgrims\' coin comes to the seat yet.';
  if(k==='endow'&&(g.treasury[capitalOf(w,g,rt)]||0)<endowCost(s,d))return `Endowing the seat costs ${endowCost(s,d)} coin.`;
  if(k==='condemn'&&target!==undefined&&(!target||target===rt))return 'Choose another ruler.';return null;}
-export const endowCost=(s:any,d:number)=>Math.max(60,Math.round((census(s).tot[d]||0)*.004));
+export const endowCost=(s:any,d:number)=>Math.max(60,Math.round(((s.sim.game.rel?.tot?.[d]??census(s).tot[d])||0)*.004));
 export function custodyAct(s:any,rt:string,d:number,k:string,target:string|null=null){const w=s.world,g=s.sim.game,R=ensureRel(s),f=g.faiths[d],no=custodyRefusal(s,rt,d,k,k==='condemn'?target:undefined);if(no)throw Error(no);
  const C=census(s),courts=[...C.by.keys()].filter(o=>o!==rt&&(realmFaith(s,o)===d||(C.by.get(o)?.get(d)||0)>(C.pop.get(o)||1)*.3)),who=realmName(w,g,rt),day=s.sim.day;R.cool['cust|'+rt+'|'+d+'|'+k]=day;R.ver++;let text='';
  if(k==='bless'){R.bless??={};R.bless[rt+'|'+d]=day+5*YEAR;const c=f.leader.corrupt||0;f.legit=clamp(f.legit-(c>.5?4:1),0,100);R.stand[rt+'|'+d]=(R.stand[rt+'|'+d]||0)+3;text=`${f.leader.n}, head of ${f.name}, blessed the reign of ${who}.`;}
@@ -515,10 +516,10 @@ function custodyMood(s:any,i:number,out:[string,number][]){const w=s.world,g=s.s
   const sites=holySites(g,d);if(sites.length){const mine=realm(w,rt);if(sites.some((x:number)=>mine.includes(x)))out.push(['their ruler keeps their holy places',3*sh]);
    else{const held=sites.map((x:number)=>sovereign(w,x)).filter((o:string)=>{const of=realmFaith(s,o);return of>=0&&rootOf(g,of)!==rootOf(g,d);});if(held.length)out.push(['their holy places held by another religion',-3*sh]);}}}}
 // The computer courts lean on the seats they hold, as their rulers' natures suggest.
-function aiCustody(s:any,month:number){const w=s.world,g=s.sim.game,pr=g.player&&!g.player.over?playerRoot(w,g):null;const seats=new Set<string>();for(const f of g.faiths)if(!f.extinct&&seatful(f)&&f.seat>=0)seats.add(sovereign(w,f.seat));
+function aiCustody(s:any,month:number,C:any){const w=s.world,g=s.sim.game,pr=g.player&&!g.player.over?playerRoot(w,g):null;const seats=new Set<string>();for(const f of g.faiths)if(!f.extinct&&seatful(f)&&f.seat>=0)seats.add(sovereign(w,f.seat));
  for(const rt of seats){if(rt===pr||(hash(rt)+month)%6!==0)continue;const r=rng(w.settings.seed+'/aicust/'+rt+'/'+month),tr=traits(rulerOf(s,rt)),W=ensureWar(g);
   for(const c of custodyOf(s,rt)){const ok=(k:string)=>!c.acts.find((a:any)=>a.k===k).no;
-   const foe=W.wars.filter((x:any)=>x.open&&(x.a===rt||x.b===rt)).map((x:any)=>x.a===rt?x.b:x.a).find((o:string)=>(census(s).by.get(o)?.get(c.d)||0)>0);
+   const foe=openOf(W.wars).filter((x:any)=>x.open&&(x.a===rt||x.b===rt)).map((x:any)=>x.a===rt?x.b:x.a).find((o:string)=>(C.by.get(o)?.get(c.d)||0)>0);
    try{if(foe&&ok('condemn')&&r()<.5)custodyAct(s,rt,c.d,'condemn',foe);else if(tr.includes(5)&&ok('endow')&&r()<.4)custodyAct(s,rt,c.d,'endow');else if(ok('bless')&&r()<.25)custodyAct(s,rt,c.d,'bless');else if(tr.includes(3)&&ok('offerings')&&r()<.3)custodyAct(s,rt,c.d,'offerings');else if(tr.includes(3)&&tr.includes(0)&&ok('depose')&&r()<.06)custodyAct(s,rt,c.d,'depose');}catch{}}}}
 
 export function faithMoodTerms(s:any,i:number):[string,number][]{const w=s.world,g=s.sim.game,R=g.rel;if(!R?.f)return [];const rt=sovereign(w,i),F=R.f[i],out:[string,number][]=[];const law=peekLaw(g,rt);
@@ -559,7 +560,7 @@ export function faithMonth(s:any,month:number){const w=s.world,g=s.sim.game,R=en
  identityLawsMonth(s,C);
  missionsMonth(s,C);
  disputesMonth(s,C);
- aiFaithMonth(s,month,C);aiCustody(s,month);
+ aiFaithMonth(s,month,C);aiCustody(s,month,C);
  if(month%3===0)relationsQuarter(s,C);
  if(month%12===6)pressureYear(s,C);
  separateYear(s,C);
@@ -626,8 +627,8 @@ function aiFaithMonth(s:any,month:number,C:any){const w=s.world,g=s.sim.game,R=g
     for(const [k,n] of tot[d]){if(k===main)continue;const share=n/pop,what=d===1?'speech':'customs';
      if(!rules[k]&&harsh&&share>=.08&&share<.45&&r()<.05){rules[k]=tr.includes(3)&&share<.25?'illegal':'restricted';log(s,-1,`${realmName(w,g,rt)} ${rules[k]==='illegal'?'forbade':'restricted'} a minority's ${what} to bind the realm together.`);}
      else if(rules[k]&&((calm[d].get(k)??100)<30||soft)&&r()<.1){delete rules[k];log(s,-1,`${realmName(w,g,rt)} lifted its laws against a minority's ${what}.`);}}}}
-  const sf=law.off;if(sf<0)continue;
-  // heretics and strangers: a devout or ruthless ruler restricts them
+  const sf=law.off;if(sf<0)continue;
+  // heretics and strangers: a devout or ruthless ruler restricts them
   if(devout||law.mode==='exclusive'||tr.includes(3))for(const [d,n] of mine){if(d===sf||law.st[d])continue;const p=perceive(g,sf,d);if(n/pop>.05&&p<.45&&r()<.25)law.st[d]=tr.includes(3)&&p<.2?'illegal':'restricted';}
   // foreign missions: welcomed from kin, held back from heretics who win too many
   for(const m of R.m){if(m.status!=='active'||m.by===rt||sovereign(w,m.at)!==rt)continue;const p=perceive(g,sf,m.d);const cur=policyFor(g,rt,m.by);

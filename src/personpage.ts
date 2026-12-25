@@ -1,3 +1,4 @@
+import {wholeNumbers} from './desk.ts';
 import {pts,rarity,rareTag} from './core.ts';
 // A person's page: who they are, whom they are married or betrothed to, whether they rule, are a ruler's child, or can
 // truly claim a throne by blood. Everything here is read from the world as it is; no claim is ever made up.
@@ -7,7 +8,7 @@ import {kinWord,blood,claimWorth} from './kin.ts';
 import {betrothalOf} from './betrothal.ts';
 import {faceSvg} from './face.ts';
 import {identityNames} from './naming.ts';import {lineage,tongues,birthplace} from './heritage.ts';import {loyaltyWhy} from './council.ts';
-const esc=(t:any)=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c] as string));
+const esc=(t:any)=>wholeNumbers(String(t)).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c] as string));
 export type Ruling={root:string;prov:number;realm:string;person:any};
 // Every realm's ruler right now, from the realm's capital.
 export function rulers(s:any):Ruling[]{const w=s.world,g=s.sim.game,out:Ruling[]=[],seen=new Set<string>();

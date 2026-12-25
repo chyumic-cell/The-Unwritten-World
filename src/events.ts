@@ -1,3 +1,4 @@
+import {luck,luckThisMonth} from './fortune.ts';import {openOf,livingIn,livingNow} from './desk.ts';void livingNow;
 import {identityNames,newFaithName} from './naming.ts';import {KITS1} from './kits1.ts';import {KITS2} from './kits2.ts';import {KITS3} from './kits3.ts';import {KITS4} from './kits4.ts';import {KITS5} from './kits5.ts';import {KITS6} from './kits6.ts';import {KITS7} from './kits7.ts';import {shiftMood,toneMood,MOOD_WORDS} from './mood.ts';import {makeStory,variantsOf,type Kit} from './stories.ts';import {betroth} from './betrothal.ts';import {courtCouple,promiseCouple,townCouple,homeCouple,introduce,freeToWed,wedPair,promisePair,partPair,nameCouples} from './weddings.ts';import {readyStats,makeStat,mayCome,PACE} from './statevents.ts';
 // The event deck, faith and relations. Every event is built from live state (who lives here, what they believe, who
 // borders you, who hates whom) and every option states its cost. AI realms draw from the same deck and answer by the
@@ -67,8 +68,7 @@ function act(s:any,i:number,a:string,r:()=>number,x:any):string{const w=s.world,
 type Ctx=any;
 const pick=<T,>(a:T[],r:()=>number)=>a[Math.floor(r()*a.length)];
 // everyone alive today, found once a day; the full register of the dead only grows
-const livingMemo=new WeakMap<any,{day:number;n:number;l:any[];at?:Map<number,any[]>}>();const livingNow=(sim:any)=>{let m=livingMemo.get(sim);if(!m||m.day!==sim.day||m.n!==sim.people.length)livingMemo.set(sim,m={day:sim.day,n:sim.people.length,l:sim.people.filter((q:any)=>q.d===null&&!q.x)});return m.l;};
-const livingIn=(sim:any,i:number)=>{livingNow(sim);const m=livingMemo.get(sim)!;if(!m.at){m.at=new Map();for(const q of m.l){const l=m.at.get(q.p);if(l)l.push(q);else m.at.set(q.p,[q]);}}return m.at.get(i)||[];};
+
 const adults=(c:Ctx)=>c.adultsHere??=livingIn(c.sim,c.i).filter((q:any)=>q.d===null&&!q.x&&q.p===c.i&&age(c.sim,q)>=18&&q.id!==c.ld?.id);
 const O=(key:string,label:string,detail:string,fx:Fx,tone='neutral'):EOpt=>({key,label,detail,fx,tone});
 const DECK:{id:string;cat:string;w:(c:Ctx)=>number;make:(c:Ctx)=>{text:string;options:EOpt[];extra?:any}|null}[]=[
@@ -166,7 +166,7 @@ function ctxFor(s:any,i:number,r:()=>number,month:number):Ctx{const w=s.world,si
  const now=(q:any,d:number)=>(q.populationShares||q.shares)?.[d]||localShares(w,q.x,q.y,d)||null,best=(sh:any)=>sh?sh.map((v:number,k:number)=>[k,v]).sort((a:number[],b:number[])=>b[1]-a[1]):[];
  const L=best(now(p,1)),Lc=best(now(w.provinces[cap],1)),C=best(now(p,0)),E=best(now(p,2));
  const tongues=(L[1]?.[1]||0)>=.1||(!!L[0]&&!!Lc[0]&&L[0][0]!==Lc[0][0]),mixed=(C[1]?.[1]||0)>=.1||(E[1]?.[1]||0)>=.1,subjects=citShare(w,g,i)<.95;
- return {s,w,sim,g,i,p,r,m:month%12,pop:p.population,ld,root:rt,stab:g.stab[i],tax:g.tax[i],hungry:g.food[i]/Math.max(1,p.population)<2,neigh,cult:top(0),lang:top(1),faith:f,tongues,mixed,subjects,devout:g.devout[i],faithName:f>=0?g.faiths[f].name:'',armies:ensureWar(g).armies.filter((a:any)=>a.owner===rt).length,atWar:ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt||x.b===rt))};}
+ return {s,w,sim,g,i,p,r,m:month%12,pop:p.population,ld,root:rt,stab:g.stab[i],tax:g.tax[i],hungry:g.food[i]/Math.max(1,p.population)<2,neigh,cult:top(0),lang:top(1),faith:f,tongues,mixed,subjects,devout:g.devout[i],faithName:f>=0?g.faiths[f].name:'',armies:ensureWar(g).armies.filter((a:any)=>a.owner===rt).length,atWar:openOf(ensureWar(g).wars).some((x:any)=>x.open&&(x.a===rt||x.b===rt))};}
 export function drawEvent(s:any,i:number,month:number,r:()=>number){const g=s.sim.game;ensureFaith(g,s.world.provinces.length);const c=ctxFor(s,i,r,month);
  g.evHist??={};const hk=(id:string)=>c.root+':'+id,seen=(id:string)=>(g.evHist[hk(id)]||[]).filter((m:number)=>m>month-60).length;
  const live=DECK.concat(BUDGET_EVENTS)/* events that spending makes likely; read late, after budgets.ts has loaded */.map(e=>({e,wt:(g.cool2[e.id+':'+i]||0)>month?0:Math.max(0,e.w(c))*Math.pow(.45,seen(e.id))})).filter(x=>x.wt>0);if(!live.length)return null;
@@ -211,19 +211,18 @@ export function applyEvent(s:any,d:any,keyName:string){const w=s.world,sim=s.sim
 // ---- monthly: events, faith spread, relations drift -----------------------------------------------------------------
 export function eventsMonth(s:any,month:number){const w=s.world,sim=s.sim,g=sim.game,n=w.provinces.length,r=rng(w.settings.seed+'/events2/'+month);ensureFaith(g,n);
  const pl=g.player&&!g.player.over?playerRoot(w,g):null,openMine=g.decisions.filter((d:any)=>d.status==='open'&&d.cat).length;
- for(let i=0;i<n;i++){const rt=sovereign(w,i),cap=capitalOf(w,g,rt),mine=rt===pl;
-  if(mine){ /* one draw per realm per month, from a random member province */ }
-  if(cap!==i)continue;
-  const members=realm(w,rt);
+ /* Only the player's court has matters to settle. The others are handed their luck and nothing more: see fortune.ts. */
+ for(let i=0;i<n;i++){const rt=sovereign(w,i);if(rt===pl||capitalOf(w,g,rt)!==i||!luckThisMonth(r))continue;const R=realm(w,rt),at=R[Math.floor(r()*R.length)],nb=neighboursOfRealm(w,rt),fx:any=luck(r,w.provinces[at].population,!(g.faith[at]>=0));applyFx(s,at,fx,r,{root:rt,other:fx.op&&nb.length?nb[Math.floor(r()*nb.length)]:undefined});}
+ if(g.chains?.length)g.chains=g.chains.filter((q:any)=>sovereign(w,q.place)===pl);
+ if(pl&&realm(w,pl).length){const rt=pl,i=capitalOf(w,g,rt),mine=true,members=realm(w,rt);
   // follow-ups that earlier choices set in motion come first
   const due=(g.chains||[]).filter((q:any)=>q.due<=month&&sovereign(w,q.place)===rt);for(const q of due){g.chains=g.chains.filter((z:any)=>z!==q);const def=DECK.find(e=>e.id===q.id);if(!def)continue;const c=ctxFor(s,q.place,r,month);c.chain=q;const made=def.make(c);if(!made)continue;made.options=noFreeLunch(made.options).map(o=>withMood(o,def.cat)).map(o=>({...o,detail:o.detail+effectLine(o.fx)}));
    const dd:any={id:g.nextDecision++,kind:'event',cat:def.cat,evId:def.id,prov:i,place:q.place,day:sim.day,deadline:sim.day+MONTH*2,text:(q.place!==i?`[${w.provinces[q.place].name}] `:'')+made.text,options:made.options,status:'open',...(made.extra||{})};g.decisions.push(dd);if(!mine){const k=aiPick({...made,id:def.id,cat:def.cat},c);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}
-  // a one-time event from the stats: the further they stray, the more of them; rarer at other courts
-  /* The computers' courts face about a third as many matters as they once did: it saves work, and you would hardly see the rest. */
+  // a one-time event from the stats: the further they stray, the more of them
   let busy=false;/* a month that brings one of these brings the player no other new event */
-  if((mine||r()<.12)&&!(mine&&g.decisions.filter((d:any)=>d.status==='open'&&d.cat).length>=4)){const ev:any=drawStat(s,i,month,r);if(ev){busy=mine;const dd:any={id:g.nextDecision++,kind:'event',cat:ev.cat,evId:ev.id,prov:i,place:i,day:sim.day,deadline:sim.day+MONTH*2,text:ev.text,options:ev.options,status:'open',...(ev.extra||{})};g.decisions.push(dd);
+  if(!(g.decisions.filter((d:any)=>d.status==='open'&&d.cat).length>=4)){const ev:any=drawStat(s,i,month,r);if(ev){busy=mine;const dd:any={id:g.nextDecision++,kind:'event',cat:ev.cat,evId:ev.id,prov:i,place:i,day:sim.day,deadline:sim.day+MONTH*2,text:ev.text,options:ev.options,status:'open',...(ev.extra||{})};g.decisions.push(dd);
    if(!mine||g.player.council){const k=aiPick(ev,ev.ctx);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}}
-  for(let draw=0;draw<(busy?0:mine?2:1);draw++){const chance=mine?(draw===0?(sim.day-(g.player.since||0)<3600?.6:.3):Math.min(.12,.02+members.length*.003)):.035;
+  for(let draw=0;draw<(busy?0:2);draw++){const chance=draw===0?(sim.day-(g.player.since||0)<3600?.6:.3):Math.min(.12,.02+members.length*.003);
   if(r()>chance)continue;if(mine&&g.decisions.filter((d:any)=>d.status==='open'&&d.cat).length>=4)continue;
   const place=mine?pick(members,r):i,ev=drawEvent(s,place,month,r);if(!ev)continue;
   if(mine&&!g.player.council){const dd:any={id:g.nextDecision++,kind:'event',cat:ev.cat,evId:ev.id,prov:i,place,day:sim.day,deadline:sim.day+MONTH*2,text:(place!==i?`[${w.provinces[place].name}] `:'')+ev.text,options:ev.options,status:'open',...(ev.extra||{})};g.decisions.push(dd);}

@@ -1,3 +1,4 @@
+import {openOf} from './desk.ts';
 import {rights,shipment,grant,creditShipment} from './commerce.ts';
 import {mapQuotes} from './charts.ts';
 import {oathRefusal} from './oaths.ts';
@@ -37,7 +38,7 @@ export type Verdict={ok:boolean;lines:string[];give:number;get:number;empty:bool
 // Their answer. Reads the world; changes nothing.
 export function judgeDeal(s:any,rt:string,d:Deal):Verdict{const g=s.sim.game,pr=playerRoot(s.world,g)!,lines:string[]=[],op=opinion(g,rt,pr),L=limits(s,rt),day=s.sim.day;
  const no=(t:string)=>({ok:false,lines:[...lines,t],give:0,get:0,empty:false});
- if(ensureWar(g).wars.some((x:any)=>x.open&&(x.a===rt&&x.b===pr||x.a===pr&&x.b===rt)))return no('You are at war with them. Use "Make peace" instead.');
+ if(openOf(ensureWar(g).wars).some((x:any)=>x.open&&(x.a===rt&&x.b===pr||x.a===pr&&x.b===rt)))return no('You are at war with them. Use "Make peace" instead.');
  const empty=!(d.mine.carriers||d.mine.freeTrade||d.theirs.carriers||d.theirs.freeTrade||d.joint||d.theirs.warpass||d.mine.warpass||d.theirs.maps||d.mine.maps||d.theirs.defend||d.mine.defend||d.marriage||d.mine.lux.length||d.theirs.lux.length||d.mine.coin||d.mine.tribute||d.mine.iron||d.mine.fuel||d.mine.passage||d.theirs.coin||d.theirs.tribute||d.theirs.iron||d.theirs.fuel||d.theirs.passage||d.treaty||d.trade||d.mine.land?.length||d.theirs.land?.length);
  if(empty)return {ok:false,lines:['Nothing is on the table yet. Enter an amount or tick a box.'],give:0,get:0,empty:true};
  for(const k of ['coin','tribute','iron','fuel'] as const){if(![d.mine[k],d.theirs[k]].every(n=>Number.isSafeInteger(n)&&n>=0))return no('Use non-negative whole amounts.');

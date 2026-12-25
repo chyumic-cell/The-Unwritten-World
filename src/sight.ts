@@ -1,3 +1,4 @@
+import {openOf} from './desk.ts';
 import {shipment,shutTo} from './commerce.ts';
 import {note} from './trace.ts';
 import {embassies} from './missions.ts';
@@ -89,6 +90,10 @@ type Road={n:number;p:number[];t?:number};
 function roadOf(s:any,x:any,a:string,b:string,keep:boolean,shut:Map<string,Set<string>>):Road|null{const w=s.world,g=s.sim.game,no=(p:string)=>{let v=shut.get(p);if(!v)shut.set(p,v=shutTo(g,p));return v;};if(no(a).has(b))return null;
  const r=x.road as Road|undefined;if(r){if(!r.p.length){if(s.sim.day-(r.t||0)<YEAR/2)return null;}else if(r.p[0]===capitalOf(w,g,a)&&r.p[r.p.length-1]===capitalOf(w,g,b)&&!r.p.some(i=>{const h=sovereign(w,i);return h!==a&&h!==b&&(no(a).has(h)||no(b).has(h));}))return r;}
  const p=shipment(s,a,b,1).path.slice(),v:Road={n:keep?(g.roadN=(g.roadN||0)+1):-1,p,t:s.sim.day};if(keep)x.road=v;return p.length?v:null;}
+// Can goods still travel for this deal? The road kept with it is enough while it is open; only a broken one is looked for again.
+export function roadOpen(s:any,x:any,a:string,b:string):boolean{const w=s.world,g=s.sim.game,r=x.road as Road|undefined;
+ if(r?.p.length&&r.p[0]===capitalOf(w,g,a)&&r.p[r.p.length-1]===capitalOf(w,g,b)){const A=shutTo(g,a);if(A.has(b))return false;const B=shutTo(g,b);if(!A.size&&!B.size)return true;let ok=true;for(const i of r.p){const h=sovereign(w,i);if(h!==a&&h!==b&&(A.has(h)||B.has(h))){ok=false;break;}}if(ok)return true;}
+ return shipment(s,a,b,1).path.length>0;}
 export function tradeSight(s:any,rt:string,keep=false):{at:number;ring:number;road?:Road}[]{const w=s.world,g=s.sim.game,out:{at:number;ring:number;road?:Road}[]=[],shut=new Map<string,Set<string>>();
  for(const d of g.goods?.deals||[])if((d.from===rt||d.to===rt)&&d.delivered!==undefined&&s.sim.day-d.delivered<30){const r=roadOf(s,d,d.from,d.to,keep,shut);if(r)out.push({at:-1,ring:0,road:r});}
  for(const d of dealsOf(g,rt)){const r=roadOf(s,d,d.a,d.b,keep,shut);if(r){out.push({at:-1,ring:0,road:r});out.push({at:capitalOf(w,g,d.a===rt?d.b:d.a),ring:2});}}return out;}
@@ -131,7 +136,7 @@ export function recallSpy(s:any,rt:string,id:number){const L=ensureSpies(s.sim.g
 // Chance each month that a spy is found out: a clever court catches more, a clever master loses fewer.
 export function risk(s:any,x:Spy){const o=sovereign(s.world,x.at);if(o===x.owner||wardsOf(s.sim.game,x.owner).includes(o))return 0;const g=s.sim.game,watch=g.player&&!g.player.over&&playerRoot(s.world,g)===o&&(g.officers?.spymaster?.works||[]).some((q:any)=>q.job==='guard')?s.sim.people[g.officers.spymaster.id-1].sk[3]*.012:0;
  return watch+clamp(.03+wits(s,o)*.003-(x.who?s.sim.people[x.who-1].sk[3]*1.5:wits(s,x.owner))*.003+(atWar(s.sim.game,o,x.owner)?.02:0),.008,.08)*(x.path.length?.5:1);}
-export function report(s:any,rt:string,i:number){const w=s.world,g=s.sim.game,o=sovereign(w,i),W=ensureWar(g),men=W.armies.filter((a:any)=>a.owner===o).reduce((t:number,a:any)=>t+a.str,0),foes=W.wars.filter((x:any)=>x.open&&(x.a===o||x.b===o)).map((x:any)=>x.a===o?x.b:x.a);
+export function report(s:any,rt:string,i:number){const w=s.world,g=s.sim.game,o=sovereign(w,i),W=ensureWar(g),men=W.armies.filter((a:any)=>a.owner===o).reduce((t:number,a:any)=>t+a.str,0),foes=openOf(W.wars).filter((x:any)=>x.open&&(x.a===o||x.b===o)).map((x:any)=>x.a===o?x.b:x.a);
  return {root:o,name:nm(s,o),size:realm(w,o).length,soldiers:men,coin:Math.round(purse(s,o)),foes:foes.map((f:string)=>met(s,f)?nm(s,f):'a realm you do not know'),opinion:Math.round(opinion(g,o,rt)),plots:(g.coalition?.members||[]).includes(o)};}
 // Every court's charts are brought up to date once a month, a thirtieth of the courts each day, so no single day stalls the game.
 const slot=(rt:string)=>{let h=0;for(let k=0;k<rt.length;k++)h=(h*31+rt.charCodeAt(k))|0;return Math.abs(h)%30;};
@@ -141,7 +146,7 @@ export function chartWater(s:any,a:number,b:number){const g=s.sim.game,w=s.world
 function wakeDay(s:any){const g=s.sim.game,w=s.world;if(!g.player||g.player.over)return;const pr=playerRoot(w,g);
  /* Fleets and merchants sail along the edge of the black and never lift it: only explorers chart the open sea (charts.ts). */
  void pr;}
-export function spiesDay(s:any){wakeDay(s);const g=s.sim.game,today=s.sim.day%30,pr0=g.player&&!g.player.over?playerRoot(s.world,g):null;const watchers=[...new Set([/* your own map is refreshed every fifth day while you have spies or marching armies; the computers' once a month, like the rest of their affairs */...(g.spies||[]).map((x:any)=>x.owner).filter((o:string)=>o===pr0&&(slot(o)+s.sim.day)%5===0),...(g.war?.armies||[]).filter((x:any)=>x.owner===pr0&&x.path.length&&(slot(x.owner)+s.sim.day)%5===0/* daily, it froze the game in wartime */).map((x:any)=>x.owner),...[...new Set(s.world.provinces.map((_:any,i:number)=>sovereign(s.world,i)))].filter((rt:any)=>slot(rt)===today)])] as string[];if(watchers.length)recordKnowledge(s,watchers);if(!g.spies?.length)return;const w=s.world,pr=g.player&&!g.player.over?playerRoot(w,g):null;
+export function spiesDay(s:any){wakeDay(s);const g=s.sim.game,today=s.sim.day%30,pr0=g.player&&!g.player.over?playerRoot(s.world,g):null;const watchers=[...new Set([/* your own map is refreshed every fifth day while you have spies or marching armies; the computers' once a month, like the rest of their affairs */...(g.spies||[]).map((x:any)=>x.owner).filter((o:string)=>o===pr0&&(slot(o)+s.sim.day)%5===0),...(g.war?.armies||[]).filter((x:any)=>x.owner===pr0&&x.path.length&&(slot(x.owner)+s.sim.day)%5===0/* daily, it froze the game in wartime */).map((x:any)=>x.owner),...[...new Set(s.world.provinces.map((_:any,i:number)=>sovereign(s.world,i)))].filter((rt:any)=>slot(rt)===today&&(rt===pr0||(Math.floor(s.sim.day/30)+slot(rt))%2===0/* other courts look at their maps every second month */))])] as string[];if(watchers.length)recordKnowledge(s,watchers);if(!g.spies?.length)return;const w=s.world,pr=g.player&&!g.player.over?playerRoot(w,g):null;
  // eyes on the roads: a watched army that sets out for your land is reported once
  if(pr&&s.sim.day%3===0&&ensureWar(g).armies.some((a:any)=>a.owner!==pr&&a.path.length&&sovereign(w,a.path.at(-1))===pr)){const v=playerSight(s);g.told??={};for(const a of ensureWar(g).armies){const to=a.path.at(-1);if(a.owner===pr||to===undefined||sovereign(w,to)!==pr||!atWar(g,a.owner,pr)||v&&v.lv[a.at]<2||g.told[a.id]===to)continue;g.told[a.id]=to;notify(g,s.sim,'spy',a.at,`Seen on the road at ${w.provinces[a.at].name}: about ${(Math.round(a.str/50)*50).toLocaleString('en-US')} soldiers of ${nm(s,a.owner)}, marching for ${w.provinces[to].name}.`);}}
  for(const x of g.spies as Spy[]){if(!x.path.length||--x.left>0)continue;x.at=x.path.shift()!;if(x.path.length){x.left=days(w,x.at,x.path[0]);continue;}
