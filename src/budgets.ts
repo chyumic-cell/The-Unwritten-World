@@ -99,8 +99,9 @@ export function clearLocal(s:any,i:number){delete ensureBudgets(s).local[i];}
 const HARMS=new Set(['police','courts','relief','culture','temples','heralds']);
 const sizeOf=(p:any)=>clamp(Math.log10(Math.max(10,p.population)/300)/2.6,0,1);/* 0 for a hamlet, 1 at about 120,000 */
 /* worked out once a day per town and service: needs change slowly, and many parts of the month ask */
+const SAT=new Map<string,number>(SKEYS.map((k,i)=>[k,i]));
 const NEEDS=new WeakMap<any,{day:number;m:Map<number,number>}>();
-export function needOf(s:any,k:string,i:number){let c=NEEDS.get(s.sim.game);if(!c||c.day!==s.sim.day){c={day:s.sim.day,m:new Map()};NEEDS.set(s.sim.game,c);}const key=i*32+SKEYS.indexOf(k);let v=c.m.get(key);if(v===undefined){v=needRaw(s,k,i);c.m.set(key,v);}return v;}
+export function needOf(s:any,k:string,i:number){let c=NEEDS.get(s.sim.game);if(!c||c.day!==s.sim.day){c={day:s.sim.day,m:new Map()};NEEDS.set(s.sim.game,c);}const key=i*32+(SAT.get(k)??-1);let v=c.m.get(key);if(v===undefined){v=needRaw(s,k,i);c.m.set(key,v);}return v;}
 function needRaw(s:any,k:string,i:number){const w=s.world,g=s.sim.game,p=w.provinces[i],size=sizeOf(p),crowd=clamp(p.population/Math.max(1,capacity(p)),0,1.5),
   poor=1-econOf(s,i)/100,hungry=g.food[i]/Math.max(1,p.population)<2?1:0,calm=(g.stab[i]??50)/100,me=sovereign(w,i),n=realm(w,me).length,
   war=(g.war?.wars||[]).some((x:any)=>x.open&&(x.a===me||x.b===me)),graft=(()=>{const l=s.sim.leaders[p.id];return l?corruption(s.sim.people[l.id-1])/10:.3;})();

@@ -35,7 +35,7 @@ export let PAY=Number((globalThis as any).process?.env?.PAY||2.5);
 const NEED=[0,1.4,1,.9,1.3,2.6,2.8],EDU=[0,0,0,0,16,15,20];
 export let MIX=Number((globalThis as any).process?.env?.MIX||.1);
 const coastal=(w:any,i:number)=>seas(w).of[i].length>0;
-const median=(w:any)=>{const v=w.provinces.map((p:any)=>p.population).filter((x:number)=>x>0).sort((a:number,b:number)=>a-b);return Math.max(100,v[Math.floor(v.length/2)]||100);};
+const median=(w:any)=>{if(month&&month.mid)return month.mid;const v=w.provinces.map((p:any)=>p.population).filter((x:number)=>x>0).sort((a:number,b:number)=>a-b);return Math.max(100,v[Math.floor(v.length/2)]||100);};
 // What a town needs for a sector: education lowers the size needed, by up to two fifths.
 export function canTake(s:any,i:number,k:number){const w=s.world,p=w.provinces[i],L=learningOf(s,i);if(k===0)return true;if(k===3&&!coastal(w,i))return false;
  return p.population>=NEED[k]*median(w)*(1.2-.6*L/100)&&L>=EDU[k];}
@@ -56,7 +56,12 @@ export function sanctioned(g:any,a:string,b:string){if(a===b)return false;return
 // Customs: what each country takes on goods coming into its towns. A tenth by default.
 export const CUSTOMS=[0,.05,.1,.2,.35];export const customsOf=(g:any,rt:string)=>g.customs?.[rt]??.1;
 // How freely goods go from a town of country a to one of country b. f: the share of the trade that survives.
-export function access(s:any,i:number,j:number){const w=s.world,g=s.sim.game,a=sovereign(w,i),b=sovereign(w,j);if(a===b)return {f:1,customs:false,carriers:true,same:true,pact:false,ra:0,rb:0,shut:false};
+/* While the month's trade is being worked out nothing about borders, wars or deals changes, so the terms between two countries
+   and the size of the world's middle town are found once, and not again for every pair of their towns. */
+let month:{g:any;terms:Map<string,Map<string,any>>;mid:number}|null=null;
+export function access(s:any,i:number,j:number){const w=s.world,g=s.sim.game,a=sovereign(w,i),b=sovereign(w,j);if(a===b)return SAME;if(month?.g!==g)return terms(s,a,b);
+ let M=month!.terms.get(a);if(!M)month!.terms.set(a,M=new Map());let v=M.get(b);if(!v)M.set(b,v=terms(s,a,b));return v;}
+function terms(s:any,a:string,b:string){const g=s.sim.game;
  const shut=atWar(g,a,b)||sanctioned(g,a,b),x=rights(s,a,b),y=rights(s,b,a),free=!!(x.freeTrade||y.freeTrade),car=!!(x.carriers||y.carriers),pact=hasDeal(g,a,b),ra=free?0:customsOf(g,a),rb=free?0:customsOf(g,b);
  return {f:shut?0:(1-2*rb)*(car?1:.75)*(pact?1.5:1),customs:!free&&(ra>0||rb>0),carriers:car,same:false,pact,ra,rb,shut};}
 const SAME={f:1,customs:false,carriers:true,same:true,pact:false,ra:0,rb:0,shut:false};
@@ -82,11 +87,12 @@ export function cityTradeMonth(s:any){const w=s.world,g=ensureSectors(s),sim=s.s
  const earn=new Array(n).fill(0),bought=new Array(n).fill(0),flows=new Map<string,{a:number,b:number,ab:number,ba:number,kab:number,kba:number}>();
  const CT:Record<string,{links:number,earn:number,customs:number}>=g.cityCustoms={},acc=(rt:string)=>CT[rt]??={links:0,earn:0,customs:0},PT:Record<string,number>={};
  if(siege.size)stat(g,'siegeTownMonths',siege.size);
- const yrs=P.map((_:any,i:number)=>yearsIn(s,i)),seen=new Set<string>(),AC=new Map<string,any>(),acx=(i:number,j:number)=>{const ri=sovereign(w,i),rj=sovereign(w,j);if(ri===rj)return SAME;const k=ri+'>'+rj;let v=AC.get(k);if(!v){v=access(s,i,j);AC.set(k,v);}return v;};
+ const yrs=P.map((_:any,i:number)=>yearsIn(s,i)),seen=new Set<string>(),acx=(i:number,j:number)=>access(s,i,j);month={g,terms:new Map(),mid:0};
+ /* each town's own pull is the same for every buyer: worked out once */const PULL=P.map((_:any,i:number)=>pull(s,i,1,yrs[i]));
  for(let j=0;j<n;j++){if(P[j].population<50||siege.has(j))continue;
   for(let k=0;k<SECTORS.length;k++){const d=wants(g,P,j,k);if(!d)continue;
    const sellers:[number,number,any][]=[];let all=0;
-   for(const [i,h] of R[j]){const m=makes(g,i,k);if(!m||siege.has(i)||P[i].population<50)continue;const ac=acx(i,j);if(!ac.f)continue;const q=pull(s,i,h,yrs[i])*m*ac.f;sellers.push([i,q,ac]);all+=q;}
+   for(const [i,h] of R[j]){const m=makes(g,i,k);if(!m||siege.has(i)||P[i].population<50)continue;const ac=acx(i,j);if(!ac.f)continue;const q=PULL[i]*(h===1?1:.6)*m*ac.f;sellers.push([i,q,ac]);all+=q;}
    if(!all)continue;
    for(const [i,q,ac] of sellers){const v=d*q/all*ac.f;if(v<=0)continue;
     g.treasury[i]=(g.treasury[i]||0)+v*PAY;earn[i]+=v;bought[j]+=v;
@@ -104,8 +110,8 @@ export function cityTradeMonth(s:any){const w=s.world,g=ensureSectors(s),sim=s.s
  g.commute=cm.map((v:number)=>Math.round(v*PAY*10)/10);
  const T=new Array(n).fill(0);
  for(const l of Object.values(L)){const {a,b}=l;if(!P[a]||!P[b]){continue;}const ls=l.s*MIX;/* mixing and moving at the scale links always had: a link's coin is not its crowd of traders */
-  // a little of each other's ways, carried by traders who stay a while
-  const m=Math.min(P[a].population,P[b].population)*.00008*Math.min(ls,4);if(m>0){mixIn(w,g,a,b,m,true);mixIn(w,g,b,a,m,true);}
+  // a little of each other's ways, carried by traders who stay a while: each pair of towns every third month, three months' worth
+  const m=Math.min(P[a].population,P[b].population)*.00024*Math.min(ls,4);if(m>0&&(a+b+Math.floor(sim.day/30))%3===0){mixIn(w,g,a,b,m,true);mixIn(w,g,b,a,m,true);}
   // people move toward the better life
   const gap=(qol[b]??50)-(qol[a]??50),from=gap>0?a:b,to=gap>0?b:a;l.moved=0;
   if(Math.abs(gap)>=3&&P[from].population>100){l.carry+=P[from].population*.0003*Math.min(ls,4)/4*Math.min(1,Math.abs(gap)/20);const mv=Math.floor(l.carry);
@@ -115,7 +121,7 @@ export function cityTradeMonth(s:any){const w=s.world,g=ensureSectors(s),sim=s.s
  g.townEarn=earn.map((v:number)=>Math.round(v*10)/10);
  grainMarket(s,R,acx,siege);
  // once a year each town looks for an opening (a twelfth of the towns each month)
- const mo=Math.floor(sim.day/30);for(let i=0;i<n;i++)if((i+mo)%12===0)sectorYear(s,i);}
+ month!.mid=median(w);for(let i=0;i<n;i++)if((i+Math.floor(sim.day/30))%12===0)sectorYear(s,i);month=null;}
 
 // Once a year: a farming town takes up a sector where it sees an opening; a town changing over moves on; a town too
 // small now for its trade falls back to farming. A town keeps its sector, unless it grows into medicine, finance or high tech.
