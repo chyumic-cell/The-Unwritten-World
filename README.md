@@ -1,4 +1,4 @@
-# Blood and Border
+# Blood & Border
 
 A single-player grand-strategy game that runs in a web browser, on a computer or a phone. You begin as the ruler of one
 town in a world with no countries and no history, and everything that follows is made by you and the other rulers.
