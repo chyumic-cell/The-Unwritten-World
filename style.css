@@ -438,8 +438,8 @@ body:not(.phone) .statusline{width:max-content;max-width:min(560px,60vw)}
 .menuButtons button:active{transform:translateY(4px);filter:drop-shadow(0 1px 0 #4a2309)}.menuButtons button:active span{filter:brightness(.88)}#title button:disabled{opacity:1}#title button:disabled span{filter:saturate(.35) brightness(.7)}.menuButtons[hidden]{display:none}
 #titleSay{position:absolute;left:0;right:0;bottom:max(16px,2dvh);margin:0 auto;width:fit-content;max-width:92vw;text-align:center;font:600 16px/1.35 system-ui,sans-serif;color:#ffe9c4;background:#120e0bee;border:1px solid #c9762e;padding:9px 16px;border-radius:6px}#titleSay.bad{color:#ffb6a3;border-color:#a33a2a}#titleSay:empty{display:none}#title.busy button{pointer-events:none}
 @media(max-aspect-ratio:1/1){.menuGlow,.menuWide{display:none!important}.menuName,.menuMan,.menuLand{display:block!important}#title{background:linear-gradient(#0c0c0f,#14110f 60%,#0b0a0a)}
- .menuStage{width:min(100vw,66dvh);height:100dvh;aspect-ratio:auto}.menuStage h1{position:absolute;z-index:2;top:max(2.4dvh,8px);left:3%;width:94%}.menuName{width:100%;height:auto}
- .menuMan{position:absolute;z-index:1;top:calc(max(2.4dvh,8px) + 51cqw);left:0;width:100%;height:auto}.menuLand{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:100vw;height:44dvh;object-fit:cover;object-position:30% 50%}
+ .menuStage{width:min(100vw,66dvh);height:100dvh;aspect-ratio:auto}.menuStage h1{position:absolute;z-index:2;top:max(1.2dvh,4px);left:11%;width:78%}.menuName{width:100%;height:auto}
+ .menuMan{position:absolute;z-index:1;top:calc(max(1.2dvh,4px) + 35.5cqw);left:0;width:100%;height:auto}.menuLand{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:100vw;height:44dvh;object-fit:cover;object-position:30% 50%}
  .menuButtons{z-index:3;left:11%;width:78%;bottom:max(3dvh,14px);gap:12px}.menuButtons button{height:max(6.2dvh,46px)}.menuButtons span{--c:9px;font-size:clamp(22px,6.6cqw,34px)}}
 @media(prefers-reduced-motion:reduce){.menuButtons button{transition:none}}
 /* green, orange, red: how hard a town is to begin with */
