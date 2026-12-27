@@ -3,7 +3,7 @@
 // Every face is assembled from parts: one of eight face shapes, and separately chosen eyes, nose, lips, brows, hair,
 // facial hair and accessories, coloured by heritage (continuous skin tones, mixed ancestry blended). Nothing is copied
 // from any picture; all shapes are generated here.
-import {hairParts,facePaint,fashion,NEW_STYLES,MEN_WILD} from './hairstyles.ts';
+import {hairParts,facePaint,fashion,boldFashion,HIGH,NEW_STYLES,MEN_WILD} from './hairstyles.ts';
 const SKIN=[['#f8dfc9','#eabb9a','#b98068'],['#f1cba6','#dca27b','#a9715a'],['#deaa7d','#c2865c','#8e5a40'],['#c98f60','#a87046','#74462e'],['#ab7148','#8a5634','#5a3420'],['#8c5836','#6c4026','#432516'],['#6a4229','#51301c','#311b10']];
 const HAIR=[['#3e2b22','#1d1310','#74563f'],['#6e4a2c','#3a2412','#a87e54'],['#a27c42','#664a20','#d6b472'],['#d4ae6a','#9a7a3a','#f3dca0'],['#24242a','#0b0b0f','#545462'],['#8e3c22','#541c0c','#c86a40'],['#b44c2c','#6a220e','#e6844e'],['#504238','#2a201a','#82705f']];
 const EYE=['#6a4222','#4a7a9a','#5a7e3e','#8a6428','#4a5464','#3a2418','#7a8a5a'];
@@ -79,7 +79,11 @@ function faceSvg0(person:any,years:number,opts:{crown?:boolean;helm?:boolean;dea
  // the fashions of this person's people: drawn from their own dice so the rest of the face is unchanged
  const h2=lcg((person.id||1)*48271+991),fa=fashion((person.c||[0,0])[h2()<.75?0:1]),fighter=(skill[2]||0)>=6,wild=h2()<fa.wild+(fighter?.25:0)-(years>60?.15:0),keepsOld=['bald','balding'].includes(style)||style==='scarf'&&h2()<.5||(['afro','curls'].includes(style)&&h2()<.45);
  if(!baby&&!keepsOld&&years>=6){const l=male?(wild&&!child?fa.menWild:fa.men):(wild&&!child?fa.womenWild:fa.women);style=l[Math.floor(h2()*l.length)];if((opts.crown)&&['mohawk','pouf','dreads'].includes(style))style=male?'topbraids':'warbraids';if(child&&style==='lineup')style='fringe';if(male&&years>55&&['spiky','mullet'].includes(style))style='sweep';}
- const paint=adult&&h2()<fa.painted+(fighter?.3:0)?fa.paint[Math.floor(h2()*fa.paint.length)]:'';void helmRoll;
+ // the bolder cuts, dyes and paints, from dice of their own: nobody who is not dealt one looks any different
+ const h3=lcg((person.id||1)*69621+313),bf=boldFashion((person.c||[0,0])[h3()<.75?0:1]),bold1=h3()<bf.share+(fighter?.06:0)-(years>60?.12:0),boldPick=h3(),dyeRoll=h3(),paintRoll=h3();let dye:string|undefined;
+ if(bold1&&!keepsOld&&years>=14){const l=(male?bf.men:bf.women).filter(x=>!(opts.crown&&HIGH.includes(x))&&!(coily&&['bluntbob','bladebob','shag','bowl','flicked'].includes(x)));if(l.length){style=l[Math.floor(boldPick*l.length)];if(dyeRoll<bf.dyed&&years<60)dye=bf.dye;}}
+ let paint=adult&&h2()<fa.painted+(fighter?.3:0)?fa.paint[Math.floor(h2()*fa.paint.length)]:'',paintCol=fa.colour;void helmRoll;
+ if(adult&&(style==='coiltail'?paintRoll<.6:paint&&paintRoll<.35)){paint=bf.paint;paintCol=bf.metal;}
  if(soldier)style='helmet';
  const part=(r()-.5)*24,HL=f(69+r()*5+(style==='balding'?10:0));
  const FH=['stubble','moustache','handlebar','goatee','chinstrap','short','full','long','chops','soul'];
@@ -105,7 +109,7 @@ function faceSvg0(person:any,years:number,opts:{crown?:boolean;helm?:boolean;dea
  s+=`<rect width="200" height="200" fill="${U('bg')}"/><ellipse cx="${flip?128:72}" cy="70" rx="60" ry="50" fill="#ffffff" opacity=".12" filter="${U('b2')}"/>`;
  const k=lifeK(years);s+=k?`<g transform="translate(100 186) scale(${f(k[0]*k[1]*100)/100} ${f(k[0]*k[2]*100)/100}) translate(-100 -186)">`:'';
  s+=flip?'<g transform="translate(200 0) scale(-1 1)">':'<g>';
- const nkH=male&&adult?Math.min(Wj,Wc*.68):Math.min(Wj,Wc*.5)*.86,HP=NEW_STYLES.includes(style)||style==='balding'||(style==='bald'&&years>40)?hairParts({style:['bald','balding'].includes(style)?'horseshoe':style,nk:nkH,Wt,Wc,HL,C,hair,base,shad,lite,r:h2,sd:part<0?-1:1,clip:U('fc'),blur:U('b1'),accent:mix(cloth,['#b0863c','#8e2f2a','#cfc4ae'][Math.floor(h2()*3)],.8),tattoo:adult&&h2()<fa.tattoo,fade:U('fd'),mix,lock}):null,curlTop=male&&adult&&['curls','afro'].includes(style);
+ const nkH=male&&adult?Math.min(Wj,Wc*.68):Math.min(Wj,Wc*.5)*.86,HP=NEW_STYLES.includes(style)||style==='balding'||(style==='bald'&&years>40)?hairParts({style:['bald','balding'].includes(style)?'horseshoe':style,nk:nkH,Wt,Wc,HL,C,hair,base,shad,lite,r:h2,sd:part<0?-1:1,clip:U('fc'),blur:U('b1'),accent:mix(cloth,['#b0863c','#8e2f2a','#cfc4ae'][Math.floor(h2()*3)],.8),tattoo:adult&&h2()<fa.tattoo,dye,fade:U('fd'),mix,lock}):null,curlTop=male&&adult&&['curls','afro'].includes(style);
  s+=HP?HP.back:hairBack();
  // ---- shoulders, neck, clothes
  const nkW=male&&adult?Math.min(Wj,Wc*.68):Math.min(Wj,Wc*.5)*.86;
@@ -143,7 +147,7 @@ function faceSvg0(person:any,years:number,opts:{crown?:boolean;helm?:boolean;dea
  if(cleft)s+=`<path d="M100 ${f(C-8)}L100 ${f(C-2)}" stroke="${shad}" stroke-width="1.4" opacity=".5"/>`;
  if(dimple)s+=`<path d="M${X(-mw-4)} ${f(MY-1)}q-1 3 0 5M${X(mw+4)} ${f(MY-1)}q1 3 0 5" fill="none" stroke="${shad}" stroke-width="1" opacity=".45"/>`;
  if(warpaint)s+=`<g fill="${['#8a1e2a','#2a4a7a','#e8e0d0','#1a1a1e'][Math.floor(r()*4)]}" opacity=".75"><path d="M${X(-ex-10)} ${EY+8}L${X(-ex+6)} ${EY+6}L${X(-ex+4)} ${EY+10}L${X(-ex-10)} ${EY+13}Z"/><path d="M${X(ex+10)} ${EY+8}L${X(ex-6)} ${EY+6}L${X(ex-4)} ${EY+10}L${X(ex+10)} ${EY+13}Z"/></g>`;
- if(paint)s+=facePaint(paint,fa.colour,{ex,EY,Wt,Wc,NT,MY,C,HL,r:h2,b0:U('b0'),b1:U('b1'),sd:part<0?-1:1,mix});
+ if(paint)s+=facePaint(paint,paintCol,{ex,EY,Wt,Wc,NT,MY,C,HL,r:h2,b0:U('b0'),b1:U('b1'),sd:part<0?-1:1,mix});
  if(!male&&adult&&!paint&&h2()<.45)for(const sd of [-1,1])s+=`<ellipse cx="${X(sd*ex)}" cy="${EY-2}" rx="14" ry="8" fill="#1a1216" opacity=".5" filter="${U('b1')}"/>`;
  if(scar)s+=`<path d="M${X(ex+2)} ${EY-16}L${X(ex+10)} ${EY+16}" stroke="${mix(base,'#b0505a',.5)}" stroke-width="2.4" stroke-linecap="round" opacity=".8"/><path d="M${X(ex+1)} ${EY-15}L${X(ex+9)} ${EY+15}" stroke="${lite}" stroke-width=".8" opacity=".7"/>`;
  s+='</g>';
