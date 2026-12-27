@@ -66,7 +66,7 @@ export const KITS1:Kit[]=[
  f:['Make it a yearly tradition','Fine the troublemakers','Let it be']},
 {id:'woodtheft',cat:'Land',w:.28,t:'Woodcutters in {p} have been caught cutting in {a}. {b}.',
  A:['the state forest','a sacred grove','the warlord\'s woodland','the common wood','the shipwrights\' reserve','the hunting park'],
- B:['They say the winter was too cold to ask','They claim the wood was always theirs','The rangers shot an arrow too close','Children carried the logs','The oldest tree is now a stump','A boy hid in a hollow tree and watched'],
+ B:['They say the winter was too cold to ask','They claim the wood was always theirs','The rangers fired a shot too close','Children carried the logs','The oldest tree is now a stump','A boy hid in a hollow tree and watched'],
  C:['the head ranger','a charcoal burner','a widow\'s family','a warlord\'s manager','a village priest','a carpenter'],
  D:['A pile of firewood was found in the church.','The ranger\'s dog is missing.','Three villages say they know nothing.','A stern sign was put up.','Shipwrights complain of the shortage.','The wood is thinner every year.'],
  o:[['Fine them heavily','Coin, and resentment.','c.04 s-3','harsh','The woodcutters of {p} paid their fines to {c}.'],['Grant a share of the wood','Peace in the village.','c-.01 s4','kind','The new share in {a} has been marked out.'],['Hire more rangers','Costs coin; the wood lasts.','c-.04 s1 w.01','cautious','The extra rangers caught {c} in {a}.']],
