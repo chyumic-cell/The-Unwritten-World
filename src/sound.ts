@@ -1,12 +1,24 @@
-// Sound. One file of music played on a loop (audio/music.mp3); every other sound is made here, from nothing, so the game
-// stays a handful of files: a soft click on every button, a two-note chime when news arrives, and the crackle of muskets
-// and rifles when a battle is being fought on the part of the map you are looking at (louder the closer you are).
+import {SCORE,moodOf,callFor,markOf,type Mood,type Mark} from './score.ts';
+// Sound. The music follows the realm (score.ts chooses: war, hard years, good years, quiet) and short calls mark a war, a
+// victory or a loss; those are files in audio/. The small sounds are made here, from nothing: a soft click on every
+// button, a two-note chime when news arrives, and the crackle of muskets and rifles when a battle is being fought on the
+// part of the map you are looking at (louder the closer you are).
 // Browsers allow sound only after the player first touches the page, so nothing starts before that. Off is remembered.
 let ctx:AudioContext|null=null,music:HTMLAudioElement|null=null,master:GainNode|null=null,on=true,started=false;
 try{on=localStorage.getItem('ua-sound')!=='0';}catch{}
 export const soundOn=()=>on;
 function audio(){if(!ctx){const C=(globalThis as any).AudioContext||(globalThis as any).webkitAudioContext;if(!C)return null;ctx=new C();master=ctx!.createGain();master!.gain.value=.5;master!.connect(ctx!.destination);}if(ctx!.state==='suspended')ctx!.resume();return ctx;}
-function start(){if(started)return;started=true;audio();if(!music){music=new Audio('audio/music.mp3');music.loop=true;music.volume=.32;music.preload='auto';}if(on)music.play().catch(()=>{started=false;});}
+// One player for all the music, given a new piece each time: phones let a page start only the player that was first touched.
+const LOUD=.34;let mood:Mood='calm',want:Mood='calm',wantSince=0,piece='',pieceAt=0,fade=1,fadeTo=1,duckUntil=0;
+const nextPiece=(m:Mood)=>{const list=SCORE[m].filter(x=>x!==piece);return list[Math.floor(Math.random()*list.length)]||SCORE[m][0];};
+function playPiece(name:string){if(!music)return;piece=name;pieceAt=performance.now();music.src=`audio/${name}.mp3`;fade=0;fadeTo=1;music.volume=0;music.play().catch(()=>{started=false;});}
+function start(){if(started)return;started=true;audio();if(!music){music=new Audio();music.preload='auto';music.addEventListener('ended',()=>{if(on)playPiece(nextPiece(mood));});}if(!on)return;if(piece)music.play().catch(()=>{started=false;});else{mood=want;playPiece(SCORE[mood][0]);}}
+// A new mood must last a few seconds before the music turns to it, and a piece is heard for a while before it is left, except for war.
+function turnMusic(now:number,dt:number){if(!music||!on||!started)return;if(want!==mood&&now-wantSince>4000&&(want==='war'||now-pieceAt>25000)){mood=want;if(!SCORE[mood].includes(piece)||mood==='war')fadeTo=0;}
+ fade+=Math.sign(fadeTo-fade)*Math.min(Math.abs(fadeTo-fade),dt/2.5);if(fadeTo===0&&fade===0)playPiece(mood==='war'?SCORE.war[0]:nextPiece(mood));music.volume=LOUD*fade*(now<duckUntil?.35:1);}
+const callBufs:Record<string,Promise<AudioBuffer>|undefined>={};let lastCall=-1e9;
+export function playCall(name:string){if(!on||!started||performance.now()-lastCall<15000)return;const c=audio();if(!c||!master)return;lastCall=performance.now();
+ (callBufs[name]??=fetch(`audio/${name}.mp3`).then(r=>{if(!r.ok)throw Error(String(r.status));return r.arrayBuffer();}).then(b=>c.decodeAudioData(b))).then(b=>{if(!on)return;const s=c.createBufferSource(),g=c.createGain();s.buffer=b;g.gain.value=.95;s.connect(g);g.connect(master!);s.start();duckUntil=performance.now()+b.duration*900;}).catch(()=>{delete callBufs[name];});}
 export function setSound(v:boolean){on=v;try{localStorage.setItem('ua-sound',v?'1':'0');}catch{}if(v){started=false;start();}else music?.pause();}
 function tone(f:number,t0:number,len:number,vol:number,type:OscillatorType='sine'){const c=audio();if(!c||!master)return;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.005);g.gain.exponentialRampToValueAtTime(.0001,t0+len);o.connect(g);g.connect(master);o.start(t0);o.stop(t0+len+.02);}
 export function click(){if(!on)return;const c=audio();if(!c)return;tone(1800,c.currentTime,.03,.08,'triangle');}
@@ -20,6 +32,9 @@ export function volley(weight:number,near:number){if(!on||near<=0)return;const c
 export function initSound(get:{state:()=>any,renderer:any,canvas:HTMLCanvasElement,running:()=>boolean}){
  const first=()=>{if(on)start();};addEventListener('pointerdown',first,{capture:true});addEventListener('keydown',first,{capture:true});
  document.addEventListener('click',(e:any)=>{const t=e.target?.closest?.('button,select,summary,[data-click],.tab,a');if(t)click();},{capture:true});
+ let seen:any=null,mark:Mark={notice:0,battle:''},lastTurn=performance.now(),lookAt=0;
+ setInterval(()=>{const now=performance.now(),s=get.state();turnMusic(now,Math.min(.5,(now-lastTurn)/1000));lastTurn=now;if(now<lookAt||!s?.sim?.game)return;lookAt=now+1000;const g=s.sim.game,m=moodOf(s);if(m!==want){want=m;wantSince=now;}
+  if(seen!==g){seen=g;mark=markOf(g);return;}const call=callFor(s,mark);mark=markOf(g);if(call)playCall(call);},100);
  let lastNotice=-1,lastShots=0;
  setInterval(()=>{const s=get.state(),g=s?.sim?.game;if(!g)return;const n=g.nextNotice??0;if(lastNotice<0)lastNotice=n;else if(n>lastNotice){lastNotice=n;chime();}
   if(!get.running()||performance.now()-lastShots<450)return;const F=g.war?.fights;if(!F)return;const r=get.renderer,W=get.canvas.clientWidth,H=get.canvas.clientHeight,day=s.sim.day;
