@@ -424,3 +424,21 @@ body:not(.phone) #me .winX{display:none}.phone #me .winX{margin:0;top:2px}
 .phone #mapOptions .optionTitle{position:sticky;top:-14px;z-index:32;background:#1e1b18;margin:-14px -14px 6px;padding:4px 8px 4px 14px;display:flex;align-items:center;justify-content:space-between;flex:1 0 100%}.phone #mapOptions #optionsClose{position:static!important;margin:0}
 .phone #inspector .explainBtn{position:static!important}
 body:not(.phone) .statusline{width:max-content;max-width:min(560px,60vw)}
+
+/* The first screen: a painted man holds the board you choose from. */
+#title{position:fixed;inset:0;z-index:900;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden;background:var(--sheet),#191714;background-color:#191714}#title[hidden]{display:none}
+#title h1{position:absolute;z-index:1;top:max(14px,env(safe-area-inset-top));left:0;right:0;margin:0;text-align:center;font:700 clamp(30px,5.4vh,58px)/1.1 Georgia,serif;letter-spacing:.04em;color:#ecd3a0;text-shadow:0 2px 0 #2a1a0c,0 4px 18px #000}
+.keeper{position:relative;flex:none;width:min(124vw,69dvh);aspect-ratio:3/4;container-type:inline-size}.keeper img{display:block;width:100%;height:100%}
+.titleBoard{position:absolute;left:15%;right:15%;top:74.5%;bottom:6.4%;display:flex;flex-direction:column;align-items:stretch;justify-content:center}
+.titleBoard button{background:none;border:0;border-radius:6px;padding:.1em .3em;font-family:Georgia,serif;font-weight:700;color:#ecd3a0;text-shadow:0 1px 0 #000,0 0 12px #000;cursor:pointer;line-height:1.12;min-height:0}
+#tContinue,#tNew{font-size:9cqw;text-transform:uppercase;letter-spacing:.05em}#tLoad{font-size:4.9cqw;font-weight:400;color:#d9c7a4;margin-bottom:2.2cqw;padding:.35em}.titleBoard button:hover,.titleBoard button:focus-visible{color:#fff3d2;background:#ffcf7a1c}
+.noSave #tContinue{display:none}.noSave #tNew{order:-1;margin-bottom:1.5cqw}.titleBoard button:disabled{opacity:.45}#title.busy .titleBoard{visibility:hidden}
+#titleSay{position:absolute;left:0;right:0;bottom:12%;margin:0 auto;max-width:min(76vw,46dvh);text-align:center;font:600 17px/1.4 Georgia,serif;color:#f3e2bd;text-shadow:0 1px 6px #000}#titleSay.bad{bottom:auto;top:112px;z-index:2;width:fit-content;font:600 13px/1.35 system-ui,sans-serif;color:#ffb6a3;background:#1a0f0ce8;padding:4px 10px;border-radius:6px}#titleSay:empty{display:none}
+@media(max-height:520px){.keeper{width:min(100vw,118dvh);margin-bottom:-2dvh}#title h1{top:8px;left:16px;right:auto;max-width:30vw;text-align:left;font-size:26px}}
+/* green, orange, red: how hard a town is to begin with */
+.odds-good,.tone-good{background:#2f7a38!important;color:#eaffea!important}.odds-even,.tone-even{background:#b4640c!important;color:#fff4dc!important}.odds-bad,.tone-bad{background:#a32a22!important;color:#ffe9e4!important}.guideStart .row .tone{font-weight:700;border-color:#0006;min-height:36px}
+#difficulty{border-width:2px;font-weight:700}#worldForm[data-tone=good] #difficulty{border-color:#48aa4e}#worldForm[data-tone=even] #difficulty{border-color:#ee9624}#worldForm[data-tone=bad] #difficulty{border-color:#d8453b}.tourAsk{align-self:end;padding:8px 0}
+/* The guided tour: dark everywhere but one place. */
+#tour{position:fixed;inset:0;z-index:950;pointer-events:none}.tourWall{position:absolute;inset:0;pointer-events:auto}.tourCard{pointer-events:auto}.tourHole{position:absolute;border-radius:10px;box-shadow:0 0 0 200vmax #000000b8;outline:2px solid #f0cf86;transition:left .2s,top .2s,width .2s,height .2s}.blind{background:#000000b8}.blind .tourHole{display:none}
+.tourCard{position:absolute;width:min(360px,calc(100vw - 20px));padding:12px 14px;border-radius:10px;border:1px solid #c9a35f;background:var(--sheet);box-shadow:0 10px 30px #000c}.tourCard h3{margin:2px 0 4px;font:600 19px Georgia,serif;color:#f0d79a}.tourCard p{margin:0 0 10px;font-size:15px;line-height:1.45}.tourCard small{color:var(--muted)}.tourCard .row{display:flex;gap:8px}.tourCard .row button{min-height:40px;flex:1}.tourCard .gold{flex:1.6}
+@media(prefers-reduced-motion:reduce){.tourHole{transition:none}}

@@ -13,6 +13,13 @@
     <link rel="stylesheet" href="style.css">
   </head>
   <body>
+    <section id="title" class="noSave" aria-label="Main menu">
+      <h1>Blood and Border</h1>
+      <div class="keeper"><img src="art/warrior.webp" width="900" height="1200" alt="A scarred warrior with a blond braid and a red beard holds up a wooden board">
+        <div class="titleBoard"><button id="tContinue" disabled>Continue</button><button id="tLoad" disabled>Load saved game</button><button id="tNew" disabled>New game</button></div>
+      </div>
+      <p id="titleSay" role="status"></p>
+    </section>
     <header>
       <div class="brand"><span class="emblem">◈</span>
         <div>
@@ -23,7 +30,7 @@
         <div class="stats" id="stats"></div>
         <div class="speeds" role="group" aria-label="Time controls"><button id="pause" class="active" aria-label="Pause" title="Pause (Space)">⏸</button><button data-speed="1" aria-label="Slow" title="Slow · a year in 12 minutes">▶</button><button data-speed="2" aria-label="Medium" title="Medium · a year in 4 minutes">▶▶</button><button data-speed="3" aria-label="Fast" title="Fast · a year in two minutes">▶▶▶</button><button data-speed="4" aria-label="Fastest" title="Fastest · a year in one minute">▶▶▶▶</button><button id="skip" aria-label="Skip ahead" title="Skip ahead until something needs you (N)">⏭</button></div>
       </div><button id="menuToggle" aria-expanded="false" aria-controls="mainMenu">Menu</button>
-      <nav id="mainMenu"><button id="howto" class="gold">How to play</button><button id="generateOpen">New world</button><button id="save">Save</button><button id="load" title="Go back to your last save">Load save</button><button id="more" title="Save to a file, or open one">Files</button><button id="sound" title="Music and sound effects">Sound: on</button></nav>
+      <nav id="mainMenu"><button id="howto" class="gold">How to play</button><button id="tourOpen">Guided tour</button><button id="generateOpen">New game</button><button id="save">Save</button><button id="load" title="Go back to your last save">Load save</button><button id="more" title="Save to a file, or open one">Files</button><button id="sound" title="Music and sound effects">Sound: on</button><button id="toTitle" title="Saves first">Main menu</button></nav>
     </header>
     <main>
       <section class="atlas">
@@ -42,6 +49,7 @@
               <option value="digital">Digital</option>
             </select></label><label>Colour by
             <select id="modeSel">
+              <option value="Start" title="Green is easy, orange is medium, red is hard" hidden disabled>How hard to start</option>
               <option value="Terrain" title="Land, woods and mountains">Terrain</option>
               <option value="Sides" title="Your land, your friends and your enemies">Friend or foe</option>
               <option value="Political" title="Who rules what">Countries</option>
@@ -128,15 +136,17 @@
       <div class="statusline"><span id="status" role="status" aria-live="polite">Preparing the atlas…</span><span>Drag to pan · wheel to zoom · arrows to move · F to focus</span></div></footer>
     <dialog id="generator">
       <form id="worldForm">
-        <div class="eyebrow">NEW WORLD</div>
-        <h2>A place to begin</h2>
-        <p>Geography comes first. Every village begins independent, and history starts with you.</p><label>World seed (any word makes a different world)
+        <h2>New game</h2>
+        <div class="formgrid"><label>How hard should your start be?
+            <select id="difficulty">
+              <option value="good">Easy</option>
+              <option value="even">Medium</option>
+              <option value="bad">Hard</option>
+            </select></label><label class="check tourAsk"><input type="checkbox" id="wantTour"> Show me around first (guided tour)</label></div>
+        <p class="muted">You start in a town like that. You can still pick any other town on the map.</p>
+        <label>World seed (any word makes a different world)
           <div class="inline"><input id="seed" value="border-832" required maxlength="80"><button type="button" id="randomSeed">Random</button></div></label>
-        <div class="formgrid"><label>Starting state
-            <select id="demo">
-              <option value="false">New Campaign</option>
-              <option value="true">Developer Demonstration</option>
-            </select></label><label>Province density
+        <div class="formgrid"><label>Size of the world
             <select id="count"></select></label><label>Kind of planet
             <select id="pattern"></select></label><label>Age of the world
             <select id="mapAge"></select></label><label title="Chosen once, when the world is made. A joined edge is real: ships, armies, merchants and borders go straight across it, so lands on opposite sides of the map can be close neighbours.">Does the world wrap around?
@@ -146,12 +156,17 @@
           <canvas id="preview" width="300" height="200"></canvas>
           <div><button type="button" id="another">Another</button><small class="muted">Every seed is a different world, for every kind and size. This is a sketch of the one you would get.</small></div>
         </div>
-        <details open>
-          <summary>Generation settings</summary>
+        <details>
+          <summary>More settings</summary>
           <div class="formgrid" id="generationSettings"></div>
+          <div class="formgrid"><label>Starting state
+            <select id="demo">
+              <option value="false">New Campaign</option>
+              <option value="true">Developer Demonstration</option>
+            </select></label></div>
         </details>
         <p class="muted">From 100 to 1,000 provinces. The more there are, the larger the planet, so everybody has room. Province size follows the land: fertile lowlands pack many small provinces, deserts and highlands hold a few huge ones.</p>
-        <div class="actions"><button class="gold" type="submit">Generate world</button><button type="button" id="generatorClose">Back</button></div>
+        <div class="actions"><button class="gold" type="submit">Start in this world</button><button type="button" id="generatorClose">Back</button></div>
       </form>
     </dialog>
     <dialog id="tools">

@@ -15,9 +15,13 @@ export function targets(s    )         {const w=s.world,g=s.sim.game,me=playerRo
   return {root:f,name:realmName(w,g,f),prov:capitalOf(w,g,f),people:R.reduce((t       ,i       )=>t+w.provinces[i].population,0),ratio,tone,word:tone==='good'?'Weaker than you':tone==='even'?'About as strong as you':'Stronger than you',
    note:friend?'You have a treaty with them. Attacking breaks your word.':lord===me?'You protect them.':lord?`Protected by ${realmName(w,g,lord)}, who will fight too.`:'',skip:friend||!!lord}                         ;}).sort((a    ,b    )=>Number(a.skip)-Number(b.skip)||b.ratio-a.ratio);}
 /** How hard it would be to begin here: against the neighbours this town would have. */
-export function startAt(s    ,i       )                                                   {const w=s.world,rt=sovereign(w,i),N=neighboursOfRealm(w,rt);if(!N.length)return {word:'No neighbours by land: a quiet but slow start.',tone:'even',easy:0};
+                                     export const TONE_NAME                    ={good:'Easy',even:'Medium',bad:'Hard'},TONE_COLOUR                      ={good:[72,170,78],even:[238,150,36],bad:[204,48,40]};
+export function startAt(s    ,i       )                                    {const w=s.world,rt=sovereign(w,i),N=neighboursOfRealm(w,rt);if(!N.length)return {word:'No neighbours by land: a quiet but slow start.',tone:'even',easy:0};
  const mine=Math.max(1,warPower(s,rt)),R=N.map(f=>mine/Math.max(1,warPower(s,f))),weak=R.filter(x=>x>=1.4).length,strong=R.filter(x=>x<.6).length,easy=weak-strong*1.5;
  return weak&&easy>=1?{word:`Easy start: ${weak} of ${N.length} neighbours are weaker than you.`,tone:'good',easy}:strong>N.length/2||!weak?{word:'Hard start: most neighbours are as strong as you or stronger.',tone:'bad',easy}:{word:'Medium start: some neighbours are weaker, some stronger.',tone:'even',easy};}
+/** How hard every place would be to begin at; worked out once a month at most, since the map is coloured by it. */
+const startMemo=new WeakMap                               ();
+export function startTones(s    )       {const key=Math.floor((s.sim?.day||0)/30)+':'+s.world.revision,had=startMemo.get(s.world);if(had?.key===key)return had.tones;const tones=s.world.provinces.map((_    ,i       )=>startAt(s,i).tone);startMemo.set(s.world,{key,tones});return tones;}
 /** The weakest neighbour worth attacking, or null when all of them are too strong or are friends. */
 export const bestTarget=(s    )            =>targets(s).find((t    )=>!t.skip&&t.tone==='good')||null;
 /** Why not to start a war just now, in plain words; '' when nothing speaks against it. */

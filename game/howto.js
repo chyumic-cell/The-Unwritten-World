@@ -9,7 +9,7 @@ const WORDS                  =[
  ['Skill points','How good a person is at something, usually from 1 to 100. Higher means better at that job.'],
  ['Better fields','Coin spent on canals, fields and farm roads. It slowly raises every harvest, by a quarter at most. The game used to call this “public works”.'],
  ['Heir','Who rules after you die. In a family rule, no heir means the game ends, so marry and have children.']];
-export function howTo(first=false){const o=document.createElement('div');o.className='askveil';o.innerHTML=`<div class="askbox howto"><h3>How to play</h3><div class="askbody">
+export function howTo(first=false,tour=false)                 {const o=document.createElement('div');o.className='askveil';o.innerHTML=`<div class="askbox howto"><h3>How to play</h3><div class="askbody">
  <p><b>You rule one town. The goal is to rule the whole world.</b> Take it one neighbour at a time, by war or by friendship.</p>
  <ol><li><b>Press ▶ to make time pass.</b> ⏸ stops it. More arrows are faster.</li>
  <li><b>Follow the box at the top of the map.</b> It always says what to do next, and its gold button takes you there.</li>
@@ -19,5 +19,5 @@ export function howTo(first=false){const o=document.createElement('div');o.class
  <p><b>You lose</b> if your last town is taken, or if you die with nobody to rule after you.</p>
  <p><b>Lost in a menu?</b> Press the × in its top right corner.</p>
  <details><summary>What the words mean</summary>${WORDS.map(([k,v])=>`<p><b>${k}.</b> ${v}</p>`).join('')}</details></div>
- <div class="askbtns"><button data-close class="gold">${first?'Start playing':'Got it'}</button></div></div>`;
- return new Promise      (done=>{(o.querySelector('[data-close]')       ).onclick=()=>{o.remove();done();};document.body.append(o);});}
+ <div class="askbtns">${tour?'<button data-tour>Guided tour</button>':''}<button data-close class="gold">${first?'Start playing':'Got it'}</button></div></div>`;
+ return new Promise         (done=>{const end=(t        )=>()=>{o.remove();done(t);},b=o.querySelector('[data-tour]')       ;if(b)b.onclick=end(true);(o.querySelector('[data-close]')       ).onclick=end(false);document.body.append(o);});}
