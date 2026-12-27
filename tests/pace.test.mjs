@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';import {initGame,startCampaign,advanceGame,openDecisions,resolve} from '../src/game.ts';
-import {tickPlay,mayNew,mayGoOn,eventCame,RANDOM_GAP,STORY_GAP,START_GAP} from '../src/pace.ts';import {encode,decode} from '../src/persistence.ts';
+import {eventRate,hush,tickPlay,mayNew,mayGoOn,eventCame,RANDOM_GAP,STORY_GAP,START_GAP} from '../src/pace.ts';import {encode,decode} from '../src/persistence.ts';
 
 // Plays at so many days a second and notes, in seconds of play, when each random event came.
 function play(seed,perSecond,minutes,young=true){const w=generate({seed,count:100}),s={world:w};s.sim=initSim(w,15);const g=s.sim.game=initGame(w,s.sim);startCampaign(s,5,{lead:'dynasty',succ:'eldest',defense:'levy'});
@@ -21,3 +21,7 @@ test('a campaign already under way waits the full time, and the wait is kept in 
 test('a story under way goes on after its shorter wait, and a new event does not push in before it',()=>{
  const g={};tickPlay(g,0,false);assert.ok(!mayNew(g)&&!mayGoOn(g));tickPlay(g,STORY_GAP,false);assert.ok(mayGoOn(g)&&!mayNew(g));eventCame(g);assert.ok(!mayGoOn(g));tickPlay(g,RANDOM_GAP,false);assert.ok(mayNew(g));
  assert.ok(mayNew({})&&mayGoOn({}),'without a screen nothing waits');});
+
+test('faster speeds bring events sooner, a pause brings none and stops the wait',()=>{
+ assert.deepEqual([1,2,3,4].map(k=>Math.round(RANDOM_GAP/eventRate(k))),[600,450,300,210]);assert.equal(eventRate(0),0);
+ const g={};tickPlay(g,RANDOM_GAP,false);assert.ok(mayNew(g)&&mayGoOn(g));hush(g);assert.ok(!mayNew(g)&&!mayGoOn(g));tickPlay(g,.02,false);assert.ok(mayNew(g)&&mayGoOn(g));});
