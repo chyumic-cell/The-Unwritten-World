@@ -336,8 +336,8 @@ function faceSvg0(person    ,years       ,opts                                  
   o+=`<path d="M90 24L110 24L107 36L93 36Z" fill="#23262a"/><path d="M${X(-Wt-3)} 84L${X(-Wt+6)} 82L${X(-Wt+7)} 96L${X(-Wt-1)} 98ZM${X(Wt+3)} 84L${X(Wt-6)} 82L${X(Wt-7)} 96L${X(Wt+1)} 98Z" fill="#26292d"/>`;
   o+=`<path d="M${X(-Wt+3)} 98L${X(-Wc*.72)} 130C${X(-Wj*.6)} ${f(C-14)} ${X(-Wch-4)} ${f(C-2)} 100 ${f(C+2)}C${X(Wch+4)} ${f(C-2)} ${X(Wj*.6)} ${f(C-14)} ${X(Wc*.72)} 130L${X(Wt-3)} 98" fill="none" stroke="#1d1f22" stroke-width="3.6" stroke-linecap="round"/>`;
   return o;}
- function crown(){const g='#d9b24e',gd='#8e6a1c',gl='#fff0b0';let o=`<path d="M${X(-Wt+2)} 66L${X(-Wt)} 40L${X(-Wt*.55)} 54L${X(-Wt*.28)} 32L100 50L${X(Wt*.28)} 32L${X(Wt*.55)} 54L${X(Wt)} 40L${X(Wt-2)} 66Q100 58 ${X(-Wt+2)} 66Z" fill="${g}"/>`;
-  o+=`<path d="M100 50L${X(Wt*.28)} 32L${X(Wt*.55)} 54L${X(Wt)} 40L${X(Wt-2)} 66Q${X(Wt*.5)} 60 100 59Z" fill="${gd}" opacity=".5"/><path d="M${X(-Wt+4)} 62Q100 54 ${X(Wt-4)} 62" fill="none" stroke="${gl}" stroke-width="1.6" opacity=".7"/>`;
-  for(const x of [-.55,0,.55])o+=`<circle cx="${X(Wt*x)}" cy="61" r="3" fill="${x?'#2f6fb0':'#b0283a'}"/><circle cx="${X(Wt*x-1)}" cy="60" r="1" fill="#ffffff" opacity=".7"/>`;
+ /* a ruler wears no gold: road goggles pushed up on the forehead, on a worn leather strap */
+ function crown(){const L='#4a3322',D='#24170e',M='#8b8f8c',ML='#d5d8d2';let o=`<path d="M${X(-Wt)} 47Q100 34 ${X(Wt)} 47L${X(Wt)} 60Q100 47 ${X(-Wt)} 60Z" fill="${L}"/><path d="M${X(-Wt)} 59Q100 46 ${X(Wt)} 59" fill="none" stroke="${D}" stroke-width="1.6"/><path d="M${X(-Wt)} 48.5Q100 35.5 ${X(Wt)} 48.5" fill="none" stroke="#8a6646" stroke-width="1" stroke-dasharray="3 2.4"/><path d="M92 48L108 48" stroke="${D}" stroke-width="5"/>`;
+  for(const s of [-1,1]){const x=100+s*19;o+=`<ellipse cx="${x}" cy="49" rx="15.5" ry="12.5" fill="${D}"/><ellipse cx="${x}" cy="48.5" rx="14" ry="11" fill="${M}"/><ellipse cx="${x}" cy="48.5" rx="11" ry="8.4" fill="#2b1c10"/><ellipse cx="${x}" cy="48.5" rx="10.4" ry="7.8" fill="#b8651f"/><path d="M${x-9} 50Q${x-5} 41.5 ${x+5} 42" fill="none" stroke="#ffd9a0" stroke-width="2.4" stroke-linecap="round" opacity=".85"/><path d="M${x-13} 45Q${x-8} 38 ${x+3} 38" fill="none" stroke="${ML}" stroke-width="1.3" opacity=".8"/>`;}
   return o;}
 }

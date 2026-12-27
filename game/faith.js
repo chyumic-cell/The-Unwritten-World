@@ -27,7 +27,7 @@ export const STRUCTS                                                   ={
  supreme:{label:'A supreme religious leader',c:1,text:'One head appoints every priest. Missions are strong and disciplined; a disputed succession can tear the faith apart.'},
  hierarchy:{label:'A centralised hierarchy',c:.8,text:'Ranks of clergy answer to one seat. Well coordinated, but quarrels at the top travel far.'},
  council:{label:'A council of religious leaders',c:.6,text:'Elders meet at one seat and choose a first among them. Steady, slower to act.'},
- national:{label:'Autonomous national churches',c:.35,text:'Each realm\'s clergy govern themselves. Hard to split, hard to unite behind one cause.'},
+ national:{label:'Autonomous national churches',c:.35,text:'Each country\'s clergy govern themselves. Hard to split, hard to unite behind one cause.'},
  regional:{label:'Independent regional authorities',c:.2,text:'Each region keeps its own teachers. Resilient, but doctrine drifts apart.'},
  local:{label:'Decentralised local clergy',c:.1,text:'Village priests answer to nobody. Almost impossible to destroy, almost impossible to direct.'},
  independent:{label:'Independent religious communities',c:0,text:'Every congregation is its own church. Adapts to anything; never acts as one.'}};
@@ -42,7 +42,7 @@ export const REGS                                                        ={
  build:{label:'Religious building',opts:['free','regulated','state'],text:'Regulated: only recognised faiths may build. State: only the official faith.'},
  edu:{label:'Religious education',opts:['free','regulated','state'],text:'State schools teach the official faith: more devotion to it and more converts.'},
  fund:{label:'Religious funding',opts:['free','regulated','state'],text:'State funding of the official faith costs coin every month and makes it spread faster.'},
- appoint:{label:'Religious appointments',opts:['free','regulated','state'],text:'The crown names the clergy. Fewer schisms at home, but a foreign head of the faith may object.'},
+ appoint:{label:'Religious appointments',opts:['free','regulated','state'],text:'The government names the clergy. Fewer schisms at home, but a foreign head of the faith may object.'},
  domestic:{label:'Missions at home',opts:['free','licensed','banned'],text:'Licensed halves the work of missions for unofficial faiths; banned stops them.'}};
 export const POLICIES                      ={welcome:'Welcome',tolerate:'Tolerate',restrict:'Restrict',expel:'Expel',prohibit:'Prohibit all'};
 export const KINDS                                                                                                                                                                         ={
@@ -275,10 +275,10 @@ export function setStateReligion(s    ,rt       ,mode       ,off       ,fam=fals
 export function setStatus(s    ,rt       ,d       ,st       ){const g=s.sim.game,law=lawOf(g,rt);if(!STATUSES.includes(st))throw Error('Unknown status');if(st==='official'&&!isOfficial(g,law,d))throw Error('Make it the state religion to make it official.');
  if(isOfficial(g,law,d)&&st!=='official')throw Error('The state religion cannot be restricted. Change the state religion first.');law.st[d]=st;g.rel.ver++;
  if(st==='illegal'||st==='restricted')for(const rt2 of new Set(s.world.provinces.map((_    ,i       )=>sovereign(s.world,i)))               )if(rt2!==rt&&realmFaith(s,rt2)===d)addOpinion(g,rt2,rt,st==='illegal'?-15:-5);
- return `${g.faiths[d].name} is now ${STATUS_TEXT[st].toLowerCase()} in your realm.${st==='illegal'?' Its followers will not vanish: some convert, some hide their faith, some resist.':''}`;}
+ return `${g.faiths[d].name} is now ${STATUS_TEXT[st].toLowerCase()} in your country.${st==='illegal'?' Its followers will not vanish: some convert, some hide their faith, some resist.':''}`;}
 export function setReg(s    ,rt       ,k       ,v       ){const law=lawOf(s.sim.game,rt);if(!REGS[k]||!REGS[k].opts.includes(v))throw Error('Unknown rule');law.regs[k]=v;return `${REGS[k].label}: ${v}.`;}
 export function setIdentityLaw(s    ,rt       ,dim       ,k       ,st       ){const law=lawOf(s.sim.game,rt);if(!ID_STATUSES.includes(st))throw Error('Unknown status');const L=dim===1?law.lang:law.cult;if(st==='permitted')delete L[k];else L[k]=st;
- const nm=identityNames(s.world,dim)[k];return `The ${nm} ${dim===1?'language':'culture'} is now ${st} in your realm.${st==='illegal'?' It will fade slowly, and its people resent it.':''}`;}
+ const nm=identityNames(s.world,dim)[k];return `The ${nm} ${dim===1?'language':'culture'} is now ${st} in your country.${st==='illegal'?' It will fade slowly, and its people resent it.':''}`;}
 export function convertRuler(s    ,rt       ,d       ){const g=s.sim.game,R=ensureRel(s);if(!g.faiths[d]||g.faiths[d].extinct)throw Error('No such faith');R.pers[rt]={id:rulerOf(s,rt)?.id??0,d};R.ver++;log(s,d,`The ruler of ${realmName(s.world,g,rt)} took up ${g.faiths[d].name}.`);return `You now follow ${g.faiths[d].name}. Your state religion and your people are unchanged.`;}
 
 // ---- the record of events -------------------------------------------------------------------------------------------------
@@ -324,7 +324,7 @@ function leadersMonth(s    ,C    ){const w=s.world,g=s.sim.game,R=g.rel;
   const bad=host&&(['restricted','illegal'].includes(statusOf(g,host,f.id))||realmFaith(s,host)>=0&&perceive(g,realmFaith(s,host),f.id)<.45&&!isOfficial(g,peekLaw(g,host),f.id));
   if(f.seat<0||bad||(C.by.get(host)?.get(f.id)||0)<=0){let best            =null,bv=0;for(const [rt,m] of C.by                                  ){const n=m.get(f.id)||0;if(n<=0||['restricted','illegal'].includes(statusOf(g,rt,f.id)))continue;const v=n*(isOfficial(g,peekLaw(g,rt),f.id)?2:1);if(v>bv){bv=v;best=rt;}}
    if(best){const was=f.seat;f.seat=capitalOf(w,g,best);if(was>=0&&was!==f.seat){f.legit=Math.max(0,f.legit-8);log(s,f.id,`The seat of ${f.name} moved from ${w.provinces[was].name} to ${w.provinces[f.seat].name}${bad?', away from rulers who turned against it':''}.`);
-     const pr=g.player&&!g.player.over?playerRoot(w,g):null;if(pr&&(pr===host||pr===best))notify(g,s.sim,'faith',f.seat,`The seat of ${f.name} has moved to ${w.provinces[f.seat].name}${pr===best?', in your realm':''}.`);}}}
+     const pr=g.player&&!g.player.over?playerRoot(w,g):null;if(pr&&(pr===host||pr===best))notify(g,s.sim,'faith',f.seat,`The seat of ${f.name} has moved to ${w.provinces[f.seat].name}${pr===best?', in your country':''}.`);}}}
   if(!f.leader){succession(s,f.id,C,'');continue;}
   const L=f.leader,age=leaderAge(s,L),r=rng(w.settings.seed+'/lead/'+f.id+'/'+s.sim.day)();
   L.corrupt=Math.round(clamp(L.corrupt+.0015+(r-.5)*.004)*1000)/1000;
@@ -354,7 +354,7 @@ export function startDispute(s    ,d       ,cause       ,claim    ,aim='split',e
  const D    ={id:R.nd++,d,cause,aim,day:s.sim.day,ends:s.sim.day+Math.round((6+rng(w.settings.seed+'/dlen/'+d+'/'+s.sim.day)()*8)*MONTH),claim,sides:{},mod:{},status:'open',...extra};
  const pr=g.player&&!g.player.over?playerRoot(w,g):null;for(const rt of inv)D.sides[rt]=rt===pr&&claim.rt!==pr?'undecided':aiSide(s,d,rt,claim,aim);
  R.disp.push(D);log(s,d,`${f.name} is divided over ${CAUSE_TEXT[cause]||cause}${claim.rt?`; ${realmName(w,g,claim.rt)} backs ${claim.n}`:`, led by ${claim.n}`}.`);
- if(pr&&inv.includes(pr)&&claim.rt!==pr)notify(g,s.sim,'faith',claim.home??capitalOf(w,g,pr),`${f.name} is divided over ${CAUSE_TEXT[cause]||cause}. Your realm has a say: choose a side in the Religion tab of Government before ${Math.round((D.ends-s.sim.day)/MONTH)} months pass.`);
+ if(pr&&inv.includes(pr)&&claim.rt!==pr)notify(g,s.sim,'faith',claim.home??capitalOf(w,g,pr),`${f.name} is divided over ${CAUSE_TEXT[cause]||cause}. Your country has a say: choose a side in the Religion tab of Government before ${Math.round((D.ends-s.sim.day)/MONTH)} months pass.`);
  return D;}
 export function disputeView(s    ,D    ){const C=census(s);return {...weigh(s,D,C),need:NEED[D.aim]??.33};}
 function resolveDispute(s    ,D    ){const w=s.world,g=s.sim.game,R=g.rel,f=g.faiths[D.d],C=census(s),W=weigh(s,D,C),need=NEED[D.aim]??.33,pr=g.player&&!g.player.over?playerRoot(w,g):null;let text='';
@@ -376,18 +376,18 @@ function resolveDispute(s    ,D    ){const w=s.world,g=s.sim.game,R=g.rel,f=g.fa
  else{D.status='failed';text=`The challenge to ${f.name} failed (${Math.round(W.share*100)}% support against ${Math.round(need*100)}% needed).`;f.legit=Math.min(100,f.legit+3);
   if(D.claim.rt){for(const rt of loyal)addOpinion(g,rt,D.claim.rt,-6);if(D.claim.rt===pr)for(const i of realm(w,pr))g.stab[i]=clamp(g.stab[i]-3,0,100);}}
  D.share=W.share;D.closed=s.sim.day;log(s,D.d,text);if(pr&&D.sides[pr]!==undefined){notify(g,s.sim,'faith',D.claim.home??0,text);}R.cool[D.d]=s.sim.day;R.ver++;return text;}
-export const DISPUTE_CHOICES                      ={old:'Support the existing leadership',new:'Support the challenger',loyal:'Stay loyal to the faith as it is',reform:'Demand reforms',autonomy:'Negotiate autonomy for your clergy',seat:'Set up a competing seat in your realm',independence:'Declare religious independence',reconcile:'Attempt reconciliation'};
-export function chooseInDispute(s    ,id       ,choice       ){const w=s.world,g=s.sim.game,R=ensureRel(s),D=R.disp.find((x    )=>x.id===id&&x.status==='open'),me=playerRoot(w,g);if(!D)throw Error('That dispute is over.');if(D.sides[me]===undefined)throw Error('Your realm has no say in it.');
+export const DISPUTE_CHOICES                      ={old:'Support the existing leadership',new:'Support the challenger',loyal:'Stay loyal to the faith as it is',reform:'Demand reforms',autonomy:'Negotiate autonomy for your clergy',seat:'Set up a competing seat in your country',independence:'Declare religious independence',reconcile:'Attempt reconciliation'};
+export function chooseInDispute(s    ,id       ,choice       ){const w=s.world,g=s.sim.game,R=ensureRel(s),D=R.disp.find((x    )=>x.id===id&&x.status==='open'),me=playerRoot(w,g);if(!D)throw Error('That dispute is over.');if(D.sides[me]===undefined)throw Error('Your country has no say in it.');
  const f=g.faiths[D.d];D.mine=choice;
  switch(choice){case 'old':D.sides[me]='old';D.mod[me]=1;return `You back ${f.leader?f.leader.n+' and ':''}the leadership of ${f.name}.`;
   case 'new':D.sides[me]='new';D.mod[me]=1;if(D.claim.rt)addOpinion(g,me,D.claim.rt,4);return `You back ${D.claim.n}.`;
   case 'loyal':D.sides[me]='old';D.mod[me]=.5;return 'You stay loyal to the faith as it is, without taking a loud part.';
-  case 'reform':D.sides[me]='new';D.mod[me]=1;if(D.aim==='split')D.aim='reform';return 'You demand reforms. If enough courts join you the faith changes; if not, the reformers may go their own way.';
+  case 'reform':D.sides[me]='new';D.mod[me]=1;if(D.aim==='split')D.aim='reform';return 'You demand reforms. If enough countries join you the faith changes; if not, the reformers may go their own way.';
   case 'autonomy':D.sides[me]='new';D.aim=D.aim==='split'?'autonomy':D.aim;D.mod[me]=1;return 'You ask that your clergy govern themselves within the faith.';
   case 'seat':D.claim={rt:me,home:capitalOf(w,g,me),n:rulerName(s,me)};D.aim='authority';D.sides[me]='new';D.mod[me]=1;return `You claim the leadership of ${f.name} for a seat at ${w.provinces[capitalOf(w,g,me)].name}. Win over ${Math.round(NEED.authority*100)}% of the faith's weight, or settle for a rival faith of your own.`;
   case 'independence':return proceedClaim(s,D.d,'national');
   case 'reconcile':{const W=weigh(s,D,census(s));const C=census(s);const mine=power(C,me);if((W.neu+mine)/(W.old+W.nw+W.neu+1e-9)>=.3&&f.legit>=35){D.status='reconciled';D.closed=s.sim.day;for(const a of Object.keys(D.sides))for(const b of Object.keys(D.sides))if(a<b)addOpinion(g,a,b,3);log(s,D.d,`${realmName(w,g,me)} brought the quarrel in ${f.name} to an end.`);return 'The quarrel is settled. Both sides think better of you.';}
-   D.sides[me]='neutral';return 'Neither side will listen yet: too few courts stand between them, or the faith\'s leadership is too weak.';}}
+   D.sides[me]='neutral';return 'Neither side will listen yet: too few countries stand between them, or the faith\'s leadership is too weak.';}}
  throw Error('Unknown choice');}
 const rulerName=(s    ,rt       )=>{const ru=rulerOf(s,rt);return ru?`${ru.n} ${ru.f}`:realmName(s.world,s.sim.game,rt);};
 function disputesMonth(s    ,C    ){const w=s.world,g=s.sim.game,R=g.rel,day=s.sim.day,r=rng(w.settings.seed+'/disputes/'+day);
@@ -410,13 +410,13 @@ export function claimView(s    ,d       ,aim                               ){con
  const inv=involved(s,d,C);if(!inv.includes(me))inv.push(me);const claim={rt:me,home:capitalOf(w,g,me),n:rulerName(s,me)};
  const D    ={d,aim,claim,sides:{},mod:{}};const rows      =[];
  for(const rt of inv){const asked=R.back[d]?.[rt];const side=rt===me?'new':asked==='yes'?'new':asked==='no'?'old':aiSide(s,d,rt,claim,aim==='national'?'split':aim);D.sides[rt]=side;
-  rows.push({rt,name:realmName(w,g,rt),side,asked:!!asked,power:power(C,rt),followers:Math.round(C.by.get(rt)?.get(d)||0),why:rt===me?'your realm':asked?'gave you an answer':side==='new'?'leans your way':side==='old'?'loyal to the present leadership':'undecided'});}
+  rows.push({rt,name:realmName(w,g,rt),side,asked:!!asked,power:power(C,rt),followers:Math.round(C.by.get(rt)?.get(d)||0),why:rt===me?'your country':asked?'gave you an answer':side==='new'?'leans your way':side==='old'?'loyal to the present leadership':'undecided'});}
  const W=weigh(s,D,C),need=NEED[aim==='national'?'national':aim]??.33,tot=W.old+W.nw+W.neu;
  let followers=0;for(let i=0;i<w.provinces.length;i++){const v=R.f[i][d];if(!v)continue;const side=D.sides[sovereign(w,i)];followers+=v*w.provinces[i].population*clamp(.04+(side==='new'?.42:side==='neutral'?.14:.02)+.38*Math.exp(-km(w,i,claim.home)/650),0,.88);}
  const short=W.share<need,heretic=W.share<need*.6;
  const recog=rows.filter(x=>x.side==='new').map(x=>x.name),cond=rows.filter(x=>x.side==='old'&&(rulerOf(s,x.rt)?.tr?.includes(5)||hostility(g,realmFaith(s,x.rt),d)>.3||heretic)).map(x=>x.name);
  const more=short?Math.max(0,(need*(W.old+W.nw)-W.nw)/(1-need)):0,ex=rows.filter(x=>x.side!=='new').sort((a,b)=>Math.abs(a.power-more)-Math.abs(b.power-more))[0];
- const cons=short?[heretic?'Other courts and the faith\'s leaders will call you a heretic: condemnation, broken friendships and perhaps a holy war against you.':'Many courts will not recognise your claim; expect cold relations with the loyal ones.','Believers in your own towns who stay loyal resent it (stability falls).','Your standing as a ruler suffers.']:aim==='authority'?['The seat of the faith comes to your capital: pilgrims, coin and influence over the faith.','The present leadership\'s host will be your enemy.']:['A new faith with its own head, recognised by those who back you.','Its believers in loyal realms may face restrictions.'];
+ const cons=short?[heretic?'Other countries and the faith\'s leaders will call you a heretic: condemnation, broken friendships and perhaps a holy war against you.':'Many countries will not recognise your claim; expect cold relations with the loyal ones.','Believers in your own towns who stay loyal resent it (stability falls).','Your standing as a ruler suffers.']:aim==='authority'?['The seat of the faith comes to your capital: pilgrims, coin and influence over the faith.','The present leadership\'s host will be your enemy.']:['A new faith with its own head, recognised by those who back you.','Its believers in loyal countries may face restrictions.'];
  return {rows:rows.sort((a,b)=>b.power-a.power),share:W.share,need,short,heretic,followers:Math.round(followers),legit:Math.round(20+70*W.share)-(heretic?20:0),recog,cond,more:tot?more/tot:0,example:ex?.name||'',cons};}
 export function approach(s    ,d       ,rt       ,gift=0){const w=s.world,g=s.sim.game,R=ensureRel(s),me=playerRoot(w,g);const k=d+'|'+rt;if(R.asked[k]&&s.sim.day-R.asked[k]<YEAR)throw Error('You asked them less than a year ago.');
  if(gift>0){const paid=payCoin(s,me,gift);if(paid<gift)throw Error('Your treasuries cannot pay that gift.');g.treasury[capitalOf(w,g,rt)]+=paid;}
@@ -435,27 +435,27 @@ export function proceedClaim(s    ,d       ,aim                               ){
   if(V.heretic){R.heretic[nf.id]=true;R.ver++;for(const r of V.rows)if(r.side==='old'){addOpinion(g,r.rt,me,-15);}for(const i of realm(w,me))g.stab[i]=clamp(g.stab[i]-8*(R.f[i][d]||0)-3,0,100);}
   else if(V.short){for(const r of V.rows)if(r.side==='old')addOpinion(g,r.rt,me,-6);for(const i of realm(w,me))g.stab[i]=clamp(g.stab[i]-4*(R.f[i][d]||0),0,100);}
   for(const r of V.rows)if(r.side==='new'&&r.rt!==me){const l2=lawOf(g,r.rt);if(isOfficial(g,l2,d)&&!l2.fam)l2.off=nf.id;}
-  text=`You founded ${nf.name}.${V.heretic?' Most of the faithful call you a heretic.':V.short?' Many courts refuse to recognise it.':' It is widely recognised.'}`;}
+  text=`You founded ${nf.name}.${V.heretic?' Most of the faithful call you a heretic.':V.short?' Many countries refuse to recognise it.':' It is widely recognised.'}`;}
  const open=R.disp.find((x    )=>x.status==='open'&&x.d===d&&x.claim?.rt===me);if(open){open.status='split';open.closed=s.sim.day;}
  R.cool[d]=s.sim.day;R.ver++;return text;}
 
 // ---- seats and leaders: what a court can do ---------------------------------------------------------------------------------
 export function requestSeat(s    ,d       ){const w=s.world,g=s.sim.game,R=ensureRel(s),me=playerRoot(w,g),f=g.faiths[d],C=census(s);if(!seatful(f))throw Error('This faith has no central seat.');
- const k='seat|'+d;if(R.asked[k]&&s.sim.day-R.asked[k]<YEAR*2)throw Error('You asked less than two years ago.');R.asked[k]=s.sim.day;const host=f.seat>=0?sovereign(w,f.seat):null;if(host===me)throw Error('The seat is already in your realm.');
+ const k='seat|'+d;if(R.asked[k]&&s.sim.day-R.asked[k]<YEAR*2)throw Error('You asked less than two years ago.');R.asked[k]=s.sim.day;const host=f.seat>=0?sovereign(w,f.seat):null;if(host===me)throw Error('The seat is already in your country.');
  const score=(rt            )=>rt?((C.by.get(rt)?.get(d)||0)/Math.max(1,C.tot[d]||1))*100+(R.stand[rt+'|'+d]||0)+(R.seatBack[d]?.[rt]||0)+(isOfficial(g,peekLaw(g,rt),d)?15:0):0;
  const a=score(me),b=score(host);if(a>b*1.15){const was=f.seat;f.seat=capitalOf(w,g,me);f.legit=Math.max(0,f.legit-5);if(host)addOpinion(g,host,me,-25);log(s,d,`The seat of ${f.name} moved to ${w.provinces[f.seat].name} at the request of ${realmName(w,g,me)}.`);return `The seat of ${f.name} moves from ${was>=0?w.provinces[was].name:'nowhere'} to ${w.provinces[f.seat].name}.`;}
- if(host)addOpinion(g,host,me,-5);return `Refused: the leaders of ${f.name} weigh your claim at ${Math.round(a)} against ${Math.round(b)} for ${host?realmName(w,g,host):'the present seat'}. More of its faithful in your realm, standing with its clergy and other courts' backing would change that.`;}
+ if(host)addOpinion(g,host,me,-5);return `Refused: the leaders of ${f.name} weigh your claim at ${Math.round(a)} against ${Math.round(b)} for ${host?realmName(w,g,host):'the present seat'}. More of its faithful in your country, standing with its clergy and other countries' backing would change that.`;}
 export function backSeatClaim(s    ,d       ,rt       ){const w=s.world,g=s.sim.game,R=ensureRel(s),me=playerRoot(w,g),C=census(s);(R.seatBack[d]??={})[rt]=(R.seatBack[d][rt]||0)+Math.round(power(C,me)/Math.max(1,power(C,rt))*10);addOpinion(g,rt,me,5);return `You back ${realmName(w,g,rt)}'s claim to the seat of ${g.faiths[d].name}.`;}
 export function backCandidate(s    ,d       ,rt       ,coin       ){const w=s.world,g=s.sim.game,R=ensureRel(s),me=playerRoot(w,g);const paid=payCoin(s,me,coin);if(paid<coin)throw Error('Your treasuries cannot pay that.');(R.backC[d]??={})[rt]=(R.backC[d][rt]||0)+paid/10;return `When ${g.faiths[d].leader?.n||'the head'} of ${g.faiths[d].name} is gone, a candidate from ${realmName(w,g,rt)} is more likely to follow.`;}
 export function changeStructure(s    ,d       ,st       ){const w=s.world,g=s.sim.game,R=ensureRel(s),me=playerRoot(w,g),f=g.faiths[d];if(!STRUCTS[st])throw Error('Unknown structure');if(f.struct===st)throw Error('It is already organised that way.');
  const stand=R.stand[me+'|'+d]||0,host=f.seat>=0?sovereign(w,f.seat):null;if(stand<20&&host!==me)throw Error('You need more standing with its clergy first (finance its institutions).');
- const D=startDispute(s,d,'central',{rt:me,home:capitalOf(w,g,me),n:rulerName(s,me)},'structure',{target:st,force:true});if(!D)throw Error('The faith is already divided; wait until that is settled.');return `You propose that ${f.name} be organised as ${STRUCTS[st].label.toLowerCase()}. Its courts will decide within the year.`;}
+ const D=startDispute(s,d,'central',{rt:me,home:capitalOf(w,g,me),n:rulerName(s,me)},'structure',{target:st,force:true});if(!D)throw Error('The faith is already divided; wait until that is settled.');return `You propose that ${f.name} be organised as ${STRUCTS[st].label.toLowerCase()}. Its countries will decide within the year.`;}
 export function challengeAuthority(s    ,d       ){const w=s.world,g=s.sim.game,me=playerRoot(w,g),D=startDispute(s,d,'challenge',{rt:me,home:capitalOf(w,g,me),n:rulerName(s,me)},'authority',{force:true});if(!D)throw Error('The faith is already divided; wait until that is settled.');return `You challenge the leadership of ${g.faiths[d].name}. Win over its courts.`;}
 // Two branches that see each other as one faith can become one again; the smaller rejoins the larger.
 export function reunify(s    ,a       ,b       ,force=false){const w=s.world,g=s.sim.game,R=ensureRel(s),C=census(s);const fa=g.faiths[a],fb=g.faiths[b];if(!fa||!fb||fa.extinct||fb.extinct||a===b)throw Error('Choose two living faiths.');if(rootOf(g,a)!==rootOf(g,b))throw Error('Only branches of the same religion can reunite.');
  const p=Math.min(perceive(g,a,b),perceive(g,b,a));const [big,small]=(C.tot[a]||0)>=(C.tot[b]||0)?[a,b]:[b,a];
  if(!force){const backers=[...C.by.keys()].filter(rt=>isOfficial(g,peekLaw(g,rt),small)),me=g.player&&!g.player.over?playerRoot(w,g):null;const yes=backers.filter(rt=>rt===me||opinion(g,rt,me||'')/100+p-hostility(g,small,big)>.55).length;
-  if(p<.45||yes<backers.length*.5)throw Error(`The followers of ${g.faiths[small].name} will not rejoin ${g.faiths[big].name}${p<.45?': they see each other as too far apart':': too few of the courts that hold it agree'}.`);}
+  if(p<.45||yes<backers.length*.5)throw Error(`The followers of ${g.faiths[small].name} will not rejoin ${g.faiths[big].name}${p<.45?': they see each other as too far apart':': too few of the countries that hold it agree'}.`);}
  for(let i=0;i<w.provinces.length;i++){if(R.f[i][small]){moveShare(g,i,small,big,R.f[i][small]);sync(g,i);}}
  g.faiths[small].extinct=s.sim.day;g.faiths[small].merged=big;g.faiths[small].leader=null;g.faiths[small].seat=-1;
  for(const rt of Object.keys(R.law)){const law=R.law[rt];if(law.off===small)law.off=big;}
@@ -463,7 +463,7 @@ export function reunify(s    ,a       ,b       ,force=false){const w=s.world,g=s
 
 // ---- holy war ------------------------------------------------------------------------------------------------------------------
 export function holyView(s    ,rt       ,target       ){const w=s.world,g=s.sim.game,R=ensureRel(s),C=census(s),mine=realmFaith(s,rt),theirs=realmFaith(s,target),why         =[];
- if(mine<0)return {ok:false,why:['Your realm has no faith to fight for.'],share:0,need:.4,endorse:false,supporters:[]            ,against:[]            };
+ if(mine<0)return {ok:false,why:['Your country has no faith to fight for.'],share:0,need:.4,endorse:false,supporters:[]            ,against:[]            };
  const persecute=['restricted','illegal'].includes(statusOf(g,target,mine))&&realm(w,target).some((i       )=>(R.f[i][mine]||0)>.05),heretic=R.heretic[theirs]&&rootOf(g,theirs)===rootOf(g,mine),p=theirs>=0?perceive(g,mine,theirs):0;
  const sites=holySites(g,mine),tr=realm(w,target),held=theirs>=0&&rootOf(g,theirs)!==rootOf(g,mine)&&sites.some((x       )=>tr.includes(x));const just=persecute||heretic||held||(theirs>=0&&p<.5);if(!just)why.push(theirs<0?'They hold no organised faith and do not persecute yours.':'Your faith sees theirs as its own; there is no religious cause.');
  const f=g.faiths[mine],host=f.seat>=0?sovereign(w,f.seat):null,stand=R.stand[rt+'|'+mine]||0;
@@ -472,7 +472,7 @@ export function holyView(s    ,rt       ,target       ){const w=s.world,g=s.sim.
  for(const o of C.pop.keys()){if(o===rt||o===target)continue;const of=realmFaith(s,o);if(of<0||perceive(g,of,mine)<.5)continue;const lean=opinion(g,o,target)<0||(theirs>=0&&perceive(g,of,theirs)<.3)||persecute;if(lean&&opinion(g,o,rt)>-20){sup.push(o);ws+=power(C,o);}else{ag.push(o);wa+=power(C,o);}}
  const share=ws/Math.max(1e-9,ws+wa),need=.4;
  if(endorse===false)why.push(`${f.leader.n}, head of ${f.name}, will not bless it (your standing with its clergy is ${Math.round(stand)}).`);
- if(share<need)why.push(`Only ${Math.round(share*100)}% of the courts of your faith would stand behind it (${Math.round(need*100)}% needed).`);
+ if(share<need)why.push(`Only ${Math.round(share*100)}% of the countries of your faith would stand behind it (${Math.round(need*100)}% needed).`);
  return {ok:just&&endorse!==false&&share>=need,why,share,need,endorse:!!endorse,supporters:sup,against:ag};}
 export function holyDeclared(s    ,a       ,b       ){const w=s.world,g=s.sim.game,R=ensureRel(s),v=holyView(s,a,b),mine=realmFaith(s,a);for(const o of v.supporters){addOpinion(g,o,a,6);addOpinion(g,o,b,-8);}
  for(const i of realm(w,a))if((R.f[i][mine]||0)>.5)g.stab[i]=clamp(g.stab[i]+3,0,100);log(s,mine,`${realmName(w,g,a)} declared a holy war on ${realmName(w,g,b)}${v.supporters.length?`, blessed and backed by ${v.supporters.length} court${v.supporters.length===1?'':'s'}`:''}.`);}
@@ -485,15 +485,15 @@ export function holySites(g    ,d       ){const f=g.faiths[d];if(!f)return []   
  add(g.faiths[f.root??d]?.home);add(g.faiths[rootOf(g,d)]?.home);add(f.home);add(f.seat);return [...out];}
 // The ruler whose realm holds a faith's seat is its custodian, and can lean on its head. Each lever has a price.
 export const CUSTODY                                                      ={
- bless:{label:'Ask for a blessing on your rule',says:'The head of the faith blesses your reign: towns of this faith in your realm are content for five years. If the head is corrupt it comes cheap but the faithful notice.',cool:3},
- condemn:{label:'Have them condemn a ruler',says:'The head of the faith denounces a ruler: that ruler\'s towns of this faith grow restless for three years and its courts think less of them. The faith looks political and loses standing.',cool:2},
- offerings:{label:'Take a share of the offerings',says:'Three years of pilgrims\' coin now. The faith loses standing and prestige, and its courts resent you.',cool:3},
- depose:{label:'Replace the head with your own man',says:'Your candidate takes the seat. The faith loses much standing, its courts resent you, and the faithful may refuse him.',cool:5},
+ bless:{label:'Ask for a blessing on your rule',says:'The head of the faith blesses your reign: towns of this faith in your country are content for five years. If the head is corrupt it comes cheap but the faithful notice.',cool:3},
+ condemn:{label:'Have them condemn a ruler',says:'The head of the faith denounces a ruler: that ruler\'s towns of this faith grow restless for three years and its countries think less of them. The faith looks political and loses standing.',cool:2},
+ offerings:{label:'Take a share of the offerings',says:'Three years of pilgrims\' coin now. The faith loses standing and prestige, and its countries resent you.',cool:3},
+ depose:{label:'Replace the head with your own man',says:'Your candidate takes the seat. The faith loses much standing, its countries resent you, and the faithful may refuse him.',cool:5},
  endow:{label:'Endow the seat',says:'Pay for the seat\'s upkeep and building. The faith gains standing and prestige, and its clergy favour you.',cool:1}};
 export function custodyOf(s    ,rt       ){const w=s.world,g=s.sim.game,R=g.rel;if(!R)return []         ;const mine=new Set(realm(w,rt));
  return g.faiths.filter((f    )=>!f.extinct&&seatful(f)&&f.seat>=0&&mine.has(f.seat)).map((f    )=>({d:f.id,acts:Object.keys(CUSTODY).map(k=>({k,...CUSTODY[k],no:custodyRefusal(s,rt,f.id,k)}))}));}
 export function custodyRefusal(s    ,rt       ,d       ,k       ,target             )            {const w=s.world,g=s.sim.game,R=g.rel,f=g.faiths[d];if(!f||f.extinct)return 'That faith is gone.';
- if(!(f.seat>=0)||sovereign(w,f.seat)!==rt)return 'Its seat is not in your realm.';const last=R.cool['cust|'+rt+'|'+d+'|'+k];if(last!==undefined&&(s.sim.day-last)/YEAR<CUSTODY[k].cool)return `You did this less than ${CUSTODY[k].cool} year${CUSTODY[k].cool>1?'s':''} ago.`;
+ if(!(f.seat>=0)||sovereign(w,f.seat)!==rt)return 'Its seat is not in your country.';const last=R.cool['cust|'+rt+'|'+d+'|'+k];if(last!==undefined&&(s.sim.day-last)/YEAR<CUSTODY[k].cool)return `You did this less than ${CUSTODY[k].cool} year${CUSTODY[k].cool>1?'s':''} ago.`;
  if((k==='bless'||k==='condemn'||k==='depose')&&!f.leader)return 'The faith has no head just now.';if(k==='offerings'&&!(R.pilg[d]>0))return 'No pilgrims\' coin comes to the seat yet.';
  if(k==='endow'&&(g.treasury[capitalOf(w,g,rt)]||0)<endowCost(s,d))return `Endowing the seat costs ${endowCost(s,d)} coin.`;
  if(k==='condemn'&&target!==undefined&&(!target||target===rt))return 'Choose another ruler.';return null;}
@@ -626,7 +626,7 @@ function aiFaithMonth(s    ,month       ,C    ){const w=s.world,g=s.sim.game,R=g
    const harsh=tr.includes(3)||tr.includes(0)&&!tr.includes(1),soft=tr.includes(1)||tr.includes(4);
    for(const d of [0,1]){const rules=d===1?law.lang:law.cult,cs=P[cap].populationShares||P[cap].shares,main=cs?.[d]?cs[d].indexOf(Math.max(...cs[d])):-1;
     for(const [k,n] of tot[d]){if(k===main)continue;const share=n/pop,what=d===1?'speech':'customs';
-     if(!rules[k]&&harsh&&share>=.08&&share<.45&&r()<.05){rules[k]=tr.includes(3)&&share<.25?'illegal':'restricted';log(s,-1,`${realmName(w,g,rt)} ${rules[k]==='illegal'?'forbade':'restricted'} a minority's ${what} to bind the realm together.`);}
+     if(!rules[k]&&harsh&&share>=.08&&share<.45&&r()<.05){rules[k]=tr.includes(3)&&share<.25?'illegal':'restricted';log(s,-1,`${realmName(w,g,rt)} ${rules[k]==='illegal'?'forbade':'restricted'} a minority's ${what} to bind the country together.`);}
      else if(rules[k]&&((calm[d].get(k)??100)<30||soft)&&r()<.1){delete rules[k];log(s,-1,`${realmName(w,g,rt)} lifted its laws against a minority's ${what}.`);}}}}
   const sf=law.off;if(sf<0)continue;
   // heretics and strangers: a devout or ruthless ruler restricts them

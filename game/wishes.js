@@ -26,10 +26,10 @@ export function wishOf(s    ,rt       ,provs         ,o                         
  const free=share*2.4+(o.colony?.25:0)+Math.max(0,burden)+Math.min(.4,years/60)+(1-watch)*.25-bond*.9-shield*.5;
  const stay=.35+shield*.6+calm*.25+(o.policy==='selfrule'?.3:0)-Math.max(0,burden)*.5;
  const sc                    ={citizens,free,stay};const want=(Object.keys(sc)          ).reduce((a,b)=>sc[b]>sc[a]?b:a);
- const why         =[];if(bond>=.55)why.push('they feel part of your realm');else if(bond<.35)why.push('they feel little for your realm');
- if(share>=.2)why.push('they are many beside the rest of your realm');if(o.colony)why.push('they live across the sea');
+ const why         =[];if(bond>=.55)why.push('they feel part of your country');else if(bond<.35)why.push('they feel little for your country');
+ if(share>=.2)why.push('they are many beside the rest of your country');if(o.colony)why.push('they live across the sea');
  if(burden>=.3)why.push('your colony takes most of their goods');else if(burden>0&&!o.colony)why.push('subjects pay a fifth more and take the leaders you send');
  if(shield>=.5)why.push('a much stronger neighbour would swallow them on their own');if(watch>=.8)why.push('your soldiers stand among them');
- if(calm<.4)why.push('your realm is unsettled');else if(calm>.65)why.push('your realm is doing well');
+ if(calm<.4)why.push('your country is unsettled');else if(calm>.65)why.push('your country is doing well');
  return {want,score:sc,why,bond,share,shield,watch};}
 export const wishText=(v                          )=>`They ${WANT_WORDS[v.want        ]}${v.why.length?': '+v.why.slice(0,3).join(', ')+'.':'.'}`;

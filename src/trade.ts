@@ -39,7 +39,7 @@ export const tradeIncome=(s:any,rt:string)=>{const g=s.sim.game,T=ensureTrade(g)
 export function yearlyIncome(s:any,rt:string){const g=s.sim.game;return Math.max(1,12*(realm(s.world,rt).reduce((t:number,i:number)=>t+(g.last?.[i]?.income||s.world.provinces[i].population*g.tax[i]*.2),0)+tradeIncome(s,rt)));}
 // ---- deals ----------------------------------------------------------------------------------------------------
 export function dealRefusal(s:any,from:string,to:string):string|null{const g=s.sim.game,T=ensureTrade(g),w=s.world;
- if(hasDeal(g,from,to))return 'You already trade with them.';if(!knows(s,from,to)||!knows(s,to,from))return 'Your two courts have never met.';
+ if(hasDeal(g,from,to))return 'You already trade with them.';if(!knows(s,from,to)||!knows(s,to,from))return 'Your two countries have never met.';
  if(atWar(g,from,to))return 'You are at war with them.';if(T.sanctions.some((x:any)=>x.target===from&&(x.by===to||x.followers.includes(to))||x.target===to&&(x.by===from||x.followers.includes(from))))return 'Sanctions stand between you.';
  if(!shipment(s,from,to,1).path.length)return "No safe trade route.";
  if(dealsOf(g,from).length>=MAX_PARTNERS)return `Your merchants can serve only ${MAX_PARTNERS} partners.`;if(dealsOf(g,to).length>=MAX_PARTNERS)return 'Their merchants already have all the partners they can serve.';
@@ -63,11 +63,11 @@ export function forecast(s:any,by:string,target:string,full:boolean){const g=s.s
 export const sanctionOn=(g:any,by:string,target:string)=>ensureTrade(g).sanctions.find((x:any)=>x.by===by&&x.target===target);
 // share of the income a realm would have that sanctions and embargoes are now costing it
 export function pain(s:any,rt:string){const g=s.sim.game;let lost=0;for(const o of partnersOf(g,rt)){if(blocked(g,rt,o)&&!atWar(g,rt,o))lost+=12*dealValue(s,rt,o);}return lost/(yearlyIncome(s,rt)+lost);}
-export function sanctionRefusal(s:any,by:string,target:string,full:boolean){const g=s.sim.game;if(by===target)return 'Choose another realm.';if(!knows(s,by,target))return 'You have never met that court.';if(sanctionOn(g,by,target))return 'You already have sanctions on them.';
+export function sanctionRefusal(s:any,by:string,target:string,full:boolean){const g=s.sim.game;if(by===target)return 'Choose another country.';if(!knows(s,by,target))return 'You have never met that country.';if(sanctionOn(g,by,target))return 'You already have sanctions on them.';
  const f=forecast(s,by,target,full);if(!f.targetLoss&&!f.byLoss)return full?'Neither you nor anyone who would listen to you trades with them. Sanctions would cut nothing.':'You do not trade with them, so an embargo would cut nothing.';return null;}
 export function impose(s:any,by:string,target:string,full:boolean){const w=s.world,sim=s.sim,g=sim.game,T=ensureTrade(g),no=sanctionRefusal(s,by,target,full);if(no)throw Error(no);
  const f=forecast(s,by,target,full),pr=me(s),x:any={id:T.next++,by,target,full,since:sim.day,followers:[],refusers:[]};T.sanctions.push(x);const bn=nm(s,by),tn=nm(s,target);
- addOpinion(g,by,target,-30);if(by===pr){g.player.infamy=(g.player.infamy||0)+(full?5:2);if((g.treaties?.[target]||0)>sim.day){delete g.treaties[target];g.player.infamy+=15;notify(g,sim,'treaty',g.player.prov,`Sanctioning ${tn} broke your treaty of friendship with them. Other courts took note.`);}}
+ addOpinion(g,by,target,-30);if(by===pr){g.player.infamy=(g.player.infamy||0)+(full?5:2);if((g.treaties?.[target]||0)>sim.day){delete g.treaties[target];g.player.infamy+=15;notify(g,sim,'treaty',g.player.prov,`Sanctioning ${tn} broke your treaty of friendship with them. Other countries took note.`);}}
  for(const a of f.asked){if(a.root===pr){g.decisions.push({id:g.nextDecision++,kind:'sanction',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',by,target,sanction:x.id,
    text:`${bn} has put sanctions on ${tn} and demands that you stop trading with them too. Your trade with ${tn} is worth ${fmt(a.lose)} coin a year; your trade with ${bn} is worth ${fmt(a.keep)}.`,
    options:[{key:'follow',label:`Stop trading with ${tn}`,detail:`You lose ${fmt(a.lose)} coin a year and ${tn} will hold it against you.`},{key:'refuse',label:'Refuse',detail:a.keep?`${bn} cuts its trade with you: ${fmt(a.keep)} coin a year.`:`You have no trade with ${bn} to lose. They will be displeased.`}]});continue;}

@@ -13,14 +13,14 @@ const bestFriend=(c    )=>Math.max(-100,...[...neighboursOfRealm(c.w,c.rt)].map(
 const doneDecisions=(c    )=>c.g.decisions.filter((d    )=>d.status!=='open').length;
                                                                                                                                                                     
 export const GOALS      =[
- {key:'grow',title:'A growing people',text:t=>`Reach ${Math.round(t).toLocaleString()} residents in your realm.`,target:c=>Math.ceil(c.pop*1.25/10)*10,cur:c=>c.pop,reward:{coin:120}},
- {key:'land',title:'A larger realm',text:t=>`Rule ${t} provinces, by union, treaty or conquest.`,target:c=>c.prov.length+1,cur:c=>c.prov.length,reward:{coin:200,stab:5}},
- {key:'rich',title:'A full treasury',text:t=>`Hold ${Math.round(t).toLocaleString()} coin across your realm.`,target:c=>Math.ceil((c.coin*1.5+150)/10)*10,cur:c=>Math.round(c.coin),reward:{stab:8}},
- {key:'order',title:'A contented realm',text:t=>`Keep stability above 70% for ${t} months in a row.`,target:()=>6,cur:(c,g)=>{g.count=c.stab>=70?(g.count||0)+1:0;return g.count;},reward:{coin:150,stab:4}},
+ {key:'grow',title:'A growing people',text:t=>`Reach ${Math.round(t).toLocaleString()} residents in your country.`,target:c=>Math.ceil(c.pop*1.25/10)*10,cur:c=>c.pop,reward:{coin:120}},
+ {key:'land',title:'A larger country',text:t=>`Rule ${t} provinces, by union, treaty or conquest.`,target:c=>c.prov.length+1,cur:c=>c.prov.length,reward:{coin:200,stab:5}},
+ {key:'rich',title:'A full treasury',text:t=>`Hold ${Math.round(t).toLocaleString()} coin across your country.`,target:c=>Math.ceil((c.coin*1.5+150)/10)*10,cur:c=>Math.round(c.coin),reward:{stab:8}},
+ {key:'order',title:'A contented country',text:t=>`Keep stability above 70% for ${t} months in a row.`,target:()=>6,cur:(c,g)=>{g.count=c.stab>=70?(g.count||0)+1:0;return g.count;},reward:{coin:150,stab:4}},
  {key:'host',title:'A standing army',text:t=>`Have ${t} soldiers under arms (raise them under Military).`,target:c=>Math.max(60,Math.ceil(c.pop*.04/10)*10),cur:c=>c.soldiers,reward:{coin:80}},
  {key:'victor',title:'Victory in war',text:()=>`Win a war: finish it with a clear lead.`,target:()=>1,cur:(c,g)=>wonWars(c)-(g.base||0),reward:{coin:250,stab:8}},
  {key:'friend',title:'A friend across the border',text:t=>`Raise a neighbour's opinion of you to ${t} (gifts, marriages, honest dealing).`,target:()=>30,cur:c=>Math.max(0,bestFriend(c)),reward:{coin:100}},
- {key:'faith',title:'A faith takes root',text:()=>`Let an organised faith take hold in your realm.`,target:c=>c.prov.some((i       )=>faithName(c.g,i))?null:1,cur:c=>c.prov.some((i       )=>faithName(c.g,i))?1:0,reward:{stab:6}},
+ {key:'faith',title:'A faith takes root',text:()=>`Let an organised faith take hold in your country.`,target:c=>c.prov.some((i       )=>faithName(c.g,i))?null:1,cur:c=>c.prov.some((i       )=>faithName(c.g,i))?1:0,reward:{stab:6}},
  {key:'reign',title:'A long reign',text:t=>`Hold power for ${t} more years.`,target:()=>5,cur:(c,g)=>Math.floor((c.s.sim.day-g.day)/YEAR),reward:{coin:150}},
  {key:'decide',title:'A firm hand',text:t=>`Settle ${t} petitions, disputes and crises that reach you.`,target:()=>8,cur:(c,g)=>doneDecisions(c)-(g.base||0),reward:{coin:100}},
 ];

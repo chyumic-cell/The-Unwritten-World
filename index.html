@@ -15,15 +15,16 @@
   <body>
     <section id="title" class="noSave" aria-label="Main menu">
       <h1>Blood and Border</h1>
-      <div class="keeper"><img src="art/warrior.webp" width="900" height="1200" alt="A scarred warrior with a blond braid and a red beard holds up a wooden board">
-        <div class="titleBoard"><button id="tContinue" disabled>Continue</button><button id="tLoad" disabled>Load saved game</button><button id="tNew" disabled>New game</button></div>
-      </div>
+      <div class="keeper"><img src="art/warrior.webp" width="1108" height="1200" alt="A survivor with a blond braid, a red beard and blue face paint, a radio on his shoulder, holding a sign in each hand">
+        <button id="tContinue" class="sign signL" disabled><img src="art/sign-left.webp" alt=""><span class="plate">Continue</span></button>
+        <button id="tNew" class="sign signR" disabled><img src="art/sign-right.webp" alt=""><span class="plate">New game</span></button></div>
+      <div class="underSigns"><button id="tLoad" class="plate" disabled>Load game</button></div>
       <p id="titleSay" role="status"></p>
     </section>
     <header>
       <div class="brand"><span class="emblem">◈</span>
         <div>
-          <h1>BLOOD AND BORDER</h1><small>A WORLD BEFORE ITS HISTORY</small>
+          <h1>BLOOD AND BORDER</h1><small>AFTER THE OLD WORLD FELL</small>
         </div>
       </div>
       <div class="epoch"><b id="dateText">YEAR 1</b><span id="worldKind">Independent settlements</span>
@@ -44,7 +45,7 @@
         <div id="mapPicker" class="mapPicker"><label>Map look
             <select id="styleSel">
               <option value="living">Satellite</option>
-              <option value="medieval">Medieval</option>
+              <option value="medieval">Paper map</option>
               <option value="modern">Modern</option>
               <option value="digital">Digital</option>
             </select></label><label>Colour by
@@ -179,7 +180,7 @@
     <dialog id="charter">
       <form>
         <div class="eyebrow">START A NEW GAME</div>
-        <h2 id="charterTitle">Found a realm</h2>
+        <h2 id="charterTitle">Take charge</h2>
         <p class="muted"><b>Not sure? Leave these as they are and press Start.</b> You can change them later: Government, Taxes and rule, Change rule.</p><label>Who rules?
           <select id="chLead"></select></label><label>Who rules after you?
           <select id="chSucc"></select></label><label>Who protects your town?

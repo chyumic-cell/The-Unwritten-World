@@ -17,8 +17,8 @@ function take(s:any,rt:string,key:'treasury'|'food',n:number){const w=s.world,g=
 const GAP=60;/* days between two shipments of funds or grain to the same court */
 // Whether you can help this court, and if not, why.
 export function aidView(s:any,f:string){const w=s.world,g=s.sim.game,pr=g.player&&!g.player.over?playerRoot(w,g):null;
- if(!pr)return {ok:false,why:'No campaign.',foes:[] as string[]};if(f===pr)return {ok:false,why:'That is your own realm.',foes:[]};
- if(!realm(w,f).length)return {ok:false,why:'That court is gone.',foes:[]};if(!met(s,f))return {ok:false,why:'You have not met that court.',foes:[]};
+ if(!pr)return {ok:false,why:'No campaign.',foes:[] as string[]};if(f===pr)return {ok:false,why:'That is your own country.',foes:[]};
+ if(!realm(w,f).length)return {ok:false,why:'That country is gone.',foes:[]};if(!met(s,f))return {ok:false,why:'You have not met that country.',foes:[]};
  if(atWar(g,pr,f))return {ok:false,why:'You are at war with them.',foes:[]};
  const foes=foesOf(g,f).filter(o=>o!==pr);if(!foes.length)return {ok:false,why:'They are not at war.',foes};
  const wait=Math.max(0,(g.aidAt?.[f]??-1e9)+GAP-s.sim.day);
@@ -46,15 +46,15 @@ export function sendVolunteers(s:any,f:string,armyId:number,n:number){const v:an
  return `${n} volunteers set out to fight for ${nm(s,f)}. They think better of you (+${gain}); their enemies think much worse (−10). The survivors come home when ${nm(s,f)} is at peace.`;}
 export function joinIsDefence(s:any,f:string,foe:string){const g=s.sim.game,war=openOf(ensureWar(g).wars).find((x:any)=>x.open&&(x.a===f&&x.b===foe||x.a===foe&&x.b===f)),land=new Set(realm(s.world,f));return war?.b===f||ensureWar(g).armies.some((a:any)=>a.owner===foe&&land.has(a.at));}
 // Joining the war on their side, against one of their enemies.
-export function joinTheirWar(s:any,f:string,foe:string){const v:any=aidView(s,f);if(!v.ok)throw Error(v.why);if(!v.foes.includes(foe))throw Error('They are not at war with that court.');const g=s.sim.game,pr=playerRoot(s.world,g)!;
+export function joinTheirWar(s:any,f:string,foe:string){const v:any=aidView(s,f);if(!v.ok)throw Error(v.why);if(!v.foes.includes(foe))throw Error('They are not at war with that country.');const g=s.sim.game,pr=playerRoot(s.world,g)!;
  const war=openOf(ensureWar(g).wars).find((x:any)=>x.open&&(x.a===f&&x.b===foe||x.a===foe&&x.b===f)),land=new Set(realm(s.world,f)),invaded=ensureWar(g).armies.some((a:any)=>a.owner===foe&&land.has(a.at)),defending=war?.b===f||invaded;
  declareWar(s,pr,foe,'defend',defending);addOpinion(g,f,pr,25);
- return `You declared war on ${nm(s,foe)} to stand with ${nm(s,f)}. ${nm(s,f)} will not forget it (+25).${defending?' Other courts see it as the defence of an ally: no stain on your name.':' They started that war and are not invaded, so other courts see you as joining an attack.'}`;}
+ return `You declared war on ${nm(s,foe)} to stand with ${nm(s,f)}. ${nm(s,f)} will not forget it (+25).${defending?' Other countries see it as the defence of an ally: no stain on your name.':' They started that war and are not invaded, so other countries see you as joining an attack.'}`;}
 // Monthly: volunteers of a court now at peace (or after three years) come home, the survivors joining your capital's people.
 export function aidMonth(s:any){const g=s.sim.game;if(!g.volunteers?.length)return;const w=s.world,W=ensureWar(g),keep:any[]=[];
  for(const x of g.volunteers){const a=W.armies.find((y:any)=>y.id===x.army&&y.owner===x.to),alive=realm(w,x.from).length;
   if(a&&alive&&realm(w,x.to).length&&foesOf(g,x.to).length&&s.sim.day-x.day<YEAR*3){keep.push(x);continue;}
   if(a){W.armies.splice(W.armies.indexOf(a),1);}
   if(alive){const home=capitalOf(w,g,x.from),back=Math.floor(a?a.str:0);w.provinces[home].population+=back;cameHome(g,home,back);s.sim.ledger.moveIn[home]+=back;
-   if(g.player&&!g.player.over&&x.from===playerRoot(w,g))notify(g,s.sim,'war',home,back?`${back} of the ${x.size} volunteers who fought for ${realm(w,x.to).length?nm(s,x.to):'a fallen court'} came home.`:`None of the ${x.size} volunteers who fought for ${realm(w,x.to).length?nm(s,x.to):'a fallen court'} came home.`);}}
+   if(g.player&&!g.player.over&&x.from===playerRoot(w,g))notify(g,s.sim,'war',home,back?`${back} of the ${x.size} volunteers who fought for ${realm(w,x.to).length?nm(s,x.to):'a fallen country'} came home.`:`None of the ${x.size} volunteers who fought for ${realm(w,x.to).length?nm(s,x.to):'a fallen country'} came home.`);}}
  g.volunteers=keep;}

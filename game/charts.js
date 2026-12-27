@@ -130,7 +130,7 @@ export function sailorOffer(s    ,rt       ){
  g.decisions.push({id:g.nextDecision++,kind:'sailor',cat:'Foreign Ministry',prov:g.player.prov,
   day:sim.day,deadline:sim.day+60,status:'open',target:i,report,coin,
   text:`In the harbour, our explorers meet a sailor who claims to have reached ${continent?'another continent':'an uncharted island'}. He lays out a salt-stained chart but keeps the bearings covered. He wants ${coin} coin for a copy.`,
-  options:[{key:'buy',label:`Buy the chart · ${coin} coin`,detail:'Learn one landing place and get an introduction to its court. Our team can survey inland from there.'},
+  options:[{key:'buy',label:`Buy the chart · ${coin} coin`,detail:'Learn one landing place and get an introduction to its government. Our team can survey inland from there.'},
    {key:'pass',label:'Decline',detail:'Keep the money and continue exploring.'}]});
 }
 export function resolveSailor(s    ,d    ,key       ){
@@ -140,7 +140,7 @@ export function resolveSailor(s    ,d    ,key       ){
  if(chart(s,rt)[d.target])return 'We have since mapped this landing. No coin was spent.';
  if(!pay(s,rt,d.coin))throw Error('There is not enough coin for this chart.');
  A[d.target]={...d.report};
- return `The sailor marked ${w.provinces[d.target].name} on our chart for ${d.coin} coin. His introduction identifies the court of ${d.report.n}.`;
+ return `The sailor marked ${w.provinces[d.target].name} on our chart for ${d.coin} coin. His introduction identifies the country of ${d.report.n}.`;
 }
 // One of our own sailors comes home with a chart of far waters and brings it to court. Whatever we answer, we keep the chart;
 // rewarding them costs a little and pleases the capital. Silence just takes it.
@@ -149,8 +149,8 @@ function homeSailor(s    ,rt       ,other                  ){const w=s.world,g=s
  const water           =[];for(let k=0;k<3;k++){const o=other();if(o&&!water.some(x=>x[0]===o[0]&&x[1]===o[1]))water.push(o);}if(!water.length)return;
  const cap=capitalOf(w,g,rt),from=w.provinces[water[0][0]]?.name??'our coast';
  g.decisions.push({id:g.nextDecision++,kind:'homesailor',cat:'Foreign Ministry',prov:cap,day:sim.day,deadline:sim.day+45,status:'open',water,
-  text:`A sailor of ours from ${w.provinces[cap].name} is back from waters no one we know has sailed, far past ${from}. They have drawn what they saw and bring the chart to court.`,
-  options:[{key:'reward',label:'Reward them · 8 coin',detail:'We get the chart, and the capital hears that the court honours its own sailors (+2 stability there).'},
+  text:`A sailor of ours from ${w.provinces[cap].name} is back from waters no one we know has sailed, far past ${from}. They have drawn what they saw and bring the chart to the capital.`,
+  options:[{key:'reward',label:'Reward them · 8 coin',detail:'We get the chart, and the capital hears that the government honours its own sailors (+2 stability there).'},
    {key:'take',label:'Take the chart',detail:'We get the chart and pay nothing.'}]});}
 export function resolveHomeSailor(s    ,d    ,key       ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g);if(!rt||g.player?.over)return 'The chart was lost.';
  for(const [a,b] of d.water||[])chartWater(s,a,b);

@@ -35,7 +35,7 @@ export function menOf(s    ,foe       )                            {const g=s.si
 export function nearestTown(s    ,a    ,foe       )       {const w=s.world,shut=closedTo(s,a.owner);let best=-1,len=Infinity;for(const i of realm(w,foe)){if(!mayPass(s,a.owner,i))continue;const p=pathTo(w,a.at,i,shut);if(p&&p.length&&p.length<len){best=i;len=p.length;}}return best;}
 /** Fill every empty ministry with the best person there is for it. */
 export function fillSeats(s    )       {const o=officers(s.sim.game);let n=0;for(const k of Object.keys(SEATS)){if(o[k])continue;const c=[...candidates(s,k)].sort((a    ,b    )=>b.skill+b.loyal/40-a.skill-a.loyal/40)[0];if(!c)continue;appoint(s,k,c.q.id);n++;}
- return n?`${n} minister${n===1?'':'s'} chosen. You can change them whenever you like.`:'Nobody in your realm is free to serve.';}
+ return n?`${n} minister${n===1?'':'s'} chosen. You can change them whenever you like.`:'Nobody in your country is free to serve.';}
 /** Let the treasurer share out what the realm can afford, the way other courts do it; or stop all of it. */
 export function spendFor(s    ,stop=false)       {const me=playerRoot(s.world,s.sim.game) ,B=ensureBudgets(s),plan=stop?null:aiBudget(s,me);
  /* never more than two fifths of what taxes bring in, so the realm keeps getting richer */

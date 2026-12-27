@@ -18,10 +18,10 @@ export function regard(s:any,i:number,j:number){const w=s.world,g=s.sim.game,day
  const kin=kinship(w,g,i,j);add((kin-.35)*60,kin>=.6?'the same people':kin<.3?'strangers to them':'some shared ways');
  const fi=g.faith?.[i],fj=g.faith?.[j];if(fi>=0&&fj>=0&&fi!==fj&&adjacency(w)[i].includes(j))add(-10,'a different faith next door');
  const ri=sovereign(w,i),rj=sovereign(w,j);
- if(ri===rj){add(6+Math.min(14,yearsTogether(g,i,day)/4),'under the same crown');const cap=capitalOf(w,g,ri);
+ if(ri===rj){add(6+Math.min(14,yearsTogether(g,i,day)/4),'under the same ruler');const cap=capitalOf(w,g,ri);
   const held=(k:number)=>g.subject?.[k]?.of===ri||g.citizenSince?.[k]===undefined&&isColonial(s,k,cap);
   if(j===cap&&held(i))add(-25,'it rules them without giving them rights');if(i===cap&&held(j))add(-8,'subjects, not citizens');}
- else{if(atWar(g,ri,rj))add(-45,'their realms are at war');else{const o=opinion(g,ri,rj);add(o*.5,o>=0?'their court speaks well of that realm':'their court speaks ill of that realm');}/* people take their lead from their court */const occ=ensureWar(g).occ||{};if(occ[i]===rj)add(-35,'its soldiers occupy them');}
+ else{if(atWar(g,ri,rj))add(-45,'their countries are at war');else{const o=opinion(g,ri,rj);add(o*.5,o>=0?'their government speaks well of that country':'their government speaks ill of that country');}/* people take their lead from their court */const occ=ensureWar(g).occ||{};if(occ[i]===rj)add(-35,'its soldiers occupy them');}
  const wi=wealth(w,g,i),wj=wealth(w,g,j),gapv=Math.log(wj/wi);if(gapv>.4)add(-Math.min(15,gapv*12),'envy of its wealth');else if(gapv<-.4)add(-Math.min(6,-gapv*4),'they look down on it');
  if((g.mixing?.[i]||0)>10&&ri===rj&&kin<.5)add(-Math.min(20,g.mixing[i]/4),'newcomers from such places fill their streets');
  const v=clamp(why.reduce((t,x)=>t+x.v,0),-100,100);why.sort((a,b)=>Math.abs(b.v)-Math.abs(a.v));return {v,why};}

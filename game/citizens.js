@@ -31,7 +31,7 @@ export function lawFear(s    ,rt       ){const w=s.world,g=s.sim.game,P=w.provin
  return Math.round(clamp(3+60*x/Math.max(1,all),3,25));}
 export function setCitLaw(s    ,rt       ,law       ){if(!CIT_LAWS[law])throw Error('Choose one of the laws.');const w=s.world,g=s.sim.game,was=citLaw(g,rt);if(law===was)return 'That is the law already.';
  const fear=law==='grant'?0:lawFear(s,rt);if(fear)for(const i of realm(w,rt))g.stab[i]=clamp(g.stab[i]-fear,0,100);(g.citLaw??={})[rt]=law;
- return (fear?`Your citizens are uneasy about sharing citizenship (−${fear} stability everywhere). `:'')+(law==='grant'?'Citizenship by grant: subjects stay subjects until you grant it, and they will ask.':law==='birth'?'Citizenship by birth: subjects stay subjects, but their children are born citizens.':'Citizenship by time: subjects become citizens after about ten years in your realm.');}
+ return (fear?`Your citizens are uneasy about sharing citizenship (−${fear} stability everywhere). `:'')+(law==='grant'?'Citizenship by grant: subjects stay subjects until you grant it, and they will ask.':law==='birth'?'Citizenship by birth: subjects stay subjects, but their children are born citizens.':'Citizenship by time: subjects become citizens after about ten years in your country.');}
 // What each law is good for. By grant keeps subjects paying a fifth more and the citizens at ease, but subjects bear it badly.
 // By birth gives subjects hope for their children: they bear being subjects far better (half the anger), at only slow cost.
 // By time is a promise to newcomers: subjects are calmer still, and people from other countries come to the realm much more
@@ -85,7 +85,7 @@ export function grantPerson(s    ,rt       ,id       ){const g=s.sim.game,q=s.si
  return `${q.n} ${q.f} is now your citizen${L.length?'':', no longer stateless'}${o?', and more loyal to you (+15)':''}.`;}
 // Moves a living person of the realm, with their spouse, to another of its towns: for an office, a marriage or the capital.
 export function movePerson(s    ,rt       ,id       ,to       ){const w=s.world,sim=s.sim,q=sim.people[id-1];if(!q||q.d!==null)throw Error('No such living person.');
- if(sovereign(w,q.p)!==rt)throw Error(`${q.n} does not live in your realm.`);if(sovereign(w,to)!==rt)throw Error('Choose one of your own towns.');if(q.p===to)throw Error(`${q.n} lives there already.`);
+ if(sovereign(w,q.p)!==rt)throw Error(`${q.n} does not live in your country.`);if(sovereign(w,to)!==rt)throw Error('Choose one of your own towns.');if(q.p===to)throw Error(`${q.n} lives there already.`);
  const leads=(x    )=>Object.values     (sim.leaders).some((l    )=>l?.id===x.id);if(leads(q))throw Error(`${q.n} leads a town and cannot leave it.`);
  const sp=q.sp>=0?sim.people[q.sp-1]:null,both=sp&&sp.d===null&&!leads(sp)&&sp.p===q.p;q.home??=q.p;q.p=to;if(both){sp.home??=sp.p;sp.p=to;}
  return `${q.n} ${q.f}${both?' and '+sp.n:''} moved to ${w.provinces[to].name}.`;}
