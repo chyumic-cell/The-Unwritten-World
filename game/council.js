@@ -149,7 +149,7 @@ export function inviteView(s    ,rt       ,q    ){const g=s.sim.game,w=s.world,p
 function moveIn(s    ,q    ,to       ){const W=ensureWar(s.sim.game),sp=q.sp>=0?person(s,q.sp):null;for(const z of [q,sp])if(z&&alive(z)&&(z===q||!rulesElsewhere(s.sim,z))){z.p=to;for(const a of W.armies)if(a.cmd===z.id)a.cmd=-1;}}
 export function invitePerson(s    ,rt       ,id       ){const g=s.sim.game,pr=me(s),q=person(s,id);mustKnow(s,rt);if(!alive(q)||sovereign(s.world,q.p)!==rt||rulesElsewhere(s.sim,q))throw Error('That person is not in their capital.');g.pullAt??={};if((g.pullAt[rt]??-1e9)>s.sim.day-YEAR)throw Error('You tried to draw someone from that country less than a year ago. They are watching.');
  const v=inviteView(s,rt,q);if(purse(s,pr)<v.cost)throw Error(`The offer would cost ${v.cost} coin.`);g.pullAt[rt]=s.sim.day;if(rng(s.world.settings.seed+'/pull/'+s.sim.day+'/'+id)()>v.chance){addOpinion(g,rt,pr,-6);return `${full(q)} refused, and told the country of ${nm(s,rt)} about it (−6).`;}
- pay(s,pr,v.cost);moveIn(s,q,g.player.prov);addOpinion(g,rt,pr,-14);const text=`${full(q)} left ${nm(s,rt)} for your government. ${nm(s,rt)} is angry (−14).`;addEvent(s.sim,s.sim.day,'migration',g.player.prov,[id],text);return text;}
+ pay(s,pr,v.cost);moveIn(s,q,g.player.prov);addOpinion(g,rt,pr,-14);const text=`${full(q)} left ${nm(s,rt)} for your country. ${nm(s,rt)} is angry (−14).`;addEvent(s.sim,s.sim.day,'migration',g.player.prov,[id],text);return text;}
 // ---- every month ------------------------------------------------------------------------------------------------------
 export function councilMonth(s    ){const g=s.sim.game,sim=s.sim,w=s.world;
  // every other court has a marshal of its own: its armies improve at the pace of its ruler
