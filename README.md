@@ -3,6 +3,9 @@
 A single-player grand-strategy game that runs in a web browser, on a computer or a phone. You begin as the ruler of one
 town in a world with no countries and no history, and everything that follows is made by you and the other rulers.
 
+**To put it on itch.io:** download [blood-and-border-itch.zip](blood-and-border-itch.zip) and upload it as it is. (The green Code button gives the source,
+which has to be built first.)
+
 There is nothing to install and no account. The game runs entirely in your browser, and saves stay on your own device.
 
 ## How to play
