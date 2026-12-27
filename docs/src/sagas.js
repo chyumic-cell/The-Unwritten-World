@@ -6,7 +6,7 @@
 // years later. Each saga is told in ten variations (different people, things and stakes), and the computer's courts live
 // through them as well, answering as their rulers are.
                                       
-import {applyEvent,ctxOf,sagaHook,effectLine} from './events.js';
+import {applyEvent,ctxOf,sagaHook,effectLine} from './events.js';import {clocked,mayGoOn,eventCame} from './pace.js';
 import {fxOf} from './stories.js';
 import {sovereign,realm,capitalOf,realmName,playerRoot,notify} from './game.js';
 import {neighboursOfRealm} from './war.js';
@@ -78,9 +78,9 @@ function start(s    ,rt       ,id       ,from    ,due       ){const w=s.world,g=
 export function sagasMonth(s    ,month       ){sagaHook.fn=onSagaAnswer;const w=s.world,sim=s.sim,g=sim.game;if(!SAGAS.length)return;const r=rng(w.settings.seed+'/sagas/'+month),pr=g.player&&!g.player.over?playerRoot(w,g):null;
  for(const run of runsOf(g).slice()){if(run.root!==pr/* only the player lives through sagas */||!realm(w,run.root).length){g.sagaRuns=runsOf(g).filter(x=>x!==run);continue;}if(run.due>month||run.waiting)continue;if(sovereign(w,run.place)!==run.root)run.place=capitalOf(w,g,run.root);
   const lost=castLost(s,run);if(lost){g.sagaRuns=runsOf(g).filter(x=>x!==run);if(run.ids.bride)g.betrothals=betrothals(g).filter((t    )=>!(t.hold&&t.a===run.ids.groom&&t.b===run.ids.bride));const T=`${filler(SAGAS.find(x=>x.id===run.id) ,run,s)(SAGAS.find(x=>x.id===run.id) .title)}: ${lost}`;addEvent(sim,sim.day,'decision',run.place,[],T);if(run.root===pr)notify(g,sim,'event',run.place,T);continue;}
-  const dd    =chapterDecision(s,run,month);if(!dd)continue;g.decisions.push(dd);run.waiting=dd.id;
+  if(!mayGoOn(g))continue;/* the next chapter waits for the time played */const dd    =chapterDecision(s,run,month);if(!dd)continue;g.decisions.push(dd);eventCame(g);run.waiting=dd.id;
   }
- if(pr&&realm(w,pr).length){const rt=pr;if(runsOf(g).some(x=>x.root===rt)||r()>.05)return;
+ if(pr&&realm(w,pr).length){const rt=pr;const turn=!!g.evPace?.saga;if(turn)delete g.evPace.saga;if(runsOf(g).some(x=>x.root===rt)||(clocked(g)?!turn:r()>.05))return;
   const seen=g.sagaSeen?.[rt]||[],pool=SAGAS.filter(x=>x.w>0&&!seen.includes(x.id)),list=pool.length?pool:SAGAS.filter(x=>x.w>0),tot=list.reduce((t,x)=>t+x.w,0);let k=r()*tot,pick=list[0];for(const x of list){k-=x.w;if(k<=0){pick=x;break;}}
   start(s,rt,pick.id,null,month);}}
 // called by applyEvent once a saga chapter is answered (by anyone: the player, the council, or a computer court)
