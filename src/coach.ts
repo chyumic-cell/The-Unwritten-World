@@ -15,9 +15,13 @@ export function targets(s:any):Target[]{const w=s.world,g=s.sim.game,me=playerRo
   return {root:f,name:realmName(w,g,f),prov:capitalOf(w,g,f),people:R.reduce((t:number,i:number)=>t+w.provinces[i].population,0),ratio,tone,word:tone==='good'?'Weaker than you':tone==='even'?'About as strong as you':'Stronger than you',
    note:friend?'You have a treaty with them. Attacking breaks your word.':lord===me?'You protect them.':lord?`Protected by ${realmName(w,g,lord)}, who will fight too.`:'',skip:friend||!!lord} as Target&{skip:boolean};}).sort((a:any,b:any)=>Number(a.skip)-Number(b.skip)||b.ratio-a.ratio);}
 /** How hard it would be to begin here: against the neighbours this town would have. */
-export function startAt(s:any,i:number):{word:string;tone:'good'|'even'|'bad';easy:number}{const w=s.world,rt=sovereign(w,i),N=neighboursOfRealm(w,rt);if(!N.length)return {word:'No neighbours by land: a quiet but slow start.',tone:'even',easy:0};
+export type Tone='good'|'even'|'bad';export const TONE_NAME:Record<Tone,string>={good:'Easy',even:'Medium',bad:'Hard'},TONE_COLOUR:Record<Tone,number[]>={good:[72,170,78],even:[238,150,36],bad:[204,48,40]};
+export function startAt(s:any,i:number):{word:string;tone:Tone;easy:number}{const w=s.world,rt=sovereign(w,i),N=neighboursOfRealm(w,rt);if(!N.length)return {word:'No neighbours by land: a quiet but slow start.',tone:'even',easy:0};
  const mine=Math.max(1,warPower(s,rt)),R=N.map(f=>mine/Math.max(1,warPower(s,f))),weak=R.filter(x=>x>=1.4).length,strong=R.filter(x=>x<.6).length,easy=weak-strong*1.5;
  return weak&&easy>=1?{word:`Easy start: ${weak} of ${N.length} neighbours are weaker than you.`,tone:'good',easy}:strong>N.length/2||!weak?{word:'Hard start: most neighbours are as strong as you or stronger.',tone:'bad',easy}:{word:'Medium start: some neighbours are weaker, some stronger.',tone:'even',easy};}
+/** How hard every place would be to begin at; worked out once a month at most, since the map is coloured by it. */
+const startMemo=new WeakMap<any,{key:string;tones:Tone[]}>();
+export function startTones(s:any):Tone[]{const key=Math.floor((s.sim?.day||0)/30)+':'+s.world.revision,had=startMemo.get(s.world);if(had?.key===key)return had.tones;const tones=s.world.provinces.map((_:any,i:number)=>startAt(s,i).tone);startMemo.set(s.world,{key,tones});return tones;}
 /** The weakest neighbour worth attacking, or null when all of them are too strong or are friends. */
 export const bestTarget=(s:any):Target|null=>targets(s).find((t:any)=>!t.skip&&t.tone==='good')||null;
 /** Why not to start a war just now, in plain words; '' when nothing speaks against it. */
@@ -31,7 +35,7 @@ export function menOf(s:any,foe:string):{mine:number;theirs:number}{const g=s.si
 export function nearestTown(s:any,a:any,foe:string):number{const w=s.world,shut=closedTo(s,a.owner);let best=-1,len=Infinity;for(const i of realm(w,foe)){if(!mayPass(s,a.owner,i))continue;const p=pathTo(w,a.at,i,shut);if(p&&p.length&&p.length<len){best=i;len=p.length;}}return best;}
 /** Fill every empty ministry with the best person there is for it. */
 export function fillSeats(s:any):string{const o=officers(s.sim.game);let n=0;for(const k of Object.keys(SEATS)){if(o[k])continue;const c=[...candidates(s,k)].sort((a:any,b:any)=>b.skill+b.loyal/40-a.skill-a.loyal/40)[0];if(!c)continue;appoint(s,k,c.q.id);n++;}
- return n?`${n} minister${n===1?'':'s'} chosen. You can change them whenever you like.`:'Nobody in your realm is free to serve.';}
+ return n?`${n} minister${n===1?'':'s'} chosen. You can change them whenever you like.`:'Nobody in your country is free to serve.';}
 /** Let the treasurer share out what the realm can afford, the way other courts do it; or stop all of it. */
 export function spendFor(s:any,stop=false):string{const me=playerRoot(s.world,s.sim.game)!,B=ensureBudgets(s),plan=stop?null:aiBudget(s,me);
  /* never more than two fifths of what taxes bring in, so the realm keeps getting richer */

@@ -27,10 +27,10 @@ export function ownersMonth(s:any){const w=s.world,sim=s.sim,g=sim.game;g.held??
 export function recipients(s:any,prov:number){const w=s.world,g=s.sim.game,me=playerRoot(w,g)!,R=routes(w),out:any[]=[],seen=new Set<string>([me]);
  const past:Past[]=(g.past?.[prov]||[]).slice().reverse();
  for(const p of past){if(seen.has(p.r)||!alive(s,p.r))continue;seen.add(p.r);const same=rulerOf(s,p.r)===p.ruler&&p.ruler>0,who=s.sim.people[rulerOf(s,p.r)-1];
-  out.push({to:p.r,back:true,label:`${realmName(w,g,p.r)} (theirs until year ${year(p.until)})`,why:`They held it until year ${year(p.until)}. ${same?`${who?who.n+' '+who.f:'Their ruler'} lost it and still rules: they will be deeply grateful, and stay so while they live`:'Their ruler then has gone, but the realm remembers'}. The town is glad to return.`}); }
+  out.push({to:p.r,back:true,label:`${realmName(w,g,p.r)} (theirs until year ${year(p.until)})`,why:`They held it until year ${year(p.until)}. ${same?`${who?who.n+' '+who.f:'Their ruler'} lost it and still rules: they will be deeply grateful, and stay so while they live`:'Their ruler then has gone, but the country remembers'}. The town is glad to return.`}); }
  const fought=new Set<string>();for(const wr of (g.war?.wars||[]))if(wr.ally&&(wr.a===me||wr.b===me))fought.add(wr.ally);
  for(const rt of new Set<string>([...R[prov].map((j:number)=>sovereign(w,j))])){if(seen.has(rt))continue;seen.add(rt);out.push({to:rt,back:false,label:realmName(w,g,rt),why:`A neighbour of the town. They are pleased with the gift${past.some(p=>alive(s,p.r)&&p.r!==rt)?', but those who held it before will resent it':''}.`});}
- out.push({to:'free',back:false,label:`Set ${w.provinces[prov].name} free`,why:'It becomes its own realm, a friend of yours with a twenty-year treaty. Your name is cleaner abroad.'});
+ out.push({to:'free',back:false,label:`Set ${w.provinces[prov].name} free`,why:'It becomes its own country, a friend of yours with a twenty-year treaty. Your name is cleaner abroad.'});
  void fought;return out;}
 export function giveTown(s:any,prov:number,to:string){const w=s.world,sim=s.sim,g=sim.game,me=playerRoot(w,g)!;g.past??={};g.deeds??=[];
  if(sovereign(w,prov)!==me)throw Error('That town is not yours to give.');if(prov===capitalOf(w,g,me))throw Error('You cannot give away your capital.');

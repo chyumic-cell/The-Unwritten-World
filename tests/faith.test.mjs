@@ -57,7 +57,7 @@ test('the custodian of a seat leans on its head: blessings, condemnations, offer
  g.rel.pilg[f.id]=10;const c0=g.treasury[cap];F.custodyAct(s,me,f.id,'offerings');assert.equal(g.treasury[cap]-c0,360,'three years of pilgrims\' coin');
  F.custodyAct(s,me,f.id,'depose');assert.notEqual(f.leader.n,'Old Head');const p0=f.prestige;F.custodyAct(s,me,f.id,'endow');assert.ok(f.prestige>p0);
  assert.ok(F.holySites(g,f.id).includes(cap));assert.ok(F.faithMoodTerms(s,cap).some(([t])=>/keeps their holy places/.test(t)),'keeping the holy places pleases the faithful');
- const stranger=F.foundReligion(s,other,'q');assert.throws(()=>F.custodyAct(s,them,f.id,'bless'),/not in your realm/,'only the custodian can lean on the head');
+ const stranger=F.foundReligion(s,other,'q');assert.throws(()=>F.custodyAct(s,them,f.id,'bless'),/not in your country/,'only the custodian can lean on the head');
  advanceGame(s,90);assert.deepEqual(clean(s),[]);});
 
 test('missionaries sent to a foreign town of another religion slowly change who lives there, and cost coin',()=>{

@@ -57,6 +57,6 @@ export function missionMonth(s:any,rt:string,x:any,skill:number,done:(message:st
  const unknown=Object.keys(g.knowledge?.[host]||{}).map(Number).filter(j=>!view?.lv[j]);
  if(!unknown.length||roll()<.25)return done('Our agents recovered an incomplete chart. Nothing new could be verified.');
  const j=unknown[Math.floor(roll()*unknown.length)];
- (g.fragments??={})[j]={o:'',n:'Unknown court',d:day,c:0};
+ (g.fragments??={})[j]={o:'',n:'Unknown country',d:day,c:0};
  return done(`A stolen chart marks ${w.provinces[j].name}. We have no local contacts. Send a Foreign Ministry team to make contact.`);
 }

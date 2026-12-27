@@ -37,9 +37,9 @@ export function honourOaths(s    ,aRoot       ,bRoot       ){const w=s.world,g=s
   if((g.treaties?.[o]||0)>day&&aRoot===pr||o===pr&&(g.treaties?.[aRoot]||0)>day||isAside(g,o,bRoot,day)||isAside(g,o,aRoot,day)){excused.push(o);continue;}
   if(o===pr){try{declareWar(s,o,aRoot,'defend',true);came.push(o);const cap=capitalOf(w,g,o);
    g.decisions.push({id:g.nextDecision++,kind:'event',cat:'War',evId:'pactCall',prov:cap,place:cap,day,deadline:day+30,other:aRoot,ally:bRoot,status:'open',
-    text:`${nm(s,bRoot)} calls on you to honour your defence pact: ${nm(s,aRoot)} has declared war on them. Your realm is now at war with ${nm(s,aRoot)}.`,
-    options:[{key:'refuse',label:'Refuse',detail:`Make peace with ${nm(s,aRoot)} at once. Your oath is broken: ${nm(s,bRoot)} will hate you (−45), the pact ends, and every court trusts your word less.`,fx:{act:'refusepact'},tone:'cautious'},
-     {key:'honour',label:'Honour the pact',detail:`Fight beside ${nm(s,bRoot)}. Your word is worth more to every court (+15 with them).`,fx:{act:'honourpact'},tone:'bold'}]});}catch{excused.push(o);}continue;}
+    text:`${nm(s,bRoot)} calls on you to honour your defence pact: ${nm(s,aRoot)} has declared war on them. Your country is now at war with ${nm(s,aRoot)}.`,
+    options:[{key:'refuse',label:'Refuse',detail:`Make peace with ${nm(s,aRoot)} at once. Your oath is broken: ${nm(s,bRoot)} will hate you (−45), the pact ends, and every country trusts your word less.`,fx:{act:'refusepact'},tone:'cautious'},
+     {key:'honour',label:'Honour the pact',detail:`Fight beside ${nm(s,bRoot)}. Your word is worth more to every country (+15 with them).`,fx:{act:'honourpact'},tone:'bold'}]});}catch{excused.push(o);}continue;}
   const joint=(warPower(s,bRoot)+warPower(s,o))/Math.max(1,warPower(s,aRoot));
   if(!busy(g,o,aRoot)&&joint>=.45){try{declareWar(s,o,aRoot,'defend',true);keep(s,o,bRoot);came.push(o);continue;}catch{}}
   breakOath(s,o,bRoot,busy(g,o,aRoot)?'busy with another war':'afraid of the attacker');broke.push(o);}
@@ -50,6 +50,6 @@ export function honourOaths(s    ,aRoot       ,bRoot       ){const w=s.world,g=s
 
 // What a court asks before swearing to someone: their word must be worth something.
 export function oathRefusal(g    ,asker       ){const c=credibility(g,asker),r=ensureOaths(g)[asker];
- if(c<.45&&r)return `Your realm ${credWord(c)}: ${r.broke} oath${r.broke===1?'':'s'} broken against ${r.kept} kept. Courts will not swear to you until you have kept your word for a while.`;return null;}
+ if(c<.45&&r)return `Your country ${credWord(c)}: ${r.broke} oath${r.broke===1?'':'s'} broken against ${r.kept} kept. Countries will not swear to you until you have kept your word for a while.`;return null;}
 
 export function validateOaths(g    ){const e         =[];for(const [k,r] of Object.entries(ensureOaths(g)))if(!(r.kept>=0&&r.broke>=0&&Array.isArray(r.story)))e.push('bad oath record '+k);return e;}

@@ -23,7 +23,7 @@ export function aiCourtsMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,P=w.
   // 1. Resettlement: send the capital's people into a district of another culture, to make it theirs.
   if(R.length>1&&C.population>1500&&r()<.03){const k=top(C.populationShares?.[0]),alien=R.filter((i:number)=>i!==cap&&P[i].population>50&&top(P[i].populationShares?.[0])!==k).sort((a:number,b:number)=>P[a].populationShares[0][k]-P[b].populationShares[0][k])[0];
    if(alien!==undefined){const n=Math.floor(C.population*(.03+r()*.05)),cost=Math.round(n*.4);if((g.treasury[cap]||0)>=cost*2){g.treasury[cap]-=cost;mixIn(w,g,cap,alien,n);C.population-=n;P[alien].population+=n;sim.ledger.moveOut[cap]+=n;sim.ledger.moveIn[alien]+=n;g.stab[cap]=Math.max(0,g.stab[cap]-4);g.stab[alien]=Math.max(0,g.stab[alien]-2);
-    addEvent(sim,sim.day,'migration',alien,[],`By order of the court of ${C.name}, ${n.toLocaleString()} people were resettled in ${P[alien].name}.`);}}}
+    addEvent(sim,sim.day,'migration',alien,[],`By order of the government of ${C.name}, ${n.toLocaleString()} people were resettled in ${P[alien].name}.`);}}}
   // 2. Help a friend at war: war funds to a court it likes (opinion 40+) fighting someone it does not.
   if(r()<.05){const friend=roots.concat(pr?[pr]:[]).filter(f=>f!==rt&&opinion(g,rt,f)>=40&&foesOf(g,f).some(o=>o!==rt&&opinion(g,rt,o)<20))[0];
    if(friend){const fc=capitalOf(w,g,friend),sum=Math.floor((g.treasury[cap]||0)*.08);if(sum>=20){g.treasury[cap]-=sum;g.treasury[fc]=(g.treasury[fc]||0)+sum;addOpinion(g,friend,rt,Math.min(15,3+sum/100));for(const o of foesOf(g,friend))addOpinion(g,o,rt,-5);
@@ -50,7 +50,7 @@ export function aiCourtsMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,P=w.
    const victim=neighboursOfRealm(w,hated).filter(v=>v!==rt&&v!==hated&&!atWar(g,v,hated))[0];if(!victim)continue;
    if(r()<.3){addOpinion(g,victim,rt,-40);addOpinion(g,hated,rt,-20);if(victim===pr||hated===pr)notify(g,sim,'spy',g.player.prov,`Agents of ${C.name} were caught staging an outrage in ${nm(w,g,victim)} to blame it on ${nm(w,g,hated)}.`);continue;}
    addOpinion(g,victim,hated,-35);(g.falseFlags??=[]);
-   if(victim===pr)notify(g,sim,'spy',g.player.prov,`An outrage in your realm is blamed on ${nm(w,g,hated)}. Your court is furious with them (−35). Whether it was really them, no one can say.`);
+   if(victim===pr)notify(g,sim,'spy',g.player.prov,`An outrage in your country is blamed on ${nm(w,g,hated)}. Your government is furious with them (−35). Whether it was really them, no one can say.`);
    if(opinion(g,victim,hated)<=-30&&r()<.35){try{if(victim!==pr)declareWar(s,victim,hated,'outrage'); /* a real war (the player is told by declareWar) */}catch{}}}}
  // 9. Giving back a town: a court holding a restless town that a much stronger, unfriendly neighbour once owned hands it back
  // to buy peace. Rare, and one town a month at most, done last because it redraws the map.

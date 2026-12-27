@@ -22,10 +22,10 @@ export function inviteCount(s:any,from:number,to:number,share:number){const w=s.
  const nO=Math.floor(pop*clamp(share,0,1)*(1-cs)*ko),nC=Math.floor(pop*clamp(share,0,1)*cs*k),n=nO+nC;
  return {n,nC,nO,cost:Math.round(nC+nO*.6),anger:Math.round(Math.min(20,(n?1:0)+nC/80+nO/400))};}
 export function inviteCheck(s:any,from:number){const w=s.world,g=s.sim.game,pr=playerRoot(w,g),rt=sovereign(w,from);if(!g.player||g.player.over)return 'No campaign.';if(rt===pr)return 'That town is yours already: use Resettle people instead.';
- if(!met(s,rt))return 'You have not met that court.';if(atWar(g,pr,rt))return 'You are at war with them: no one would cross.';if(w.provinces[from].population<100)return 'Too few people live there.';return '';}
+ if(!met(s,rt))return 'You have not met that country.';if(atWar(g,pr,rt))return 'You are at war with them: no one would cross.';if(w.provinces[from].population<100)return 'Too few people live there.';return '';}
 export function invite(s:any,from:number,to:number,share:number){const w=s.world,g=s.sim.game,sim=s.sim,P=w.provinces,pr=playerRoot(w,g),rt=sovereign(w,from);const no=inviteCheck(s,from);if(no)throw Error(no);
  if(!realm(w,pr).includes(to))throw Error('Choose one of your own towns for them.');const c=inviteCount(s,from,to,share),n=c.n;if(n<1)throw Error('No one wants to come.');
- const cost=c.cost,purse=[capitalOf(w,g,pr),...realm(w,pr)],have=[...new Set(purse)].reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]||0),0);if(have<cost)throw Error(`Bringing ${n.toLocaleString()} people costs ${cost.toLocaleString()} coin; your realm holds ${Math.floor(have).toLocaleString()}.`);
+ const cost=c.cost,purse=[capitalOf(w,g,pr),...realm(w,pr)],have=[...new Set(purse)].reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]||0),0);if(have<cost)throw Error(`Bringing ${n.toLocaleString()} people costs ${cost.toLocaleString()} coin; your country holds ${Math.floor(have).toLocaleString()}.`);
  let due=cost;for(const i of new Set(purse)){const t=Math.min(due,Math.max(0,g.treasury[i]||0));g.treasury[i]-=t;due-=t;if(due<=0)break;}
  const left=Math.max(1,P[from].population-n),cs=citShare(w,g,from);mixIn(w,g,from,to,n);setShare(w,g,from,clamp((cs*P[from].population-c.nC)/left,0,1));P[from].population-=n;P[to].population+=n;sim.ledger.moveOut[from]+=n;sim.ledger.moveIn[to]+=n;const anger=c.anger;addOpinion(g,rt,pr,-anger);updateBuildings(s);
  addEvent(sim,sim.day,'migration',to,[],`${n.toLocaleString()} people of ${P[from].name} answered the call and settled in ${P[to].name}.`);

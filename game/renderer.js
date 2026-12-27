@@ -14,7 +14,7 @@ import {root,chain,borderTier} from './politics.js';import {realm,playerRoot} fr
 import {siteOf,cityBuildings} from './cities.js';import {SEATS,placed} from './council.js';import {deposits,COLOURS} from './goods.js';
 import {ground} from './ground.js';
 import {WAYS} from './ways.js';import {drawHost,figuresFor,figureTime} from './troops.js';
-import {stances,STANCE_COLOUR} from './stance.js';
+import {stances,STANCE_COLOUR} from './stance.js';import {startTones,TONE_COLOUR} from './coach.js';
 import {styleOfView,ramp,tone,landTints,shoreLift,borderDepth,edgeWeight,paintFlat,drawMarks,drawGrid,drawNames} from './styles.js';
 import {regard} from './regions.js';
 import {building,settlement,trees,ruin,broadleaf,conifer,rasterModel} from './models.js';
@@ -154,7 +154,7 @@ export class Renderer{
   // Keep at least a fifth of the world in view so the map can never be lost off-screen.
   const cx=wrap?ox:clamp(ox,width*.2-cw,width*.8),cy=WRAP.y?oy:clamp(oy,height*.2-ch,height*.8);cam.panX+=cx-ox;cam.panY+=cy-oy;this.ox=cx;this.oy=cy;}
  *colorGrid()                             {
-  const {world:w,view:v}=this.state,ordersKey=v.mode==='Ministries'?placed(this.state).map(q=>q.key+q.work.at).join():'',key=JSON.stringify([ordersKey,v.style,v.woods,['Population','Contentment','Regard','Trade'].includes(v.mode)?Math.floor((this.state.sim?.day||0)/30):0,v.mode==='Regard'?this.state.selected:0,v.mode==='Sides'?stances(this.state).map(x=>x[0]).join(''):0,v.mode,v.opacity,v.reference,v.scope,v.factor,v.depth,v.parent,v.mode==='Religion'?[this.state.sim?.game?.rel?.ver,(v       ).faithView,(v       ).faithSel,this.state.sim?.game?.faith]:0,['Political','Administration'].includes(v.mode)&&this.sight?this.sight.seen.map((q    ,i       )=>this.sight .stale[i]?q.c:0).join():0]);if(this.colorWorld===w&&this.colorKey===key)return false;this.colorKey='';/* unfinished colours must never pass for finished ones */yield;
+  const {world:w,view:v}=this.state,ordersKey=v.mode==='Ministries'?placed(this.state).map(q=>q.key+q.work.at).join():'',key=JSON.stringify([ordersKey,v.style,v.woods,['Population','Contentment','Regard','Trade','Start'].includes(v.mode)?Math.floor((this.state.sim?.day||0)/30):0,v.mode==='Regard'?this.state.selected:0,v.mode==='Sides'?stances(this.state).map(x=>x[0]).join(''):0,v.mode,v.opacity,v.reference,v.scope,v.factor,v.depth,v.parent,v.mode==='Religion'?[this.state.sim?.game?.rel?.ver,(v       ).faithView,(v       ).faithSel,this.state.sim?.game?.faith]:0,['Political','Administration'].includes(v.mode)&&this.sight?this.sight.seen.map((q    ,i       )=>this.sight .stale[i]?q.c:0).join():0]);if(this.colorWorld===w&&this.colorKey===key)return false;this.colorKey='';/* unfinished colours must never pass for finished ones */yield;
   const colors=this.colors,dim=['Culture','Language','Ethnicity','Religion'].indexOf(v.mode),pal=palette.map(rgb),home=referencePopulation(w,v.reference,v.scope),
   political=w.provinces.map((p    )=>{const ancestors=chain(w,p.id).reverse();let id=root(w,p.id);if(v.mode==='Provinces')return nationalColor(p.index);if(this.sight?.stale[p.index])return nationalColor(this.sight.seen[p.index] .c);if(v.mode==='Administration'){const parent=v.parent,at=parent?ancestors.indexOf(parent):-1;id=at>=0?ancestors[at+1]||parent:ancestors[Math.min(v.depth,ancestors.length-1)];}const sovereign=root(w,p.id),color=nationalColor(w.nodes[sovereign].color);if(v.mode==='Administration'){let c=color            ;const lv=ancestors.slice(1,-1),TINT=[[214,96,74],[84,150,196],[222,176,72],[112,170,104],[164,112,186],[70,164,158]];lv.slice(0,parentDepth(v)).forEach((u       ,k       )=>{const q=w.nodes[u].color%6;if(k===0)c=c.map((n,j)=>n*.5+TINT[q][j]*.5);else{const d=[-24,16,-8,28,2,-34][q]/k;c=c.map((n,j)=>clamp(n+d+(j===q%3?14/k:0),0,255));}});return c;}void id;return color;});
   const bcol=styleOfView(v).flat?landTints(styleOfView(v),w,v.woods!==false):biomeColors(w),blend=(a         ,b         ,t       )=>a.map((c,i)=>lerp(c,b[i],t));
@@ -163,6 +163,7 @@ export class Renderer{
   const st=styleOfView(v),known=(k       )=>!this.sight||this.sight.lv[k]>0&&!this.sight.stale[k];let scaleOf                            =null;
   if(v.mode==='Population'){const d=w.provinces.map((p    )=>p.population/Math.max(1,p.footprint.length)),top=d.slice().sort((a       ,b       )=>a-b)[Math.floor(d.length*.96)]||1;scaleOf=k=>ramp(st.people,Math.sqrt(d[k]/top));}
   else if(v.mode==='Sides'){const side=stances(this.state);scaleOf=k=>STANCE_COLOUR[side[k]];}
+  else if(v.mode==='Start'&&gm){const tones=startTones(this.state);scaleOf=k=>TONE_COLOUR[tones[k]];}
   else if(v.mode==='Contentment'&&gm?.stab)scaleOf=k=>ramp(st.calm,(gm.stab[k]-15)/75);
   else if(v.mode==='Trade'&&gm?.sector){const cols=SECTOR_COLOURS.map(rgb);scaleOf=k=>tone(st,cols[gm.sector[k]||0]);} /* each district in the colour of its sector of business */
   /* What the chosen place thinks of every other: green is friendly, red is hostile, no colour is indifferent. */

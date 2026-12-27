@@ -31,7 +31,7 @@ export const SERVICES:Service[]=[
  {key:'culture',label:'Festivals and arts',note:'People are happier and like you more. Too lavish and it is seen as waste.',max:1,lag:6,sweet:.7,over:'Feasts and shows are so lavish that people call it waste.'},
  {key:'temples',label:'Temples and clergy',note:'Comfort and calm, and a stronger faith. Too rich a clergy grows proud and meddles.',max:1,lag:12,sweet:.6,over:'The clergy has grown rich and proud, and meddles in your affairs.'},
  {key:'walls',label:'Walls and militia',note:'Sieges take longer and the town is harder to take.',max:1,lag:36,sweet:1,over:''},
- {key:'heralds',label:'Heralds and news',note:'Your word reaches every town: officials stay loyal. Too much and people stop believing you.',max:.6,lag:4,sweet:.6,over:'There is so much official news that people have stopped believing it.'}];
+ {key:'heralds',label:'Radio and news',note:'Your word reaches every town: officials stay loyal. Too much and people stop believing you.',max:.6,lag:4,sweet:.6,over:'There is so much official news that people have stopped believing it.'}];
 export const SKEYS=SERVICES.map(x=>x.key);
 const S_=new Map(SERVICES.map(x=>[x.key,x]));
 export type Budget=Record<string,number>;
@@ -85,7 +85,7 @@ export function budgetOf(s:any,i:number):Budget{return flowOf(s,i).got;}
 export function placesFor(s:any){const w=s.world,g=s.sim.game,me=playerRoot(w,g)!,n=controlOf(g,me),nodes=new Map<string,number>();let towns=false;
  for(const i of realm(w,me)){const b=bossesOf(w,i),r=reachOf(n,b.length);b.forEach((node,d)=>{if(d<r)nodes.set(node,d);});if(r>b.length)towns=true;}
  return {nodes:[...nodes].map(([id,d])=>({id,depth:d,name:w.nodes[id]?.name||id,seat:seatOfNode(s,id)})),towns,control:n};}
-export function setBudget(s:any,where:number|string|'realm',key:string,v:number){const g=s.sim.game,w=s.world,me=playerRoot(w,g);if(!me)throw Error('No realm');const sv=S_.get(key);if(!sv)throw Error('No such service');
+export function setBudget(s:any,where:number|string|'realm',key:string,v:number){const g=s.sim.game,w=s.world,me=playerRoot(w,g);if(!me)throw Error('No country');const sv=S_.get(key);if(!sv)throw Error('No such service');
  if(!(v>=0&&v<=sv.max+1e-9))throw Error(`Between 0 and ${sv.max} coin per 100 people a month.`);const B=ensureBudgets(s);v=Math.round(v*100)/100;
  if(where==='realm'){B.realm[key]=v;return;}const P=placesFor(s);
  if(typeof where==='string'){if(!P.nodes.some(x=>x.id===where))throw Error('Your word does not reach that far down. Take more control first.');(B.node[where]??={})[key]=v;return;}
@@ -140,7 +140,7 @@ export function qolParts(s:any,i:number){if(!s.sim.game.budgets)return [];const 
  ['Schools',3*b(s,'schools',i)+2*b(s,'scholars',i)],['Festivals and arts',4*b(s,'culture',i)],['Poor relief',5*Math.min(1,b(s,'relief',i))],['Safe streets',6*(b(s,'police',i)-.5)-10*crimeOf(s,i)],['Settler incentives',12*b(s,'settlers',i)]];
  return L.filter(x=>Math.abs(x[1])>=.5).map(x=>({label:x[0],v:Math.round(x[1])}));}
 // stability: lines for the town's list
-export function calmParts(s:any,i:number):[string,number][]{if(!s.sim.game.budgets)return [];return [['Town watch',6*(b(s,'police',i)-.5)],['Crime',-12*crimeOf(s,i)],['Courts',3*b(s,'courts',i)],['Poor relief',4*b(s,'relief',i)],['Festivals and arts',3*b(s,'culture',i)],['Temples and clergy',3*b(s,'temples',i)],['Heralds and news',2*b(s,'heralds',i)]];}
+export function calmParts(s:any,i:number):[string,number][]{if(!s.sim.game.budgets)return [];return [['Town watch',6*(b(s,'police',i)-.5)],['Crime',-12*crimeOf(s,i)],['Courts',3*b(s,'courts',i)],['Poor relief',4*b(s,'relief',i)],['Festivals and arts',3*b(s,'culture',i)],['Temples and clergy',3*b(s,'temples',i)],['Radio and news',2*b(s,'heralds',i)]];}
 // a rough reading of whether a town has enough of something, as the court hears it: never exact
 export function readingOf(s:any,k:string,i:number,aim=false){const sv=S_.get(k)!,h=aim?(budgetOf(s,i)[k]||0)/sv.max:have(s,k,i),r=(h/needOf(s,k,i)+(k==='police'?.5:0))*(1+.18*Math.sin(i*12.9898+k.length*78.233+Math.floor(s.sim.day/360)*3.7));
  return r<.45?'far too little':r<.85?'too little':r<=1.25?'about right':HARMS.has(k)?(r<1.7?'probably too much':'far too much'):'more than they need';}
@@ -196,7 +196,7 @@ export const BUDGET_EVENTS:any[]=[
   {key:'punish',label:'Hang the guilty watchmen',detail:'Justice is seen to be done; the watch is bitter and lazier for a while.',fx:{stab:3,loyal:-10,mood:{just:3}},tone:'kind'},
   {key:'cover',label:'Say he resisted',detail:'The watch stays loyal; the people know the truth.',fx:{stab:-5,mood:{honest:-3,just:-2}},tone:'harsh'},
   {key:'pay',label:'Pay the family and cut the watch',detail:'Blood money, and a smaller watch.',fx:{coin:-c.pop*.03,stab:1,mood:{generous:2}},tone:'cautious'}]})},
- {id:'b:prisons',cat:'Court',w:(c:any)=>ov(c,'courts')*3,make:(c:any)=>({text:`The prison of ${c.p.name} is full of men sentenced to years for stealing bread. Their families march on the court.`,options:[
+ {id:'b:prisons',cat:'Court',w:(c:any)=>ov(c,'courts')*3,make:(c:any)=>({text:`The prison of ${c.p.name} is full of men sentenced to years for stealing bread. Their families march on the government.`,options:[
   {key:'pardon',label:'Pardon the petty thieves',detail:'Families are grateful; judges grumble that the law means nothing.',fx:{stab:4,graft:1,mood:{generous:2,strong:-2}},tone:'kind'},
   {key:'uphold',label:'The law is the law',detail:'Order is kept; the bitterness lasts.',fx:{stab:-4,mood:{strong:2,just:-3}},tone:'harsh'},
   {key:'labour',label:'Send them to work on the walls',detail:'Free labour; hard to be forgiven.',fx:{works:.02,stab:-2,mood:{just:-1}},tone:'bold'}]})},
@@ -210,7 +210,7 @@ export const BUDGET_EVENTS:any[]=[
  {id:'b:clergy',cat:'Faith',w:(c:any)=>ov(c,'temples')*2.5,make:(c:any)=>({text:`The rich temples of ${c.p.name} demand a say in who governs the town.`,options:[
   {key:'grant',label:'Give the priests a seat on the council',detail:'The faithful are pleased; your mayor less so.',fx:{stab:3,loyal:-8},tone:'kind'},
   {key:'refuse',label:'Refuse, and trim their purse',detail:'Your power is kept; the pulpits turn against you.',fx:{coin:c.pop*.02,nat:-1,mood:{strong:2}},tone:'harsh'}]})},
- {id:'b:lies',cat:'Court',w:(c:any)=>ov(c,'heralds')*2,make:(c:any)=>({text:`In ${c.p.name} people laugh at the heralds. A rhyme about your "great victories" is sung in every tavern.`,options:[
+ {id:'b:lies',cat:'Court',w:(c:any)=>ov(c,'heralds')*2,make:(c:any)=>({text:`In ${c.p.name} people laugh at the radio news. A rhyme about your "great victories" is sung in every bar.`,options:[
   {key:'quiet',label:'Fewer proclamations',detail:'Your word will count for more, in time.',fx:{mood:{honest:3},loyal:-3},tone:'cautious'},
   {key:'ban',label:'Ban the rhyme',detail:'Everyone learns it now.',fx:{stab:-2,mood:{strong:1,liked:-2}},tone:'harsh'}]})},
  {id:'b:scholars',cat:'Learning',w:(c:any)=>(c.g.budgets?.learning?.[c.i]??0)>55?.6:0,make:(c:any)=>({text:`Scholars of ${c.p.name} ask leave to print books in the common tongue.`,options:[

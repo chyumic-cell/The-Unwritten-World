@@ -34,13 +34,13 @@ export function tree(s:any,rt:string){const w=s.world,g=s.sim.game,gov=new Map(g
 export const investigateCost=(s:any,seat:number)=>Math.round(s.world.provinces[seat].population*.03);
 // Send inspectors: the court learns how corrupt the governor truly is. It costs coin, and the governor resents it a little.
 export function investigate(s:any,rt:string,seat:number){const g=s.sim.game,w=s.world,b=person(s,seat);if(!b?.q)throw Error('Nobody holds that office.');const o=officialOf(s,b.q);if(o.checked)throw Error('You already know the truth about them.');
- const cost=investigateCost(s,seat),cap=capitalOf(w,g,rt);if(realm(w,rt).reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]),0)<cost)throw Error(`Inspectors cost ${cost} coin, which your realm does not have.`);
+ const cost=investigateCost(s,seat),cap=capitalOf(w,g,rt);if(realm(w,rt).reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]),0)<cost)throw Error(`Inspectors cost ${cost} coin, which your country does not have.`);
  let due=cost;for(const i of [cap,...realm(w,rt)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}
  o.checked=true;o.loyal=clamp(o.loyal-4,0,100);const a=actor(s,seat,[seat])!;
  return `Inspectors went through the books of ${a.who}. Their corruption is ${a.corrupt} of 10${a.corrupt>=6?': they steal a great deal':a.corrupt<=2?': they are honest':''}.`;}
 // Dismissal. It goes through the realm's recall, which can fail; what follows depends on who they were and what was believed.
 export function dismiss(s:any,rt:string,nodeId:string,forced=false){const w=s.world,g=s.sim.game,sim=s.sim,v=governors(w,g,rt).find((x:any)=>x.id===nodeId);if(!v||v.crown)throw Error('That office has no governor of its own.');
- const a=actor(s,v.seat,v.provs);if(!a)throw Error('Nobody holds that office.');const S=g.sway;if(sim.day-(g.dismissedAt?.[rt]??-1e9)<MONTH*6&&!forced)throw Error('You dismissed a governor recently; the court needs time before another.');
+ const a=actor(s,v.seat,v.provs);if(!a)throw Error('Nobody holds that office.');const S=g.sway;if(sim.day-(g.dismissedAt?.[rt]??-1e9)<MONTH*6&&!forced)throw Error('You dismissed a governor recently; the government needs time before another.');
  (g.dismissedAt??={})[rt]=sim.day;const ruler=person(s,capitalOf(w,g,rt))?.q,decree=!!g.decree?.[rt],ok=decree||forced||rng(w.settings.seed+'/dismiss/'+sim.day+nodeId)()<.45+(ruler?.sk?.[3]??5)*.04+(100-a.popular)/400+(a.seen>=6?.15:0);
  const others=governors(w,g,rt).filter((x:any)=>!x.crown&&x.id!==nodeId).map((x:any)=>person(s,x.seat)?.q).filter(Boolean);const shift=(d:number)=>{for(const q of others){const o=officialOf(s,q);o.loyal=clamp(o.loyal+d,0,100);}};
  if(!ok){for(const i of v.provs)S[i]=clamp((S[i]||0)+15,0,99);officialOf(s,a.q).loyal=clamp(officialOf(s,a.q).loyal-25,0,100);shift(-3);return `${a.who} refused to go, and ${v.name} stood behind them. They are stronger for it, and they will not forget.`;}

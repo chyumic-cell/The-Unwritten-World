@@ -82,7 +82,7 @@ export function shiftControl(world    ,targetRealms=0,onUnion                   
   if(!near.size)continue;
   const options=[...near].sort((a,b)=>pop(a)-pop(b)),B=options[Math.min(options.length-1,Math.floor(r()*r()*options.length))];
   const capA=caps.get(A)??groups.get(A) [0],big=groups.get(A) .reduce((b,i)=>w.provinces[i].population>w.provinces[b].population?i:b,capA);
-  w=command(w,{type:'unite',ids:[A,B],name:w.provinces[big].name+' '+['Realm','League','Dominion','Commonwealth','Union'][Math.floor(r()*5)]});
+  w=command(w,{type:'unite',ids:[A,B],name:w.provinces[big].name+' '+['Republic','League','Dominion','Commonwealth','Union'][Math.floor(r()*5)]});
   const nr=root(w,w.provinces[big].id);caps.set(nr,capA);onUnion(nr,capA);}
  w.settings={...w.settings,demo:true};return w;}
 

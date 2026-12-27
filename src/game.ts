@@ -55,8 +55,8 @@ export const sovereign=(w:any,i:number)=>owners(w).sov[i];
 // A realm keeps the name it first had, as the Romans of the east kept theirs long after Rome was lost: losing or moving
 // the capital does not rename it. A new realm that rises in a town another realm is still named after is told apart.
 export function realmName(w:any,g:any,rootId:string):string{const m=(g.realmNames??={});let v=m[rootId];if(v)return v;
- if(g.capital[rootId]===undefined&&!/^g\d+$/.test(rootId)){const i=owners(w).realms.get(rootId)?.[0];return i===undefined?'an unknown realm':w.provinces[i].name;} // born this moment, its seat not chosen yet: nothing is written down
- const base=w.provinces[capitalOf(w,g,rootId)]?.name||'an unknown realm',living=owners(w).realms,taken=new Set(Object.entries(m).filter(([k])=>k!==rootId&&living.has(k)).map(([,x])=>x));
+ if(g.capital[rootId]===undefined&&!/^g\d+$/.test(rootId)){const i=owners(w).realms.get(rootId)?.[0];return i===undefined?'an unknown country':w.provinces[i].name;} // born this moment, its seat not chosen yet: nothing is written down
+ const base=w.provinces[capitalOf(w,g,rootId)]?.name||'an unknown country',living=owners(w).realms,taken=new Set(Object.entries(m).filter(([k])=>k!==rootId&&living.has(k)).map(([,x])=>x));
  v=[base,'Free '+base,'New '+base].find(x=>!taken.has(x))||'Free '+base;m[rootId]=v;(g.realmSeats??={})[rootId]=capitalOf(w,g,rootId);return v;}
 // Whoever holds the town a realm is named after claims to be that realm, with a right to all its lands. The old court
 // never accepts it; the claim is only a reason for war, and it lapses after twenty years.
@@ -125,11 +125,11 @@ export function grainHelp(s:any,i:number){const w=s.world,g=s.sim.game,rt=sovere
  const spare=rl.filter((j:number)=>j!==i).reduce((t:number,j:number)=>t+Math.max(0,Math.round(g.food[j]-w.provinces[j].population*SAFE_MONTHS)),0),coin=rl.reduce((t:number,j:number)=>t+Math.max(0,g.treasury[j]),0),cost=Math.max(10,Math.ceil(Math.min(need,pop*1.4)/GRAIN_PER_COIN));
  return {months:g.food[i]/Math.max(1,pop),need,spare,coin,cost,canBuy:need>0&&coin>0,canSend:need>0&&spare>0};}
 const takeCoin=(w:any,g:any,rt:string,home:number,sum:number)=>{let due=sum;for(const j of [home,capitalOf(w,g,rt),...realm(w,rt).slice().sort((a:number,b:number)=>g.treasury[b]-g.treasury[a])]){const t=Math.min(due,Math.max(0,g.treasury[j]));g.treasury[j]-=t;due-=t;if(due<=0)break;}return sum-due;};
-export function buyGrain(s:any,i:number){const w=s.world,g=s.sim.game,h=grainHelp(s,i),name=w.provinces[i].name;if(!h.need)return `${name} already holds three months of grain.`;if(!h.coin)throw Error('There is no coin anywhere in the realm.');
- const paid=takeCoin(w,g,sovereign(w,i),i,Math.min(h.cost,h.coin)),got=paid*GRAIN_PER_COIN;g.food[i]+=got;return `Bought ${fmt(got)} grain for ${name} with ${fmt(paid)} coin from the realm's treasuries. It now holds ${(g.food[i]/Math.max(1,w.provinces[i].population)).toFixed(1)} months of grain.`;}
+export function buyGrain(s:any,i:number){const w=s.world,g=s.sim.game,h=grainHelp(s,i),name=w.provinces[i].name;if(!h.need)return `${name} already holds three months of grain.`;if(!h.coin)throw Error('There is no coin anywhere in the country.');
+ const paid=takeCoin(w,g,sovereign(w,i),i,Math.min(h.cost,h.coin)),got=paid*GRAIN_PER_COIN;g.food[i]+=got;return `Bought ${fmt(got)} grain for ${name} with ${fmt(paid)} coin from the country's treasuries. It now holds ${(g.food[i]/Math.max(1,w.provinces[i].population)).toFixed(1)} months of grain.`;}
 export function sendGrain(s:any,i:number){const w=s.world,g=s.sim.game,h=grainHelp(s,i),name=w.provinces[i].name;if(!h.need)return `${name} already holds three months of grain.`;if(!h.spare)throw Error('None of your other towns has grain to spare: buy it instead.');
  let due=Math.min(h.need,h.spare);const from:string[]=[];for(const j of realm(w,sovereign(w,i)).filter((j:number)=>j!==i).sort((a:number,b:number)=>(g.food[b]-w.provinces[b].population*SAFE_MONTHS)-(g.food[a]-w.provinces[a].population*SAFE_MONTHS))){const x=Math.min(due,Math.max(0,Math.round(g.food[j]-w.provinces[j].population*SAFE_MONTHS)));if(x<=0)break;g.food[j]-=x;g.food[i]+=x;due-=x;from.push(w.provinces[j].name);if(due<=0)break;}
- return `Carts brought grain to ${name} from ${from.slice(0,4).join(', ')}${from.length>4?' and others':''}. It now holds ${(g.food[i]/Math.max(1,w.provinces[i].population)).toFixed(1)} months of grain.`;}
+ return `Trucks brought grain to ${name} from ${from.slice(0,4).join(', ')}${from.length>4?' and others':''}. It now holds ${(g.food[i]/Math.max(1,w.provinces[i].population)).toFixed(1)} months of grain.`;}
 function famineCost(w:any,g:any,i:number){const p=w.provinces[i];return Math.max(10,Math.round(p.population*1.4/GRAIN_PER_COIN));}
 
 // Applies an option to the world. Costs are real: coin leaves the treasury, grain enters the stores.
@@ -155,7 +155,7 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
  else if(d.kind==='sanction'){result=resolveSanction(s,d,key);}
  else if(d.kind==='bargain'){result=resolveBargain(s,d,key);}
  else if(d.kind==='cession'){result=resolveCession(s,d,key);}else if(d.kind==='landdemand'){result=resolveLandDemand(s,d,key);}
- else if(d.kind==='homage'){const alive=w.provinces.some((_:any,i:number)=>sovereign(w,i)===d.from);result=key!=='accept'?'They remain free, for now.':!alive?'That court no longer exists.':joinRealms(s,capitalOf(w,g,d.from),g.player.prov,`${realmName(w,g,d.from)} bowed to ${w.provinces[g.player.prov].name}`);}
+ else if(d.kind==='homage'){const alive=w.provinces.some((_:any,i:number)=>sovereign(w,i)===d.from);result=key!=='accept'?'They remain free, for now.':!alive?'That country no longer exists.':joinRealms(s,capitalOf(w,g,d.from),g.player.prov,`${realmName(w,g,d.from)} bowed to ${w.provinces[g.player.prov].name}`);}
  else if(['honour','join','protection','jointwar'].includes(d.kind)){result=resolveDeal(s,d,key);}
  else if(d.kind==='rally'){result=resolveRally(s,d,key);}
  else if(d.kind==='refugees'){result=resolveRefugees(s,d,key);}
@@ -174,7 +174,7 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
 
 // Merge two sovereign realms by agreement; `capitalProv` keeps the capital. Uses the same political command as the sandbox.
 export function joinRealms(s:any,absorbed:number,capitalProv:number,why:string){{const g=s.sim.game,w=s.world;for(const i of realm(w,sovereign(w,absorbed)))g.stab[i]=clamp(g.stab[i]-(why==='conquest'?20:6),0,100);}
- const w=s.world,g=s.sim.game,a=sovereign(w,absorbed),b=sovereign(w,capitalProv);if(a===b)throw Error('Already one realm');
+ const w=s.world,g=s.sim.game,a=sovereign(w,absorbed),b=sovereign(w,capitalProv);if(a===b)throw Error('Already one country');
  const name=w.provinces[capitalProv].name+' Union',winner=realmName(w,g,b),loser=realmName(w,g,a);
  s.world=command(w,{type:'unite',ids:[b,a],name});
  const nr=root(s.world,s.world.provinces[capitalProv].id);g.capital[nr]=capitalOf(w,g,b);
@@ -190,7 +190,7 @@ const overlap=(w:any,a:number,b:number,d:number)=>{const x=w.provinces[a].shares
 export function threatOf(s:any,rootId:string,exclude?:string){const g=s.sim.game,W=g.war;if(!W)return null;return openOf(W.wars).filter((x:any)=>x.open&&x.b===rootId&&x.a!==exclude).sort((x:any,y:any)=>y.score-x.score)[0]||null;}
 export function unionAppraisal(s:any,joiner:number,host:number){
  const w=s.world,sim=s.sim,g=sim.game,adj=adjacency(w),reasons:string[]=[],jr=sovereign(w,joiner),hr=sovereign(w,host),rj=realm(w,jr),rh=realm(w,hr);
- if(jr===hr)return {ok:false,score:0,reasons:['Already one realm.']};
+ if(jr===hr)return {ok:false,score:0,reasons:['Already one country.']};
  if(!rj.some(a=>adj[a].some(b=>rh.includes(b))))return {ok:false,score:0,reasons:['Their lands do not touch yours.']};
  const jc=capitalOf(w,g,jr),hc=capitalOf(w,g,hr),ld=lead(sim,w,jc);let ok=true,sc=0;
  const threat=threatOf(s,jr,hr),enemy=threat?threat.a:null;
@@ -224,12 +224,12 @@ export const GIFTS:Record<string,{label:string;share:number;min:number;op:number
 export function giftOffer(s:any,toRoot:string,size='token'){const g=s.sim.game,q=GIFTS[size];if(!q)throw Error('Unknown gift');const cost=Math.max(q.min,Math.round(yearlyIncome(s,toRoot)*q.share)),op=opinion(g,playerRoot(s.world,g)!,toRoot);
  return {cost,gain:Math.max(1,Math.round(q.op*Math.max(.35,1-(g.player?.infamy||0)/120)*(op>=40?.5:1)))};}
 export function sendGift(s:any,toRoot:string,size='token'){const w=s.world,sim=s.sim,g=sim.game;if(!g.player||g.player.over)throw Error('No campaign');const rt=playerRoot(w,g)!,cap=capitalOf(w,g,rt);
- g.giftAt??={};if((g.giftAt[toRoot]??-1e9)>sim.day-360)throw Error('You sent them a gift less than a year ago.');if(toRoot===rt)throw Error('You cannot send a gift to your own realm.');mustKnow(s,toRoot);
- const {cost,gain}=giftOffer(s,toRoot,size),mineP=[cap,...realm(w,rt).filter((i:number)=>i!==cap)],have=mineP.reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]),0);if(have<cost)throw Error(`Your realm needs ${cost} coin for that gift.`);
+ g.giftAt??={};if((g.giftAt[toRoot]??-1e9)>sim.day-360)throw Error('You sent them a gift less than a year ago.');if(toRoot===rt)throw Error('You cannot send a gift to your own country.');mustKnow(s,toRoot);
+ const {cost,gain}=giftOffer(s,toRoot,size),mineP=[cap,...realm(w,rt).filter((i:number)=>i!==cap)],have=mineP.reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]),0);if(have<cost)throw Error(`Your country needs ${cost} coin for that gift.`);
  {let due=cost;for(const i of mineP){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}}g.treasury[capitalOf(w,g,toRoot)]+=cost;g.giftAt[toRoot]=sim.day;addOpinion(g,rt,toRoot,gain);const nm=realmName(w,g,toRoot);notify(g,sim,'gift',cap,`Gifts sent to ${nm}: their opinion of you rises by ${gain}.`);return `Gift of ${cost} coin sent to ${nm} (+${gain} opinion).`;}
 export function proposeUnion(s:any,host:number,joiner:number){const from=host,to=joiner,g0=s.sim.game,tr=sovereign(s.world,to);
  if(g0.player&&!g0.player.over&&sovereign(s.world,from)===playerRoot(s.world,g0)){g0.unionAsk??={};const last=g0.unionAsk[tr];if(last!==undefined&&s.sim.day-last<YEAR)return {accepted:false,text:`${s.world.provinces[to].name} heard your offer less than a year ago and will not hear it again yet.`};g0.unionAsk[tr]=s.sim.day;}
- if(g0.player&&!g0.player.over&&sovereign(s.world,from)===playerRoot(s.world,g0)&&g0.player.lastUnion!==undefined&&s.sim.day-g0.player.lastUnion<YEAR*3)return {accepted:false,text:`Your court is still absorbing the last union; a new one can be negotiated in year ${1+Math.floor((g0.player.lastUnion+YEAR*3)/YEAR)}.`};
+ if(g0.player&&!g0.player.over&&sovereign(s.world,from)===playerRoot(s.world,g0)&&g0.player.lastUnion!==undefined&&s.sim.day-g0.player.lastUnion<YEAR*3)return {accepted:false,text:`Your government is still absorbing the last union; a new one can be negotiated in year ${1+Math.floor((g0.player.lastUnion+YEAR*3)/YEAR)}.`};
  const ap=unionAppraisal(s,to,from);
  if(!ap.ok)return {accepted:false,text:`${s.world.provinces[to].name} refused. ${ap.reasons.join(' ')}`};
  return makePact(s,from,to,ap.enemy);}
@@ -237,7 +237,7 @@ export function makePact(s:any,host:number,joiner:number,enemy:string){const w=s
  const en=realmName(w,g,enemy),jn=realmName(w,g,jr);
  if(!(g.war.wars.some((x:any)=>x.open&&(x.a===hr&&x.b===enemy||x.a===enemy&&x.b===hr)))){try{declareWar(s,hr,enemy,`the defence of ${jn}`,true);}catch(e:any){return {accepted:false,text:`You cannot go to war with ${en}: ${e.message}`};}}
  g.pacts??=[];g.pacts.push({host:hr,joiner:jr,enemy,war:wr.id,day:s.sim.day});addOpinion(g,jr,hr,20);
- return {accepted:true,text:`Pact made: you are at war with ${en} in defence of ${jn}. If ${jn} is not beaten, it will join your realm when that war ends.`};}
+ return {accepted:true,text:`Pact made: you are at war with ${en} in defence of ${jn}. If ${jn} is not beaten, it will join your country when that war ends.`};}
 
 // ---- Monthly governing: AI choices and the quiet, conditional events ----------------------------------------
 function aiPolicy(w:any,sim:any,g:any,i:number){
@@ -267,7 +267,7 @@ function monthlyEvents(s:any,month:number){
   const have=(k:string)=>g.decisions.some((d:any)=>d.status==='open'&&d.prov===i&&d.kind===k);
   const months=g.food[i]/Math.max(1,p.population);
   if(months<1.2&&!have('famine')){const cost=famineCost(w,g,i);open(g,sim,w,'famine',i,`Stores in ${p.name} hold ${months.toFixed(1)} months of grain and the people are going hungry.`,[
-   ...(()=>{const h=grainHelp(s,i);return [...(h.canSend?[{key:'send',label:'Send grain from your other towns',detail:`Your towns with more than three months of grain can spare ${fmt(h.spare)}. Costs nothing.`}]:[]),{key:'buy',label:'Buy grain',detail:`About ${fmt(h.cost)} coin from the realm's treasuries for ${fmt(h.cost*GRAIN_PER_COIN)} grain (the realm holds ${fmt(h.coin)}).`}];})(),
+   ...(()=>{const h=grainHelp(s,i);return [...(h.canSend?[{key:'send',label:'Send grain from your other towns',detail:`Your towns with more than three months of grain can spare ${fmt(h.spare)}. Costs nothing.`}]:[]),{key:'buy',label:'Buy grain',detail:`About ${fmt(h.cost)} coin from the country's treasuries for ${fmt(h.cost*GRAIN_PER_COIN)} grain (the country holds ${fmt(h.coin)}).`}];})(),
    {key:'ration',label:'Ration for three months',detail:`Stretches the stores by about 45% of one month's need but costs 8 stability.`},
    {key:'ignore',label:'Do nothing',detail:'Hunger will kill some residents each month until the harvest or the treasury catches up.'}],{},40);}
   if(g.cool[i].raid<=0&&r()<.014){const strength=.4+.8*r();g.cool[i].raid=12;
@@ -281,8 +281,8 @@ function monthlyEvents(s:any,month:number){
   if(g.cool[i].proposal>0)g.cool[i].proposal--;
   else if(capitalOf(w,g,sovereign(w,i))===i&&!(g.player&&!g.player.over&&sovereign(w,i)===playerRoot(w,g))&&threatOf(s,sovereign(w,i))&&r()<.3){const jr=sovereign(w,i);const hosts=[...new Set(realm(w,jr).flatMap(k=>adj[k]).map(j=>sovereign(w,j)))].filter(h=>h!==jr).map(h=>capitalOf(w,g,h)).filter(h=>unionAppraisal(s,i,h).ok);
    if(hosts.length){g.cool[i].proposal=12;const to=hosts.sort((a,b)=>realm(w,sovereign(w,b)).length-realm(w,sovereign(w,a)).length)[0],ap=unionAppraisal(s,i,to),en=realmName(w,g,ap.enemy);
-    if(isPlayer(w,g,to))open(g,sim,w,'union',to,`Envoys from ${p.name} beg for your help: ${en} is overrunning them. They are your own people, of your customs and faith. Save them, and they swear to join your realm.`,[
-     {key:'accept',label:`Go to war with ${en}`,detail:`You declare war on ${en}. If ${p.name} is not beaten, it joins your realm when the war ends.`},{key:'decline',label:'Refuse',detail:'They fight on alone, and will remember.'}],{from:i,enemy:ap.enemy},60);
+    if(isPlayer(w,g,to))open(g,sim,w,'union',to,`Envoys from ${p.name} beg for your help: ${en} is overrunning them. They are your own people, of your customs and faith. Save them, and they swear to join your country.`,[
+     {key:'accept',label:`Go to war with ${en}`,detail:`You declare war on ${en}. If ${p.name} is not beaten, it joins your country when the war ends.`},{key:'decline',label:'Refuse',detail:'They fight on alone, and will remember.'}],{from:i,enemy:ap.enemy},60);
     else{const hr=sovereign(w,to);if(realm(w,hr).length>=realm(w,ap.enemy).length*.8&&r()<.5)makePact(s,to,i,ap.enemy);}}}
  }
 }
@@ -344,7 +344,7 @@ export function startCampaign(s:any,prov:number,charter:any){
  foundCharter(w,sim,prov,charter);
  const l=lead(sim,w,prov);if(!l)throw Error(`${w.provinces[prov].name} has no adult who can lead under this charter. Choose another charter or town.`);
  g.player={prov,over:false,since:sim.day,charter:{...charter},generation:1,ruler:l.id};g.noticeSeen=(Object.values(sim.stats) as number[]).reduce((a:number,b:number)=>a+b,0);return g.player;}
-export function setPolicy(s:any,prov:number,patch:any){const w=s.world,g=s.sim.game;if(!g.player||!isPlayer(w,g,prov)&&!realm(w,playerRoot(w,g)).includes(prov))throw Error('Not your realm');
+export function setPolicy(s:any,prov:number,patch:any){const w=s.world,g=s.sim.game;if(!g.player||!isPlayer(w,g,prov)&&!realm(w,playerRoot(w,g)).includes(prov))throw Error('Not your country');
  if(patch.tax!==undefined){if(!(patch.tax>=0&&patch.tax<=.4))throw Error('Tax must be between 0% and 40%');g.tax[prov]=Math.round(patch.tax*100)/100;}
  if(patch.alloc){const a={...g.alloc[prov],...patch.alloc};if(a.granary<0||a.works<0||a.granary+a.works>1.0001)throw Error('Spending shares must be at least 0 and together at most 100%');g.alloc[prov]={granary:a.granary,works:a.works};}}
 // The player sets policy for the capital; members follow the same rate unless changed.
@@ -356,7 +356,7 @@ export function setRealmAlloc(s:any,alloc:any){const w=s.world,g=s.sim.game,cap=
 // What sets a province's calm, as of the last month's end: the level it drifts toward and each reason, largest first.
 const CALM=new WeakMap<any,any[]>();
 export function calmWhy(g:any,i:number):{target:number;parts:[string,number][];qol:[string,number][]}|null{const c=CALM.get(g)?.[i];const tidy=(L:any[])=>L.filter((x:any)=>Math.abs(x[1])>=.5).map((x:any)=>[x[0],Math.round(x[1])]).sort((a:any,b:any)=>Math.abs(b[1])-Math.abs(a[1]));return c?{target:Math.round(c.target),parts:tidy(c.parts),qol:tidy(c.qol||[])}:null;}
-export function setLocalPolicy(s:any,i:number,patch:any){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,playerRoot(w,g));if(i===cap)throw Error('The capital follows the realm-wide policy; change it above.');setPolicy(s,i,patch);(g.localPolicy??={})[i]=true;}
+export function setLocalPolicy(s:any,i:number,patch:any){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,playerRoot(w,g));if(i===cap)throw Error('The capital follows the country-wide policy; change it above.');setPolicy(s,i,patch);(g.localPolicy??={})[i]=true;}
 export function followRealm(s:any,i:number){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,playerRoot(w,g));if(g.localPolicy)delete g.localPolicy[i];setPolicy(s,i,{tax:g.tax[cap],alloc:{...g.alloc[cap]}});}
 
 export function successionOutlook(s:any){const w=s.world,sim=s.sim,g=sim.game;if(!g.player)return null;const prov=g.player.prov,id=w.provinces[prov].id,ch=sim.charters[id],l=lead(sim,w,prov);if(!l)return {ruler:null,heirs:[],ch};
@@ -365,11 +365,11 @@ export function successionOutlook(s:any){const w=s.world,sim=s.sim,g=sim.game;if
 
 // The administration tools during a campaign: you may reorganise only inside your own realm.
 export function campaignCommandCheck(s:any,cmd:any){const w=s.world,g=s.sim.game;if(!g.player||g.player.over)return;const rt=playerRoot(w,g);
- if(cmd.type==='unite')throw Error('During a campaign realms unite only by agreement (union offers) or conquest.');
- if(cmd.type==='split')throw Error('During a campaign provinces leave a realm only through unrest or war.');
+ if(cmd.type==='unite')throw Error('During a campaign countries unite only by agreement (union offers) or conquest.');
+ if(cmd.type==='split')throw Error('During a campaign provinces leave a country only through unrest or war.');
  const ids=[...(cmd.ids||[]),...(cmd.id?[cmd.id]:[]),...(cmd.target?[cmd.target]:[])];const top=(id:string)=>{let n=w.nodes[id];const seen=new Set();while(n&&n.parent&&!seen.has(n.id)){seen.add(n.id);n=w.nodes[n.parent];}return n?.id;};
- for(const id of ids)if(top(id)!==rt)throw Error('During a campaign you can reorganise only your own realm.');
- if((cmd.type==='rename'||cmd.type==='dissolve')&&cmd.id===rt&&cmd.type==='dissolve')throw Error('The realm itself cannot be dissolved.');}
+ for(const id of ids)if(top(id)!==rt)throw Error('During a campaign you can reorganise only your own country.');
+ if((cmd.type==='rename'||cmd.type==='dissolve')&&cmd.id===rt&&cmd.type==='dissolve')throw Error('The country itself cannot be dissolved.');}
 // A notice the player must see: the game stops and it waits in the middle of the screen until they press OK.
 export function bigNotice(g:any){const n=g.notices.at(-1);if(n){n.urgent=true;n.big=true;}}
 export function notify(g:any,sim:any,kind:string,prov:number,text:string){g.notices.push({id:g.nextNotice++,day:sim.day,kind,prov,text});if(g.notices.length>120)g.notices.splice(0,g.notices.length-120);}
@@ -379,7 +379,7 @@ function collectNotices(s:any){try{const o0=s.sim.day%7===0||!s.sim.game.player?
  const rl=realm(w,playerRoot(w,g)),l=lead(sim,w,pl.prov),kin=new Set<number>(l?[l.id,l.sp,...l.ch,l.fa,l.mo].filter((x:number)=>x>=0):[]);
  const heirNow=pl.heir,dead=(id:number)=>sim.people[id-1];
  for(const e of sim.events.slice(-fresh)){if(e.kind==='death'&&l&&e.people.some((p:number)=>kin.has(p)||p===heirNow)){const q=dead(e.people.find((p:number)=>kin.has(p)||p===heirNow)),rel=q?kinWord(sim,l,q)||'relative':'relative',o=successionOutlook(s),next=o?.heirs?.[0],was=q&&q.id===heirNow;
-   const why=was?(next?`They were your heir. The line now passes to ${next.n} ${next.f}${kinWord(sim,l,next)?', your '+kinWord(sim,l,next):''}, aged ${Math.floor(age(sim,next))}.`:'They were your heir, and there is no one left in line: if the ruler dies now, the campaign ends. Marry, or have children, soon.'):rel.match(/wife|husband/)?'Your spouse is gone: the ruler may marry again, and any marriage alliance that came with them weakens.':rel.match(/son|daughter|child/)?(next?`Your heir is still ${next.n} ${next.f}.`:'No heir remains.'):'The court mourns.';
+   const why=was?(next?`They were your heir. The line now passes to ${next.n} ${next.f}${kinWord(sim,l,next)?', your '+kinWord(sim,l,next):''}, aged ${Math.floor(age(sim,next))}.`:'They were your heir, and there is no one left in line: if the ruler dies now, the campaign ends. Marry, or have children, soon.'):rel.match(/wife|husband/)?'Your spouse is gone: the ruler may marry again, and any marriage alliance that came with them weakens.':rel.match(/son|daughter|child/)?(next?`Your heir is still ${next.n} ${next.f}.`:'No heir remains.'):'The government mourns.';
    notify(g,sim,'death',e.province,`${e.text} ${q?q.n+' was the ruler\'s '+rel+'.':''} ${why}`);bigNotice(g);continue;}
   const mine=rl.includes(e.province);if((mine&&ALWAYS.has(e.kind))||e.people.some((p:number)=>kin.has(p))&&['death','birth','marriage','betrothal'].includes(e.kind)||(e.kind==='death'&&(e.province===pl.prov||/fell in battle/.test(e.text)&&mine)))notify(g,sim,e.kind,e.province,e.text);}}
 // An empty seat at the head of a realm of several provinces is filled by a real notable from anywhere in it.
@@ -390,8 +390,8 @@ function fillSeats(s:any){const w=s.world,sim=s.sim,g=sim.game;if(sim.day%YEAR!=
 function lastHoldouts(s:any){const w0=s.world,sim=s.sim,g=sim.game,n=w0.provinces.length;if(sim.day%YEAR!==0)return;const count=new Map<string,number>();w0.provinces.forEach((_:any,i:number)=>{const r=sovereign(w0,i);count.set(r,(count.get(r)||0)+1);});const [top,held]=[...count].sort((a,b)=>b[1]-a[1])[0];const late=lateAge(sim.day);if(held<n*(.85-.25*late)||count.size<2)return; // in the last age a clear master of the world is enough
  const pr=g.player&&!g.player.over?playerRoot(w0,g):null,r=rng(w0.settings.seed+'/holdouts/'+sim.day),cap=capitalOf(w0,g,top);
  for(const [rt,k] of count){if(rt===top||rt===pr||k>Math.max(3,n*(.05+.1*late))||r()>.3)continue;const seat=capitalOf(w0,g,rt),name=w0.provinces[seat].name;if(openOf(g.war?.wars).some((x:any)=>x.open&&(x.a===rt||x.b===rt)))continue;
-  if(top===pr){if(g.decisions.some((d:any)=>d.status==='open'&&d.kind==='homage'))continue;g.decisions.push({id:g.nextDecision++,kind:'homage',prov:cap,day:sim.day,deadline:sim.day+MONTH*2,status:'open',from:rt,text:`${name} stands almost alone in a world that is yours. Its court offers to join your realm rather than be the last to fight you.`,options:[{key:'accept',label:'Receive them',detail:`${k} province${k===1?'':'s'} join your realm. No war, no infamy.`},{key:'decline',label:'Not yet',detail:'They stay free for now.'}]});continue;}
-  try{joinRealms(s,seat,cap,`${name}, one of the last free courts, bowed to ${w0.provinces[cap].name}`);}catch{}return;}}
+  if(top===pr){if(g.decisions.some((d:any)=>d.status==='open'&&d.kind==='homage'))continue;g.decisions.push({id:g.nextDecision++,kind:'homage',prov:cap,day:sim.day,deadline:sim.day+MONTH*2,status:'open',from:rt,text:`${name} stands almost alone in a world that is yours. Its government offers to join your country rather than be the last to fight you.`,options:[{key:'accept',label:'Receive them',detail:`${k} province${k===1?'':'s'} join your country. No war, no infamy.`},{key:'decline',label:'Not yet',detail:'They stay free for now.'}]});continue;}
+  try{joinRealms(s,seat,cap,`${name}, one of the last free countries, bowed to ${w0.provinces[cap].name}`);}catch{}return;}}
 // The age ends when one realm rules every province, whether or not it is the player's.
 function checkWorld(s:any){const w=s.world,sim=s.sim,g=sim.game;if(g.victor)return;const rt=sovereign(w,0);if(realm(w,rt).length!==w.provinces.length)return;const cap=capitalOf(w,g,rt);g.victor={prov:cap,name:w.provinces[cap].name,day:sim.day,player:!!g.player?.won};addEvent(sim,sim.day,'dominion',cap,[],`${w.provinces[cap].name} rules the whole world: all ${w.provinces.length} provinces, in the year ${Math.floor(sim.day/YEAR)+1}.`);}
 function checkPlayer(s:any){const w=s.world,sim=s.sim,g=sim.game,pl=g.player;if(!pl||pl.over)return;
@@ -401,9 +401,9 @@ function checkPlayer(s:any){const w=s.world,sim=s.sim,g=sim.game,pl=g.player;if(
  if(!lead(sim,w,prov)&&sim.charters[w.provinces[prov].id].lead!=='dynasty'&&sovereign(w,prov)===playerRoot(w,g)){const rl=realm(w,playerRoot(w,g)),q=sim.people.filter((p:any)=>p.d===null&&!p.x&&rl.includes(p.p)&&age(sim,p)>=20&&age(sim,p)<=80&&!Object.values(sim.leaders).some((z:any)=>z?.id===p.id)).sort((a:any,b:any)=>score(b)-score(a)||a.id-b.id)[0];
   if(q){const from=w.provinces[q.p].name;q.p=prov;sim.leaders[w.provinces[prov].id]={id:q.id,since:sim.day};addEvent(sim,sim.day,'election',prov,[q.id],`${q.n} ${q.f} was called from ${from} to lead ${w.provinces[prov].name}.`);}}
  const l=lead(sim,w,prov),out=successionOutlook(s);
- if(sovereign(w,prov)!==playerRoot(w,g)||capitalOf(w,g,sovereign(w,prov))!==prov){const cn=w.provinces[capitalOf(w,g,sovereign(w,prov))].name;pl.over=true;pl.reason=`${w.provinces[prov].name} was absorbed into the realm of ${cn}. The campaign ends here; you may keep watching the world.`;addEvent(sim,sim.day,'gameover',prov,[],pl.reason);return;}
+ if(sovereign(w,prov)!==playerRoot(w,g)||capitalOf(w,g,sovereign(w,prov))!==prov){const cn=w.provinces[capitalOf(w,g,sovereign(w,prov))].name;pl.over=true;pl.reason=`${w.provinces[prov].name} was absorbed into the country of ${cn}. The campaign ends here; you may keep watching the world.`;addEvent(sim,sim.day,'gameover',prov,[],pl.reason);return;}
  if(!l){pl.over=true;pl.reason=`${w.provinces[prov].name} has no lawful successor under its charter (${sim.charters[w.provinces[prov].id].lead==='dynasty'?'the ruling line has no eligible heir':'no qualified adult remains'}). The campaign ends here.`;addEvent(sim,sim.day,'gameover',prov,[],pl.reason);return;}
- if(pl.ruler&&pl.ruler!==l.id){const prev=sim.people[pl.ruler-1],rel=prev?kinWord(sim,prev,l)?'their '+kinWord(sim,prev,l):'chosen by the notables':'chosen by the notables',how=prev?(prev.d!==null?`died aged ${Math.floor(age(sim,prev))}`:prev.x?'was driven out':prev.p===prov&&sim.charters[w.provinces[prov].id].lead!=='dynasty'?'lost the election':'left office'):'left office';pl.generation=(pl.generation||1)+1;notify(g,sim,'succession',prov,`${prev?prev.n+' '+prev.f:'The ruler'} ${how}. ${l.n} ${l.f}, ${rel}, now rules ${w.provinces[prov].name}. You go on as ${l.n}, with everything your realm had.${(()=>{try{const C=councilView(s).filter((v:any)=>v.q);if(!C.length)return '';const shaky=C.filter((v:any)=>v.loyal<45);
+ if(pl.ruler&&pl.ruler!==l.id){const prev=sim.people[pl.ruler-1],rel=prev?kinWord(sim,prev,l)?'their '+kinWord(sim,prev,l):'chosen by the notables':'chosen by the notables',how=prev?(prev.d!==null?`died aged ${Math.floor(age(sim,prev))}`:prev.x?'was driven out':prev.p===prov&&sim.charters[w.provinces[prov].id].lead!=='dynasty'?'lost the election':'left office'):'left office';pl.generation=(pl.generation||1)+1;notify(g,sim,'succession',prov,`${prev?prev.n+' '+prev.f:'The ruler'} ${how}. ${l.n} ${l.f}, ${rel}, now rules ${w.provinces[prov].name}. You go on as ${l.n}, with everything your country had.${(()=>{try{const C=councilView(s).filter((v:any)=>v.q);if(!C.length)return '';const shaky=C.filter((v:any)=>v.loyal<45);
   return ` Your ministers and the new ruler: ${C.map((v:any)=>`${v.def.title} ${v.q.n} ${v.q.f}, loyalty ${Math.round(v.loyal)}`).join('; ')}.${shaky.length?` ${shaky.map((v:any)=>v.q.n).join(', ')} ${shaky.length===1?'is':'are'} unsure of ${l.n}: they may work less well or side with rivals. Consider raising their pay or replacing them.`:' None of them doubts the new ruler for now.'}`;}catch{return '';}})()}`);}
  pl.ruler=l.id;
  if(realm(w,playerRoot(w,g)).length===w.provinces.length){pl.over=true;pl.won=true;pl.reason=`${w.provinces[prov].name} rules the whole world: all ${w.provinces.length} provinces answer to ${l.n} ${l.f}, ${pl.generation>1?`ruler of the ${pl.generation}th generation of your line`:"who began it"}, in the year ${Math.floor(sim.day/YEAR)+1}. Victory.`;addEvent(sim,sim.day,"gameover",prov,[],pl.reason);return;}

@@ -22,6 +22,8 @@ export function playCall(name:string){if(!on||!started||performance.now()-lastCa
 export function setSound(v:boolean){on=v;try{localStorage.setItem('ua-sound',v?'1':'0');}catch{}if(v){started=false;start();}else music?.pause();}
 function tone(f:number,t0:number,len:number,vol:number,type:OscillatorType='sine'){const c=audio();if(!c||!master)return;const o=c.createOscillator(),g=c.createGain();o.type=type;o.frequency.value=f;g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(vol,t0+.005);g.gain.exponentialRampToValueAtTime(.0001,t0+len);o.connect(g);g.connect(master);o.start(t0);o.stop(t0+len+.02);}
 export function click(){if(!on)return;const c=audio();if(!c)return;tone(1800,c.currentTime,.03,.08,'triangle');}
+/** A heavy button going down: a dull knock, a metal tick, and on a phone a short buzz. */
+export function thunk(){try{if((navigator as any).userActivation?.isActive)navigator.vibrate?.(14);}catch{}if(!on)return;const c=audio();if(!c)return;const t=c.currentTime;tone(95,t,.12,.5,'sine');tone(52,t+.01,.16,.45,'triangle');tone(1450,t,.03,.05,'square');}
 export function chime(){if(!on)return;const c=audio();if(!c)return;const t=c.currentTime;tone(660,t,.25,.09);tone(990,t+.11,.3,.08);}
 let noiseBuf:AudioBuffer|null=null;
 function shot(t0:number,vol:number){const c=audio();if(!c||!master)return;if(!noiseBuf){noiseBuf=c.createBuffer(1,c.sampleRate*.3,c.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);}

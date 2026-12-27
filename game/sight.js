@@ -102,12 +102,12 @@ export function tradeSight(s    ,rt       ,keep=false)                          
  for(const d of g.goods?.deals||[])if((d.from===rt||d.to===rt)&&d.delivered!==undefined&&s.sim.day-d.delivered<30){const r=roadOf(s,d,d.from,d.to,keep,shut);if(r)out.push({at:-1,ring:0,road:r});}
  for(const d of dealsOf(g,rt)){const r=roadOf(s,d,d.a,d.b,keep,shut);if(r){out.push({at:-1,ring:0,road:r});out.push({at:capitalOf(w,g,d.a===rt?d.b:d.a),ring:2});}}return out;}
 // Swapping maps: they must trust you a little, not be at war with you, and not have swapped in the last three years.
-export function mapRefusal(s    ,from       ,to       )            {const g=s.sim.game;if(from===to)return 'Choose another court.';if(atWar(g,from,to))return 'You are at war with them.';if(!knows(s,from,to))return 'Your two courts have never met.';
+export function mapRefusal(s    ,from       ,to       )            {const g=s.sim.game;if(from===to)return 'Choose another country.';if(atWar(g,from,to))return 'You are at war with them.';if(!knows(s,from,to))return 'Your two countries have never met.';
  const last=g.mapSwaps?.[[from,to].sort().join('|')];if(last!==undefined&&s.sim.day-last<YEAR*3)return `You swapped maps with them ${Math.max(1,Math.round((s.sim.day-last)/YEAR))} year${Math.round((s.sim.day-last)/YEAR)===1?'':'s'} ago; they will not again for three years.`;
  const op=opinion(g,to,from);if(op<0)return `They do not trust you enough to show you their maps (opinion ${Math.round(op)}, needs 0).`;return null;}
 export function swapMaps(s    ,to       ){const w=s.world,g=s.sim.game,pr=playerRoot(w,g);if(!pr)throw Error('No campaign');const no=mapRefusal(s,pr,to);if(no)throw Error(no);
  const {out,incoming}=mapQuotes(s,pr,to),net=incoming.coin-out.coin;
- if(!incoming.coin&&!out.coin)throw Error("Neither court has new places to exchange.");
+ if(!incoming.coin&&!out.coin)throw Error("Neither country has new places to exchange.");
  if(net&&!pay(s,net>0?pr:to,Math.abs(net)))throw Error(net>0?'You cannot afford this exchange.':'They cannot afford this exchange.');
  if(net)g.treasury[capitalOf(w,g,net>0?to:pr)]+=Math.abs(net);
  recordKnowledge(s,[pr,to]);const A=g.knowledge[pr],B=g.knowledge[to],a=structuredClone(A),b=structuredClone(B);let fresh=0,returned=0;
@@ -117,11 +117,11 @@ export function swapMaps(s    ,to       ){const w=s.world,g=s.sim.game,pr=player
  const name=realmName(w,g,to),msg=`Maps swapped with ${name} (balance ${-net} coin): ${fresh} new places on your chart; ${returned} on theirs. Newer reports replace older ones. This is a snapshot, not live sight.`;notify(g,s.sim,'diplomacy',g.player.prov,msg);return msg;}
 export function shareMaps(s    ,to       ,enable        ){const g=s.sim.game,pr=playerRoot(s.world,g);if(!pr)throw Error('No campaign');
  if(!enable){recordKnowledge(s,[pr,to]);g.mapLinks=(g.mapLinks||[]).filter((l    )=>!([l.a,l.b].includes(pr)&&[l.a,l.b].includes(to)));return 'Live map sharing ended. Your last reports remain on the chart.';}
- if(pr===to||!realm(s.world,to).length)throw Error('Choose another court.');if(atWar(g,pr,to))throw Error('You are at war.');if(!knows(s,pr,to)||opinion(g,to,pr)<20)throw Error('Live sharing needs a known court with opinion 20 or more.');
- if(!sharingMaps(s,pr,to))(g.mapLinks??=[]).push({a:pr,b:to,since:s.sim.day});recordKnowledge(s,[pr,to]);return 'Live map sharing agreed. Both courts see each other’s current reports until either ends it or war breaks out.';}
+ if(pr===to||!realm(s.world,to).length)throw Error('Choose another country.');if(atWar(g,pr,to))throw Error('You are at war.');if(!knows(s,pr,to)||opinion(g,to,pr)<20)throw Error('Live sharing needs a known country with opinion 20 or more.');
+ if(!sharingMaps(s,pr,to))(g.mapLinks??=[]).push({a:pr,b:to,since:s.sim.day});recordKnowledge(s,[pr,to]);return 'Live map sharing agreed. Both countries see each other’s current reports until either ends it or war breaks out.';}
 export const levelOf=(s    ,i       )=>{const v=playerSight(s);return v?v.lv[i]:2;};
 export const met=(s    ,rt       )=>{const v=playerSight(s);return !v||realm(s.world,rt).some((i       )=>v.lv[i]>0&&!v.stale[i]||v.stale[i]&&v.seen[i] .o===rt);};
-export function mustKnow(s    ,...list         ){for(const rt of list)if(!met(s,rt))throw Error('You have never met that court. Send diplomats or a spy to establish contact.');}
+export function mustKnow(s    ,...list         ){for(const rt of list)if(!met(s,rt))throw Error('You have never met that country. Send diplomats or a spy to establish contact.');}
 // ---- spies ----------------------------------------------------------------------------------------------------------
 const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
 const wits=(s    ,rt       )=>{const id=s.sim.leaders[s.world.provinces[capitalOf(s.world,s.sim.game,rt)].id]?.id;return s.sim.people[(id??0)-1]?.sk?.[3]??4;};
@@ -141,7 +141,7 @@ export function recallSpy(s    ,rt       ,id       ){const L=ensureSpies(s.sim.g
 export function risk(s    ,x    ){const o=sovereign(s.world,x.at);if(o===x.owner||wardsOf(s.sim.game,x.owner).includes(o))return 0;const g=s.sim.game,watch=g.player&&!g.player.over&&playerRoot(s.world,g)===o&&(g.officers?.spymaster?.works||[]).some((q    )=>q.job==='guard')?s.sim.people[g.officers.spymaster.id-1].sk[3]*.012:0;
  return watch+clamp(.03+wits(s,o)*.003-(x.who?s.sim.people[x.who-1].sk[3]*1.5:wits(s,x.owner))*.003+(atWar(s.sim.game,o,x.owner)?.02:0),.008,.08)*(x.path.length?.5:1);}
 export function report(s    ,rt       ,i       ){const w=s.world,g=s.sim.game,o=sovereign(w,i),W=ensureWar(g),men=W.armies.filter((a    )=>a.owner===o).reduce((t       ,a    )=>t+a.str,0),foes=openOf(W.wars).filter((x    )=>x.open&&(x.a===o||x.b===o)).map((x    )=>x.a===o?x.b:x.a);
- return {root:o,name:nm(s,o),size:realm(w,o).length,soldiers:men,coin:Math.round(purse(s,o)),foes:foes.map((f       )=>met(s,f)?nm(s,f):'a realm you do not know'),opinion:Math.round(opinion(g,o,rt)),plots:(g.coalition?.members||[]).includes(o)};}
+ return {root:o,name:nm(s,o),size:realm(w,o).length,soldiers:men,coin:Math.round(purse(s,o)),foes:foes.map((f       )=>met(s,f)?nm(s,f):'a country you do not know'),opinion:Math.round(opinion(g,o,rt)),plots:(g.coalition?.members||[]).includes(o)};}
 // Every court's charts are brought up to date once a month, a thirtieth of the courts each day, so no single day stalls the game.
 const slot=(rt       )=>{let h=0;for(let k=0;k<rt.length;k++)h=(h*31+rt.charCodeAt(k))|0;return Math.abs(h)%30;};
 // Water the player's people have crossed stays on their map: each fleet's whole voyage, and the sea lanes their trade uses.

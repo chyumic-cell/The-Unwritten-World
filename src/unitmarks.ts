@@ -5,7 +5,7 @@
 export type Sign='inf'|'militia'|'dug'|'recon'|'light'|'motrecon'|'armcav'|'armour'|'motinf'|'mtn'|'ski'|'marine'|'eng'|'arty'|'scorch';
 // One sign per way of war, in the order of WAYS.
 export const SIGNS:Sign[]=['recon','inf','armcav','dug','recon','inf','militia','motrecon','eng','mtn','marine','inf','inf','scorch','motinf','light','ski','armour','inf','arty'];
-export const SIGN_WORDS:Record<Sign,string>={inf:'foot soldiers',militia:'levied foot',dug:'dug-in foot',recon:'riders',light:'light skirmishers',motrecon:'fast riders on wheels',armcav:'armoured riders',armour:'armour',motinf:'foot on wagons',mtn:'mountain foot',ski:'snow foot',marine:'sea raiders',eng:'engineers',arty:'guns'};
+export const SIGN_WORDS:Record<Sign,string>={inf:'foot soldiers',militia:'levied foot',dug:'dug-in foot',recon:'riders',light:'light skirmishers',motrecon:'fast riders on wheels',armcav:'armoured riders',armour:'armour',motinf:'foot on trucks',mtn:'mountain foot',ski:'snow foot',marine:'sea raiders',eng:'engineers',arty:'guns'};
 export const echelon=(n:number)=>n<600?'•••':n<2500?'I':n<8000?'II':n<25000?'III':n<70000?'X':'XX';
 
 type Opt={style:string;color:string;count:number;moving:boolean;dir:number;t:number;afloat:boolean;selected:boolean};

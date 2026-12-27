@@ -9,12 +9,12 @@ export type Kit={sides?:boolean;id:string;cat:string;w:number;when?:string;t:str
 const LEADS=['','At dawn, ','After a quiet week, ','On market day, ','As the season turned, ','Late one night, ','During the festival, ','Just before the rains, '];
 export const LEAD_N=LEADS.length;
 const LATER=['Some weeks on, ','A season later, ','By the next full moon, ','Not long after, ','Before the year was out, ','When the dust had settled, ','As word travelled, ','Once the talk had died down, '];
-const TAIL=['The chroniclers took note.','In the taverns they argue about it still.','Few had expected it to turn out so.','The clerks wrote it down in three different ways.','Opinion is divided, as ever.','Old women say they saw it coming.','The matter will be remembered for a while.','Travellers carry the tale to other towns.','No two people tell it the same.','It has become a story to frighten children.'];
+const TAIL=['The chroniclers took note.','In the bars they argue about it still.','Few had expected it to turn out so.','The clerks wrote it down in three different ways.','Opinion is divided, as ever.','Old women say they saw it coming.','The matter will be remembered for a while.','Travellers carry the tale to other towns.','No two people tell it the same.','It has become a story to frighten children.'];
 export const fxOf=(code:string,pop:number):Fx=>{const fx:any={};for(const tok of code.split(' ').filter(Boolean)){const k=tok[0],v=Number(tok.slice(1));if(k==='c')fx.coin=v*pop;else if(k==='f')fx.food=v*pop;else if(k==='p')fx.pop=v*pop;else if(k==='s')fx.stab=v;else if(k==='w')fx.works=v;else if(MOOD_CODES[k])(fx.mood??={})[MOOD_CODES[k]]=v;}return fx;};
 const slot=(list:string[],i:number)=>list[((i%list.length)+list.length)%list.length];
 export const variantsOf=(kit:Kit)=>kit.A.length*kit.B.length*LEAD_N;
 export function fill(kit:Kit,v:number,c:any,salt=0){const a=slot(kit.A,v),b=slot(kit.B,Math.floor(v/kit.A.length)),lead=LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N],cc=slot(kit.C,v*5+1),d=slot(kit.D,v*3+salt);
- return (t:string)=>t.replace(/\{a\}/g,a).replace(/\{b\}/g,b).replace(/\{c\}/g,cc).replace(/\{d\}/g,d).replace(/\{p\}/g,c.p.name).replace(/\{n\}/g,'a neighbouring court').replace(/^./,m=>m.toUpperCase());}
+ return (t:string)=>t.replace(/\{a\}/g,a).replace(/\{b\}/g,b).replace(/\{c\}/g,cc).replace(/\{d\}/g,d).replace(/\{p\}/g,c.p.name).replace(/\{n\}/g,'a neighbouring country').replace(/^./,m=>m.toUpperCase());}
 export const leadOf=(kit:Kit,v:number)=>LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N];
 const risk=(r:Opt[5],pop:number)=>r?{risk:{p:r[0],fx:fxOf(r[1],pop),text:r[2]}}:{};
 const TONEFX:Record<string,string>={kind:'c-.03 s3',harsh:'c.02 s-2',neutral:'s-3',cautious:'c-.01 s1 w.01',bold:'c.01 s-1'};
