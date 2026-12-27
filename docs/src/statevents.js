@@ -27,7 +27,7 @@ export const STATS=()                    =>table??={
  food:{pct:line([0,0],[3,10],[6,25],[10,40],[15,50],[20,60],[26,75],[40,100]),v:c=>sum(c,i=>c.g.food[i])/Math.max(1,people(c)),say:v=>`Your granaries hold ${n0(v)} months of food.`},
  coin:{pct:line([0,0],[5,25],[8,40],[11,50],[16,60],[24,75],[40,100]),v:c=>{const inc=sum(c,i=>Math.max(0,c.g.last?.[i]?.income||0));return inc>0?sum(c,i=>c.g.treasury[i])/inc:null;},say:v=>`Your treasury holds ${n0(v)} months of income.`},
  tax:{pct:line([.05,0],[.08,25],[.1,40],[.15,50],[.2,60],[.25,75],[.35,100]),v:c=>c.g.tax[c.i],say:v=>`The tax here is ${n0(v*100)}%.`},
- works:{pct:times(100),own:true,v:c=>sum(c,i=>c.g.works[i])/towns(c).length,say:v=>`Your public works stand at ${n0(v*100)}%.`},
+ works:{pct:times(100),own:true,v:c=>sum(c,i=>c.g.works[i])/towns(c).length,say:v=>`Better fields have made your harvests ${n0(v*100)}% bigger.`},
  learning:{pct:times(1),own:true,v:c=>c.g.budgets?.learning?sum(c,i=>learningOf(c.s,i)*c.w.provinces[i].population)/Math.max(1,people(c)):null,say:v=>`Learning in your land is ${n0(v)} of 100.`},
  graft:{pct:times(10),own:true,v:c=>c.ld?corruption(c.ld):null,say:v=>v>=5?`You are known to take gifts (corruption ${n0(v)} of 10).`:'You have never been bribed (corruption 0 of 10).'},
  people:{pct:line([300,0],[1200,25],[2500,40],[3600,50],[6000,60],[15000,75],[50000,100]),v:people,say:v=>`Your country has ${n0(v)} people.`},

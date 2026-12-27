@@ -31,7 +31,7 @@ function applyFx(s    ,i       ,fx   ,r           ,x    )         {const w=s.wor
  if(fx.food){const f=fx.food<0?-Math.min(g.food[i],-fx.food):fx.food;g.food[i]+=f;out.push(`${f>=0?'+':''}${fmt(f)} grain`);}
  if(fx.stab){g.stab[i]=clamp(g.stab[i]+fx.stab,0,100);out.push(`${fx.stab>0?'+':''}${fx.stab} stability`);}
  if(fx.mood)out.push(...shiftMood(g,w.provinces.length,i,fx.mood));
- if(fx.works){g.works[i]=Math.max(0,g.works[i]+fx.works);out.push(`${fx.works>0?'+':''}${Math.round(fx.works*100)}% works`);}
+ if(fx.works){g.works[i]=Math.max(0,g.works[i]+fx.works);out.push(`${fx.works>0?'+':''}${Math.round(fx.works*100)}% better harvests`);}
  if(fx.pop){const n=Math.round(fx.pop);if(n<0){const d=Math.min(-n,Math.floor(p.population*.2));p.population-=d;sim.ledger.deaths[i]+=d;out.push(`${d} died`);}
   else{const src=adjacency(w)[i].filter((j       )=>w.provinces[j].population>400).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population)[0];if(src!==undefined){const m=Math.min(n,Math.floor(w.provinces[src].population*.05));w.provinces[src].population-=m;sim.ledger.moveOut[src]+=m;p.population+=m;sim.ledger.moveIn[i]+=m;out.push(`${m} settlers arrived from ${w.provinces[src].name}`);}}}
  if(fx.morale){const rt=sovereign(w,i);let n=0;for(const ar of ensureWar(g).armies)if(ar.owner===rt){n++;ar.morale=clamp(ar.morale+fx.morale,0,100);}if(n)out.push(`${fx.morale>0?'+':''}${fx.morale} army morale`);}
@@ -192,7 +192,7 @@ export function noFreeLunch(opts       )       {return opts.map(o=>{const f=o.fx
 // Every choice also says something about the ruler: its tone and the kind of event move public opinion of the ruler, shown with the choice.
 const withMood=(o     ,cat       )     =>{const m    =toneMood(o.tone||'',cat);for(const k of Object.keys(o.fx.mood||{}))m[k]=(m[k]||0)+o.fx.mood[k];return {...o,fx:{...o.fx,mood:m}};};
 export function effectLine(fx   ,pop=1000){const bits         =[],sg=(v       )=>v>0?'+':'';
- if(fx.coin)bits.push(`${sg(fx.coin)}${fmt(fx.coin)} coin`);if(fx.food)bits.push(`${sg(fx.food)}${fmt(fx.food)} grain`);if(fx.works)bits.push(`${sg(fx.works)}${Math.round(fx.works*100)}% works`);
+ if(fx.coin)bits.push(`${sg(fx.coin)}${fmt(fx.coin)} coin`);if(fx.food)bits.push(`${sg(fx.food)}${fmt(fx.food)} grain`);if(fx.works)bits.push(`${sg(fx.works)}${Math.round(fx.works*100)}% better harvests`);
  if(fx.pop)bits.push(fx.pop<0?`about ${fmt(Math.min(-fx.pop,pop*.2))} die`:`up to ${fmt(fx.pop)} settlers come`);
  if(fx.skill)bits.push(`${sg(fx.skill.v)}${Math.round(fx.skill.v*10)} to your ${SKILLS[fx.skill.k]}, for life`);if(fx.stab)bits.push(`${sg(fx.stab)}${fx.stab} stability here`);if(fx.nat)bits.push(`${sg(fx.nat)}${fx.nat} stability in every town`);
  if(fx.morale)bits.push(`${sg(fx.morale)}${fx.morale} army morale`);if(fx.loyal)bits.push(`the mayor ${fx.loyal>0?'more':'less'} loyal`);if(fx.graft)bits.push(`the mayor ${fx.graft>0?'more':'less'} corrupt`);
