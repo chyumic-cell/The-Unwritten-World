@@ -1,7 +1,7 @@
 // Armies on the flat maps, drawn as military unit symbols: a frame with a sign inside that says how the host fights
 // (an X for foot soldiers, an oval for tracks, a slash for riders, a dot for guns...), a size mark above it (I, II,
 // III, X, XX as the host grows) and the true number below. Each map draws the same symbol its own way: inked on
-// parchment for the medieval map, crisp for the modern one, glowing brackets for the digital one.
+// parchment for the medieval map, crisp for the modern one, and a plain numbered counter for the digital one.
 export type Sign='inf'|'militia'|'dug'|'recon'|'light'|'motrecon'|'armcav'|'armour'|'motinf'|'mtn'|'ski'|'marine'|'eng'|'arty'|'scorch';
 // One sign per way of war, in the order of WAYS.
 export const SIGNS:Sign[]=['recon','inf','armcav','dug','recon','inf','militia','motrecon','eng','mtn','marine','inf','inf','scorch','motinf','light','ski','armour','inf','arty'];
@@ -41,18 +41,14 @@ export function drawUnitMark(c:CanvasRenderingContext2D,x:number,y:number,size:n
  c.save();c.translate(x,y-size*.55);c.lineJoin='round';c.lineCap='round';
  const wave=()=>{c.beginPath();for(let i=-1;i<=1;i+=.25){const wx=i*a*1.3,wy=b+size*.28+Math.sin(i*9+o.t*3)*size*.05;i===-1?c.moveTo(wx,wy):c.lineTo(wx,wy);}c.stroke();};
  const arrow=()=>{if(!o.moving)return;const d=o.dir>=0?1:-1;c.beginPath();c.moveTo(d*(a+size*.18),-b*.45);c.lineTo(d*(a+size*.45),0);c.lineTo(d*(a+size*.18),b*.45);c.stroke();};
- if(o.style==='digital'){
-  c.globalCompositeOperation='lighter';const glow=`rgba(${Math.min(255,r+40)},${Math.min(255,gn+40)},${Math.min(255,bl+40)},`,k=size*.3;
-  c.shadowColor=glow+'.9)';c.shadowBlur=size*.35;c.strokeStyle=glow+'.95)';c.fillStyle=glow+'.95)';c.lineWidth=lw;
-  // corner brackets, not a whole frame
-  c.beginPath();for(const [sx,sy] of [[-1,-1],[1,-1],[1,1],[-1,1]]){c.moveTo(sx*a,sy*b+(-sy)*k);c.lineTo(sx*a,sy*b);c.lineTo(sx*a+(-sx)*k,sy*b);}c.stroke();
-  c.globalCompositeOperation='source-over';c.fillStyle=`rgba(${r},${gn},${bl},.85)`;c.fillRect(-a,-b,a*2,b*2);c.strokeRect(-a,-b,a*2,b*2);c.globalCompositeOperation='lighter';c.fillStyle='rgba(255,255,255,.95)';c.strokeStyle='rgba(255,255,255,.95)';c.fillStyle=glow+'.95)';
-  c.lineWidth=lw*.8;sign(c,s,a*.78,b*.78);
-  if(o.moving||o.selected){const p=(o.t*1.2)%1;c.strokeStyle=glow+`${(.6*(1-p)).toFixed(2)})`;c.beginPath();c.ellipse(0,0,a*(1.2+p*.7),b*(1.2+p*.7),0,0,7);c.stroke();}
-  c.strokeStyle=glow+'.95)';c.lineWidth=lw;arrow();if(o.afloat)wave();
-  c.shadowBlur=0;c.globalCompositeOperation='source-over';c.font=`600 ${Math.round(size*.42)}px Consolas,'Lucida Console',monospace`;c.textAlign='center';c.textBaseline='middle';
-  c.fillStyle='rgba(160,240,255,.95)';c.fillText(ech,0,-b-size*.32);c.fillStyle='rgba(2,10,18,.8)';const tw=c.measureText(label).width+8;c.fillRect(-tw/2,b+size*.2,tw,size*.5);c.fillStyle='#b8f4ff';c.fillText(label,0,b+size*.46);
-  c.restore();return Math.max(a,tw/2)+size*.2;}
+ /* The digital map: a solid counter in its side's colour with the number of soldiers in it, and nothing to decode. */
+ if(o.style==='digital'){const f=Math.max(11,Math.round(size*.56)),short=o.count>=10000?Math.round(o.count/1000)+'k':label;c.font=`800 ${f}px 'Segoe UI',Roboto,Arial,sans-serif`;c.textAlign='center';c.textBaseline='middle';const w=Math.max(f*2,c.measureText(short).width+f*.9)/2,h=f*.78;
+  if(o.selected){c.strokeStyle='#fff';c.lineWidth=2;c.setLineDash([5,4]);c.lineDashOffset=-o.t*14;c.strokeRect(-w-6,-h-6,w*2+12,h*2+12);c.setLineDash([]);}
+  c.shadowColor='rgba(0,0,0,.6)';c.shadowBlur=5;c.shadowOffsetY=2;c.fillStyle=o.color;c.beginPath();c.moveTo(-w,-h);c.lineTo(w,-h);c.lineTo(w,h);c.lineTo(f*.32,h);c.lineTo(0,h+f*.42);c.lineTo(-f*.32,h);c.lineTo(-w,h);c.closePath();c.fill();c.shadowBlur=0;c.shadowOffsetY=0;c.strokeStyle='#fff';c.lineWidth=1.8;c.stroke();
+  c.fillStyle='#fff';c.fillText(short,0,f*.04);
+  if(o.moving){const d=o.dir>=0?1:-1,x0=d*(w+4+((o.t*1.4)%1)*3);c.fillStyle='#fff';c.strokeStyle='#070c13';c.lineWidth=1.4;c.beginPath();c.moveTo(x0,-f*.45);c.lineTo(x0+d*f*.62,0);c.lineTo(x0,f*.45);c.closePath();c.stroke();c.fill();}
+  if(o.afloat){c.strokeStyle='#cfe8f7';c.lineWidth=2;wave();}
+  c.restore();return w+size*.2;}
  /* The medieval map: a painted wooden piece, half chess pawn and half toy soldier, in its side's colour on a round base. */
  if(o.style==='medieval'){const h=size*1.25,ink='#2a1a0e',lit=`rgb(${Math.min(255,r+70)},${Math.min(255,gn+70)},${Math.min(255,bl+70)})`;c.translate(0,size*.55);c.lineWidth=lw;c.strokeStyle=ink;
   if(o.selected){c.strokeStyle='#fff6d0';c.lineWidth=lw*2.4;c.beginPath();c.ellipse(0,0,size*.7,size*.26,0,0,7);c.stroke();c.strokeStyle=ink;c.lineWidth=lw;}

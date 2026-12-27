@@ -394,6 +394,8 @@ body:not(.phone) #legend{left:16px!important;right:auto!important;top:auto!impor
 .phone.keyed #legend{bottom:calc(var(--nav,56px) + 8px);max-height:24vh;font-size:12px;padding:5px 8px}
 .phone.keyed:not(.optOpen:not(#_)) #legend :is(.armykey,small,br){display:none}
 .phone.keyed #legend .keyrow{margin:1px 0}
+/* the key sits above the news line, never under it */
+.phone.keyed:not(.optOpen) #legend{bottom:calc(var(--nav,56px) + 76px)!important}
 
 .warntext{color:#e8c46a}
 .levels.notches{grid-template-columns:repeat(11,1fr);gap:3px}.levels.notches button{font-size:14px}
