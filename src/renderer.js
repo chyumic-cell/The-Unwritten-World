@@ -14,6 +14,7 @@ import {root,chain,borderTier} from './politics.js';import {realm,playerRoot} fr
 import {siteOf,cityBuildings} from './cities.js';import {SEATS,placed} from './council.js';import {deposits,COLOURS} from './goods.js';
 import {ground} from './ground.js';
 import {WAYS} from './ways.js';import {drawHost,figuresFor,figureTime} from './troops.js';
+import {stances,STANCE_COLOUR} from './stance.js';
 import {styleOfView,ramp,tone,landTints,shoreLift,borderDepth,edgeWeight,paintFlat,drawMarks,drawGrid,drawNames} from './styles.js';
 import {regard} from './regions.js';
 import {building,settlement,trees,ruin,broadleaf,conifer,rasterModel} from './models.js';
@@ -72,7 +73,7 @@ function paintTerrain(w    ,lc             ,hmax       ,P      ,from=0,to=P.widt
    }
    const start=last===-2?row:Math.max(0,Math.min(row,last+1)),end=row<bh?row:bh-1;
    if(start<=end){
-    const pc=pick?(inX||wrap)&&(wrapY||y>=0&&y<=H-1)?Math.round(y)*W+Math.min(W-1,Math.round(xc)):-1:0;
+    const pc=pick?(inX||wrap)&&(wrapY||y>=0&&y<=H-1)?(Math.round(ys)%H)*W+Math.min(W-1,Math.round(xc)):-1:0; // the real cell, in every repeat of a joined world, so fog and taps find it
     for(let yy=start;yy<=end;yy++){const k=yy*bw+sx,d=k*4;data[d]=r;data[d+1]=g;data[d+2]=b;data[d+3]=255;if(pick)pick[k]=pc;}
    }
    last=row;
@@ -126,8 +127,8 @@ export class Renderer{
   yield;let s=Float32Array.from(a);for(let p=0;p<2;p++){const t=s.slice();for(let i=0;i<n;i++){if(i%3000===2999)yield;let x=s[i]*2,c=2;for(const j of neighbors(i)){x+=s[j];c++;}t[i]=x/c;}s=t;}yield;this.fogCells=Uint8Array.from(s,x=>Math.round(x));this.fogKey=key;seaSight(Uint8Array.from(this.fogCells,x=>x<200?1:0),key);}
  // Laid over the finished picture through the pick buffer, so hills in hidden land stay hidden at any tilt.
  paintFog(g                         ,pick           ,bw       ,bh       ){const it=this.fogSteps(g,pick,bw,bh);while(!it.next().done);}
- *fogSteps(g                         ,pick           ,bw       ,bh       )                          {const f=this.fogCells,F=styleOfView(this.state.view).fog;if(!f)return;const st=bw>800?4:1,ow=Math.ceil(bw/st),oh=Math.ceil(bh/st),im=new ImageData(ow,oh),D=im.data;
-  for(let y=0;y<oh;y++){if(y%4===3)yield;for(let x=0;x<ow;x++){const k=(y*ow+x)*4,c=pick[Math.min(bh-1,y*st)*bw+Math.min(bw-1,x*st)],al=c<0?255:f[c],u=c<0?x*.05:(c%W)*.09,t=c<0?y*.05:(c/W|0)*.09,m=nz(u,t)*.6+nz(u*2.7+9,t*2.7)*.4;D[k]=F[0]+m*24;D[k+1]=F[1]+m*21;D[k+2]=F[2]+m*18;D[k+3]=al;}}yield;
+ *fogSteps(g                         ,pick           ,bw       ,bh       )                          {const f=this.fogCells,F=styleOfView(this.state.view).fog,st0=styleOfView(this.state.view).id==='digital';if(!f)return;const st=bw>800?4:1,ow=Math.ceil(bw/st),oh=Math.ceil(bh/st),im=new ImageData(ow,oh),D=im.data;
+  for(let y=0;y<oh;y++){if(y%4===3)yield;for(let x=0;x<ow;x++){const k=(y*ow+x)*4,c=pick[Math.min(bh-1,y*st)*bw+Math.min(bw-1,x*st)],al=c<0?255:f[c],plain=st0,u=c<0?x*.05:(c%W)*.09,t=c<0?y*.05:(c/W|0)*.09,m=plain?0:nz(u,t)*.6+nz(u*2.7+9,t*2.7)*.4;D[k]=F[0]+m*24;D[k+1]=F[1]+m*21;D[k+2]=F[2]+m*18;D[k+3]=al;}}yield;
   const o=document.createElement('canvas');o.width=ow;o.height=oh;o.getContext('2d') .putImageData(im,0,0);g.save();g.setTransform(1,0,0,1,0,0);g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';if(st>1)g.filter='blur('+st*1.5+'px)';g.drawImage(o,-st*2,-st*2,ow*st+st*4,oh*st+st*4);g.restore();}
  // The outline of a set of districts, coast included, made of the very lines the borders are drawn with.
  arcs(w    )      {let l=arcMemo.get(w.zones);if(!l){const h=ground(w);arcMemo.set(w.zones,l=sharedArcs(w.zones,W,H,(x,y)=>shoreLift(sample(h,x,y),x,y,nz),(x,y)=>sample(h,x,y)));}return l;}
@@ -153,7 +154,7 @@ export class Renderer{
   // Keep at least a fifth of the world in view so the map can never be lost off-screen.
   const cx=wrap?ox:clamp(ox,width*.2-cw,width*.8),cy=WRAP.y?oy:clamp(oy,height*.2-ch,height*.8);cam.panX+=cx-ox;cam.panY+=cy-oy;this.ox=cx;this.oy=cy;}
  *colorGrid()                             {
-  const {world:w,view:v}=this.state,ordersKey=v.mode==='Ministries'?placed(this.state).map(q=>q.key+q.work.at).join():'',key=JSON.stringify([ordersKey,v.style,v.woods,['Population','Contentment','Regard','Trade'].includes(v.mode)?Math.floor((this.state.sim?.day||0)/30):0,v.mode==='Regard'?this.state.selected:0,v.mode,v.opacity,v.reference,v.scope,v.factor,v.depth,v.parent,v.mode==='Religion'?[this.state.sim?.game?.rel?.ver,(v       ).faithView,(v       ).faithSel,this.state.sim?.game?.faith]:0,['Political','Administration'].includes(v.mode)&&this.sight?this.sight.seen.map((q    ,i       )=>this.sight .stale[i]?q.c:0).join():0]);if(this.colorWorld===w&&this.colorKey===key)return false;this.colorKey='';/* unfinished colours must never pass for finished ones */yield;
+  const {world:w,view:v}=this.state,ordersKey=v.mode==='Ministries'?placed(this.state).map(q=>q.key+q.work.at).join():'',key=JSON.stringify([ordersKey,v.style,v.woods,['Population','Contentment','Regard','Trade'].includes(v.mode)?Math.floor((this.state.sim?.day||0)/30):0,v.mode==='Regard'?this.state.selected:0,v.mode==='Sides'?stances(this.state).map(x=>x[0]).join(''):0,v.mode,v.opacity,v.reference,v.scope,v.factor,v.depth,v.parent,v.mode==='Religion'?[this.state.sim?.game?.rel?.ver,(v       ).faithView,(v       ).faithSel,this.state.sim?.game?.faith]:0,['Political','Administration'].includes(v.mode)&&this.sight?this.sight.seen.map((q    ,i       )=>this.sight .stale[i]?q.c:0).join():0]);if(this.colorWorld===w&&this.colorKey===key)return false;this.colorKey='';/* unfinished colours must never pass for finished ones */yield;
   const colors=this.colors,dim=['Culture','Language','Ethnicity','Religion'].indexOf(v.mode),pal=palette.map(rgb),home=referencePopulation(w,v.reference,v.scope),
   political=w.provinces.map((p    )=>{const ancestors=chain(w,p.id).reverse();let id=root(w,p.id);if(v.mode==='Provinces')return nationalColor(p.index);if(this.sight?.stale[p.index])return nationalColor(this.sight.seen[p.index] .c);if(v.mode==='Administration'){const parent=v.parent,at=parent?ancestors.indexOf(parent):-1;id=at>=0?ancestors[at+1]||parent:ancestors[Math.min(v.depth,ancestors.length-1)];}const sovereign=root(w,p.id),color=nationalColor(w.nodes[sovereign].color);if(v.mode==='Administration'){let c=color            ;const lv=ancestors.slice(1,-1),TINT=[[214,96,74],[84,150,196],[222,176,72],[112,170,104],[164,112,186],[70,164,158]];lv.slice(0,parentDepth(v)).forEach((u       ,k       )=>{const q=w.nodes[u].color%6;if(k===0)c=c.map((n,j)=>n*.5+TINT[q][j]*.5);else{const d=[-24,16,-8,28,2,-34][q]/k;c=c.map((n,j)=>clamp(n+d+(j===q%3?14/k:0),0,255));}});return c;}void id;return color;});
   const bcol=styleOfView(v).flat?landTints(styleOfView(v),w,v.woods!==false):biomeColors(w),blend=(a         ,b         ,t       )=>a.map((c,i)=>lerp(c,b[i],t));
@@ -161,6 +162,7 @@ export class Renderer{
   // One figure for each district, spread over the colours of the map in use: people to the land, or how content they are.
   const st=styleOfView(v),known=(k       )=>!this.sight||this.sight.lv[k]>0&&!this.sight.stale[k];let scaleOf                            =null;
   if(v.mode==='Population'){const d=w.provinces.map((p    )=>p.population/Math.max(1,p.footprint.length)),top=d.slice().sort((a       ,b       )=>a-b)[Math.floor(d.length*.96)]||1;scaleOf=k=>ramp(st.people,Math.sqrt(d[k]/top));}
+  else if(v.mode==='Sides'){const side=stances(this.state);scaleOf=k=>STANCE_COLOUR[side[k]];}
   else if(v.mode==='Contentment'&&gm?.stab)scaleOf=k=>ramp(st.calm,(gm.stab[k]-15)/75);
   else if(v.mode==='Trade'&&gm?.sector){const cols=SECTOR_COLOURS.map(rgb);scaleOf=k=>tone(st,cols[gm.sector[k]||0]);} /* each district in the colour of its sector of business */
   /* What the chosen place thinks of every other: green is friendly, red is hostile, no colour is indifferent. */
@@ -265,7 +267,7 @@ export class Renderer{
   if(!done){j.view=this.viewNow();Object.assign(this,mine);return;}
   this.job=null;if(j.main){if(j.draft){this.lines=null;this.started='';}else this.hurry=false;this.spare=mine.buf;this.view(this.vw,this.vh);this.onready?.();if(j.draft){this.refine();this.hurry=true;}}else Object.assign(this,mine);this.wanted=true;}
  // The whole world, small and soft: what is seen at the edges while the map is moved further than the sharp picture reaches.
- *wideSteps(key       )                          {const w=this.state.world,st=styleOfView(this.state.view),scale=1000/(W*3),bw=1000,bh=Math.ceil((H*3*this.angle+110)*scale),image=new ImageData(bw,bh),pick=new Int32Array(bw*bh).fill(-1),P0={width:bw,height:bh,ox:0,oy:0,scale,angle:this.angle,up:this.up,detail:false,wrap:false,data:image.data,pick},tilt=this.tilt;
+ *wideSteps(key       )                          {const w=this.state.world,st=styleOfView(this.state.view),scale=1000/(W*3),bw=1000,bh=Math.ceil((H*3*this.angle+110)*scale),image=new ImageData(bw,bh),pick=new Int32Array(bw*bh).fill(-1),P0={width:bw,height:bh,ox:0,oy:0,scale,angle:this.angle,up:this.up,detail:false,wrap:WRAP.x,wrapY:WRAP.y,data:image.data,pick},tilt=this.tilt;
   if(st.flat){const hs=new Float32Array(bw*bh);for(let y=0;y<bh;y+=32){paintFlat(w,st,this.landColors,P0,nz,{y0:y,y1:y+32,hs});yield;}}else for(let x=0;x<bw;x+=8){paintTerrain(w,this.landColors,this.hmax(w),P0,x,x+8);yield;}
   const show=document.createElement('canvas');show.width=bw;show.height=bh;const g=show.getContext('2d') ;g.putImageData(image,0,0);yield* this.fogSteps(g,pick,bw,bh);this.wide={ox:0,oy:0,scale,tilt,res:1,bw,bh,mx:0,my:0,show};this.wideKey=key;}
  // ---- moving about ------------------------------------------------------------------------------------------
@@ -514,7 +516,7 @@ export class Renderer{
   figureTime.left=Infinity;
   const readout=document.getElementById('cameraReadout'),said=`${Math.round(cam.zoom*100)}% · tilt ${Math.round(this.tilt)}° · 1 map unit ≈ ${this.state.world.settings.size} km`;if(readout&&readout.textContent!==said)readout.textContent=said;this.minimap(width,height);this.frames.push(performance.now()-start);if(this.frames.length>100)this.frames.shift();
  }
- living(c                         ,width       ,height       ){this.inRows(height,0,()=>{const copies=this.copies(width,0);this.drawPings(c,width,height,copies);this.drawFreight(c,copies);if(this.state.view.symbols!==false)this.drawMarkers(c,width,height,copies);else this.markerBoxes=[];});}
+ living(c                         ,width       ,height       ){const boxes      =[];/* what can be tapped, in every repeat of the map */this.inRows(height,0,()=>{const copies=this.copies(width,0);this.drawPings(c,width,height,copies);this.drawFreight(c,copies);if(this.state.view.symbols!==false)this.drawMarkers(c,width,height,copies);else this.markerBoxes=[];boxes.push(...this.markerBoxes);});this.markerBoxes=boxes;}
  marks    =null;marksAt=0;marksCanvas=document.createElement('canvas');
  paintMarks(width0       ,height0       ,dpr0       ,now       ){const dpr=Math.min(dpr0,2),mx=Math.round(width0*.12),my=Math.round(height0*.12),width=width0+2*mx,height=height0+2*my,cv=this.marksCanvas,bw=Math.round(width*dpr),bh=Math.round(height*dpr);if(cv.width!==bw||cv.height!==bh){cv.width=bw;cv.height=bh;}const c=cv.getContext('2d') ,boxes=this.markerBoxes;c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,bw,bh);c.setTransform(dpr,0,0,dpr,0,0);
   this.marksAt=now;this.marks={ox:this.ox,oy:this.oy,scale:this.scale,res:dpr,bw,bh,mx,my,show:cv};this.ox+=mx;this.oy+=my;try{this.living(c,width,height);}finally{this.ox-=mx;this.oy-=my;this.markerBoxes=boxes;}}
@@ -531,7 +533,7 @@ export class Renderer{
   // International borders get a soft dark halo so they read over any terrain; finer lines stay dotted.
   const halo=this.borderPaths.country;if(halo&&!st.flat){c.lineWidth=5.5*bf/this.scale;c.strokeStyle='rgba(10,12,12,.22)';c.setLineDash([]);c.stroke(halo);}
   for(const [kind] of LADDER){const path=this.borderPaths[kind];if(!path)continue;const style=styleFor(kind,st.border);const inner=kind==='province'||kind==='internal',lw=inner?Math.max(style.width*bf,kind==='internal'?1.5:1.2):0;if(!st.flat&&inner&&!st.border?.[kind]){c.save();c.setLineDash([]);c.lineWidth=(lw+1.4)/this.scale;c.strokeStyle='rgba(8,10,10,.55)';c.stroke(path);c.restore();} // districts: a soft dark edge under a light dash, so they read on snow and on forest alike
-   /* district lines keep a readable thickness however many provinces share the map */c.lineWidth=(inner?lw:style.width*bf)/this.scale;if(st.id==='digital'&&kind==='country'){c.save();c.setLineDash([]);c.globalCompositeOperation='lighter';for(const [m,a] of [[9,.1],[5,.2]]){c.lineWidth=m*bf/this.scale;c.strokeStyle=`rgba(60,190,255,${a})`;c.stroke(path);}c.restore();c.lineWidth=style.width*bf/this.scale;}
+   /* district lines keep a readable thickness however many provinces share the map */c.lineWidth=(inner?lw:style.width*bf)/this.scale;if(false){c.save();c.setLineDash([]);c.globalCompositeOperation='lighter';for(const [m,a] of [[9,.1],[5,.2]]){c.lineWidth=m*bf/this.scale;c.strokeStyle=`rgba(60,190,255,${a})`;c.stroke(path);}c.restore();c.lineWidth=style.width*bf/this.scale;}
    if(!st.flat&&(kind==='state'||kind==='major'||isHigh(kind))){c.save();c.setLineDash([]);c.lineWidth*=kind!=='major'?2.5:2.1;c.strokeStyle=kind!=='major'?'rgba(255,238,190,.5)':'rgba(255,238,190,.26)';c.stroke(path);c.restore();}c.strokeStyle=style.color;c.setLineDash(style.dash.map(n=>n*(inner?Math.max(bf,.8):bf)/this.scale));c.stroke(path);}if(this.glowPath){c.setLineDash([]);c.strokeStyle='#fff3c4';c.lineWidth=2.2/this.scale;c.stroke(this.glowPath);}c.restore();}
   const {world:w,view:v}=this.state,shown=(p    )=>p&&(!this.sight||this.sight.lv[p.index])?p:null,selected=shown(w.provinces.find((p    )=>p.id===this.state.selected)),home=shown(w.provinces.find((p    )=>p.id===v.reference)),cell=3*this.scale;
   if(st.flat)drawGrid(this,c,st,width,height);{if(v.names)drawNames(this,c,st,width,height,copies,new Set([selected,home].filter(Boolean)));}
