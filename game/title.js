@@ -1,7 +1,7 @@
 // The first screen: the painted scene with buttons that go down when pressed. It stands in the page itself, so it is there before any
 // of the game has loaded, and nothing is generated or opened until something on it is chosen.
 import {thunk} from './sound.js';import {openForm,onWorld,         } from './worldform.js';
-const $=(id       )=>document.getElementById(id)       ,small='(max-width:760px),(max-height:520px),(pointer:coarse) and (max-width:1180px)';
+const $=(id       )=>document.getElementById(id)       ,small='(max-width:900px),(max-height:520px),(pointer:coarse) and (max-width:1180px)';
                                                                                     
 export function titleSay(text       ,bad=false){$('titleSay').textContent=text;$('titleSay').classList.toggle('bad',bad);}
 /** Waits for the player to choose. Loading offers the game kept in this browser or a saved file; with nothing kept it goes straight to the file. */

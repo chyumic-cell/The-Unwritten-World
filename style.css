@@ -460,3 +460,9 @@ body:not(.phone) .statusline{width:max-content;max-width:min(560px,60vw)}
 .askbox.dealbox{display:flex;flex-direction:column;overflow:hidden}.askbox.dealbox>*{flex:none}.askbox.dealbox>:is(.x,[aria-label^=Close]):first-child{position:absolute;top:8px;right:10px;z-index:2}.askbox.dealbox{position:relative}.askbox.dealbox>.askbody{flex:1 1 auto;min-height:0;max-height:none;overflow:auto}
 /* on a computer the army's card stands beside the open town, not on it */
 body:not(.phone):has(#inspector:not([hidden])) #armyCard{left:345px}
+/* bigger screens: History stands where Government does, beside your own card; the key gives way to an open town or army; a question lies on top of everything */
+body:not(.phone) aside#chronicle{right:300px;top:var(--topH,150px);bottom:auto;width:min(400px,calc(100vw - 640px));max-height:calc(100dvh - var(--topH,150px) - 84px)}
+body:not(.phone) aside#inspector{bottom:124px}body:not(.phone) #armyCard{left:16px;width:318px;bottom:124px;max-height:calc(100dvh - 290px);z-index:17}body:not(.phone):is(.showInspector,.armyOpen) #legend{display:none}
+body:not(.phone) #cameraReadout{display:none}#floaters .floater{min-height:40px}
+/* sideways phone: a passing message stands on the right while the left is in use by the news */
+@media(orientation:landscape) and (min-width:560px){.phone:not(.sheet):not(.armyOpen):not(.askOpen) .statusline{left:calc(46vw + 14px);right:8px}.phone.said:not(#_):not(.sheet):not(.armyOpen):not(.askOpen) #floaters{bottom:calc(var(--nav) + 8px)}}

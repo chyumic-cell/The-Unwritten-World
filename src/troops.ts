@@ -57,9 +57,6 @@ function soldierMesh(m:Mesh,L:Look,col:number[],step:number,seated=false,aim=fal
 function hat(m:Mesh,h:string,col:number[],z:number){const H=(c:number[],r=.112,t=.09)=>{cone(m,0,0,z+.1,r,t,c,9,r*.6);cone(m,0,0,z+.1+t,r*.6,.04,c,9,.001);};
  switch(h){
   case 'goggles':H([92,74,56]);blk(m,.09,0,z+.1,.03,.16,.045,[140,220,255]);break;
-  case 'crest':H([150,160,166]);blk(m,0,0,z+.2,.2,.03,.08,[194,58,48]);break;
-  case 'visor':{const st=[126,134,140];cone(m,0,0,z+.0,.125,.15,st,10,.122);cone(m,0,0,z+.15,.122,.06,st,10,.085);cone(m,0,0,z+.21,.085,.035,mul(st,1.08),10,.001); /* a rounded steel helmet */
-   ext(m,.1,.135,[[-.1,z+.03],[-.11,z+.1],[-.08,z+.16],[.08,z+.16],[.11,z+.1],[.1,z+.03]],mul(st,.9)); /* face plate with cut corners */blk(m,.137,0,z+.105,.008,.15,.025,[20,20,20]); /* visor slit */break;}
   case 'brodie':cone(m,0,0,z+.15,.2,.02,[110,118,80],10,.2);H([110,118,80],.11,.06);break;
   case 'hood':cone(m,-.01,0,z+.02,.14,.24,[61,74,50],8,.04);break;
   case 'cap':blk(m,0,0,z+.15,.21,.21,.07,mul(col,.6));blk(m,.12,0,z+.15,.07,.15,.015,[24,24,24]);break;
@@ -67,7 +64,7 @@ function hat(m:Mesh,h:string,col:number[],z:number){const H=(c:number[],r=.112,t
   case 'wrap':cone(m,0,0,z+.06,.125,.16,[230,220,196],9,.09);blk(m,.08,0,z+.06,.04,.18,.06,[230,220,196]);break;
   case 'hardhat':cone(m,0,0,z+.14,.16,.015,[242,194,48],10,.16);H([242,194,48],.11,.08);break;
   case 'fur':cone(m,0,0,z+.1,.13,.15,[138,106,72],9,.11);break;
-  case 'horns':H([106,127,154]);for(const y of [-1,1]){const f=m.vertices.length;cone(m,0,0,0,.03,.14,[239,230,207],6);xf(m,f,p=>[p[0],y*.1+y*p[2]*.35,z+.17+p[2]*.7]);}break;
+  case 'raider':H([106,127,154]);break;
   case 'skull':ball(m,.005,0,z-.005,.112,[238,232,216]);blk(m,.1,-.035,z+.1,.02,.03,.03,[20,20,20]);blk(m,.1,.035,z+.1,.02,.03,.03,[20,20,20]);blk(m,-.05,0,z+.2,.06,.03,.1,[176,42,42]);break;
   case 'beret':cone(m,.02,0,z+.15,.13,.04,[122,42,58],9,.12);break;
   case 'ushanka':blk(m,0,0,z+.13,.23,.24,.1,[107,84,64]);blk(m,0,-.12,z+.03,.1,.03,.12,[107,84,64]);blk(m,0,.12,z+.03,.1,.03,.12,[107,84,64]);break;
@@ -75,26 +72,18 @@ function hat(m:Mesh,h:string,col:number[],z:number){const H=(c:number[],r=.112,t
   case 'boonie':cone(m,0,0,z+.15,.21,.02,[106,115,70],10,.21);H([106,115,70],.1,.06);break;
   case 'whitehood':cone(m,-.01,0,z+.02,.14,.24,[238,243,246],8,.04);break;
   case 'tanker':H([62,58,50],.118,.08);blk(m,.08,0,z+.17,.03,.16,.04,[140,220,255]);break;
-  case 'plume':H([196,64,58],.11,.04);{const f=m.vertices.length;cone(m,0,0,0,.035,.24,[243,236,216],6);xf(m,f,p=>[p[0]-p[2]*.2,p[1],z+.16+p[2]]);}break;
   case 'kepi':blk(m,0,0,z+.14,.19,.19,.13,mul(col,.6));blk(m,.11,0,z+.14,.07,.14,.015,[24,24,24]);break;}}
 function weaponMesh(m:Mesh,a:string,col:number[],z0:number,step:number){const bob=Math.sin(step)*.02,y=.17;
  const stick=(x0:number,z1:number,x1:number,z2:number,w:number,c:number[],yy=y)=>{const len=Math.hypot(x1-x0,z2-z1),f=m.vertices.length;blk(m,0,yy,0,w,w,len,c);const ang=Math.atan2(x1-x0,z2-z1);xf(m,f,p=>{const c2=Math.cos(ang),s=Math.sin(ang);return [x0+p[0]*c2+p[2]*s,p[1],z1-p[0]*s+p[2]*c2];});};
  switch(a){
-  case 'pike':stick(.05,.1,.16,1.55+bob,.03,WOOD);stick(.16,1.4+bob,.18,1.62+bob,.05,METAL);blk(m,.13,-.02,z0-.22,.03,.24,.5,[43,79,115]);blk(m,.145,-.02,z0+.1,.01,.14,.06,[190,227,245]);break;
+  case 'riot':stick(-.06,z0,.2,z0+.4,.045,[58,58,58]);/* a rifle beside a riot shield */blk(m,.13,-.02,z0-.22,.03,.24,.5,[43,79,115]);blk(m,.145,-.02,z0+.1,.01,.14,.06,[190,227,245]);break;
   case 'rifle':stick(-.06,z0,.2,z0+.4,.045,[58,58,58]);stick(-.07,z0-.02,.0,z0+.1,.06,WOOD);break;
   case 'longrifle':stick(-.12,z0-.05,.26,z0+.55,.04,[58,58,58]);break;
   case 'scope':stick(-.06,z0+.02,.24,z0+.36,.045,[58,58,58]);blk(m,.08,y,z0+.2,.1,.05,.04,[24,24,24]);break;
   case 'smg':blk(m,.12,y-.04,z0+.1,.22,.05,.07,[58,58,58]);break;
-  case 'blade':stick(.08,z0+.02,.24,z0+.42+bob,.04,METAL);break;
-  case 'greatblade':stick(.04,z0+.0,.28,z0+.78+bob,.06,METAL);blk(m,.06,y,z0+.06,.12,.04,.03,WOOD);break;
-  case 'lance':stick(0,z0+.12,.7,z0+.0,.035,WOOD);break;
-  case 'bow':for(let k=0;k<5;k++){const a0=-.9+k*.36,a1=a0+.36;stick(.1+Math.cos(a0)*.25,z0+.18+Math.sin(a0)*.3,.1+Math.cos(a1)*.25,z0+.18+Math.sin(a1)*.3,.035,WOOD);}break;
   case 'tool':stick(.06,.15,.16,z0+.65,.035,WOOD);blk(m,.2,y,z0+.62,.16,.04,.04,METAL);break;
   case 'pick':stick(.06,.2,.18,z0+.55,.035,WOOD);stick(.08,z0+.52,.32,z0+.6,.045,METAL);break;
-  case 'crossbow':blk(m,.14,y-.06,z0+.14,.3,.05,.05,WOOD);blk(m,.26,y-.06,z0+.06,.03,.2,.2,[90,90,90]);break;
-  case 'axe':stick(.06,.2,.2,z0+.55,.035,WOOD);blk(m,.22,y,z0+.46,.12,.03,.14,METAL);{const f=m.vertices.length;drum(m,0,0,0,.15,.03,mul(col,.78),true,10);xf(m,f,p=>[p[1]+.1,-.16+p[0]*.1,z0+.16+p[2]]);}break;
   case 'torch':stick(.08,.2,.16,z0+.52,.035,WOOD);ball(m,.17,y,z0+.5+bob,.055,[255,170,50],1.4);break;
-  case 'spear':stick(.06,.1,.16,1.3+bob,.03,WOOD);stick(.16,1.22+bob,.17,1.38+bob,.05,METAL);{const f=m.vertices.length;ball(m,0,0,0,.14,[239,227,200],2.6);xf(m,f,p=>[.12+p[1]*.25,-.05+p[0]*.2,z0-.24+p[2]]);}break;
   case 'tube':stick(-.14,z0+.28,.3,z0+.38,.09,[85,96,74]);break;}}
 // Vehicles, one unit being a soldier's height: a plated war-truck, a tank, an armoured bus, a sand-sailer, a gun, a motorbike.
 // A solid stretched along x from x0 to x1 with a given cross-section (points [y,z], clockwise seen from the front):
@@ -148,7 +137,7 @@ function vehicleMesh(m:Mesh,kind:string,col:number[]){const body=mul(col,.9),dar
 // Boats for crossing water, bow towards +x: a fast open skiff for the sea raiders, a landing craft for peoples who
 // ride machines, and a patched motor launch for everyone else. Built like the trucks: hull sections with their bottom
 // corners cut, tapering to the bow, so no edge is a plain box corner.
-function boatMesh(m:Mesh,L:Look,col:number[]){const kind=L.head==='horns'?'long':['truck','tank','wagon','gun','sail'].includes(L.ride)?'craft':'launch';
+function boatMesh(m:Mesh,L:Look,col:number[]){const kind=L.head==='raider'?'long':['truck','tank','wagon','gun','sail'].includes(L.ride)?'craft':'launch';
  const hull=kind==='long'?[206,204,192]/* sun-faded fibreglass */:kind==='craft'?mix(col,OLIVE,.55):[164,152,128],dk=mul(hull,.7),h=.26;
  // a hull cross-section of half-width w, bottom at z0, chamfer k: clockwise from the front, like cut()
  const sec=(w:number,z0:number,k:number)=>[[-w+k,z0],[-w,z0+k],[-w,h],[w,h],[w,z0+k],[w-k,z0]];
@@ -217,7 +206,7 @@ export function drawHost(c:CanvasRenderingContext2D,x:number,y:number,u:number,L
  const spots=formation(L.form,o.n,o.seed).map(([fx,fy],i)=>({fx,fy,i})).sort((a,b)=>a.fy-b.fy);let half=.3;for(const s of spots)half=Math.max(half,Math.abs(s.fx)+.35);
  const dpr=(typeof window!=='undefined'&&window.devicePixelRatio)||1,px=Math.max(8,Math.round(u*1.18*Math.min(2,dpr)/2)*2),k=px/(u*1.18),col=hexRgb(color),ck=color+JSON.stringify(L);
  // on water the host goes in boats, three soldiers to a boat, in a column with wakes behind them
- if(o.sea){const raid=L.head==='horns',seats=raid?[-.85,-.45,-.05,.35,.72]:[-.45,0,.4],boats=1/* one boat for the whole army: only a picture */,bp=Math.round(px*1.35),bs=sprite('b'+ck,bp,m=>{boatMesh(m,L,col);for(const bx of seats){const f=m.vertices.length;soldierMesh(m,{...L,ride:''},col,0);xf(m,f,p=>[p[0]*.85+bx,p[1]*.85,p[2]*.85+.22]);}});
+ if(o.sea){const raid=L.head==='raider',seats=raid?[-.85,-.45,-.05,.35,.72]:[-.45,0,.4],boats=1/* one boat for the whole army: only a picture */,bp=Math.round(px*1.35),bs=sprite('b'+ck,bp,m=>{boatMesh(m,L,col);for(const bx of seats){const f=m.vertices.length;soldierMesh(m,{...L,ride:''},col,0);xf(m,f,p=>[p[0]*.85+bx,p[1]*.85,p[2]*.85+.22]);}});
   for(let i=boats-1;i>=0;i--){const gap=raid?2.9:1.7,bx=x+(-i*gap+(boats-1)*gap/2)*o.dir*u,by=y+(i%2?.42:-.05)*u;
    if(o.moving){c.save();c.strokeStyle='rgba(235,245,250,.75)';c.lineWidth=Math.max(1,u*.05);const sw=Math.sin(o.t*6+i)*u*.04;c.beginPath();const st=raid?1.05:.75;c.moveTo(bx-o.dir*u*st,by-u*.02);c.lineTo(bx-o.dir*u*(st+.85),by-u*.2+sw);c.moveTo(bx-o.dir*u*st,by+u*.06);c.lineTo(bx-o.dir*u*(st+.85),by+u*.26-sw);c.stroke();c.restore();}
    put(c,bs,bx,by+Math.sin(o.t*2.2+i)*u*.025,o.dir,bp/(u*1.9));}
