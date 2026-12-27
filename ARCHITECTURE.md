@@ -16,7 +16,7 @@ Dependency-free TypeScript modules compiled to browser ES modules using Node 24 
 
 `app.ts`: controls, inspector, comparison ranking, political preview and confirmation. No simulation logic hidden in the UI. `smoke.ts`: reversible browser validation of all modes, projection/picking and persistence. `persistence.ts`: typed-buffer encoding, version validation and IndexedDB storage. Files include world arrays, tree, random-stream descriptors, history, clock, events/orders, camera and UI selection. No migration exists yet: reject unsupported versions clearly.
 
-`tools/build.mjs`: creates dist/. `tools/serve.mjs`: loopback-only static server. `tools/benchmark.mjs`: measured headless report. `tests/world.test.mjs`: deterministic behavioral regressions.
+`tools/build.mjs`: turns src/ into game/, which the page loads. `tools/serve.mjs`: loopback-only static server. `tools/benchmark.mjs`: measured headless report. `tests/world.test.mjs`: deterministic behavioral regressions.
 
 ## Future boundaries
 
