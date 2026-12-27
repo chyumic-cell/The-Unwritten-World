@@ -65,7 +65,7 @@ export const KITS2:Kit[]=[
  o:[['Claim the ruler\'s share','Coin now; some anger.','c.06 s-1','harsh','The ruler\'s share from the wreck reached the treasury; {c} protested.'],['Reward the rescuers','Costs coin; wins hearts.','c-.02 s4','kind','The rescuers of {p} were honoured by you.'],['Return the cargo to the owners','Honest, and noted abroad.','c-.01 s2','cautious','The cargo was returned and {c} spread the word.']],
  f:['Build a lighthouse','Hang the wreckers','Leave it']},
 {id:'tutorfight',cat:'Court',w:.18,when:'peace',t:'The tutors of the government disagree about how to teach {a}. {b}.',
- A:['the heir','the rich young people','the ruler\'s children','the clerks\' sons','the officers\' sons','the daughters of the government','the foreign hostages','the orphans'],
+ A:['the heir','the rich young people','the ruler\'s children','the clerks\' sons','the officers\' sons','the ministers\' daughters','the foreign hostages','the orphans'],
  B:['One wants only old books','One wants only shooting','One wants languages','One refuses to teach girls','One has been drinking','One teaches all with songs','One tells stories of ancient wars','One has fallen in love with a pupil'],
  C:['an old scholar','a veteran captain','a poet','a priest','a foreign tutor','a blind historian'],
  D:['The children have learned very different things.','One pupil can recite the whole song of the founder.','A lesson ended in a food fight.','The pupils took sides.','A letter of complaint arrived from a parent.','The library has become much busier.'],

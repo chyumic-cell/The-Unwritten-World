@@ -37,7 +37,7 @@ export function neighbors(i       ){const x=i%W,y=Math.floor(i/W);return [x>0?i-
 // A talent on a bell curve, 0 to beyond 10 (shown as 1 to 100+): most people sit near 50. With a spread of 20 points,
 // about 1 in 4 reaches 64, 1 in 10 reaches 76, 1 in 20 reaches 83 and 1 in 100 reaches 97. The worst are as rare as the best, and nothing caps it.
 export const rollSkill=(r           )=>{const z=Math.sqrt(-2*Math.log(Math.max(1e-9,r())))*Math.cos(2*Math.PI*r());return Math.max(.1,5+z*2);};
-export const pts=(v       )=>Math.max(1,Math.round(v*10));
+export const pts=(v       )=>Math.min(100,Math.max(1,Math.round(v*10)));
 // How rare a score is, in words. Thresholds come from the bell curve above.
 export const rarity=(v       )=>{const p=pts(v);return p>=96?'top 1%, a unicorn':p>=83?'top 5%':p>=76?'top 10%':p>=63?'top 25%':p<=3?'bottom 1%':p<=17?'bottom 5%':p<=24?'bottom 10%':p<=37?'bottom 25%':'middling';};
 export const rareTag=(v       )=>{const r=rarity(v);return r==='middling'?'':r.replace(', a unicorn',' ★');};

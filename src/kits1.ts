@@ -65,7 +65,7 @@ export const KITS1:Kit[]=[
  o:[['Approve it with a fee','Coin now, goodwill later.','c.05 s1','cautious','The fair at {p} gave {a} a day to remember.'],['Pay for the fair yourself','The people love it.','c-.05 s5 w.02','kind','You paid for the fair, and {c} sang your praises.'],['Cancel it for safety','The stallholders curse you.','s-3 c.01','harsh','The stallholders grumbled after the fair was cancelled.']],
  f:['Make it a yearly tradition','Fine the troublemakers','Let it be']},
 {id:'woodtheft',cat:'Land',w:.28,t:'Woodcutters in {p} have been caught cutting in {a}. {b}.',
- A:['the state forest','a sacred grove','the warlord\'s coppice','the common wood','the shipwrights\' reserve','the hunting park'],
+ A:['the state forest','a sacred grove','the warlord\'s woodland','the common wood','the shipwrights\' reserve','the hunting park'],
  B:['They say the winter was too cold to ask','They claim the wood was always theirs','The rangers shot an arrow too close','Children carried the logs','The oldest tree is now a stump','A boy hid in a hollow tree and watched'],
  C:['the head ranger','a charcoal burner','a widow\'s family','a warlord\'s manager','a village priest','a carpenter'],
  D:['A pile of firewood was found in the church.','The ranger\'s dog is missing.','Three villages say they know nothing.','A stern sign was put up.','Shipwrights complain of the shortage.','The wood is thinner every year.'],
