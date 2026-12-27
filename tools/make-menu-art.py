@@ -22,5 +22,8 @@ wide = Image.composite(soft, wide, edge.filter(ImageFilter.GaussianBlur(6))); wi
 def piece(name, box, fade, q=86):
     c = S.crop(box); c.putalpha(feather(c.size, *fade)); c.save(f'art/{name}.webp', quality=q, method=6)
 piece('menu-name', (100, 40, 846, 480), (45, 30, 45, 24), 90)
-piece('menu-man', (828, 0, 1672, 941), (60, 50, 26, 230))
+# His hair touches the top of the picture, so more sky goes above it before the edge fades.
+UP = 100; man = S.crop((828, 0, 1672, 941)); tall = Image.new('RGB', (man.width, man.height + UP))
+tall.paste(man.crop((0, 0, man.width, 3)).resize((man.width, UP + 2)).filter(ImageFilter.GaussianBlur(12)), (0, 0)); tall.paste(man, (0, UP))
+tall.putalpha(feather(tall.size, 60, 90, 26, 230)); tall.save('art/menu-man.webp', quality=86, method=6)
 piece('menu-land', (0, 455, 850, 770), (0, 70, 0, 60))
