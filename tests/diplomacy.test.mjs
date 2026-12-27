@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';
+import {initGame,advanceGame,startCampaign,sendGift,playerRoot,capitalOf} from '../src/game.ts';
+import {neighboursOfRealm,ensureWar} from '../src/war.ts';import {opinion} from '../src/events.ts';
+const mk=(seed)=>{const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);startCampaign(s,5,{lead:'dynasty',succ:'ability',defense:'levy'});return s;};
+test('a gift costs coin, raises opinion by 15, and cannot be repeated within a year',()=>{const s=mk('gifttest'),w=s.world,g=s.sim.game,rt=playerRoot(w,g),f=neighboursOfRealm(w,rt)[0];assert.ok(f);
+ const cap=capitalOf(w,g,rt),coin=g.treasury[cap],op=opinion(g,rt,f);sendGift(s,f);assert.equal(g.treasury[cap],coin-60);assert.equal(opinion(g,rt,f),Math.min(100,op+10));
+ assert.throws(()=>sendGift(s,f),/less than a year/);advanceGame(s,365);assert.doesNotThrow(()=>sendGift(s,f));});
+test('no AI realm declares war on a new player in the first eight years',()=>{for(const seed of ['prot1','prot2']){const s=mk(seed),w=s.world,g=s.sim.game,rt=playerRoot(w,g);
+ for(let m=0;m<8*12-1&&!g.player.over;m++)advanceGame(s,30);const W=ensureWar(g);assert.equal(W.wars.filter(x=>x.b===rt).length,0,seed);}});

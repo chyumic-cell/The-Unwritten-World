@@ -1,0 +1,22 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
+import {initGame,startCampaign,playerRoot,advanceGame,validateGame,sovereign,openDecisions,resolve} from '../src/game.ts';
+import {declareWar,atWar} from '../src/war.ts';import {credibility} from '../src/oaths.ts';import {opinion} from '../src/events.ts';
+function setup(){const s={world:generate({seed:'pact-test',count:100})};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});advanceGame(s,30);
+ const pr=playerRoot(s.world,g),all=[...new Set(s.world.provinces.map((_,i)=>sovereign(s.world,i)))].filter(r=>r!==pr);
+ const ally=all.find(b=>!atWar(g,b,pr)),att=all.find(a=>a!==ally&&!atWar(g,a,ally)&&!atWar(g,a,pr));
+ (g.guards??=[]).push({a:pr,b:ally,until:s.sim.day+3600,cover:ally});for(const d of g.decisions)if(d.status==='open')d.status='done';
+ declareWar(s,att,ally,'border');return {s,g,pr,ally,att,call:openDecisions(g).find(d=>d.evId==='pactCall')};}
+test('a defence pact brings the player into the war at once, and silence honours it',()=>{const {s,g,pr,ally,att,call}=setup();
+ assert.ok(atWar(g,pr,att),'at war with the attacker as soon as it declares');assert.ok(call,'asked to honour the pact');
+ const before=credibility(g,pr);advanceGame(s,35);assert.ok(atWar(g,pr,att),'still at war when the question is left unanswered');
+ assert.ok(credibility(g,pr)>=before,'keeping the oath does not hurt the realm\'s word');assert.ok((g.guards||[]).some(x=>[x.a,x.b].includes(pr)&&[x.a,x.b].includes(ally)));
+ assert.deepEqual([...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)],[]);});
+test('refusing the call makes peace and breaks the oath, as for a computer court',()=>{const {s,g,pr,ally,att,call}=setup();
+ const before=credibility(g,pr),op=opinion(g,ally,pr);resolve(s,call.id,'refuse');
+ assert.ok(!atWar(g,pr,att),'out of the war');assert.ok(credibility(g,pr)<before,'the realm\'s word is worth less');assert.ok(opinion(g,ally,pr)<op-30,'the ally hates the oath-breaker');
+ assert.ok(!(g.guards||[]).some(x=>[x.a,x.b].includes(pr)&&[x.a,x.b].includes(ally)),'the pact is void');});
+test('the attacker\'s own pact partners are not dragged into its war',()=>{const {s,g,pr,att}=setup();
+ const s2=s;const friend=[...new Set(s2.world.provinces.map((_,i)=>sovereign(s2.world,i)))].find(r=>r!==pr&&r!==att&&!atWar(g,r,att));
+ g.guards.push({a:friend,b:att,until:s.sim.day+3600});const tgt=[...new Set(s2.world.provinces.map((_,i)=>sovereign(s2.world,i)))].find(r=>![pr,att,friend].includes(r)&&!atWar(g,att,r)&&!atWar(g,friend,r));
+ declareWar(s,att,tgt,'border');assert.ok(!atWar(g,friend,tgt),'a pact defends; it does not join the declarer\'s attack');});

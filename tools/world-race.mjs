@@ -1,0 +1,12 @@
+// Does somebody win? Runs a world with no player until one realm rules everything (or the years run out).
+// node tools/world-race.mjs [seed] [provinces] [max years] [kind of planet] [age]
+import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';import {initGame,advanceGame,validateGame,realm,sovereign,capitalOf} from '../src/game.ts';import {landOf} from '../src/sea.ts';import {coloniesOf} from '../src/colonies.ts';
+const [,,seed='race1',N='100',Y='400',pattern='Mixed continents',age='mature']=process.argv,n=Number(N),t0=performance.now(),s={world:generate({seed,count:n,pattern,age})};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);
+const L=landOf(s.world),at={},line=[];const why={};const seenE=new WeakSet();const tally=()=>{for(const e of s.sim.events.slice(-400)){if(e.kind!=='secession'||seenE.has(e))continue;seenE.add(e);const k=/^The colony/.test(e.text)?'colony':/months of unrest/.test(e.text)?'unrest':/took the throne/.test(e.text)?'succession':/years of unrest/.test(e.text)?'longunrest':/lost its war/.test(e.text)?'lostwar':'other';const m=/\((\d+) province/.exec(e.text),z=m?+m[1]:e.text.split(' rose against')[0].split(', ').length;why[k]=why[k]||[0,0];why[k][0]++;why[k][1]+=z;}};
+let bigWars=0,seen=new Set(),col=0,freed=0,prevSt={};
+for(let y=1;y<=Number(Y);y++){for(let m=0;m<12;m++){advanceGame(s,30);tally();for(const x of g.war.wars)if(x.open&&!seen.has(x.id)){seen.add(x.id);if(realm(s.world,x.a).length>=n*.05&&realm(s.world,x.b).length>=n*.05)bigWars++;}}
+ const sz={};s.world.provinces.forEach((_,i)=>{const r=sovereign(s.world,i);sz[r]=(sz[r]||0)+1;});const L2=Object.values(sz).sort((a,b)=>b-a),top=L2[0]/n;for(const t of [.25,.5,.75,1])if(top>=t&&!at[t])at[t]=y;
+ if(y%50===0){const st=s.sim.stats,d=k=>(st[k]||0)-(prevSt[k]||0);let c=0;for(const r of Object.keys(sz))c+=[...coloniesOf(s,r).values()].reduce((t,l)=>t+l.length,0);line.push(`y${y}: ${L2.length} realms, top ${L2.slice(0,4).map(v=>Math.round(v/n*100)+'%').join('/')}, wars ${d('war')}, empire wars ${bigWars}, breakaways ${d('secession')} ${JSON.stringify(why)}, colonial ${c}`);bigWars=0;for(const k in why)delete why[k];prevSt={...st};}
+ if(g.victor)break;}
+const e=[...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)];
+console.log(`${seed} ${n} ${pattern} ${age}: ${g.victor?`WON by ${g.victor.name} in year ${Math.ceil(g.victor.day/360)}`:'no winner'} thresholds ${JSON.stringify(at)} (${Math.round((performance.now()-t0)/1000)}s)${e.length?' ERR '+e.slice(0,3):''}\n  `+line.join('\n  '));

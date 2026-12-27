@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {statSync} from 'node:fs';
+import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';import {initGame,startCampaign,playerRoot,realm,notify} from '../src/game.ts';import {neighboursOfRealm,ensureWar,declareWar} from '../src/war.ts';
+import {SCORE,CALLS,moodOf,callFor,markOf} from '../src/score.ts';
+const make=()=>{const s={world:generate({seed:'score',count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});const g=s.sim.game;return {s,g,w:s.world,pr:playerRoot(s.world,g)};};
+test('every piece of music named has its file, and every mood has more than one',()=>{for(const l of Object.values(SCORE)){assert(l.length>1);for(const n of l)assert(statSync(`audio/${n}.mp3`).size>5e5,n);}for(const n of CALLS)assert(statSync(`audio/${n}.mp3`).size>3e4,n);});
+test('the music follows the realm: good, calm, hard, famine and war',()=>{const {s,g,w,pr}=make(),set=v=>{for(const i of realm(w,pr))g.stab[i]=v;};g.notices.length=0;
+ set(80);assert.equal(moodOf(s),'good');set(50);assert.equal(moodOf(s),'calm');set(20);assert.equal(moodOf(s),'hard');set(80);notify(g,s.sim,'famine',g.player.prov,'hungry');assert.equal(moodOf(s),'hard');
+ const m=markOf(g);assert.equal(callFor(s,m),null);const b=neighboursOfRealm(w,pr)[0];declareWar(s,pr,b,'test',true);assert.equal(moodOf(s),'war');assert.equal(callFor(s,m),'warcry');assert.equal(callFor(s,markOf(g)),null,'a call sounds once');
+ const n=markOf(g);ensureWar(g).battles.push({day:s.sim.day,prov:0,winner:pr,loser:b,dead:9});assert.equal(callFor(s,n),'triumph');const k=markOf(g);ensureWar(g).battles.push({day:s.sim.day+1,prov:0,winner:b,loser:pr,dead:9});assert.equal(callFor(s,k),'lament');});
+test('looking for the mood never changes the game',()=>{const {s,g}=make();ensureWar(g);const a=JSON.stringify(g);moodOf(s);callFor(s,markOf(g));assert.equal(JSON.stringify(g),a);});

@@ -1,0 +1,11 @@
+* -text
+# GitHub's "Download ZIP" is the game itself, ready for itch.io: what is only for making the game stays out of it.
+src export-ignore
+tests export-ignore
+tools export-ignore
+package.json export-ignore
+Launch.cmd export-ignore
+ARCHITECTURE.md export-ignore
+SIMULATION_RULES.md export-ignore
+.gitignore export-ignore
+.gitattributes export-ignore

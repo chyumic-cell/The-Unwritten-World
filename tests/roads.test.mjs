@@ -1,0 +1,23 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';
+import {advanceGame,initGame,validateGame} from '../src/game.ts';
+import {ensureRoads,roadList,levelOf,ROAD_AT,ROAD_NAMES,TOP,validateRoads,traffic,friendly,roadsMonth} from '../src/roads.ts';import {sovereign} from '../src/game.ts';import {addOpinion} from '../src/events.ts';import {ensureTrade} from '../src/trade.ts';
+import {legDays} from '../src/war.ts';
+const start=()=>{const s={world:generate({seed:'roads',count:100})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);return s;};
+const count=s=>{const n=ROAD_NAMES.map(()=>0);for(const r of roadList(s))n[r.level]++;return n;};
+test('a new world starts with tracks and dirt roads, nothing paved',()=>{const s=start();ensureRoads(s);const n=count(s),all=n.reduce((a,b)=>a+b,0);
+ assert.ok(n[1]+n[2]>all*.6,'mostly tracks and dirt roads '+n);assert.equal(n[4]+n[5]+n[6]+n[7],0,'nothing paved at the start '+n);});
+test('roads are built for need: they grow, follow traffic, keep their best as ruins, and stay valid',()=>{const s=start();ensureRoads(s);const paved=()=>roadList(s).filter(r=>r.level>=4).length,p0=paved();
+ advanceGame(s,360*60);assert.ok(paved()>p0,'more paved roads after 60 years');assert.deepEqual(validateRoads(s.world,s.sim.game),[]);assert.deepEqual(validateGame(s.world,s.sim),[]);
+ for(const r of roadList(s))assert.ok(r.peak>=r.level,'a road remembers the best it was');
+ // the kind a way settles at follows its traffic, not its age: the busiest ways end up better than the quietest ones
+ const e=s.world.edges,R=s.sim.game.roads,rows=e.map(x=>({t:traffic(s,x.a,x.b),l:levelOf(R.wear[Math.min(x.a,x.b)+'-'+Math.max(x.a,x.b)]||0)})).filter(r=>r.t>0).sort((x,y)=>x.t-y.t),q=Math.max(1,Math.floor(rows.length/10)),mean=L=>L.reduce((t,r)=>t+r.l,0)/L.length;
+ assert.ok(mean(rows.slice(-q))>=mean(rows.slice(0,q)),'busy ways are at least as good as quiet ones');});
+test('levels follow the wear and a good road makes a march quicker',()=>{assert.equal(levelOf(0),0);assert.equal(levelOf(ROAD_AT[2]),2);assert.equal(levelOf(1e9),TOP);assert.equal(ROAD_NAMES[TOP],'big highway');
+ const s=start(),R=ensureRoads(s),e=s.world.edges[0],k=Math.min(e.a,e.b)+'-'+Math.max(e.a,e.b);R.wear[k]=0;R.peak[k]=0;const slow=legDays(s.world,e.a,e.b);R.wear[k]=1e6;assert.ok(legDays(s.world,e.a,e.b)<=slow);});
+test('roads do not cross into hostile realms: a closed border crumbles and a friendly one is kept',()=>{const s=start();ensureRoads(s);const w=s.world,g=s.sim.game;
+ const cross=w.edges.find(e=>sovereign(w,e.a)!==sovereign(w,e.b));assert.ok(cross,'a border exists');const ra=sovereign(w,cross.a),rb=sovereign(w,cross.b),k=Math.min(cross.a,cross.b)+'-'+Math.max(cross.a,cross.b);
+ assert.ok(friendly(g,ra,rb),'neutral neighbours keep a road');assert.ok(traffic(s,cross.a,cross.b)>0);
+ addOpinion(g,ra,rb,-60);addOpinion(g,rb,ra,-60);assert.equal(friendly(g,ra,rb),false,'cold realms do not');assert.equal(traffic(s,cross.a,cross.b),0);
+ g.roads.wear[k]=1000;g.roads.peak[k]=5;roadsMonth(s);roadsMonth(s);assert.ok(g.roads.wear[k]<1000*.82,'a road into a hostile land fades fast');assert.equal(g.roads.peak[k],5,'what was built is remembered as a ruin');
+ ensureTrade(g).deals.push({a:ra,b:rb});assert.ok(friendly(g,ra,rb),'trade partners keep a road between them');assert.ok(traffic(s,cross.a,cross.b)>0);});
