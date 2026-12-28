@@ -5,7 +5,7 @@
 //   town lives from, for shops and for a park. Fields lie outside. A town by the sea has a pier, a shipping town a port.
 import {W,H,WRAP,clamp,sample,Heap} from './core.ts';
 import {ground} from './ground.ts';
-import {plotsOf,cityBuildings} from './cities.ts';
+import {plotsOf,cityBuildings,townMix,siteOf} from './cities.ts';import {learningOf} from './budgets.ts';
 import {seas} from './sea.ts';
 import {roadList} from './roads.ts';
 
@@ -80,54 +80,92 @@ export function roadsNow(s:any,N:Net):Roads{const w=s.world,g=s.sim?.game,L=new 
  const ways:Way[]=[];for(const q of N.segs){let l=0,b=0;for(const u of q.users){if(L[u]>l)l=L[u];if(B[u]>b)b=B[u];}if(b)ways.push({level:l,peak:b,pts:q.pts,a:q.a,b:q.b});}return {ways,nodes:N.nodes};}
 
 // ---- Towns --------------------------------------------------------------------------------------------------------
+// A town grows the way real ones do: along the roads that lead into it, then down side streets that bend with the land and
+// now and then meet again. Homes face the street they stand on. The whole street plan of a town is worked out once; only
+// the part its people have reached is drawn, so a town spreads from its middle as it grows.
 export const PIER_REACH=9;
-export type Block={prov:number;at:number;x:number;y:number;use:'homes'|'work'|'shops'|'park'|'hall'|'field';homes:number;hub:number;lots:number;v:number;rough?:boolean};
-export type Plan={size:number;lot:number;street:number;place:Map<number,{x:number;y:number;block:Block;lot:number}>;blocks:Block[][];things:{x:number;y:number;kind:string;size:number;at:number;prov:number}[][];ports:({big:boolean;q:Shore}|null)[]};
-// The streets run along these two directions, the way the houses face.
-export const ALONG=[Math.cos(.62),-Math.sin(.62)],DOWN=[Math.sin(.62),Math.cos(.62)];
-const PATTERN=['homes','work','homes','shops','homes','park','homes','homes','work','homes','hall','homes','homes','shops','homes','work','homes','park','homes','homes'] as const;
-const WORK=[['xbarn','xsilo'],['xfactory','xtanks'],['xsite','xyard'],['xdepot','xstacks'],['xhospital','xclinic'],['xbank','xoffice'],['xlab','xdish']];
+export type Street={pts:number[][];parent:number;at:number;len:number;main:boolean;hub:number};
+export type Spot={x:number;y:number;turn:number;street:number;d:number;rank:number;fx:number;fy:number};
+export type Thing={x:number;y:number;kind:string;size:number;prov:number;rank:number;spot?:Spot};
+export type Park={x:number;y:number;r:number;v:number;rank:number;spot:Spot};
+export type Town={streets:Street[];things:Thing[];parks:Park[];shore:Thing[]};
+export type Plan={size:number;street:number;place:Map<number,Spot>;towns:Town[];ports:({big:boolean;q:Shore}|null)[]};
 const hash=(a:number,b=0,c=0)=>{let h=Math.imul(a|0,374761393)+Math.imul(b|0,668265263)+Math.imul(c|0,2147483647)|0;h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
+const WORK=[['barn','silo'],['factory','tanks'],['site','yard'],['depot','stacks'],['hospital','clinic'],['bank','office'],['lab','dish']];
+const turnOf=(fx:number,fy:number)=>((Math.round(Math.atan2(-fx,fy)/(Math.PI/8))%16)+16)%16;
 const plans=new WeakMap<object,{key:string;plan:Plan}>();
-export const wide=(p:Plan)=>[p.lot*4+p.street,p.lot*2+p.street];
-// A point of a block: u along it and v down it, both from 0 to 1 over its lots, on the map.
-export function inBlock(p:Plan,b:Block,u:number,v:number,out=0):number[]{const a=(u-.5)*(p.lot*4+out*2),c=(v-.5)*(p.lot*2+out*2);return [b.x+a*ALONG[0]+c*DOWN[0],b.y+a*ALONG[1]+c*DOWN[1]];}
 export function plan(s:any,N:Net,R:Roads):Plan{const it=planSteps(s,N,R);let r=it.next();while(!r.done)r=it.next();return r.value;}
 export function* planSteps(s:any,N:Net,R:Roads):Generator<void,Plan,void>{const w=s.world,g=s.sim?.game,sector:number[]=g?.sector||[],key=R.ways.map(q=>q.peak).join('')+'|'+sector.join(''),had=plans.get(w.height);if(had&&had.key===key)return had.plan;
- const L=plotsOf(w),size=L.size,lot=size*1.02,street=size*.66,h=w.height as Float32Array,zones=w.zones,bu=lot*4+street,bv=lot*2+street,river=new Uint8Array(W*H);for(const r of w.rivers)for(const c of r)river[c]=1;
- const by=new Map<number,number[][]>();for(const r of R.ways){const half=HALF[r.peak];r.pts.forEach(([x,y])=>{const c=Math.round(y)*W+Math.round(x),l=by.get(c);if(l)l.push([x,y,half]);else by.set(c,[[x,y,half]]);});}
- const out:Plan={size,lot,street,place:new Map(),blocks:[],things:[],ports:[]};
- for(let i=0;i<w.provinces.length;i++){if(i%12===11)yield;const O=L.site[i],plots=L.own[i],blocks:Block[]=[],things:Plan['things'][0]=[],taken=new Set<string>(),q=N.shores[i],big=sector[i]===3,port=q&&(big||q.far<=PIER_REACH)?{big,q}:null;out.blocks.push(blocks);out.things.push(things);out.ports.push(port);
-  const xy=(U:number,V:number)=>[O.x+U*ALONG[0]+V*DOWN[0],O.y+U*ALONG[1]+V*DOWN[1]];
-  const land=(x:number,y:number,r:number)=>{for(const [a,b] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const X=Math.round(x+a),Y=Math.round(y+b);if(X<1||Y<1||X>=W-1||Y>=H-1)return false;const c=Y*W+X;if(h[c]<=.012||zones[c]!==i||river[c])return false;}return true;};
-  const free=(x:number,y:number,r:number)=>{if(!land(x,y,r+.35))return false;if(port){const d=Math.hypot(x-q!.x,y-q!.y);if(d<(big?3.7:1.2)*size)return false;}const X=Math.round(x),Y=Math.round(y);for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++)for(const p of by.get((Y+b)*W+X+a)||[])if((p[0]-x)**2+(p[1]-y)**2<(p[2]+r)**2)return false;return true;};
-  L.hubs[i].forEach((hub,hi)=>{const mine=plots.filter(p=>(p.hub||0)===hi);if(!mine.length)return;const rx=hub.x-O.x,ry=hub.y-O.y,hu=Math.round((rx*ALONG[0]+ry*ALONG[1])/bu),hv=Math.round((rx*DOWN[0]+ry*DOWN[1])/bv),reach=Math.ceil(Math.sqrt(mine.length/4))+4,near:number[][]=[];
-   for(let b=-reach*2;b<reach*2;b++)for(let a=-reach;a<reach;a++){const U=(a+.5)*bu,V=(b+.5)*bv;near.push([Math.hypot(U,V)+hash(a+hu,b+hv,i)*.5*size,hu+a,hv+b]);}near.sort((a,b)=>a[0]-b[0]);
-   let k=0,n=0,rest=0;for(const [,a,b] of near){if(rest>14)break;const id=a+','+b;if(taken.has(id))continue;const [x,y]=xy((a+.5)*bu,(b+.5)*bv);if(!land(x,y,.2))continue;
-    /* no street hangs over the water: where a corner of the block does not stand on land, there are only houses with yards */let rough=false;{const T={x,y} as any;if([[0,0],[1,0],[0,1],[1,1],[.5,0],[.5,1]].some(([u,v])=>{const p=inBlock(out,T,u,v,street);return sample(ground(w),p[0],p[1])<=.003;}))rough=true;}
-    const B:Block={prov:i,at:n,x,y,use:'homes',homes:0,hub:hi,lots:0,rough,v:Math.floor(hash(a,b,i+7)*1000)},spots:number[][]=[];for(let c=0;c<2;c++)for(let d=0;d<4;d++)spots.push(inBlock(out,B,(d+.5)/4,(c+.5)/2));const good=spots.map(p=>free(p[0],p[1],size*.42)),half=(d:number)=>good[d]&&good[d+1]&&good[d+4]&&good[d+5];
-    if(k>=mine.length){/* the last house stands: from here on, fields */if(hi)break;rest++;if(!rough&&good.every(Boolean)&&h[Math.round(y)*W+Math.round(x)]<.22){taken.add(id);B.use='field';B.at=n++;blocks.push(B);}continue;}
-    const want=hi||rough?'homes':PATTERN[n%PATTERN.length],set=(kind:string,d:number)=>{const p=inBlock(out,B,(d+1)/4,.5);things.push({x:p[0],y:p[1],kind,size,at:n,prov:i});};
-    if(want==='work'&&(half(0)||half(2))){const W0=WORK[sector[i]??0]||WORK[0],v=B.v%3;if(half(0))set(W0[0]+'.'+v,0);if(half(2))set(W0[half(0)?1:0]+'.'+v,2);B.use='work';}
-    else if(want==='hall'&&(half(0)||half(2))){if(half(0))set('xhall.'+B.v%3,0);if(half(2))set('xschool.'+B.v%3,2);B.use='hall';}
-    else if(want==='shops'&&good[0]&&good[1]&&good[2]&&good[3]){for(let d=0;d<4;d++)things.push({x:spots[d][0],y:spots[d][1],kind:(d===3&&B.v%2?'xfuel.':'xshop.')+(B.v+d*3)%5,size,at:n,prov:i});B.use='shops';}
-    else if(want==='park'&&good.filter(Boolean).length>=7){B.use='park';for(const [u,v] of [[.06,.1],[.3,.06],[.55,.1],[.8,.06],[.95,.3],[.94,.88],[.7,.95],[.42,.92],[.16,.9],[.05,.55]])things.push({x:inBlock(out,B,u,v)[0],y:inBlock(out,B,u,v)[1],kind:'xtree.'+Math.floor(hash(B.v,u*100)*4),size:size*.8,at:n,prov:i});}
-    else{let any=false;for(let d=0;d<8&&k<mine.length;d++)if(good[d]){out.place.set(mine[k++].id,{x:spots[d][0],y:spots[d][1],block:B,lot:d});any=true;}if(!any)continue;}
-    taken.add(id);blocks.push(B);n++;}});
-  if(port){const t=[-q!.dy,q!.dx],put=(kind:string,a:number,d:number,sz=1)=>things.push({x:q!.x+t[0]*a*size+q!.dx*d*size,y:q!.y+t[1]*a*size+q!.dy*d*size,kind,size:size*sz,at:-1,prov:i}),ang=Math.round(Math.atan2(t[1],t[0])/(Math.PI/8)+16)%16;
-   const wet=(a0:number,a1:number,d:number,r:number)=>{for(let a=a0;a<=a1;a+=.4)for(const e of [-r,0,r]){const x=q!.x+t[0]*a*size+q!.dx*(d+e)*size,y=q!.y+t[1]*a*size+q!.dy*(d+e)*size;if(x<1||y<1||x>W-2||y>H-2||sample(ground(w),x,y)>-.002)return false;}return true;};
-   if(big){for(const a of [-1.9,0,1.9])put('xcrane.'+ang,a,.3,1);for(const [a,d] of [[-2.2,-.75],[-.8,-.8],[.8,-.75],[2.2,-.8]])put('xstack.'+ang+'.'+Math.floor(hash(i,a*10,d*10)*4),a,d,1);put('xdepot.1',-1.3,-1.9,.9);put('xdepot.2',1.3,-1.9,.9);
+ const L=plotsOf(w),size=L.size,street=size*.36,h=w.height as Float32Array,gr=ground(w),zones=w.zones,river=new Uint8Array(W*H);for(const r of w.rivers)for(const c of r)river[c]=1;
+ const by=new Map<number,number[][]>();for(const r of R.ways){const half=HALF[r.peak];for(const [x,y] of r.pts){const c=Math.round(y)*W+Math.round(x),l=by.get(c);if(l)l.push([x,y,half]);else by.set(c,[[x,y,half]]);}}
+ const ends=new Map<number,number[][][]>();for(const r of R.ways)for(const [k,p] of [[r.a,r.pts],[r.b,r.pts.slice().reverse()]] as [number,number[][]][]){const t=N.nodes[k].town;if(t>=0){const l=ends.get(t);if(l)l.push(p);else ends.set(t,[p]);}}
+ const out:Plan={size,street,place:new Map(),towns:[],ports:[]};
+ for(let i=0;i<w.provinces.length;i++){if(i%8===7)yield;const plots=L.own[i],q=N.shores[i],big=sector[i]===3,port=q&&(big||q.far<=PIER_REACH)?{big,q}:null,town:Town={streets:[],things:[],parks:[],shore:[]},S=town.streets;out.towns.push(town);out.ports.push(port);
+  let seed=i*7919;const rnd=()=>hash(seed++,i,5);
+  const land=(x:number,y:number,r:number)=>{for(const [a,b] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const X=Math.round(x+a),Y=Math.round(y+b);if(X<2||Y<2||X>=W-2||Y>=H-2)return false;const c=Y*W+X;if(h[c]<=.012||zones[c]!==i||river[c])return false;}return sample(gr,x+r,y+r)>.004&&sample(gr,x-r,y+r)>.004;};
+  const roadNear=(x:number,y:number,r:number)=>{const X=Math.round(x),Y=Math.round(y);for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++)for(const p of by.get((Y+b)*W+X+a)||[])if((p[0]-x)**2+(p[1]-y)**2<(p[2]+r)**2)return true;return false;};
+  const clearOfPort=(x:number,y:number)=>!port||Math.hypot(x-q!.x,y-q!.y)>(big?3.7:1.1)*size;
+  const cells=new Map<number,number[][]>(),bucket=(x:number,y:number)=>Math.floor(y/size)*4096+Math.floor(x/size),note=(x:number,y:number,k:number,d:number)=>{const c=bucket(x,y),l=cells.get(c);if(l)l.push([x,y,k,d]);else cells.set(c,[[x,y,k,d]]);};
+  const nearest=(x:number,y:number,skip:(p:number[])=>boolean)=>{let best:number[]|null=null,bd=9*size*size;const c=bucket(x,y);for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++)for(const p of cells.get(c+b*4096+a)||[]){if(skip(p))continue;const d=(p[0]-x)**2+(p[1]-y)**2;if(d<bd){bd=d;best=p;}}return best?{p:best,d:Math.sqrt(bd)}:null;};
+  const add=(pts:number[][],parent:number,at:number,main:boolean,hub:number)=>{const k=S.length;let d=0;pts.forEach((p,n)=>{if(n)d+=Math.hypot(p[0]-pts[n-1][0],p[1]-pts[n-1][1]);note(p[0],p[1],k,d);});S.push({pts,parent,at,len:d,main,hub});return k;};
+  // a line of points as evenly spaced steps, no further from its start than `far`
+  const even=(p:number[][],far:number)=>{const o=[p[0]],step=size*.5;let left=step;for(let n=1;n<p.length;n++){let [x,y]=p[n-1];const [X,Y]=p[n];let l=Math.hypot(X-x,Y-y);while(l>=left){const f=left/l;x+=(X-x)*f;y+=(Y-y)*f;l-=left;left=step;o.push([x,y]);if(Math.hypot(x-p[0][0],y-p[0][1])>far||zones[Math.round(y)*W+Math.round(x)]!==i)return o;}left-=l;}return o;};
+  L.hubs[i].forEach((hub,hi)=>{const mine=plots.filter(p=>(p.hub||0)===hi);if(!mine.length)return;const O=hi?hub:L.site[i],need=mine.length*(hi?1.1:1.55)+(hi?0:9),far=size*(3+Math.sqrt(need)*1.5),todo:{x:number;y:number;a:number;from:number;d:number;p:number}[]=[];
+   const branch=(k:number)=>{const st=S[k];let d=size*(1.1+rnd()*1.5);while(d<st.len-size*.4){const n=Math.min(st.pts.length-2,Math.floor(d/(size*.5))),a=st.pts[n],b=st.pts[n+1]||a,t=Math.atan2(b[1]-a[1],b[0]-a[0]);for(const side of [-1,1])if(rnd()<(st.main?.86:.68))todo.push({x:a[0],y:a[1],a:t+side*(Math.PI/2+(rnd()-.5)*.75),from:k,d:n*size*.5,p:Math.hypot(a[0]-O.x,a[1]-O.y)+rnd()*2.5*size});d+=size*(2.3+rnd()*1.5);}};
+   const grow=(x:number,y:number,a:number,from:number,long:number)=>{const step=size*.5,pts=[[x,y]];let bend=(rnd()-.5)*.16,joined=false;for(let n=1;n*step<=long;n++){bend=bend*.86+(rnd()-.5)*.09;a+=bend;const X=x+Math.cos(a)*step,Y=y+Math.sin(a)*step;if(!land(X,Y,size*.3)||!clearOfPort(X,Y))break;const free=n*step>size*1.3,hit=nearest(X,Y,p=>p[2]===from&&!free);
+      if(n>2&&roadNear(X,Y,street*.6)&&!(from>=0&&S[from].main&&n*step<size*2))break;
+      if(free&&hit&&hit.d<size*.95&&hit.p[2]!==from){pts.push([hit.p[0],hit.p[1]]);joined=true;break;}
+      if(hit&&hit.p[2]!==from&&hit.d<size*1.75&&n<=4)return null;if(hit&&hit.p[2]===from&&hit.d<size*1.15&&n*step>size*2.4)break;pts.push([X,Y]);x=X;y=Y;}
+     return pts.length*step>=size*(joined?1.8:2.2)?pts:null;};
+   if(!hi)for(const p of ends.get(i)||[])branch(add(even(p,far),-1,0,true,0));
+   if(!S.some(q=>q.hub===hi)){const a=rnd()*6.283;for(const t of [a,a+Math.PI+(rnd()-.5)*.5]){const p=grow(O.x,O.y,t,-1,Math.min(far,size*(hi?2.5+mine.length*.5:9)));if(p)branch(add(p,-1,0,false,hi));}
+    if(hi){/* a track from the hamlet to the nearest road */let to:number[]|null=null,bd=9;for(let b=-8;b<=8;b++)for(let c=-8;c<=8;c++)for(const p of by.get((Math.round(O.y)+b)*W+Math.round(O.x)+c)||[]){const d=Math.hypot(p[0]-O.x,p[1]-O.y);if(d<bd){bd=d;to=p;}}if(to&&bd>size){const n=Math.ceil(bd/(size*.5)),bow=(rnd()-.5)*bd*.3,pts:number[][]=[];for(let k=0;k<=n;k++){const f=k/n,b=Math.sin(f*Math.PI)*bow;pts.push([O.x+(to[0]-O.x)*f-(to[1]-O.y)/bd*b,O.y+(to[1]-O.y)*f+(to[0]-O.x)/bd*b]);}if(pts.every(p=>sample(gr,p[0],p[1])>.003)){const k=add(pts,-1,0,false,hi);S[k].at=-1;}}}}
+   // side streets, nearest the middle first, until there is room for everybody
+   let spots:Spot[]=[];const lots=()=>{const o:Spot[]=[],put=new Map<number,Spot[]>();S.forEach((st,k)=>{if(st.hub!==hi)return;for(const side of [-1,1]){let d=size*(st.parent<0?.75:.95)+hash(k,side,i)*size*.3;while(d<=st.len+size*.1){const n=Math.min(st.pts.length-2,Math.max(0,Math.floor(d/(size*.5)))),a=st.pts[n],b=st.pts[n+1];if(!b)break;const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l,f=Math.min(1,(d-n*size*.5)/(size*.5)),nx=-uy*side,ny=ux*side,back=(st.main?0:street*.5)+size*(.56+hash(k,n,side)*.2);let x=a[0]+(b[0]-a[0])*f+nx*back,y=a[1]+(b[1]-a[1])*f+ny*back;
+        if(st.main){let m=0;for(;m<8&&roadNear(x,y,size*.46);m++){x+=nx*size*.13;y+=ny*size*.13;}}
+        const gapTo=nearest(x,y,()=>false),c=bucket(x,y);let ok=land(x,y,size*.4)&&clearOfPort(x,y)&&!roadNear(x,y,size*.42)&&!(gapTo&&gapTo.d<street*.5+size*.36);if(ok)for(let v=-1;v<=1&&ok;v++)for(let u=-1;u<=1;u++)if((put.get(c+v*4096+u)||[]).some(z=>(z.x-x)**2+(z.y-y)**2<(size*.93)**2)){ok=false;break;}
+        if(ok){const z:Spot={x,y,turn:turnOf(-nx,-ny),street:k,d,rank:0,fx:-nx,fy:-ny};o.push(z);const l2=put.get(c);if(l2)l2.push(z);else put.set(c,[z]);d+=size*(1+hash(n,k,i+side)*.34);}else d+=size*.3;}}});return o;};
+   for(let round=0,cap=260;cap>0;round++){let more=Math.max(3,Math.round(need/10));while(more>0&&todo.length&&cap-->0){let b=0;for(let k=1;k<todo.length;k++)if(todo[k].p<todo[b].p)b=k;const c=todo.splice(b,1)[0];if(c.p>far*1.5)continue;const p=grow(c.x,c.y,c.a,c.from,size*(3.4+rnd()*6.5));if(p){branch(add(p,c.from,c.d,false,hi));more--;}}spots=lots();if(spots.length>=need||!todo.length)break;}
+   const order=new Map(spots.map(z=>[z,Math.hypot(z.x-O.x,z.y-O.y)*(S[z.street].main?1.55:1)+hash(Math.round(z.x*9),Math.round(z.y*9))*size*1.1]));spots.sort((a,b)=>order.get(a)!-order.get(b)!);
+   // what stands where: mostly homes; now and then a shop on a street, a workplace with a yard, a park, a school
+   const gone=new Set<Spot>();let rank=0,k=0,extra=0,shops=0;const cul=(z:Spot)=>Math.floor(hash(Math.round(z.x*7),Math.round(z.y*7),3)*1000);
+   const roomy=(z:Spot,r:number,push:number)=>{const x=z.x-z.fx*push,y=z.y-z.fy*push;if(!land(x,y,r*.8)||roadNear(x,y,r*.8)||!clearOfPort(x,y))return null;const s0=nearest(x,y,()=>false);if(s0&&s0.d<r*.8)return null;const hit=spots.filter(o=>o!==z&&!gone.has(o)&&Math.hypot(o.x-x,o.y-y)<r+size*.42);if(hit.some(o=>o.rank>0)||hit.length>5||[...town.parks,...town.things].some(o=>Math.hypot(o.x-x,o.y-y)<r*1.9))return null;return {x,y,hit};};
+   // the big plots are set aside first: workplaces, parks and a school, each where there is room behind a street
+   if(!hi)for(const [from,what] of [[5,'work'],[9,'park'],[30,'school'],[40,'work'],[52,'park'],[80,'work'],[100,'park'],[150,'work']] as [number,string][]){if(spots.length-gone.size-mine.length<3)break;const park=what==='park';for(let n=from;n<Math.min(spots.length,from+14);n++){const z=spots[n];if(z.rank||gone.has(z))continue;const r=roomy(z,size*(park?1.05:.98),size*(park?.62:.52));if(!r||spots.length-gone.size-mine.length-r.hit.length<1)continue;r.hit.forEach(o=>gone.add(o));z.rank=n+1;const v=cul(z);extra++;if(park)town.parks.push({x:r.x,y:r.y,r:size*1.1,v,rank:n+1,spot:z});else{const W0=WORK[sector[i]??0]||WORK[0];town.things.push({x:r.x,y:r.y,kind:'x'+(what==='school'?'school':W0[extra%2])+'.'+z.turn+'.'+v%3,size,prov:i,rank:n+1,spot:z});}break;}}
+   for(let n=0;n<spots.length&&k<mine.length;n++){const z=spots[n];if(z.rank||gone.has(z))continue;rank++;const v=cul(z),turn=rank%23;
+    if(!hi&&(turn===2||turn===6||turn===10||turn===11||turn===17||rank===13)&&spots.length-n-gone.size-1>=mine.length-k){z.rank=n+1;if(rank===13){town.things.push({x:z.x,y:z.y,kind:'xhall.'+z.turn+'.'+v%3,size:size*.62,prov:i,rank:n+1,spot:z});continue;}
+     /* no two shops alike in a town until every trade is there */const trade=shops++;town.things.push({x:z.x,y:z.y,kind:(trade%13===5?'xfuel.'+z.turn+'.0':'xshop.'+z.turn+'.'+((trade*5+i*7)%12+12*(v%3))),size,prov:i,rank:n+1,spot:z});continue;}
+    z.rank=n+1;out.place.set(mine[k++].id,z);}
+   // whoever is left finds a free piece of ground near their old plot, away from the street
+   const held:{x:number;y:number}[]=[...spots.filter(z=>z.rank&&!gone.has(z)),...town.parks,...town.things];for(;k<mine.length;k++){const o=mine[k];let spot:Spot|null=null;for(let a=0;a<90&&!spot;a++){const r=Math.sqrt(a)*size*.62,x=o.x+Math.cos(a*2.4)*r,y=o.y+Math.sin(a*2.4)*r;if(!land(x,y,size*.35)||roadNear(x,y,size*.42)||!clearOfPort(x,y)||held.some(z=>Math.hypot(z.x-x,z.y-y)<size*.95))continue;const s0=nearest(x,y,()=>false);if(s0&&s0.d<street*.5+size*.36)continue;const t=Math.floor(hash(o.id,3)*16);spot={x,y,turn:t,street:-1,d:0,rank:spots.length+k,fx:-Math.sin(t*Math.PI/8),fy:Math.cos(t*Math.PI/8)};}if(spot){held.push(spot);out.place.set(o.id,spot);}}});
+  if(port){const t=[-q!.dy,q!.dx],put=(kind:string,a:number,d:number,sz=1)=>town.shore.push({x:q!.x+t[0]*a*size+q!.dx*d*size,y:q!.y+t[1]*a*size+q!.dy*d*size,kind,size:size*sz,rank:0,prov:i}),ang=Math.round(Math.atan2(t[1],t[0])/(Math.PI/8)+16)%16,inland=turnOf(q!.dx,q!.dy);
+   const wet=(a0:number,a1:number,d:number,r:number)=>{for(let a=a0;a<=a1;a+=.4)for(const e of [-r,0,r]){const x=q!.x+t[0]*a*size+q!.dx*(d+e)*size,y=q!.y+t[1]*a*size+q!.dy*(d+e)*size;if(x<1||y<1||x>W-2||y>H-2||sample(gr,x,y)>-.002)return false;}return true;};
+   if(big){for(const a of [-1.9,0,1.9])put('xcrane.'+ang,a,.3,1);for(const [a,d] of [[-2.2,-.75],[-.8,-.8],[.8,-.75],[2.2,-.8]])put('xstack.'+ang+'.'+Math.floor(hash(i,a*10,d*10)*4),a,d,1);put('xdepot.'+inland+'.1',-1.3,-1.9,.9);put('xdepot.'+inland+'.2',1.3,-1.9,.9);
     if(wet(-2.3,2.3,1.75,.4))put('xship.'+ang+'.'+i%3,0,1.75,1);else if(wet(-1,1,1.5,.3))put('xboat.'+ang+'.1',0,1.5,1.2);if(wet(-4.2,-2.6,3.2,.3))put('xship.'+(ang+8)%16+'.'+(i+1)%3,-3.4,3.4,.8);}
-   else{for(const [a,d] of [[-.5,1.1],[.5,1.6],[-.5,2.1]])if(wet(a-.1,a+.1,d,.3))put('xboat.'+(ang+4)%16+'.'+Math.floor(hash(i,d*10)*3),a,d,.8);put('xhut.'+i%3,.75,-.35,.7);}}
+   else{for(const [a,d] of [[-.5,1.1],[.5,1.6],[-.5,2.1]])if(wet(a-.1,a+.1,d,.3))put('xboat.'+(ang+4)%16+'.'+Math.floor(hash(i,d*10)*3),a,d,.8);put('xhut.'+inland+'.'+i%3,.75,-.35,.7);}}
  }
  plans.set(w.height,{key,plan:out});return out;}
 
-export type City={plan:Plan;homes:any[];things:any[];blocks:Block[]};
+export type Field={pts:number[][];tone:number;rows:number};
+export type City={plan:Plan;homes:any[];things:any[];parks:(Park&{rich:number})[];streets:{pts:number[][];main:boolean;paved:boolean;track:boolean}[];lanes:number[][];fields:Field[];yards:{x:number;y:number;r:number;v:number}[];ports:number[];rich:number[]};
+// How well off each town is against the others today: 0 poor, 1 middling, 2 rich.
+function wealth(s:any):number[]{const P=s.world.provinces;if(!s.sim?.game)return P.map(()=>1);const g=s.sim.game,v=P.map((_:any,i:number)=>learningOf(s,i)+40*(g.growth?.industry?.[i]||0)+Math.min(20,(g.tradeSum?.[i]||0)*3)),o=v.slice().sort((a:number,b:number)=>a-b),lo=o[Math.floor(o.length*.35)],hi=o[Math.floor(o.length*.72)];return v.map((x:number)=>x>hi&&x>lo?2:x<=lo&&lo<hi?0:1);}
 // What stands in every town today. Homes keep their own records (see cities.ts); only the spot they are drawn on is new.
-export function city(s:any,N:Net,R:Roads):City{const w=s.world,p=plan(s,N,R),homes:any[]=[],things:any[]=[],blocks:Block[]=[],edge=new Map<string,number>(),count=new Map<number,number>();for(const l of p.blocks)for(const b of l)b.homes=b.lots=0;
- for(const o of cityBuildings(w,s.sim?.game)){const q=p.place.get(o.id);count.set(o.prov,(count.get(o.prov)||0)+1);if(!q){homes.push({...o,loose:true});continue;}q.block.homes++;q.block.lots|=1<<q.lot;homes.push({...o,x:q.x,y:q.y});const k=o.prov+':'+q.block.hub;edge.set(k,Math.max(edge.get(k)??0,q.block.at));}
- p.blocks.forEach((l,i)=>{const last=edge.get(i+':0')??-1,n=count.get(i)||0,farm=(s.sim?.game?.sector?.[i]??0)===0;let fields=(farm?4+Math.min(10,Math.floor(n/3)):1+i%3);const built=new Set<number>();
-  for(const b of l){if(b.use==='homes'){if(b.homes)blocks.push(b);}else if(b.use==='field'){if(fields-->0)blocks.push(b);}else if(n>=3&&b.at<=last+1){blocks.push(b);built.add(b.at);}}
-  for(const t of p.things[i])if(t.at<0?n>=2:built.has(t.at))things.push(t);});
- return {plan:p,homes,things,blocks};}
-void WRAP;void clamp;
+export function city(s:any,N:Net,R:Roads):City{const w=s.world,p=plan(s,N,R),g=s.sim?.game,rich=wealth(s),size=p.size,gr=ground(w),C:City={plan:p,homes:[],things:[],parks:[],streets:[],lanes:[],fields:[],yards:[],ports:[],rich},per:any[][]=w.provinces.map(()=>[]);
+ for(const o of cityBuildings(w,g)){const z=p.place.get(o.id),[c,f,k,worn]=o.kind.slice(1).split('.').map(Number),q:any=z?{...o,x:z.x,y:z.y,spot:z,kind:`h${c}.${f}.${k}.${worn||0}.${z.turn}`}:{...o,loose:true};C.homes.push(q);per[o.prov].push(q);}
+ const roads=new Set<number>();for(const r of R.ways)for(const [x,y] of r.pts)roads.add(Math.round(y)*W+Math.round(x));
+ p.towns.forEach((T,i)=>{const l=per[i],n=l.length;if(!n)return;const reach=T.streets.map(()=>0);let last=0;const use=(z:Spot)=>{if(z.street>=0)reach[z.street]=Math.max(reach[z.street],z.d+size*.45);};for(const o of l)if(o.spot){use(o.spot);if(T.streets[o.spot.street]?.hub===0)last=Math.max(last,o.spot.rank);}
+  const mix=townMix(w.provinces[i]),here=n>=3?(z:{rank:number})=>z.rank<=last+1:()=>false;
+  for(const t of T.things)if(here(t)){use(t.spot!);const c=mix[Math.floor(hash(t.rank,i)*mix.length)];C.things.push({...t,kind:t.kind+'.'+c+'.'+rich[i]});if(!/^x(shop|hall)/.test(t.kind))C.yards.push({x:t.x,y:t.y,r:size*(t.kind.startsWith('xfuel')?.6:1.05),v:t.rank});}
+  for(const k of T.parks)if(here(k)){use(k.spot);C.parks.push({...k,rich:rich[i]});const many=[3,6,8][rich[i]];for(let q=0;q<many;q++){const a=q*2.4+k.v,r=k.r*(.55+hash(k.v,q)*.4);C.things.push({x:k.x+Math.cos(a)*r,y:k.y+Math.sin(a)*r,kind:'xtree.0.'+Math.floor(hash(k.v,q,2)*4),size:size*(.55+hash(k.v,q,4)*.25),prov:i,rank:k.rank});}}
+  if(rich[i]===2)for(const o of l)if(o.spot&&hash(o.id,9)<.3){const z=o.spot,x=z.x-z.fx*size*.62+z.fy*size*.3,y=z.y-z.fy*size*.62-z.fx*size*.3;if(sample(gr,x,y)>.006)C.things.push({x,y,kind:'xtree.0.'+o.id%4,size:size*.45,prov:i,rank:0});}
+  for(let k=T.streets.length-1;k>=0;k--){const q=T.streets[k];if(!reach[k]&&!(q.at<0&&l.some(o=>o.spot&&T.streets[o.spot.street]?.hub===q.hub)))continue;if(q.parent>=0)reach[q.parent]=Math.max(reach[q.parent],q.at);const len=q.at<0||reach[k]>q.len*.72&&!q.main?q.len:reach[k],pts=q.pts.slice(0,Math.max(2,Math.ceil(len/(size*.5))+1));C.streets.push({pts,main:q.main,paved:q.hub===0&&n>=12&&rich[i]>0||q.hub===0&&n>30,track:q.hub>0});}
+  if(n>=2&&T.shore.length){C.ports.push(i);C.things.push(...T.shore.map(t=>({...t,kind:/^x(depot|hut)/.test(t.kind)?t.kind+'.'+mix[0]+'.'+rich[i]:t.kind})));}
+  // the little lanes people wear between their houses: from each to the nearest one built before it, never over a highway
+  for(let k=1;k<n;k++){const o=l[k];let best:any=null,bd=(size*3)**2;for(let j=0;j<k;j++){const d=(l[j].x-o.x)**2+(l[j].y-o.y)**2;if(d<bd){bd=d;best=l[j];}}if(best&&!roads.has(Math.round((o.y+best.y)/2)*W+Math.round((o.x+best.x)/2)))C.lanes.push([o.x,o.y,best.x,best.y]);}
+  // fields in patches beyond the last houses, joined side by side, no two the same shape
+  const O=p.place.size?siteOf(w,w.provinces[i]):w.provinces[i],farm=(g?.sector?.[i]??0)===0,want=farm?2+Math.min(3,Math.floor(n/12)):n>5?1:0;let R0=0;for(const o of l)if(o.spot&&T.streets[o.spot.street]?.hub===0)R0=Math.max(R0,Math.hypot(o.x-O.x,o.y-O.y));
+  for(let k=0;k<want;k++){const a=hash(i,k,11)*6.283,d=R0+size*(2.6+hash(i,k,12)*2.6),cx=O.x+Math.cos(a)*d,cy=O.y+Math.sin(a)*d,t=hash(i,k,13)*3.14,nx=2+Math.floor(hash(i,k,14)*3),ny=2+Math.floor(hash(i,k,15)*2),V=(u:number,v:number)=>{const x=(u-nx/2+(hash(u+k*9,v,i)-.5)*.5)*size*1.5,y=(v-ny/2+(hash(v,u+k*9,i+1)-.5)*.45)*size*1.25;return [cx+x*Math.cos(t)-y*Math.sin(t),cy+x*Math.sin(t)+y*Math.cos(t)];};
+   for(let u=0;u<nx;u++)for(let v=0;v<ny;v++){if(hash(u,v,i*31+k)<.14)continue;const pts=[V(u,v),V(u+1,v),V(u+1,v+1),V(u,v+1)],mx=(pts[0][0]+pts[2][0])/2,my=(pts[0][1]+pts[2][1])/2;if([...pts,[mx,my]].some(([x,y])=>{const X=Math.round(x),Y=Math.round(y);if(X<2||Y<2||X>W-3||Y>H-3)return true;const q=Y*W+X;return w.height[q]<=.012||w.height[q]>.24||w.biome[q]===3||w.zones[q]!==i||roads.has(q)||sample(gr,x,y)<.006;}))continue;if(l.some(o=>Math.hypot(o.x-mx,o.y-my)<size*1.45)||C.things.some(o=>o.prov===i&&Math.hypot(o.x-mx,o.y-my)<size*1.6))continue;C.fields.push({pts,tone:Math.floor(hash(u+k,v,i+5)*7),rows:hash(v,u,i+6)<.65?4+Math.floor(hash(u,v,i+8)*4):0});}}});
+ return C;}
+void WRAP;
