@@ -3,7 +3,7 @@ import {drawSiege} from './siegefx.ts';
 import {faithPaint} from './faith.ts';
 import {activeRoutes,shipment} from './commerce.ts';import {SECTOR_COLOURS} from './citytrade.ts';
 import {drawUnitMark} from './unitmarks.ts';
-import {roadList} from './roads.ts';import {drawRoads,ROAD_WIDE,roadUnit,drawFlatRoads} from './roadart.ts';import {netSteps,net,roadsNow,city,planSteps,ALONG,DOWN,type Roads,type City} from './layout.ts';import {drawStreets,drawPorts} from './streetart.ts';import {structure,room} from './cityart.ts';
+import {roadList} from './roads.ts';import {drawRoads,ROAD_WIDE,roadUnit,drawFlatRoads} from './roadart.ts';import {netSteps,net,roadsNow,city,planSteps,type Roads,type City} from './layout.ts';import {drawStreets,drawPorts} from './streetart.ts';import {structure,room} from './cityart.ts';
 import {playerSight,type Sight} from './sight.ts';
 import {seaLanes,alongSea,isSea,seaSight} from './sea.ts';
 import {LADDER,styleFor,isHigh,borderStyles,simplifyLine,sharedArcs,loopsAround,type Arc,type BorderKind} from './borders.ts';
@@ -308,7 +308,7 @@ export class Renderer{
     for(const [style,mul] of (st.flat?[[st.river,.75]]:[['rgba(86,120,132,.9)',1.7],['rgba(176,204,208,.95)',1]]) as [string,number][]){for(let k=1;k<sp.length;k++){const f=k/sp.length;g.beginPath();g.moveTo(sp[k-1][0],sp[k-1][1]);g.lineTo(sp[k][0],sp[k][1]);g.lineWidth=(.5+1.9*f)*wid*mul;g.strokeStyle=style;g.stroke();}}}}
   mark('rivers',tt);yield;tt=performance.now();
   // Streets, blocks and fields of the towns; then the roads over them, with their junctions; then the quays.
-  this.roadK=roadUnit(c)/c;if(this.city&&c>=5)yield* drawStreets(g,this.city,P,c,(x:number,y:number)=>on(x,y,c*this.city!.plan.size*6),v.mode==='Terrain'?1:.5);mark('streets',tt);yield;tt=performance.now();
+  this.roadK=roadUnit(c)/c;if(this.city&&c>=5)yield* drawStreets(g,this.city,P,c,(x:number,y:number)=>on(x,y,c*this.city!.plan.size*6),v.mode==='Terrain'?1:.5,this.tilt);mark('streets',tt);yield;tt=performance.now();
   if(v.infrastructure){if(st.flat)drawFlatRoads(g,R.ways,P,c,st.id);else yield* drawRoads(g,R,P,c,this.tilt,on);}
   if(this.city&&c>=6)drawPorts(g,this.city,P,c,on);
   mark('roads',tt);}
@@ -321,7 +321,8 @@ export class Renderer{
   // roads first (value 3, sampled finely so there are no gaps), then only the buildings that do not stand on one
   if(this.state.view.infrastructure)for(const r of this.roadNet(w).ways){if(++turn%30===0)yield;const rad=Math.max(.14,ROAD_WIDE[r.peak]*this.roadK/2+.12);for(let i=0;i<r.pts.length;i++){const [x,y]=r.pts[i];disc(x,y,rad,3);if(i){const [x0,y0]=r.pts[i-1],n=Math.max(1,Math.ceil(Math.hypot(x-x0,y-y0)/(rad*.6)));for(let k=1;k<n;k++)disc(lerp(x0,x,k/n),lerp(y0,y,k/n),rad,3);}}}
   for(let i=objs.length-1;i>=0;i--){const o=objs[i];if((o.loose||o.kind==='ruin')&&M[clamp((o.y+.5)*Q|0,0,h4-1)*w4+clamp((o.x+.5)*Q|0,0,w4-1)]===3)objs.splice(i,1);}yield;
-  if(this.city&&3*this.scale>=5){const p=this.city.plan;for(const b of this.city.blocks)for(let u=-.05;u<=1.06;u+=.183)for(let v=-.1;v<=1.11;v+=.3)disc(b.x+((u-.5)*p.lot*4)*ALONG[0]+((v-.5)*p.lot*2)*DOWN[0],b.y+((u-.5)*p.lot*4)*ALONG[1]+((v-.5)*p.lot*2)*DOWN[1],p.lot*.55,2);p.ports.forEach((o,i)=>{if(!o||!this.city!.things.some(t=>t.at<0&&t.prov===i))return;const {q,big}=o,S=p.size;for(let a=big?-3:-.5;a<=(big?3:1);a+=.5)for(let d=big?-2.3:-.5;d<1;d+=.5)disc(q.x-q.dy*a*S+q.dx*d*S,q.y+q.dx*a*S+q.dy*d*S,S*.45,2);});yield;}
+  if(this.city&&3*this.scale>=5){const C=this.city,S=C.plan.size;for(const q of C.streets)if(!q.main)for(const [x,y] of q.pts)disc(x,y,S*.34,2);for(const k of C.parks)disc(k.x,k.y,k.r*.95,2);for(const k of C.yards)disc(k.x,k.y,k.r,2);for(const f of C.fields){const [a,b,d,e]=f.pts;for(const u of [.15,.38,.62,.85])for(const v of [.15,.5,.85])disc((a[0]*(1-u)+b[0]*u)*(1-v)+(e[0]*(1-u)+d[0]*u)*v,(a[1]*(1-u)+b[1]*u)*(1-v)+(e[1]*(1-u)+d[1]*u)*v,S*.3,2);}yield;
+   for(const i of C.ports){const {q,big}=C.plan.ports[i]!;for(let a=big?-3:-.5;a<=(big?3:1);a+=.5)for(let d=big?-2.3:-.5;d<1;d+=.5)disc(q.x-q.dy*a*S+q.dx*d*S,q.y+q.dx*a*S+q.dy*d*S,S*.45,2);}yield;}
   for(const o of objs){if(o.kind[0]==='x')continue;disc(o.x,o.y,o.size*1.3,1);disc(o.x,o.y-.12*o.size,o.size*.46,2);}
   yield;for(const river of w.rivers)for(let k=1;k<river.length;k++){const a=river[k-1],b=river[k];for(let f=0;f<1;f+=.25)disc(lerp(a%W,b%W,f),lerp(a/W|0,b/W|0,f),.3,2);}
   return M;}
