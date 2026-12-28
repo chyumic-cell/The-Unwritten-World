@@ -253,7 +253,7 @@ export class Renderer{
  job:{it:Generator<void,void,void>;view:any;w:any;main:boolean;draft?:boolean}|null=null;onready:null|(()=>void)=null;started='';
  /** Paint a sharp picture of the present view in the background. */
  refine(){if(this.heightOf!==this.state.world.height){/* another world: the old picture is of no use */this.heightOf=this.state.world.height;this.rendered={...this.rendered,show:null};this.wide=this.lines=this.marks=null;this.urgent=true;this.view(this.vw,this.vh);}
-  this.started=this.viewKey();const draft=this.urgent;this.urgent=false;/* you asked for another picture: a soft one at once, the sharp one after it */this.hurry=draft;this.job={it:this.steps(draft),view:{...this.viewNow(),buf:this.spare},w:this.state.world,main:true,draft};this.wanted=true;}
+  this.started=this.viewKey();/* a rough picture has no trees or houses: it is only for when there is nothing to show yet. Otherwise the finished one stays up until the next is ready, so nothing blinks */const draft=this.urgent&&!this.rendered.show;this.hurry=this.urgent;this.urgent=false;this.job={it:this.steps(draft),view:{...this.viewNow(),buf:this.spare},w:this.state.world,main:true,draft};this.wanted=true;}
  heightOf:any=null;
  viewKey(){const c=this.state.camera;return [c.zoom,c.panX,c.panY,c.tilt,c.relief,this.vw,this.vh].join();}
  viewNow(){return {ox:this.ox,oy:this.oy,scale:this.scale,angle:this.angle,up:this.up,tilt:this.tilt,rendered:this.rendered,pick:this.pick,buf:this.buf,shiftX:this.shiftX};}
