@@ -11,7 +11,7 @@ import {openOf} from './desk.ts';
 import {clamp} from './core.ts';
 import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
 import {capacity,SKILLS} from './sim.ts';import {corruption} from './offices.ts';
-import {controlOf,reachOf,bossesOf,freedomOf,aiControl} from './control.ts';import {rng} from './core.ts';
+import {mayorFree,mayorsTax,controlOf,reachOf,bossesOf,freedomOf,aiControl} from './control.ts';import {rng} from './core.ts';
 export type Service={key:string;label:string;note:string;max:number;lag:number;sweet:number;over:string};
 // max: coin a month for every 100 people at the top of the bar; lag: months for what a town has to get most of the way to
 // what it is paid for; sweet: share of the bar beyond which more does harm (1 means never)
@@ -77,8 +77,9 @@ export function flowOf(s:any,i:number):{set:Budget;got:Budget;kept:number;by:str
  bosses.forEach((node,d)=>{const q=leaderAt(s,seatOfNode(s,node)),mine=rt===me&&d<reach&&B.node[node];
   if(mine){v={...v,...B.node[node]};set={...set,...B.node[node]};}
   else{const f=d<reach?free*.35:free;/* inside the crown's reach a governor only adjusts; beyond it he decides */const before=SKEYS.reduce((t,k)=>t+v[k],0);v=reshape(s,v,q,i,f,seatOfNode(s,node)===i);if(q&&f>.1)by.push(node);void before;}});
- // an order for this one town: with every town in the crown's reach it arrives as written; otherwise its governor adjusts it a little
- if(rt===me&&B.local[i]){set={...set,...B.local[i]};v={...v,...B.local[i]};if(reach<=bosses.length&&bosses.length){const node=bosses[bosses.length-1];v=reshape(s,v,leaderAt(s,seatOfNode(s,node)),i,free*.35,seatOfNode(s,node)===i);if(!by.includes(node))by.push(node);}}
+ // an order for this one town: for a dictator it arrives as written; otherwise the mayor has his say (mayorFree)
+ if(rt===me&&B.local[i]){set={...set,...B.local[i]};v={...v,...B.local[i]};}
+ if(rt===me&&i!==capitalOf(w,g,rt)&&(B.local[i]||!bosses.length)){const f=mayorFree(n,!!B.local[i]),q=leaderAt(s,i);if(q&&f>0){v=reshape(s,v,q,i,f,true);by.push('t:'+i);}}
  const kept=Math.max(0,SKEYS.reduce((t,k)=>t+set[k],0)-SKEYS.reduce((t,k)=>t+v[k],0));return {set,got:v,kept,by};}
 // what one town receives for each service (after governors)
 export function budgetOf(s:any,i:number):Budget{return flowOf(s,i).got;}
@@ -158,7 +159,14 @@ export function aiBudget(s:any,rt:string):Budget{const w=s.world,g=s.sim.game,R=
  const reserve=Math.max(500,income*24),spare=purse-reserve;
  if(spare>0){const q=clamp(spare/Math.max(1,income*36),0,1);for(const sv of SERVICES){const need=R.reduce((t:number,i:number)=>t+needOf(s,sv.key,i)*w.provinces[i].population,0)/pop,safe=clamp(need*sv.max*Math.min(1,sv.sweet),0,sv.max);if(safe>out[sv.key])out[sv.key]=Math.round((out[sv.key]+(safe-out[sv.key])*q)*100)/100;}}
  return out;}
-export function budgetsMonth(s:any){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;const B=ensureBudgets(s),n=w.provinces.length;
+// Mayors set their town's tax too when the ruler holds the country loosely enough: starting from what the ruler asked for, up if they
+// are greedy, down if they are kind or the town is angry. mayorTax keeps what was asked (set) beside what is taken (now).
+export function mayorTaxes(s:any){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null,M=(g.mayorTax??={});if(!me)return;const n=controlOf(g,me),mine=new Set(realm(w,me)),cap=capitalOf(w,g,me);
+ for(const k of Object.keys(M))if(!mine.has(Number(k))||Number(k)===cap)delete M[k];
+ for(const i of mine){if(i===cap)continue;const was=M[i];if(!mayorsTax(n)){if(was){if(g.tax[i]===was.now)g.tax[i]=was.set;delete M[i];}continue;}
+  const q=leaderAt(s,i);if(!q)continue;const set=was&&g.tax[i]===was.now?was.set:g.tax[i],want=clamp(set-.02+corruption(q)*.01+(tr(q,0)?.02:0)-(tr(q,9)?.03:0)-(tr(q,1)?.03:0)-(g.stab[i]<45?.05:0),.01,.35);
+  const now=Math.round((set+(want-set)*mayorFree(n,!!g.localPolicy?.[i]))*100)/100;g.tax[i]=now;M[i]={set,now,who:q.id};}}
+export function budgetsMonth(s:any){mayorTaxes(s);const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;const B=ensureBudgets(s),n=w.provinces.length;
  const roots=new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)));
  if(s.sim.day%360===0||!Object.keys(B.ai).length)for(const rt of roots)if(rt!==me)B.ai[rt]=aiBudget(s,rt);
  if(s.sim.day%1800<30)for(const rt of roots)if(rt!==me)aiControl(s,rt);
@@ -184,7 +192,7 @@ export function budgetView(s:any,where:number|string|'realm'){const w=s.world,g=
  const rows=SERVICES.map(sv=>{const hv=avg(i=>have(s,sv.key,i)),aim=(val[sv.key]||0)/sv.max;return {...sv,overText:sv.over,v:val[sv.key]||0,have:hv,aim,now:word(sv.key,false),then:word(sv.key,true),over:avg(i=>overOf(s,sv.key,i)),years:Math.max(.1,sv.lag*1.6/12)};});
  const flows=at.map((i:number)=>({i,f:flowOf(s,i)})),cost=Math.round(flows.reduce((t:number,x:any)=>t+w.provinces[x.i].population/100*SKEYS.reduce((u,k)=>u+(x.f.set[k]||0),0),0));
  const kept=Math.round(flows.reduce((t:number,x:any)=>t+w.provinces[x.i].population/100*x.f.kept,0)*(1+.25*Math.sin(s.sim.day/97)));/* a rumour, not an account */
- const govs=[...new Set(flows.flatMap((x:any)=>x.f.by))].map((id:any)=>({id,name:w.nodes[id]?.name||id,who:(()=>{const q=leaderAt(s,seatOfNode(s,id));return q?q.n+' '+q.f:'nobody';})()}));
+ const govs=[...new Set(flows.flatMap((x:any)=>x.f.by))].map((id:any)=>({id,name:id.startsWith('t:')?w.provinces[Number(id.slice(2))].name:w.nodes[id]?.name||id,who:(()=>{const q=leaderAt(s,id.startsWith('t:')?Number(id.slice(2)):seatOfNode(s,id));return q?q.n+' '+q.f:'nobody';})()}));
  return {rows,cost,own,kept,govs,short:!!B.short,tech:Math.round(avg(i=>techOf(s,i))),industry:Math.round(avg(i=>industryOf(s,i))),econ:Math.round(avg(i=>econOf(s,i))),crime:Math.round(avg(i=>crimeOf(s,i))*100),learning:Math.round(avg(i=>learningOf(s,i))),life:Math.round(avg(i=>lifeExpectancy(s,i))),income:Math.round((avg(i=>incomeK(s,i))-1)*100),localCount:Object.keys(B.local).length+Object.keys(B.node).length};}
 // --- events that pushing past a sweet spot makes likely (drawn like any other event) ------------------------------------------
 const ov=(c:any,k:string)=>c.g.budgets?overOf(c.s,k,c.i):0;
