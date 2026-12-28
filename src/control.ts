@@ -15,7 +15,7 @@ export const NOTCHES=10;
 export function controlOf(g:any,rt:string):number{const c=g.control?.[rt];if(c!==undefined)return c;if(g.decree?.[rt])return 10;const gr=g.grip?.[rt];return gr==='tight'?7:gr==='loose'?2:5;}
 export const gripFor=(n:number)=>n<=3?'loose':n>=7?'tight':'shared';
 // what a notch means, in words
-export function controlWords(n:number){return n===10?'Dictator: you decide for every town and name every governor and mayor. People resent it.':n>=7?'Rule from the centre: your word reaches deep; more coin, less theft, more resentment.':n>=4?'Share power: you set the country and its provinces; governors run the rest, and adjust a little what you order for a single town.':'Let them run themselves: you set only the country; governors do as they think best. Calmer, and less coin.';}
+export function controlWords(n:number){return n===10?'Dictator: you decide for every town and name every governor and mayor. People resent it.':n>=7?'Rule from the centre: you decide for every town, and mayors only tweak it; more coin, less theft, more resentment.':n>=4?'Share power: you set the country and its provinces; mayors and governors run their towns, taxes included. Set a town yourself and they follow you in part.':'Let them run themselves: mayors and governors set their own taxes and services, and take what you ask of a town as advice. Calmer, and less coin.';}
 // how many levels of the ladder below the crown the ruler's own word reaches, for a realm with `levels` division levels;
 // levels+1 means every town
 export function reachOf(n:number,levels:number){if(n>=10)return levels+1;return Math.min(levels,Math.floor(n/10*(levels+1)));}
@@ -23,6 +23,10 @@ export function reachOf(n:number,levels:number){if(n>=10)return levels+1;return 
 export function bossesOf(w:any,i:number):string[]{const c=chain(w,w.provinces[i].id);return c.slice(1,-1).reverse();}
 // how freely governors under this ruler spend: from almost entirely their own way at 0 to not at all at 10
 export const freedomOf=(n:number)=>clamp(.9-n*.085,.05,.9);
+// How far the mayor of a single town goes his own way, by the notch: at ten not at all; from seven he only tweaks; from four he
+// runs the town, and gives way partly where the ruler has set it himself; below four the ruler's wishes are little more than advice.
+export const mayorFree=(n:number,ordered:boolean)=>n>=10?0:freedomOf(n)*(n>=7?.35:ordered?(n>=4?.5:.8):1);
+export const mayorsTax=(n:number)=>n<=6;
 export function setControl(s:any,rt:string,n:number,forced=false){const w=s.world,sim=s.sim,g=sim.game;n=Math.round(n);if(!(n>=0&&n<=NOTCHES))throw Error('Choose a notch from 0 to 10.');
  const now=controlOf(g,rt);if(n===now)throw Error('You already rule that way.');const at=(g.controlAt??={})[rt];if(!forced&&at!==undefined&&sim.day-at<YEAR/2)throw Error('You changed this less than half a year ago. People need time to get used to it.');
  g.controlAt[rt]=sim.day;(g.control??={})[rt]=n;g.grip??={};g.grip[rt]=gripFor(n);const mine=realm(w,rt),d=n-now;

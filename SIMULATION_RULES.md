@@ -328,7 +328,18 @@ Each district holds a share of citizens and of subjects. Moving people inside th
 
 The country has one rule for becoming a citizen (by grant, by birth or by time), and any town can have its own instead: Government, Citizenship, Where. A town's own rule also works in conquered towns and colonies, which the country's rule does not reach. It lapses if the town changes hands.
 
-Tax and every service (settler incentives, schools, housing and the rest) can also be set for one town alone: Government, Services for your people, Where. Unless you are a dictator, the town's governor adjusts what you order a little.
+Tax and every service (settler incentives, schools, housing and the rest) can also be set for one town alone: Government, Services for your people, Where. How far the town's mayor or governor goes along depends on how much you control:
+
+- 10 (dictator): exactly what you set.
+- 7 to 9: you decide; they only tweak how the money is spent.
+- 4 to 6: they set their town's tax and services. Where you set a town yourself, they follow you in part.
+- 0 to 3: they run their town their own way, and take what you set as advice.
+
+Greedy and ambitious mayors take more tax, kind and generous ones less, and all of them less when the town is angry.
+
+## Stirring up trouble
+
+The Spy Agency's Stir trouble builds up trouble in the chosen town every month, and at half the pace in the rest of that country. A skilled spymaster is faster. While it is there the town cannot calm down, and from 20% it breaks out: strikes that empty the treasury, riots, soldiers who refuse orders, burned buildings. A town driven below 20 stability for three months throws out its leader, and one that is not the capital may leave the country. When the agents stop or are caught, the trouble fades by 6 points a month.
 
 ## Children
 
