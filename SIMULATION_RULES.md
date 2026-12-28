@@ -603,7 +603,7 @@ Deaths in the ruler's family or the council, a siege laid to one of your towns, 
 
 ## A realm keeps its name
 
-A realm is known by the name it first had, even after it loses or moves the town it was named after. A new realm rising in a town another realm is named after is called Free and the town's name. Whoever takes the town a living realm is named after calls itself its true heir: it gains a claim on all that realm's remaining provinces for twenty years. The old realm never accepts it; the claim only makes war on it cost less standing, and computer courts press it.
+A realm is known by the name it first had, even after it loses or moves the town it was named after. A new realm rising in a town another realm is named after is called Free and the town's name. Whoever holds the town a living country is named after, however it came by it, has a claim on that whole country for as long as it holds the town. The old country never accepts it. The claim is a reason for war that costs little standing, a war fought for it may take every town of that country (other wars stop at five), and computer countries press it too.
 
 
 ## Two kinds of resettlement

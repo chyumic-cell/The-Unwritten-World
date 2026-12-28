@@ -59,12 +59,21 @@ export function realmName(w    ,g    ,rootId       )       {const m=(g.realmName
  const base=w.provinces[capitalOf(w,g,rootId)]?.name||'an unknown country',living=owners(w).realms,taken=new Set(Object.entries(m).filter(([k])=>k!==rootId&&living.has(k)).map(([,x])=>x));
  v=[base,'Free '+base,'New '+base].find(x=>!taken.has(x))||'Free '+base;m[rootId]=v;(g.realmSeats??={})[rootId]=capitalOf(w,g,rootId);return v;}
 // Whoever holds the town a realm is named after claims to be that realm, with a right to all its lands. The old court
-// never accepts it; the claim is only a reason for war, and it lapses after twenty years.
-export const seatClaim=(s    ,a       ,b       )=>{const c=s.sim.game.seatClaims?.[a];return !!c&&c.over===b&&c.until>s.sim.day;};
+// never accepts it; the claim is a reason for war over the whole country, and it lasts for as long as the town is held,
+// however it was gained.
+export const seatClaim=(s    ,a       ,b       )=>{const t=s.sim.game.realmSeats?.[b];return a!==b&&t!==undefined&&sovereign(s.world,t)===a&&owners(s.world).realms.has(b);};
+// Says it once when such a town changes hands: seatHeld remembers who holds the name town of each country that has lost it.
+export function seatNews(s    ){const w=s.world,g=s.sim.game,living=owners(w).realms,held=(g.seatHeld??={}),seats=(g.realmSeats??={}),me=g.player&&!g.player.over?playerRoot(w,g):null;delete g.seatClaims;
+ for(const k of Object.keys(held))if(!living.has(k))delete held[k];
+ for(const b of living.keys()                    ){const name=g.realmNames?.[b];if(!name)continue;
+  if(seats[b]===undefined){const i=w.provinces.findIndex((p    )=>p.name===name.replace(/^(Free|New) /,''));if(i<0)continue;seats[b]=i;}
+  const a=sovereign(w,seats[b]);if(a===b){delete held[b];continue;}if(held[b]===a)continue;held[b]=a;const town=w.provinces[seats[b]].name;
+  if(a===me)notify(g,s.sim,'claim',seats[b],`You hold ${town}, the town ${name} is named after. For as long as you hold it you have a claim on all of ${name}: a reason for war that frightens other countries less, and in that war you may take every town it has.`);
+  else if(b===me){notify(g,s.sim,'claim',seats[b],`${realmName(w,g,a)} holds ${town}, the town your country is named after, and claims all of ${name}. Your people still call your country ${name}, and so does everyone else. The claim ends if you take ${town} back.`);bigNotice(g);}}}
 export function nameRealms(s    ){const w=s.world,g=s.sim.game;
  // Worlds from before 25 December: growing countries were wrongly renamed "Free" after their first conquest. Given back once.
  if(!g.namesMended){g.namesMended=true;const m=g.realmNames||{},living=[...owners(w).realms.keys()]            ;for(const k of living){const v=m[k];if(v?.startsWith('Free ')&&!living.some(q=>m[q]===v.slice(5)))m[k]=v.slice(5);}}
- for(const p of w.provinces){const rt=sovereign(w,p.index??w.provinces.indexOf(p));if(!g.realmNames?.[rt])realmName(w,g,rt);}}
+ for(const p of w.provinces){const rt=sovereign(w,p.index??w.provinces.indexOf(p));if(!g.realmNames?.[rt])realmName(w,g,rt);}seatNews(s);}
 export function capitalOf(w    ,g    ,rootId       ){const c=g.capital[rootId];if(c!==undefined)return c;const m=/^g(\d+)$/.exec(rootId);return m?Number(m[1]):0;}
 export function realm(w    ,rootId       ){return (owners(w).realms.get(rootId)||[]).slice();}
 export const playerRoot=(w    ,g    )=>g.player?root(w,w.provinces[g.player.prov].id):null;

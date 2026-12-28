@@ -12,8 +12,8 @@ export function rekeyRealm(g:any,from:string,to:string){if(from===to)return;
  if(g.mapSwaps)for(const k of Object.keys(g.mapSwaps)){const parts=k.split('|');if(!parts.includes(from))continue;const v=g.mapSwaps[k];delete g.mapSwaps[k];const next=parts.map(x=>x===from?to:x).sort();if(next[0]!==next[1])g.mapSwaps[next.join('|')]=Math.max(v,g.mapSwaps[next.join('|')]||0);}
 
  if(g.opin)for(const k of Object.keys(g.opin)){const [x,y]=k.split('>');if(x!==from&&y!==from)continue;const v=g.opin[k];delete g.opin[k];const nx=x===from?to:x,ny=y===from?to:y;if(nx!==ny)g.opin[nx+'>'+ny]=v;}
- for(const m of [g.giftAt,g.treaties,g.ultAt,g.submitAsk,g.aiRuler,g.crackAt,g.rivals,g.coalition?.out,g.coalition?.sworn,g.coalition?.bought,g.soldAt,g.coalition?.gifts,g.ties,g.visits,g.askedAt,g.pullAt,g.grip,g.gripAt,g.decree,g.decreeAt,g.gates,g.officeAt,g.goodsAskAt,g.oaths,g.customs,g.citLaw,g.citLawAt,g.control,g.controlAt,g.rel?.law,g.rel?.pers,g.passage,g.seatClaims])swap(m,from,to);
- for(const m of Object.values(g.passage||{}))swap(m,from,to);for(const x of Object.values(g.seatClaims||{}) as any[])if(x.over===from)x.over=to;
+ for(const m of [g.giftAt,g.treaties,g.ultAt,g.submitAsk,g.aiRuler,g.crackAt,g.rivals,g.coalition?.out,g.coalition?.sworn,g.coalition?.bought,g.soldAt,g.coalition?.gifts,g.ties,g.visits,g.askedAt,g.pullAt,g.grip,g.gripAt,g.decree,g.decreeAt,g.gates,g.officeAt,g.goodsAskAt,g.oaths,g.customs,g.citLaw,g.citLawAt,g.control,g.controlAt,g.rel?.law,g.rel?.pers,g.passage,g.seatHeld])swap(m,from,to);
+ for(const m of Object.values(g.passage||{}))swap(m,from,to);for(const k in g.seatHeld||{})if(g.seatHeld[k]===from)g.seatHeld[k]=to;
  if(g.evHist)for(const k of Object.keys(g.evHist))if(k.startsWith(from+':')){g.evHist[to+k.slice(from.length)]=g.evHist[k];delete g.evHist[k];}
  if(g.coalition)g.coalition.members=[...new Set(g.coalition.members.map((m:string)=>m===from?to:m))];
  if(g.colonies)for(const k of Object.keys(g.colonies))if(k.startsWith(from+'@')){g.colonies[to+k.slice(from.length)]=g.colonies[k];delete g.colonies[k];}
