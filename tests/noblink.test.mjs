@@ -1,6 +1,8 @@
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
 // The rough picture (land only, no trees or houses) may stand in for a missing picture, never replace a finished one.
 const src=readFileSync(new URL('../src/renderer.ts',import.meta.url),'utf8'),body=src.match(/\n refine\(\)\{([\s\S]*?)\n heightOf/)[1].replace(/\}\s*$/,'');
-const refine=new Function(body),fake=(show,urgent,sameWorld=true)=>{const h={};return {state:{world:{height:h}},heightOf:sameWorld?h:{},rendered:{show},urgent,view(){},viewKey:()=>'',viewNow:()=>({}),steps:d=>d};};
+const refine=new Function(body),fake=(show,urgent,sameWorld=true,lost=false)=>{const h={};return {state:{world:{height:h}},heightOf:sameWorld?h:{},rendered:{show},urgent,lost:()=>lost,view(){},viewKey:()=>'',viewNow:()=>({}),steps:d=>d};};
 test('a click never swaps the finished map for one without trees and houses',()=>{const r=fake({},true);refine.call(r);assert.equal(r.job.draft,false);assert.equal(r.job.it,false);assert.equal(r.hurry,true);assert.ok(r.rendered.show);});
 test('a new world still gets its rough picture at once',()=>{const r=fake({},false,false);refine.call(r);assert.equal(r.job.draft,true);assert.equal(r.rendered.show,null);});
+test('after a jump to somewhere the picture does not reach, the bare land comes first',()=>{const r=fake({},false,true,true);refine.call(r);assert.equal(r.job.draft,true);assert.ok(r.rendered.show,'the old picture stays until then');});
+test('an error while drawing never stops the map for good',()=>{const app=readFileSync(new URL('../src/app.ts',import.meta.url),'utf8');assert.match(app,/function frame\(now:number\)\{requestAnimationFrame\(frame\)/);assert.match(src,/catch\(e\)\{this\.job=null;Object\.assign\(this,mine\);this\.started=''/);assert.match(src,/\(off\|\|blur\|\|!this\.started/);});
