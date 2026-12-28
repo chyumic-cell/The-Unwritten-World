@@ -52,7 +52,7 @@ export function faceSvg(person:any,years:number,opts:{crown?:boolean;helm?:boole
 // The same portrait as one finished picture. Drawn into the page itself, each face is hundreds of shapes the browser has to
 // look through again whenever anything on the page changes.
 const pics=new Map<string,string>();
-export function facePic(person:any,years:number,opts:Parameters<typeof faceSvg>[2]={}){const {size:_,...rest}=opts,svg=faceSvg(person,years,rest);let v=pics.get(svg);if(v===undefined){if(pics.size>1200)pics.clear();pics.set(svg,v=`<img class="mug" alt="" decoding="sync" draggable="false" src="data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g,'%27')}">`);}return v;}
+export function facePic(person:any,years:number,opts:Parameters<typeof faceSvg>[2]={}){const {size:_,...rest}=opts,svg=faceSvg(person,years,rest);let v=pics.get(svg);if(v===undefined){if(pics.size>1200)pics.clear();pics.set(svg,v=`<img class="mug"${person.id?` data-pid="${person.id}"`:''} alt="" decoding="sync" draggable="false" src="data:image/svg+xml,${encodeURIComponent(svg).replace(/'/g,'%27')}">`);}return v;}
 function faceSvg0(person:any,years:number,opts:{crown?:boolean;helm?:boolean;dead?:boolean;bg?:string;medal?:boolean;size?:number}={}){
  const r=lcg((person.id||1)*2654435761+7),uid='p'+(person.id||0)+'x'+Math.floor(r()*1e6),D=(k:string)=>k+uid,U=(k:string)=>`url(#${D(k)})`;
  const male=person.s===1,child=years<13,teen=years<18,baby=years<3,adult=!teen;

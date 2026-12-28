@@ -16,7 +16,7 @@ import {rng,clamp,gap} from './core.js';
 import {adjacency,addEvent,age,elect,MONTH,YEAR} from './sim.js';
 import {owners,root,command} from './politics.js';
 import {routes,isSea,landOf,seas,seaPath} from './sea.js';
-import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms,bigNotice,realmName,seatClaim} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms,bigNotice,realmName,seatClaim,seatNews} from './game.js';
 const UPKEEP=.12,RAISE=.5,SPEED=3.2;       // coin per soldier per month; coin per soldier to raise; map cells per day
                                                                                                                                                                                                                                                                                       
 export const ensureWar=(g    )=>{if(!g.war)g.war={armies:[],wars:[],battles:[],occ:{},nextArmy:1,nextWar:1,raised:0,returned:0,fallen:0,sieges:{}};return g.war;};
@@ -104,7 +104,7 @@ export const legOf=(w    ,a    )=>a.path.length?legFor(w,a,a.path[0]):0;
 export const etaDays=(w    ,from       ,path         ,a    ={})=>{let d=0,p=from;for(const n of path){d+=legFor(w,a,n,p);p=n;}return d;};
 // Armies may only cross land that is their own, that of an enemy they are at war with, or that of a realm that has opened its borders:
 // a treaty of friendship, permission asked for, or (between two courts) real goodwill.
-export function mayPass(s    ,owner       ,prov       )        {const w=s.world,g=s.sim.game,rt=sovereign(w,prov),day=s.sim.day;if(rt===owner||atWar(g,owner,rt))return true;if((g.passage?.[rt]?.[owner]||0)>day)return true;
+export function mayPass(s    ,owner       ,prov       )        {const w=s.world,g=s.sim.game,rt=sovereign(w,prov),day=s.sim.day;if(rt===owner||atWar(g,owner,rt))return true;if((g.passage?.[rt]?.[owner]||0)>day)return true;/* a sworn defender may cross while both fight the same enemy, not in peace */if((g.guards||[]).some((x    )=>x.until>day&&(x.a===rt&&x.b===owner||x.a===owner&&x.b===rt))&&openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt&&atWar(g,owner,x.b)||x.b===rt&&atWar(g,owner,x.a))))return true;
  if((g.treaties?.[rt]||0)>day&&owner===(g.player&&!g.player.over?playerRoot(w,g):null))return true;if((g.treaties?.[owner]||0)>day&&rt===(g.player&&!g.player.over?playerRoot(w,g):null))return true;
  const pr=g.player&&!g.player.over?playerRoot(w,g):null;return owner!==pr&&rt!==pr&&opinion(g,rt,owner)>=30;}
 export const closedTo=(s    ,owner       )=>(i       )=>!mayPass(s,owner,i);
@@ -128,13 +128,13 @@ export function declareWar(s    ,aRoot       ,bRoot       ,why       ,viaAlly=fa
   if(last&&sim.day-last.end<YEAR*5&&!viaAlly){breakOath(s,aRoot,bRoot,'broke a truce');for(const o of new Set([...neighboursOfRealm(w,aRoot),...neighboursOfRealm(w,bRoot)]))if(o!==aRoot&&o!==bRoot)addOpinion(g,o,aRoot,-12);
    for(const i of realm(w,aRoot))g.stab[i]=clamp(g.stab[i]-4,0,100);if(g.player&&!g.player.over&&aRoot===playerRoot(w,g)){g.player.infamy=(g.player.infamy||0)+20;notify(g,sim,'treaty',capitalOf(w,g,aRoot),`You broke the truce with ${realmName(w,g,bRoot)} before it ended. Your word is worth less now: other countries are slower to sign treaties and pacts with you, and your own people call it an unjust war (-4 stability).`);}}}
  if(g.player&&!g.player.over&&aRoot===playerRoot(w,g)){g.treaties??={};if((g.treaties[bRoot]||0)>sim.day){delete g.treaties[bRoot];g.player.infamy=(g.player.infamy||0)+25;for(const o of neighboursOfRealm(w,aRoot))addOpinion(g,o,aRoot,-15);notify(g,sim,'treaty',capitalOf(w,g,aRoot),'You broke your treaty of friendship. Every neighbouring country thinks less of your word.');}}
- if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why==='claim'&&!hasClaim(s,bRoot))throw Error('You have no claim to any of their land.');outrage(s,bRoot,why==='agreed'||why==='claim');}
+ if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why==='claim'&&!hasClaim(s,bRoot))throw Error('You have no claim to any of their land.');if(why==='seat'&&!seatClaim(s,aRoot,bRoot))throw Error('You do not hold the town they are named after.');outrage(s,bRoot,why==='agreed'||why==='claim'||why==='seat');}
  const wr={id:W.nextWar++,a:aRoot,b:bRoot,start:sim.day,why,score:0,open:true,warscore:0,battlesA:0,battlesB:0,great:isGreat(w,aRoot)&&isGreat(w,bRoot)};W.wars.push(wr);cheered(s,aRoot,bRoot,6,true);
  const ca=capitalOf(w,g,aRoot),cb=capitalOf(w,g,bRoot);addEvent(sim,sim.day,'war',ca,[],`${w.provinces[ca].name} declared war on ${w.provinces[cb].name} over ${CAUSES[why]||why}.`);
  for(const r of [aRoot,bRoot]){const c=capitalOf(w,g,r);if(g.player&&!g.player.over&&r===playerRoot(w,g)){notify(g,sim,'war',c,`${w.provinces[ca].name} is at war with ${w.provinces[cb].name} over ${CAUSES[why]||why}.`);if(r===bRoot&&aRoot!==bRoot)g.notices[g.notices.length-1].urgent=true;}}
  if(g.player&&!g.player.over&&bRoot===playerRoot(w,g))warOnPlayerLater(s,aRoot,CAUSES[why]||why);
  const serial=W.wars.filter((x    )=>x.a===aRoot&&x.id!==wr.id&&sim.day-x.start<YEAR*10).length;for(const r of [aRoot,bRoot])for(const i of realm(w,r))g.stab[i]=clamp(g.stab[i]+(r===aRoot?-3-2*serial:2),0,100);if(!viaAlly&&aRoot!==bRoot)honourOaths(s,aRoot,bRoot); // every defence pact answers, AI or player
- if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why!=='agreed'&&!(g.falseFlags||[]).some((f    )=>f.framed===bRoot&&f.until>sim.day))g.player.infamy=(g.player.infamy||0)+(why==='claim'?1:4);}if(!viaAlly||lordOf(g,bRoot)===aRoot)callLord(s,aRoot,bRoot);return wr;}
+ if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why!=='agreed'&&!(g.falseFlags||[]).some((f    )=>f.framed===bRoot&&f.until>sim.day))g.player.infamy=(g.player.infamy||0)+(why==='claim'||why==='seat'?1:4);}if(!viaAlly||lordOf(g,bRoot)===aRoot)callLord(s,aRoot,bRoot);return wr;}
 const peaceCost=(w    ,wr    )=>0;void peaceCost;
 import {warOnPlayer,addOpinion,opinion} from './events.js';
 import {honourOaths,breakOath} from './oaths.js';
@@ -214,15 +214,12 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
  for(const [p,o] of Object.entries(W.occ)){const here=W.armies.some((b     )=>b.at===Number(p)&&b.owner===o);if(!here&&!atWar(g,o          ,sovereign(w,Number(p))))delete W.occ[p];}
  W.battles=W.battles.filter((b    )=>sim.day-b.day<MONTH);
  // A town that has fallen after a siege passes to the besieger at once, capital or not. If it was the last town of its realm, the whole realm is absorbed.
- for(const q of [...(W.annex??[]),...Object.entries(W.occ).map(([p,o])=>({p:Number(p),o:o          }))]){const w2=s.world,own=sovereign(w2,q.p);if(W.occ[q.p]!==q.o||own===q.o||!atWar(g,q.o,own))continue;const wr=warOf(g,q.o,own);if(!wr||(wr.annexed||0)>=5)continue;const rest=realm(w2,own).filter((i       )=>i!==q.p),last=rest.length===0;
+ for(const q of [...(W.annex??[]),...Object.entries(W.occ).map(([p,o])=>({p:Number(p),o:o          }))]){const w2=s.world,own=sovereign(w2,q.p);if(W.occ[q.p]!==q.o||own===q.o||!atWar(g,q.o,own))continue;const wr=warOf(g,q.o,own);if(!wr||(wr.annexed||0)>=5&&!(wr.why==='seat'&&q.o===wr.a))continue;const rest=realm(w2,own).filter((i       )=>i!==q.p),last=rest.length===0;
   try{if(last)s.world=joinRealmsQuiet(s,capitalOf(w2,g,q.o),q.p);else s.world=command(w2,{tidy:true,type:'transfer',id:w2.provinces[q.p].id,target:q.o});}catch{continue;}
   // what is left of their realm needs a capital of its own again
   for(const i of rest){const r=sovereign(s.world,i);if(r!==q.o&&sovereign(s.world,capitalOf(s.world,g,r))!==r){const pool=realm(s.world,r);g.capital[r]=pool.sort((x       ,y       )=>s.world.provinces[y].population-s.world.provinces[x].population)[0];}}
   wr.annexed=(wr.annexed||0)+1;delete W.occ[q.p];g.stab[q.p]=clamp(g.stab[q.p]-20,0,100);conquered(s,[q.p],q.o);
-  /* the true Rome: taking the town a realm is named after gives a claim to everything it still holds */
-  if(rest.length&&g.realmSeats?.[own]===q.p){const oldName=realmName(s.world,g,own),until=sim.day+YEAR*20;(g.seatClaims??={})[q.o]={over:own,until,name:oldName};const pr0=g.player&&!g.player.over?playerRoot(s.world,g):null;
-   if(q.o===pr0){for(const i of rest)claims(g)[i]=Math.max(claims(g)[i]||0,until);notify(g,sim,'claim',q.p,`You hold ${s.world.provinces[q.p].name}, the town ${oldName} is named after. Your government now calls you the true ruler of ${oldName}: you have a claim on all ${rest.length} of its remaining provinces for twenty years. ${oldName} rejects it, of course, but the claim makes war on it cost less standing.`);}
-   else if(own===pr0){notify(g,sim,'claim',q.p,`${realmName(s.world,g,q.o)} holds ${s.world.provinces[q.p].name} and now calls itself the true ${oldName}. It claims every province you still hold. Your people still call your country ${oldName}, and so does everyone else.`);bigNotice(g);}}
+  seatNews(s); // whoever holds the town a country is named after has a claim on all of it
   if(g.player&&!g.player.over&&q.o===playerRoot(s.world,g))g.player.infamy=(g.player.infamy||0)+Math.round(6*(wr.joint?.5:1));
   const t=`${s.world.provinces[q.p].name} now belongs to ${realmName(s.world,g,q.o)}: the siege is won and the town is held.`;addEvent(sim,sim.day,'siege',q.p,[],t);
   for(const rr of [q.o,own])if(g.player&&!g.player.over&&rr===playerRoot(s.world,g)){notify(g,sim,'siege',q.p,rr===own?`You have lost ${s.world.provinces[q.p].name}: ${t}`:t);if(rr===own)bigNotice(g);}}
@@ -309,6 +306,8 @@ export function frontPlan(w    ,g    ,W    ,rt       ,mine       ,foes         )
   /* nothing here can be beaten yet: the theatre's armies gather on the biggest of them and wait */
   if(!sent.size){const rally=force.slice().sort((x,y)=>y.str-x.str)[0].at,have=force.reduce((t,a)=>t+a.str,0);for(const a of force)out.set(a.id,{to:rally,need:Infinity,have,rally});}}
  return out;}
+// A country at war calls up soldiers from its biggest towns, as far as its people and its purse allow.
+export function muster(s    ,rt       ){const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g),mine=W.armies.filter((a     )=>a.owner===rt);const rp=realm(w,rt),purse=()=>rp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);for(const prov of rp.filter((i       )=>maxRaise(w,g,sim,i)>=40&&(W.beaten?.[i]??-1e9)<=sim.day&&!mine.some((a     )=>a.home===i)).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population).slice(0,openOf(W.wars).some((x    )=>x.open&&x.great&&(x.a===rt||x.b===rt))?Math.max(14,Math.ceil(rp.length/3)):4)){const n=Math.min(maxRaise(w,g,sim,prov),Math.floor(purse()*.35/RAISE));if(n>=40)try{raiseArmy(s,prov,n);}catch{}}}
 export function aiWar(s    ,month       ,only        ){const closed=(()=>{const g0=s.sim.game,p0=g0.player&&!g0.player.over?playerRoot(s.world,g0):null;return !!p0&&realm(s.world,p0).length>=s.world.provinces.length*.3;})();const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g),r=rng(w.settings.seed+'/war/ai/'+month),adj=adjacency(w);void adj;
  const roots=[...new Set(w.provinces.map((_    ,i       )=>sovereign(w,i)))]            ;
  const strength=(rt       )=>realm(w,rt).reduce((t       ,i       )=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)*(risen(s,rt)?1.3:1);
@@ -335,7 +334,7 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
     for(const grp of [join,left].flatMap(x=>[x.filter(a=>a.motor),x.filter(a=>!a.motor)]))if(grp.length>1){/* columns on wheels and on foot stay apart: joining would take the vehicles away */const big=grp.reduce((x,y)=>y.str>x.str?y:x);try{mergeHost(s,big.id,grp.map(a=>a.id));}catch{}}}
    mine=W.armies.filter((a     )=>a.owner===rt);}
   // a realm at war raises from every province it holds, paid from the whole realm's treasury: big realms field big hosts
-  if(!isPlayer&&war&&month%2===0){const rp=realm(w,rt),purse=()=>rp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);for(const prov of rp.filter((i       )=>maxRaise(w,g,sim,i)>=40&&(W.beaten?.[i]??-1e9)<=sim.day&&!mine.some((a     )=>a.home===i)).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population).slice(0,openOf(W.wars).some((x    )=>x.open&&x.great&&(x.a===rt||x.b===rt))?Math.max(14,Math.ceil(rp.length/3)):4)){const n=Math.min(maxRaise(w,g,sim,prov),Math.floor(purse()*.35/RAISE));if(n>=40)try{raiseArmy(s,prov,n);}catch{}}}
+  if(!isPlayer&&war&&month%2===0)muster(s,rt);
   if(!isPlayer&&war)aiMotor(s,rt,W.armies.filter((a     )=>a.owner===rt));
   // the player may hand a war to a general, who marches by the same rules as every other realm's commanders
   // The player's general fights on every front at once: each enemy host in or beside the realm gets the nearest armies,
@@ -358,6 +357,11 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
     const [at,big]=[...hosts].filter(([p])=>land.has(p)||land.has(a.at)&&routes(w)[a.at].includes(p)).sort((x,y)=>y[1]-x[1])[0]||[-1,0];
     if(at>=0){if(here>=big*.95){const p=pathTo(w,a.at,at,closedTo(s,a.owner));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
      const camp=W.occ[capP]===undefined&&at!==capP?capP:mine.slice().sort((x     ,y     )=>y.str-x.str||x.id-y.id)[0].at;if(a.at!==camp){const p=pathTo(w,a.at,camp,(i       )=>i===at||closedTo(s,a.owner)(i));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
+     /* sworn to defend a country this enemy is attacking: go to its side when the two are enough together, or else strike a town of the enemy's that its army has left empty */
+     if(!land.has(at)){const host=W.armies.filter((b     )=>b.at===at&&foes.includes(b.owner)).map((b     )=>b.owner),friends=(g.guards||[]).filter((x    )=>x.until>sim.day&&(x.a===rt||x.b===rt&&!x.cover)).map((x    )=>x.a===rt?x.b:x.a).filter((o       )=>host.some((h       )=>atWar(g,o,h)));
+      if(friends.length&&here>=all*.8){const beside=W.armies.filter((b     )=>b.at===at&&!b.path.length&&friends.includes(b.owner)).reduce((t       ,b     )=>t+b.str,0);
+       const to=beside>0&&here+beside>=big*.95?at:here>=80?foes.flatMap((o       )=>realm(w,o)).filter((i       )=>!hosts.has(i)&&W.occ[i]!==rt).sort((x       ,y       )=>dist(w,a.at,x)-dist(w,a.at,y))[0]:undefined;
+       if(to!==undefined&&to!==a.at){const p=pathTo(w,a.at,to,(i       )=>i!==to&&i===at||closedTo(s,a.owner)(i));if(p&&p.length&&!(to!==at&&p.includes(at))){a.path=p;a.left=legFor(w,a,p[0]);continue;}}}}
      if(all<big*.95||here<all*.8)continue;}}
    // spread out: a town that already has enough besiegers does not need another army
    const bound=new Map               (),stands=new Set        ();for(const b of mine)if(b.id!==a.id){const t=b.path.length?b.path[b.path.length-1]:b.at;bound.set(t,(bound.get(t)||0)+b.str);}for(const b of W.armies)stands.add(b.at);
@@ -377,7 +381,7 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
   if(dice>.003+Math.max(0,zeal)*2.5+.25/* the most all the reasons below could add up to */)continue;
   const overseas=(a       ,b       )=>{const L=landOf(w),there=new Set(realm(w,b).map((i       )=>L[i]));return !realm(w,a).some((i       )=>there.has(L[i]));};
   const alone=realm(w,rt).length>=10&&(()=>{const L=landOf(w),h=L[capP];return !neighboursOfRealm(w,rt).some(o=>realm(w,o).some((i       )=>L[i]===h));})();
-  const contender=realm(w,rt).length>=w.provinces.length*(.25-.15*endAge(sim.day));const expansionist=(won||alone||contender)&&realm(w,rt).length>=4,great=realm(w,rt).length>=10,hunt=worn(rt)<30&&neighboursOfRealm(w,rt).some(o=>prey(rt,o)),back=!!g.revenge?.[capP]&&neighboursOfRealm(w,rt).some(o=>wants(rt,o))||!!g.seatClaims?.[rt]&&neighboursOfRealm(w,rt).some(o=>seatClaim(s,rt,o));
+  const contender=realm(w,rt).length>=w.provinces.length*(.25-.15*endAge(sim.day));const expansionist=(won||alone||contender)&&realm(w,rt).length>=4,great=realm(w,rt).length>=10,hunt=worn(rt)<30&&neighboursOfRealm(w,rt).some(o=>prey(rt,o)),back=!!g.revenge?.[capP]&&neighboursOfRealm(w,rt).some(o=>wants(rt,o))||neighboursOfRealm(w,rt).some(o=>seatClaim(s,rt,o));
   if(dice>Math.max(.0004,(.001+zeal)*(won?2.5:1)+(expansionist?.035:0)+(great&&won?.015:0)+(contender?.05+.08*lateAge(sim.day):0)+(hunt?.04:0)+(back?.025:0)))continue;const foes=neighboursOfRealm(w,rt).filter(o=>!(closed&&(g.coalition.members.includes(o)&&g.coalition.members.includes(rt)))&&lordOf(g,o)!==rt&&lordOf(g,rt)!==o&&!(lordOf(g,o)&&strength(lordOf(g,o) )>strength(rt)*.8)&&!(o===pr&&(sim.day<YEAR*8||strength(rt)<guess(rt,o)*(prey(rt,o)?1.25:1.6)))&&(expansionist||prey(rt,o)||!atWarAny(g,o))&&!recentWar(g,rt,o,sim.day)&&strength(rt)>guess(rt,o)*(great&&realm(w,o).length>=8?1.02:prey(rt,o)||wants(rt,o)?1.05:zeal>=.006||expansionist?1.15:1.5)*(overseas(rt,o)?(alone?1.05:1.45-.4*lateAge(sim.day)-.05*endAge(sim.day)):1)*(contender?1-.2*lateAge(sim.day):1)).sort((a,b)=>(prey(rt,b)?1:0)-(prey(rt,a)?1:0)||(seatClaim(s,rt,b)?1:0)-(seatClaim(s,rt,a)?1:0)||(bloodClaim(s,b,rt)?.proven?1:0)-(bloodClaim(s,a,rt)?.proven?1:0)||guess(rt,a)-guess(rt,b));if(!foes.length)continue;
   const why=seatClaim(s,rt,foes[0])?'seat':holyView(s,rt,foes[0]).ok&&r()<.6?'holy':wants(rt,foes[0])?'revenge':prey(rt,foes[0])?'weakened':contender&&realm(w,foes[0]).length>=w.provinces.length*(.15-.07*endAge(sim.day))?'supremacy':bloodClaim(s,foes[0],rt)?.proven?'blood':['border','raid','insult','ambition'][Math.floor(r()*4)];note('warWhy',{a:rt,b:foes[0],why,mine:Math.round(strength(rt)),theirsAsSeen:Math.round(guess(rt,foes[0])),worn:Math.round(worn(rt)),theirWorn:Math.round(worn(foes[0])),opinion:opinion(g,rt,foes[0])});try{declareWar(s,rt,foes[0],why);}catch{}}}
 // A realm that is attacked can ask the player's realm for nothing; wars involving the player surface as notices and decisions elsewhere.

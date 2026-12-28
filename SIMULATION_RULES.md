@@ -226,7 +226,7 @@ When a realm goes to war, every court already at war with the same foe, or that 
 
 ## Rallying others to a war
 
-Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically.
+Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically. A sworn defender calls up its soldiers the same day. It marches to its friend's side when the two together are strong enough for the enemy's army there; if not, it attacks a town that army has left empty. Sworn countries may cross each other's land. If a defender does not come, the player is told why and the pact ends.
 
 ## Splitting armies
 
@@ -325,6 +325,10 @@ Choose another court's town you know and Invite people to your realm: pick your 
 ## Citizens and subjects move as they are
 
 Each district holds a share of citizens and of subjects. Moving people inside the realm keeps what they are: citizens put among subjects stay citizens, subjects put in a citizens' town stay subjects. Taxes, calm, mood and how many soldiers a district gives follow the share. Granting rights, a new conquest or taking rights away applies to everyone living there at that moment.
+
+The country has one rule for becoming a citizen (by grant, by birth or by time), and any town can have its own instead: Government, Citizenship, Where. A town's own rule also works in conquered towns and colonies, which the country's rule does not reach. It lapses if the town changes hands.
+
+Tax and every service (settler incentives, schools, housing and the rest) can also be set for one town alone: Government, Services for your people, Where. Unless you are a dictator, the town's governor adjusts what you order a little.
 
 ## Children
 
@@ -537,7 +541,7 @@ When a realm goes to war, every court already at war with the same foe, or that 
 
 ## Rallying others to a war
 
-Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically.
+Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically. A sworn defender calls up its soldiers the same day. It marches to its friend's side when the two together are strong enough for the enemy's army there; if not, it attacks a town that army has left empty. Sworn countries may cross each other's land. If a defender does not come, the player is told why and the pact ends.
 
 ## Splitting armies
 
@@ -603,7 +607,7 @@ Deaths in the ruler's family or the council, a siege laid to one of your towns, 
 
 ## A realm keeps its name
 
-A realm is known by the name it first had, even after it loses or moves the town it was named after. A new realm rising in a town another realm is named after is called Free and the town's name. Whoever takes the town a living realm is named after calls itself its true heir: it gains a claim on all that realm's remaining provinces for twenty years. The old realm never accepts it; the claim only makes war on it cost less standing, and computer courts press it.
+A realm is known by the name it first had, even after it loses or moves the town it was named after. A new realm rising in a town another realm is named after is called Free and the town's name. Whoever holds the town a living country is named after, however it came by it, has a claim on that whole country for as long as it holds the town. The old country never accepts it. The claim is a reason for war that costs little standing, a war fought for it may take every town of that country (other wars stop at five), and computer countries press it too.
 
 
 ## Two kinds of resettlement
@@ -644,7 +648,7 @@ Political hostility is kept separately: close branches competing for the same fa
 
 ## Religion: spreading a faith
 
-Open any town you can see (your own, a neighbour's, a distant or foreign one) and press **Spread a faith here…**. Choose the denomination, how (missionaries, a mission station, schools, a community, an institution, scholars, charity, pilgrimages, settling a minority, or promotion), funding, missionaries, and scope (one town, its land, the whole country, or all your own towns). Before you begin you see the cost a month, the expected converts, and what helps or holds the work back: distance, how close the local faiths feel, local opposition, laws, funding, missionary skill and prestige.
+Open any town you can see (your own, a neighbour's, a distant or foreign one) and press **Send missionaries…**, or pick the town from the list in Government → Religion → Missions. Choose the denomination, how (missionaries, a mission station, schools, a community, an institution, scholars, charity, pilgrimages, settling a minority, or promotion), funding, missionaries, and scope (one town, its land, the whole country, or all your own towns). Before you begin you see the cost a month, the expected converts, and what helps or holds the work back: distance, how close the local faiths feel, local opposition, laws, funding, missionary skill and prestige.
 
 Conversion is gradual. People are taken mostly from the folk ways, then from faiths that feel distant; the more a community grows, the slower each further gain. Several faiths can be preached in one town at once. Every mission keeps a record (followers, gains, losses, cost, effectiveness, diplomatic effect, what holds it back) and can be funded up or down, given more or fewer missionaries, retargeted, suspended, resumed, recalled or ended.
 

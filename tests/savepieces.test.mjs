@@ -11,4 +11,4 @@ test('a save packed in pieces is the same text, first time, again, and as a file
 test('days taken in small pieces end exactly where whole days end',()=>{const a=make(),b=decode(encode(a));advanceGame(a,400);advanceGame(b,1);for(let d=0;d<399;d++)for(const _ of stepDays(b,1));assert.equal(encode(b),encode(a));});
 test('one look serves a whole screen, and trade partners match the month\'s trades',()=>{const s=make();s.sim.game.start=0;advanceGame(s,60);glance(s,()=>assert.equal(playerSight(s),playerSight(s)));assert.notEqual(playerSight(s),playerSight(s));
  const g={pairTrade:{'a|b':1,'b|c':2,'a|d':3}};assert.deepEqual(partnersOf(g,'a'),['b','d']);assert.deepEqual(partnersOf(g,'b'),['a','c']);assert.deepEqual(partnersOf({},'a'),[]);
- const q=s.sim.people[0];assert.match(facePic(q,30),/^<img [^>]*src="data:image\/svg\+xml,[^"<>]+">$/);});
+ const q=s.sim.people[0];assert.match(facePic(q,30),new RegExp(' data-pid="'+q.id+'"'),'a click on the picture must know whose face it is');assert.match(facePic(q,30),/^<img [^>]*src="data:image\/svg\+xml,[^"<>]+">$/);});

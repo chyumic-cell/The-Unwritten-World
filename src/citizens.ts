@@ -24,11 +24,22 @@ moveHooks.standing=carryStanding;
 const YEAR_DAYS=360;
 export const CIT_LAWS:Record<string,string>={grant:'By grant',birth:'By birth',time:'By time'};
 export const citLaw=(g:any,rt:string)=>g.citLaw?.[rt]||'grant';
+// A town can have a rule of its own, which takes the place of the country's there, also in a conquered town or a colony. It
+// lapses when the town changes hands.
+export const ownLaw=(w:any,g:any,i:number):string|null=>{const x=g.citTown?.[i];return x&&x.of===sovereign(w,i)?x.law:null;};
+export const townLaw=(w:any,g:any,i:number)=>ownLaw(w,g,i)||citLaw(g,sovereign(w,i));
+export function setTownLaw(s:any,rt:string,i:number,law:string){const w=s.world,g=s.sim.game,P=w.provinces,name=P[i].name;if(sovereign(w,i)!==rt)throw Error('Not your town.');
+ if(law===''){if(g.citTown)delete g.citTown[i];return `${name} follows the rule of the whole country again.`;}if(!CIT_LAWS[law])throw Error('Choose one of the rules.');if(ownLaw(w,g,i)===law)return 'That is the rule there already.';
+ const opens=law!=='grant'&&townLaw(w,g,i)==='grant',fear=opens?townFear(s,rt,i):0;if(fear)for(const k of realm(w,rt))g.stab[k]=clamp(g.stab[k]-fear,0,100);(g.citTown??={})[i]={of:rt,law};
+ return (fear?`Your citizens are uneasy about sharing citizenship (−${fear} stability everywhere). `:'')+(law==='grant'?`${name}: subjects stay subjects until you grant citizenship.`:law==='birth'?`${name}: the children of subjects are born citizens.`:`${name}: subjects become citizens after about ten years.`);}
 // Opening citizenship to subjects frightens the citizens, the more so the more subjects there are and the more they differ
 // from the heart of the realm in culture, language, faith and ancestry.
 export function lawFear(s:any,rt:string){const w=s.world,g=s.sim.game,P=w.provinces,cap=capitalOf(w,g,rt),R=realm(w,rt),all=R.reduce((t:number,i:number)=>t+P[i].population,0);
  let x=0;for(const i of R){const sub=P[i].population*(1-citShare(w,g,i));if(sub<1)continue;const diff=P[i].populationShares&&P[cap].populationShares?1-similarity(P[i].populationShares,P[cap].populationShares).value:.5;x+=sub*(.3+diff);}
  return Math.round(clamp(3+60*x/Math.max(1,all),3,25));}
+// The same worry for one town alone: its subjects weighed against the whole country, so many towns one by one cost about what a law does.
+export function townFear(s:any,rt:string,i:number){const w=s.world,g=s.sim.game,P=w.provinces,cap=capitalOf(w,g,rt),all=realm(w,rt).reduce((t:number,k:number)=>t+P[k].population,0),sub=P[i].population*(1-citShare(w,g,i));
+ const diff=P[i].populationShares&&P[cap].populationShares?1-similarity(P[i].populationShares,P[cap].populationShares).value:.5;return Math.round(clamp(1+60*sub*(.3+diff)/Math.max(1,all),1,25));}
 export function setCitLaw(s:any,rt:string,law:string){if(!CIT_LAWS[law])throw Error('Choose one of the laws.');const w=s.world,g=s.sim.game,was=citLaw(g,rt);if(law===was)return 'That is the law already.';
  const fear=law==='grant'?0:lawFear(s,rt);if(fear)for(const i of realm(w,rt))g.stab[i]=clamp(g.stab[i]-fear,0,100);(g.citLaw??={})[rt]=law;
  return (fear?`Your citizens are uneasy about sharing citizenship (−${fear} stability everywhere). `:'')+(law==='grant'?'Citizenship by grant: subjects stay subjects until you grant it, and they will ask.':law==='birth'?'Citizenship by birth: subjects stay subjects, but their children are born citizens.':'Citizenship by time: subjects become citizens after about ten years in your country.');}
@@ -36,8 +47,8 @@ export function setCitLaw(s:any,rt:string,law:string){if(!CIT_LAWS[law])throw Er
 // By birth gives subjects hope for their children: they bear being subjects far better (half the anger), at only slow cost.
 // By time is a promise to newcomers: subjects are calmer still, and people from other countries come to the realm much more
 // readily, so an empty or thinly settled realm fills. Each one that opens citizenship worries the citizens when it is chosen.
-export const subjectHope=(g:any,rt:string)=>({grant:1,birth:.5,time:.6} as any)[citLaw(g,rt)]??1;
-export const lawDraw=(g:any,rt:string)=>({grant:0,birth:3,time:9} as any)[citLaw(g,rt)]??0;
+export const subjectHope=(w:any,g:any,i:number)=>({grant:1,birth:.5,time:.6} as any)[townLaw(w,g,i)]??1;
+export const lawDraw=(w:any,g:any,i:number)=>({grant:0,birth:3,time:9} as any)[townLaw(w,g,i)]??0;
 // Other courts weigh the laws every year and change when one is clearly better (not more than once in twenty years).
 export function aiCitLaw(s:any,rt:string,ruler:any){const w=s.world,g=s.sim.game,P=w.provinces,R=realm(w,rt),day=s.sim.day;if(!R.length)return;
  const tr=(k:number)=>!!ruler?.tr?.includes(k),pop=R.reduce((t:number,i:number)=>t+P[i].population,0),cap=R.reduce((t:number,i:number)=>t+capacity(P[i]),0),fill=pop/Math.max(1,cap);
@@ -51,12 +62,12 @@ export function aiCitLaw(s:any,rt:string,ruler:any){const w=s.world,g=s.sim.game
  const at=(g.citLawAt??={})[rt];if(best===was||score[best]<score[was]+.4||at!==undefined&&day-at<YEAR_DAYS*20){if(!g.citLaw?.[rt])(g.citLaw??={})[rt]='grant';return;}
  note('citLaw',{rt,from:was,to:best,score,subjects:Math.round(sub*100),subjectStab:Math.round(subStab),fill:Math.round(fill*100),fear:Math.round(fear)});setCitLaw(s,rt,best);g.citLawAt[rt]=day;}
 // Once a year: subjects turn into citizens as the law says, and a district of (nearly) only citizens stops being a subject district.
-export function citizensYear(s:any,rt:string,day:number){const w=s.world,g=s.sim.game,law=citLaw(g,rt),rate=law==='birth'?.035:law==='time'?.1:0;
+export function citizensYear(s:any,rt:string,day:number){const w=s.world,g=s.sim.game,pace=(l:string|null|undefined)=>l==='birth'?.035:l==='time'?.1:0,rate=pace(citLaw(g,rt));
  const col=new Set<number>();try{for(const [,l] of coloniesOf(s,rt))for(const i of l)col.add(i);}catch{}
  for(const i of realm(w,rt)){let v=citShare(w,g,i);const x=isSubject(w,g,i)?g.subject[i]:null;
   /* conquered districts and colonies wait for the ruler's own answer to them: by birth, in ten years, or a grant */
-  const k=x?(x.path==='birth'?.035:x.path==='time'?.1:0):col.has(i)?0:rate;
-  if(x?.path==='time'&&g.bond?.[i])g.bond[i].since-=Math.round(YEAR_DAYS*.5); /* those studying for the citizenship test come to feel part of the realm sooner */
+  const own=ownLaw(w,g,i),k=own?pace(own):x?pace(x.path):col.has(i)?0:rate;
+  if(x&&(own||x.path)==='time'&&g.bond?.[i])g.bond[i].since-=Math.round(YEAR_DAYS*.5); /* those studying for the citizenship test come to feel part of the realm sooner */
   if(k&&v<1){v=Math.min(1,v+(1-v)*k);const base=isSubject(w,g,i)?0:1;if(Math.abs(v-base)<.002){if(g.citMix)delete g.citMix[i];}else (g.citMix??={})[i]={of:rt,v};}
   if(isSubject(w,g,i)&&v>=.95) /* the old label clears itself */{delete g.subject[i];resetStanding(g,i);(g.citizenSince??={})[i]=day;}}}
 // Citizenship by draft (set in the Military tab): subjects who serve earn citizenship for themselves and their families, so they come
