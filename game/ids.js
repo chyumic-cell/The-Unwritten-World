@@ -12,7 +12,8 @@ export function rekeyRealm(g    ,from       ,to       ){if(from===to)return;
  if(g.mapSwaps)for(const k of Object.keys(g.mapSwaps)){const parts=k.split('|');if(!parts.includes(from))continue;const v=g.mapSwaps[k];delete g.mapSwaps[k];const next=parts.map(x=>x===from?to:x).sort();if(next[0]!==next[1])g.mapSwaps[next.join('|')]=Math.max(v,g.mapSwaps[next.join('|')]||0);}
 
  if(g.opin)for(const k of Object.keys(g.opin)){const [x,y]=k.split('>');if(x!==from&&y!==from)continue;const v=g.opin[k];delete g.opin[k];const nx=x===from?to:x,ny=y===from?to:y;if(nx!==ny)g.opin[nx+'>'+ny]=v;}
- for(const m of [g.giftAt,g.treaties,g.ultAt,g.submitAsk,g.aiRuler,g.crackAt,g.rivals,g.coalition?.out,g.coalition?.sworn,g.coalition?.bought,g.soldAt,g.coalition?.gifts,g.ties,g.visits,g.askedAt,g.pullAt,g.grip,g.gripAt,g.decree,g.decreeAt,g.gates,g.officeAt,g.goodsAskAt])swap(m,from,to);
+ for(const m of [g.giftAt,g.treaties,g.ultAt,g.submitAsk,g.aiRuler,g.crackAt,g.rivals,g.coalition?.out,g.coalition?.sworn,g.coalition?.bought,g.soldAt,g.coalition?.gifts,g.ties,g.visits,g.askedAt,g.pullAt,g.grip,g.gripAt,g.decree,g.decreeAt,g.gates,g.officeAt,g.goodsAskAt,g.oaths,g.customs,g.citLaw,g.citLawAt,g.control,g.controlAt,g.rel?.law,g.rel?.pers,g.passage,g.seatClaims])swap(m,from,to);
+ for(const m of Object.values(g.passage||{}))swap(m,from,to);for(const x of Object.values(g.seatClaims||{})         )if(x.over===from)x.over=to;
  if(g.evHist)for(const k of Object.keys(g.evHist))if(k.startsWith(from+':')){g.evHist[to+k.slice(from.length)]=g.evHist[k];delete g.evHist[k];}
  if(g.coalition)g.coalition.members=[...new Set(g.coalition.members.map((m       )=>m===from?to:m))];
  if(g.colonies)for(const k of Object.keys(g.colonies))if(k.startsWith(from+'@')){g.colonies[to+k.slice(from.length)]=g.colonies[k];delete g.colonies[k];}
@@ -22,7 +23,7 @@ export function rekeyRealm(g    ,from       ,to       ){if(from===to)return;
  for(const x of g.wards||[]){if(x.lord===from)x.lord=to;if(x.ward===from)x.ward=to;}
  for(const x of g.aside||[]){if(x.rt===from)x.rt=to;if(x.foe===from)x.foe=to;}
  for(const t of g.tribute||[])if(t.to===from)t.to=to;
- for(const x of g.guards||[]){if(x.a===from)x.a=to;if(x.b===from)x.b=to;}
+ for(const x of g.guards||[]){if(x.a===from)x.a=to;if(x.b===from)x.b=to;if(x.cover===from)x.cover=to;}
  for(const p of g.pacts||[])for(const f of ['host','joiner','enemy'])if(p[f]===from)p[f]=to;
  for(const f of g.factions||[])if(f.target===from)f.target=to;
  for(const d of g.decisions||[])if(d.status==='open')for(const f of ['from','other','enemy','target','by'])if(d[f]===from)d[f]=to;
@@ -39,6 +40,7 @@ export function absorbRealm(g    ,gone       ,into       ,day       ){
  if(g.spies)g.spies=g.spies.filter((x    )=>x.owner!==gone);
  if(g.wards)g.wards=g.wards.filter((x    )=>x.lord!==gone&&x.ward!==gone);
  if(g.guards)g.guards=g.guards.filter((x    )=>x.a!==gone&&x.b!==gone);if(g.rivals)delete g.rivals[gone];
+ if(g.passage){delete g.passage[gone];for(const m of Object.values(g.passage)         )delete m[gone];}
  if(g.coalition)g.coalition.members=g.coalition.members.filter((m       )=>m!==gone);
  if(g.business)delete g.business[gone];
  if(g.commercial){delete g.commercial[gone];for(const m of Object.values(g.commercial)         )delete m[gone];}

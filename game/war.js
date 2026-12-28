@@ -104,7 +104,7 @@ export const legOf=(w    ,a    )=>a.path.length?legFor(w,a,a.path[0]):0;
 export const etaDays=(w    ,from       ,path         ,a    ={})=>{let d=0,p=from;for(const n of path){d+=legFor(w,a,n,p);p=n;}return d;};
 // Armies may only cross land that is their own, that of an enemy they are at war with, or that of a realm that has opened its borders:
 // a treaty of friendship, permission asked for, or (between two courts) real goodwill.
-export function mayPass(s    ,owner       ,prov       )        {const w=s.world,g=s.sim.game,rt=sovereign(w,prov),day=s.sim.day;if(rt===owner||atWar(g,owner,rt))return true;if((g.passage?.[rt]?.[owner]||0)>day)return true;
+export function mayPass(s    ,owner       ,prov       )        {const w=s.world,g=s.sim.game,rt=sovereign(w,prov),day=s.sim.day;if(rt===owner||atWar(g,owner,rt))return true;if((g.passage?.[rt]?.[owner]||0)>day)return true;/* a sworn defender may cross while both fight the same enemy, not in peace */if((g.guards||[]).some((x    )=>x.until>day&&(x.a===rt&&x.b===owner||x.a===owner&&x.b===rt))&&openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt&&atWar(g,owner,x.b)||x.b===rt&&atWar(g,owner,x.a))))return true;
  if((g.treaties?.[rt]||0)>day&&owner===(g.player&&!g.player.over?playerRoot(w,g):null))return true;if((g.treaties?.[owner]||0)>day&&rt===(g.player&&!g.player.over?playerRoot(w,g):null))return true;
  const pr=g.player&&!g.player.over?playerRoot(w,g):null;return owner!==pr&&rt!==pr&&opinion(g,rt,owner)>=30;}
 export const closedTo=(s    ,owner       )=>(i       )=>!mayPass(s,owner,i);
@@ -309,6 +309,8 @@ export function frontPlan(w    ,g    ,W    ,rt       ,mine       ,foes         )
   /* nothing here can be beaten yet: the theatre's armies gather on the biggest of them and wait */
   if(!sent.size){const rally=force.slice().sort((x,y)=>y.str-x.str)[0].at,have=force.reduce((t,a)=>t+a.str,0);for(const a of force)out.set(a.id,{to:rally,need:Infinity,have,rally});}}
  return out;}
+// A country at war calls up soldiers from its biggest towns, as far as its people and its purse allow.
+export function muster(s    ,rt       ){const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g),mine=W.armies.filter((a     )=>a.owner===rt);const rp=realm(w,rt),purse=()=>rp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);for(const prov of rp.filter((i       )=>maxRaise(w,g,sim,i)>=40&&(W.beaten?.[i]??-1e9)<=sim.day&&!mine.some((a     )=>a.home===i)).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population).slice(0,openOf(W.wars).some((x    )=>x.open&&x.great&&(x.a===rt||x.b===rt))?Math.max(14,Math.ceil(rp.length/3)):4)){const n=Math.min(maxRaise(w,g,sim,prov),Math.floor(purse()*.35/RAISE));if(n>=40)try{raiseArmy(s,prov,n);}catch{}}}
 export function aiWar(s    ,month       ,only        ){const closed=(()=>{const g0=s.sim.game,p0=g0.player&&!g0.player.over?playerRoot(s.world,g0):null;return !!p0&&realm(s.world,p0).length>=s.world.provinces.length*.3;})();const w=s.world,sim=s.sim,g=sim.game,W=ensureWar(g),r=rng(w.settings.seed+'/war/ai/'+month),adj=adjacency(w);void adj;
  const roots=[...new Set(w.provinces.map((_    ,i       )=>sovereign(w,i)))]            ;
  const strength=(rt       )=>realm(w,rt).reduce((t       ,i       )=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)*(risen(s,rt)?1.3:1);
@@ -335,7 +337,7 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
     for(const grp of [join,left].flatMap(x=>[x.filter(a=>a.motor),x.filter(a=>!a.motor)]))if(grp.length>1){/* columns on wheels and on foot stay apart: joining would take the vehicles away */const big=grp.reduce((x,y)=>y.str>x.str?y:x);try{mergeHost(s,big.id,grp.map(a=>a.id));}catch{}}}
    mine=W.armies.filter((a     )=>a.owner===rt);}
   // a realm at war raises from every province it holds, paid from the whole realm's treasury: big realms field big hosts
-  if(!isPlayer&&war&&month%2===0){const rp=realm(w,rt),purse=()=>rp.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);for(const prov of rp.filter((i       )=>maxRaise(w,g,sim,i)>=40&&(W.beaten?.[i]??-1e9)<=sim.day&&!mine.some((a     )=>a.home===i)).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population).slice(0,openOf(W.wars).some((x    )=>x.open&&x.great&&(x.a===rt||x.b===rt))?Math.max(14,Math.ceil(rp.length/3)):4)){const n=Math.min(maxRaise(w,g,sim,prov),Math.floor(purse()*.35/RAISE));if(n>=40)try{raiseArmy(s,prov,n);}catch{}}}
+  if(!isPlayer&&war&&month%2===0)muster(s,rt);
   if(!isPlayer&&war)aiMotor(s,rt,W.armies.filter((a     )=>a.owner===rt));
   // the player may hand a war to a general, who marches by the same rules as every other realm's commanders
   // The player's general fights on every front at once: each enemy host in or beside the realm gets the nearest armies,
@@ -358,6 +360,11 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
     const [at,big]=[...hosts].filter(([p])=>land.has(p)||land.has(a.at)&&routes(w)[a.at].includes(p)).sort((x,y)=>y[1]-x[1])[0]||[-1,0];
     if(at>=0){if(here>=big*.95){const p=pathTo(w,a.at,at,closedTo(s,a.owner));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
      const camp=W.occ[capP]===undefined&&at!==capP?capP:mine.slice().sort((x     ,y     )=>y.str-x.str||x.id-y.id)[0].at;if(a.at!==camp){const p=pathTo(w,a.at,camp,(i       )=>i===at||closedTo(s,a.owner)(i));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);}continue;}
+     /* sworn to defend a country this enemy is attacking: go to its side when the two are enough together, or else strike a town of the enemy's that its army has left empty */
+     if(!land.has(at)){const host=W.armies.filter((b     )=>b.at===at&&foes.includes(b.owner)).map((b     )=>b.owner),friends=(g.guards||[]).filter((x    )=>x.until>sim.day&&(x.a===rt||x.b===rt&&!x.cover)).map((x    )=>x.a===rt?x.b:x.a).filter((o       )=>host.some((h       )=>atWar(g,o,h)));
+      if(friends.length&&here>=all*.8){const beside=W.armies.filter((b     )=>b.at===at&&!b.path.length&&friends.includes(b.owner)).reduce((t       ,b     )=>t+b.str,0);
+       const to=beside>0&&here+beside>=big*.95?at:here>=80?foes.flatMap((o       )=>realm(w,o)).filter((i       )=>!hosts.has(i)&&W.occ[i]!==rt).sort((x       ,y       )=>dist(w,a.at,x)-dist(w,a.at,y))[0]:undefined;
+       if(to!==undefined&&to!==a.at){const p=pathTo(w,a.at,to,(i       )=>i!==to&&i===at||closedTo(s,a.owner)(i));if(p&&p.length&&!(to!==at&&p.includes(at))){a.path=p;a.left=legFor(w,a,p[0]);continue;}}}}
      if(all<big*.95||here<all*.8)continue;}}
    // spread out: a town that already has enough besiegers does not need another army
    const bound=new Map               (),stands=new Set        ();for(const b of mine)if(b.id!==a.id){const t=b.path.length?b.path[b.path.length-1]:b.at;bound.set(t,(bound.get(t)||0)+b.str);}for(const b of W.armies)stands.add(b.at);

@@ -226,7 +226,7 @@ When a realm goes to war, every court already at war with the same foe, or that 
 
 ## Rallying others to a war
 
-Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically.
+Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically. A sworn defender calls up its soldiers the same day. It marches to its friend's side when the two together are strong enough for the enemy's army there; if not, it attacks a town that army has left empty. Sworn countries may cross each other's land. If a defender does not come, the player is told why and the pact ends.
 
 ## Splitting armies
 
@@ -537,7 +537,7 @@ When a realm goes to war, every court already at war with the same foe, or that 
 
 ## Rallying others to a war
 
-Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically.
+Every few months each side of a war tries to talk one more court into joining. The court asked weighs it for itself: how much it hates the enemy, how much it likes the one asking, whether together they would be stronger, whether it can reach the enemy at all, and whether it is already fighting elsewhere. A refusal costs the asker a little goodwill. The player can be asked (and may refuse at a small cost), and can ask others from the war card. Defence pacts are separate: they are oaths and are answered automatically. A sworn defender calls up its soldiers the same day. It marches to its friend's side when the two together are strong enough for the enemy's army there; if not, it attacks a town that army has left empty. Sworn countries may cross each other's land. If a defender does not come, the player is told why and the pact ends.
 
 ## Splitting armies
 
@@ -644,7 +644,7 @@ Political hostility is kept separately: close branches competing for the same fa
 
 ## Religion: spreading a faith
 
-Open any town you can see (your own, a neighbour's, a distant or foreign one) and press **Spread a faith here…**. Choose the denomination, how (missionaries, a mission station, schools, a community, an institution, scholars, charity, pilgrimages, settling a minority, or promotion), funding, missionaries, and scope (one town, its land, the whole country, or all your own towns). Before you begin you see the cost a month, the expected converts, and what helps or holds the work back: distance, how close the local faiths feel, local opposition, laws, funding, missionary skill and prestige.
+Open any town you can see (your own, a neighbour's, a distant or foreign one) and press **Send missionaries…**, or pick the town from the list in Government → Religion → Missions. Choose the denomination, how (missionaries, a mission station, schools, a community, an institution, scholars, charity, pilgrimages, settling a minority, or promotion), funding, missionaries, and scope (one town, its land, the whole country, or all your own towns). Before you begin you see the cost a month, the expected converts, and what helps or holds the work back: distance, how close the local faiths feel, local opposition, laws, funding, missionary skill and prestige.
 
 Conversion is gradual. People are taken mostly from the folk ways, then from faiths that feel distant; the more a community grows, the slower each further gain. Several faiths can be preached in one town at once. Every mission keeps a record (followers, gains, losses, cost, effectiveness, diplomatic effect, what holds it back) and can be funded up or down, given more or fewer missionaries, retargeted, suspended, resumed, recalled or ended.
 

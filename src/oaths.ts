@@ -9,7 +9,7 @@
 // pact or a treaty with it, and the abandoned realm hates the oath-breaker for years.
 import {openOf} from './desk.ts';
 import {capitalOf,playerRoot,notify,realmName} from './game.ts';
-import {ensureWar,declareWar,atWar} from './war.ts';
+import {ensureWar,declareWar,atWar,muster} from './war.ts';
 import {addOpinion} from './events.ts';
 import {guardsOf,warPower} from './rivals.ts';
 import {isAside} from './deals.ts';
@@ -31,7 +31,7 @@ export function breakOath(s:any,who:string,victim:string,why:string){const g=s.s
 
 // Called once when aRoot attacks bRoot (not when a defender itself joins).
 export function honourOaths(s:any,aRoot:string,bRoot:string){const w=s.world,g=s.sim.game,day=s.sim.day,pr=g.player&&!g.player.over?playerRoot(w,g):null;
- const came:string[]=[],excused:string[]=[],broke:string[]=[];
+ const came:string[]=[],excused:string[]=[],broke:[string,string][]=[];
  for(const o of guardsOf(g,bRoot,day)){if(o===aRoot||o===bRoot)continue;
   if(atWar(g,o,aRoot)){keep(s,o,bRoot);came.push(o);continue;}
   if((g.treaties?.[o]||0)>day&&aRoot===pr||o===pr&&(g.treaties?.[aRoot]||0)>day||isAside(g,o,bRoot,day)||isAside(g,o,aRoot,day)){excused.push(o);continue;}
@@ -41,10 +41,14 @@ export function honourOaths(s:any,aRoot:string,bRoot:string){const w=s.world,g=s
     options:[{key:'refuse',label:'Refuse',detail:`Make peace with ${nm(s,aRoot)} at once. Your oath is broken: ${nm(s,bRoot)} will hate you (−45), the pact ends, and every country trusts your word less.`,fx:{act:'refusepact'},tone:'cautious'},
      {key:'honour',label:'Honour the pact',detail:`Fight beside ${nm(s,bRoot)}. Your word is worth more to every country (+15 with them).`,fx:{act:'honourpact'},tone:'bold'}]});}catch{excused.push(o);}continue;}
   const joint=(warPower(s,bRoot)+warPower(s,o))/Math.max(1,warPower(s,aRoot));
-  if(!busy(g,o,aRoot)&&joint>=.45){try{declareWar(s,o,aRoot,'defend',true);keep(s,o,bRoot);came.push(o);continue;}catch{}}
-  breakOath(s,o,bRoot,busy(g,o,aRoot)?'busy with another war':'afraid of the attacker');broke.push(o);}
+  if(!busy(g,o,aRoot)&&joint>=.45){try{declareWar(s,o,aRoot,'defend',true);keep(s,o,bRoot);muster(s,o);/* an oath is answered with soldiers, at once */came.push(o);continue;}catch{}}
+  const why=busy(g,o,aRoot)?'busy with another war':'afraid of the attacker';breakOath(s,o,bRoot,why);broke.push([o,why]);}
+ // the player always hears what their own pact was worth, and who comes to help the country they attack
+ if(pr&&(pr===bRoot||pr===aRoot)){const say=(kind:string,text:string)=>{notify(g,s.sim,kind,capitalOf(w,g,pr),text);g.notices[g.notices.length-1].urgent=true;};
+  if(came.length)say('war',pr===bRoot?`${came.map(x=>nm(s,x)).join(', ')} kept ${came.length===1?'its':'their'} defence pact with you and joined the war on your side.`:`${came.map(x=>nm(s,x)).join(', ')} came to defend ${nm(s,bRoot)} against you.`);
+  if(pr===bRoot)for(const [o,why] of broke)say('diplomacy',`${nm(s,o)} broke its defence pact and will not help you: it is ${why}. The pact is over, and other countries will trust its word less.`);}
  // tell the player about oaths around them
- if(pr&&pr!==bRoot&&(came.length||broke.length)&&[aRoot,bRoot].some(x=>x===pr)===false&&(broke.length||came.length)){const parts=[came.length?`${came.map(x=>x===pr?'you':nm(s,x)).join(', ')} came to defend ${nm(s,bRoot)}`:'',broke.length?`${broke.map(x=>nm(s,x)).join(', ')} broke ${broke.length===1?'its':'their'} oath to ${nm(s,bRoot)}`:''].filter(Boolean);
+ if(pr&&pr!==bRoot&&(came.length||broke.length)&&[aRoot,bRoot].some(x=>x===pr)===false&&(broke.length||came.length)){const parts=[came.length?`${came.map(x=>x===pr?'you':nm(s,x)).join(', ')} came to defend ${nm(s,bRoot)}`:'',broke.length?`${broke.map(([x])=>nm(s,x)).join(', ')} broke ${broke.length===1?'its':'their'} oath to ${nm(s,bRoot)}`:''].filter(Boolean);
   if(parts.length&&(came.includes(pr)||broke.length))notify(g,s.sim,'rival',capitalOf(w,g,bRoot),parts.join('; ')+'.');}
  return {came,excused,broke};}
 

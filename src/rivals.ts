@@ -22,7 +22,8 @@ const fmt=(n:number)=>Math.round(n).toLocaleString('en-US');
 const inWar=(g:any,rt:string,except?:string)=>openOf(ensureWar(g).wars).some((x:any)=>x.open&&(x.a===rt||x.b===rt)&&x.a!==except&&x.b!==except);
 // People who could still be called up, plus soldiers already standing, who count for more the better they are drilled.
 export function warPower(s:any,rt:string){const w=s.world,g=s.sim.game;return realm(w,rt).reduce((t:number,i:number)=>t+w.provinces[i].population*(g.stab[i]/100+.3)*vigour(g,i),0)+ensureWar(g).armies.filter((a:any)=>a.owner===rt).reduce((t:number,a:any)=>t+a.str*3*(.85+(a.drill??10)/300)*(.55+.45*a.morale/100)/.83,0);}
-export const guardsOf=(g:any,rt:string,day:number)=>(g.guards||[]).filter((x:Guard)=>x.until>day&&(x.a===rt||x.b===rt)&&(!x.cover||x.cover===rt)).map((x:Guard)=>x.a===rt?x.b:x.a) as string[];
+// A one-sided oath covers `b`, the one it was sworn to. (Older saves can hold a `cover` naming an id that country no longer has.)
+export const guardsOf=(g:any,rt:string,day:number)=>(g.guards||[]).filter((x:Guard)=>x.until>day&&(x.a===rt||x.b===rt)&&(!x.cover||x.b===rt)).map((x:Guard)=>x.a===rt?x.b:x.a) as string[];
 // The signs, each from 0 to 1. The sum is what suspicion drifts toward.
 export function signs(s:any,m:string){const w=s.world,g=s.sim.game,sim=s.sim,pr=playerRoot(w,g)!,adj=routes(w),mine=new Set(realm(w,m)),W=ensureWar(g);
  const near=W.armies.filter((a:any)=>a.owner===pr&&(mine.has(a.at)||adj[a.at].some((j:number)=>mine.has(j)))).reduce((t:number,a:any)=>t+a.str,0),pop=[...mine].reduce((t,i)=>t+w.provinces[i].population,0);

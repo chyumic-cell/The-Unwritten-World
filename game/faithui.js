@@ -6,6 +6,8 @@ import {realmName,playerRoot,sovereign,realm,capitalOf} from './game.js';
 import {dateText,dateParts} from './sim.js';
 import {identityNames} from './naming.js';
 import {palette,rgb} from './core.js';
+import {levelOf,met} from './sight.js';
+import {fragmentOnly} from './missions.js';
 import {opinion} from './events.js';
 
 const n0=(n       )=>Math.round(n).toLocaleString('en-US');
@@ -27,14 +29,19 @@ export function townFaithHtml(s    ,i       ,esc                   ){const w=s.w
  if(rows.length&&folk>.005)h+=`<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="width:20px"></span><span style="flex:1">Folk ways <small class="muted">${n0(folk*p.population)}</small></span>${bar(folk,'#777')} <small>${pct(folk)}</small></div>`;
  h+=`<small class="muted">Devotion ${Math.round((g.devout[i]||0)*100)}%.</small>`;
  const here=R.m.filter((m    )=>m.at===i&&m.status==='active');if(here.length)h+=`<p><small>Missions here: ${here.map((m    )=>`${m.by===me?'<b>yours</b>':esc(realmName(w,g,m.by))} (${esc(g.faiths[m.d].name)}, ${esc(F.KINDS[m.kind].label.toLowerCase())})`).join('; ')}.</small></p>`;
- if(me)h+=`<p><button data-spread="${i}">Spread faith…</button>${owner!==me?` <small class="muted">${esc(realmName(w,g,owner))} ${({welcome:'welcomes',tolerate:'tolerates',restrict:'restricts',expel:'does not admit',prohibit:'does not admit'}       )[F.policyFor(g,owner,me)]} your missions.</small>`:''}</p>`;
+ if(me)h+=`<p><button data-spread="${i}">Send missionaries…</button>${owner!==me?` <small class="muted">${esc(realmName(w,g,owner))} ${({welcome:'welcomes',tolerate:'tolerates',restrict:'restricts',expel:'does not admit',prohibit:'does not admit'}       )[F.policyFor(g,owner,me)]} your missions.</small>`:''}</p>`;
  return h;}
+
+// Where missionaries can go: every town you can see, your own first, then country by country.
+export function missionTowns(s    )                                           {const w=s.world,g=s.sim.game,me=playerRoot(w,g),by=new Map                 ();
+ w.provinces.forEach((_    ,i       )=>{const o=sovereign(w,i);if(o!==me&&(levelOf(s,i)<1||fragmentOnly(s,i)||!met(s,o)))return;if(!by.has(o))by.set(o,[]);by.get(o) .push(i);});
+ const az=(a       ,b       )=>a.localeCompare(b),nm=(i       )=>w.provinces[i].name;return [...by].map(([o,L])=>({name:realmName(w,g,o),own:o===me,towns:L.sort((a,b)=>az(nm(a),nm(b)))})).sort((a,b)=>Number(b.own)-Number(a.own)||az(a.name,b.name));}
 
 // ---- the dialog that starts missions --------------------------------------------------------------------------------------------
 export function spreadDialog(s    ,i       ,esc                   ,done                                 ,preset                           ){const w=s.world,g=s.sim.game;F.ensureRel(s);const me=playerRoot(w,g),owner=sovereign(w,i),mine=owner===me,def=preset?.d??F.realmFaith(s,me);
  const o=document.createElement('div');o.className='askveil';
  const kinds=Object.entries(F.KINDS).filter(([k,K])=>!K.home||mine);
- o.innerHTML=`<div class="askbox" style="width:min(480px,94vw);max-height:90vh;overflow:auto"><h3>Spread a faith from ${esc(w.provinces[i].name)}</h3>
+ o.innerHTML=`<div class="askbox" style="width:min(480px,94vw);max-height:90vh;overflow:auto"><h3>Send missionaries to ${esc(w.provinces[i].name)}</h3>
   <label>Faith<br><select id="spD" style="width:100%">${faithOptions(s,esc,def)}</select></label>
   <label>How<br><select id="spK" style="width:100%">${kinds.map(([k,K])=>`<option value="${k}">${esc(K.label)}</option>`).join('')}</select></label><small class="muted" id="spKt"></small>
   <div class="row"><label style="flex:1">Funding <b id="spFv">2</b> of 5<input id="spF" type="range" min="1" max="5" value="2" style="width:100%"></label><label style="flex:1" id="spSl">Missionaries <b id="spSv">1</b><input id="spS" type="range" min="1" max="5" value="1" style="width:100%"></label></div>
@@ -74,7 +81,7 @@ export function initFaithUi(c    ){const {esc}=c,S=()=>c.state(),G=()=>S().sim.g
   if(pop-org>pop*.005)h+=`<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="width:22px"></span><span style="flex:1">Folk ways <small class="muted">${n0(pop-org)}</small></span>${bar((pop-org)/pop,'#777')} <small>${pct((pop-org)/pop)}</small></div>`;
   const ms=R.m.filter((m    )=>m.by===rt&&m.status==='active'),foreign=R.m.filter((m    )=>m.status==='active'&&m.by!==rt&&sovereign(w,m.at)===rt);
   h+=`<h4>Missions</h4><p>You run ${ms.length} mission${ms.length===1?'':'s'} costing about ${n0(ms.reduce((t       ,m    )=>t+F.missionCost(s,m),0))} coin a month. ${foreign.length?`<b>${foreign.length} foreign mission${foreign.length===1?' works':'s work'} in your towns</b> (${esc([...new Set(foreign.map((m    )=>realmName(w,g,m.by)))].slice(0,4).join(', '))}).`:'No foreign missions work in your towns.'} <button data-ftab="missions">Manage</button></p>
-  <div class="row"><button data-promote="${F.realmFaith(s,rt)}" ${F.realmFaith(s,rt)<0?'disabled title="Your country follows no religion yet."':''}>Promote faith…</button></div><small class="muted">To preach abroad, choose any town on the map and press "Spread a faith here…" in its panel.</small>`;
+  <div class="row"><button data-promote="${F.realmFaith(s,rt)}" ${F.realmFaith(s,rt)<0?'disabled title="Your country follows no religion yet."':''}>Promote faith…</button></div>`;
   const seats=g.faiths.filter((f    )=>!f.extinct&&f.seat>=0&&sovereign(w,f.seat)===rt);if(seats.length)h+=`<h4>Seats in your country</h4>`+seats.map((f    )=>`<p>${fname(g,f.id,esc)} at ${esc(w.provinces[f.seat].name)}: pilgrims bring about ${n0(R.pilg[f.id]||0)} coin a month; its countries think well of you.</p>`).join('');
   return h;}
  function detail(d       ){const s=S(),w=s.world,g=G(),R=g.rel,f=g.faiths[d];if(!f)return '';const st=F.faithStats(s,d),rt=me(),mf=F.realmFaith(s,rt);
@@ -116,7 +123,7 @@ export function initFaithUi(c    ){const {esc}=c,S=()=>c.state(),G=()=>S().sim.g
   if(own)h+=`<div class="row">${m.status==='active'?`<button data-mact="more" data-m="${m.id}">Fund +</button><button data-mact="less" data-m="${m.id}">Fund −</button>${K.staff?`<button data-mact="staff" data-m="${m.id}">Add missionary</button>`:''}<button data-mact="retarget" data-m="${m.id}" title="Moves it to the town chosen on the map">Move here</button><button data-mact="suspend" data-m="${m.id}">Suspend</button><button data-mact="recall" data-m="${m.id}">Recall</button>`:m.status==='suspended'?`<button data-mact="resume" data-m="${m.id}">Resume</button><button data-mact="recall" data-m="${m.id}">Recall</button>`:''}<button data-mact="end" data-m="${m.id}">Forget</button></div>`;
   return h+'</div>';}
  function missions(){const s=S(),w=s.world,g=G(),R=g.rel,rt=me(),law=F.lawOf(g,rt);const mine=R.m.filter((m    )=>m.by===rt&&(showEnded||m.status==='active'||m.status==='suspended')),foreign=R.m.filter((m    )=>m.status==='active'&&m.by!==rt&&sovereign(w,m.at)===rt);
-  let h=`<h4>Your missions</h4>${mine.length?mine.map((m    )=>missionCard(m,true)).join(''):'<p class="muted">None yet. Choose any town on the map — your own, a neighbour\'s or one far away — and press "Spread a faith here…".</p>'}<label class="check"><input type="checkbox" data-fended ${showEnded?'checked':''}> Show ended missions</label>`;
+  let h=`<h4>Send missionaries</h4><label>Where <select data-sendto><option value="">Choose a town…</option>${missionTowns(s).map(c0=>`<optgroup label="${esc(c0.name)}${c0.own?' (yours)':''}">${c0.towns.map(i=>`<option value="${i}">${esc(w.provinces[i].name)}</option>`).join('')}</optgroup>`).join('')}</select></label><h4>Your missions</h4>${mine.length?mine.map((m    )=>missionCard(m,true)).join(''):'<p class="muted">None yet.</p>'}<label class="check"><input type="checkbox" data-fended ${showEnded?'checked':''}> Show ended missions</label>`;
   h+=`<h4>Foreign missions in your towns</h4>${foreign.length?foreign.map((m    )=>missionCard(m,false)).join(''):'<p class="muted">None.</p>'}`;
   const sponsors=[...new Set(foreign.map((m    )=>m.by))]            ;
   h+=`<label>Foreign missions in general <select data-fpol="">${Object.entries(F.POLICIES).map(([k,l])=>`<option value="${k}" ${law.foreign===k?'selected':''}>${l}</option>`).join('')}</select></label>`;
@@ -177,6 +184,7 @@ export function initFaithUi(c    ){const {esc}=c,S=()=>c.state(),G=()=>S().sim.g
   const fv=b.querySelector('[data-fview]')       ;if(fv)fv.onchange=()=>{const v=S().view;v.faithView=fv.value;if(fv.value==='one'&&!(v.faithSel>=0))v.faithSel=sel>=0?sel:F.realmFaith(S(),me());c.mapView('Religion');};
   b.querySelectorAll('[data-fmap]').forEach((x    )=>x.onclick=()=>{const v=S().view;v.faithView='one';v.faithSel=Number(x.dataset.fmap);c.mapView('Religion');c.repaint();});
   const ff=b.querySelector('[data-ffam]')       ;if(ff)ff.onchange=()=>{fam=Number(ff.value);c.repaint();};
+  b.querySelectorAll('[data-sendto]').forEach((x    )=>x.onchange=()=>{if(x.value==='')return;const i=Number(x.value);x.value='';spreadDialog(S(),i,esc,(t       ,bad         )=>{c.status(t,bad);c.afterChange();});});
   b.querySelectorAll('[data-promote]').forEach((x    )=>x.onclick=()=>{const s=S();spreadDialog(s,capitalOf(s.world,G(),me()),esc,(t       ,bad         )=>{c.status(t,bad);c.afterChange();},{d:Number(x.dataset.promote)});});
   b.querySelectorAll('[data-mact]').forEach((x    )=>x.addEventListener('click',(e    )=>{e.preventDefault();const d=x.dataset;run(()=>F.missionAction(S(),Number(d.m),d.mact,d.mact==='retarget'?c.selected():d.arg));}));
   const fe=b.querySelector('[data-fended]')       ;if(fe)fe.onchange=()=>{showEnded=fe.checked;c.repaint();};
