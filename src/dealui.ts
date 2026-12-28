@@ -1,3 +1,4 @@
+import {sure} from './askbox.ts';
 import {openOf} from './desk.ts';
 import {rights,shipment,routeText} from './commerce.ts';
 import {worth} from './goods.ts';
@@ -84,9 +85,9 @@ export function openDealScreen(c:{state:()=>any;esc:(t:any)=>string;status:(t:st
   const tr=o.querySelector('[data-trade]') as any,tt=o.querySelector('[data-treaty]') as any;if(tr)tr.onchange=(e:any)=>{d.trade=e.target.checked;verdict();};if(tt)tt.onchange=(e:any)=>{d.treaty=e.target.checked;verdict();};
   o.querySelectorAll('[data-sug]').forEach((x:any)=>x.onclick=()=>{d=suggest(s,rt,d,x.dataset.sug);draw();});
   (o.querySelector('[data-close]') as any).onclick=()=>o.remove();
-  const go=o.querySelector('[data-go]') as any;if(go)go.onclick=()=>{try{
+  const go=o.querySelector('[data-go]') as any;if(go)go.onclick=async()=>{try{
    if(o.querySelector('input:invalid')||!judgeDeal(s,rt,d).ok){verdict();return;}
-   if(!confirm(reviewDeal(name,d)+"\n"+routeSummary()))return;
+   if(!await sure('Send this deal?',esc(reviewDeal(name,d)+"\n"+routeSummary()),'Send'))return;
    c.status(strikeDeal(s,rt,d));o.remove();c.afterChange();}catch(e:any){c.status(e.message,true);draw();}};
   o.querySelectorAll('[data-act]').forEach((x:any)=>x.onclick=()=>{const k=x.dataset.act;if(k==='peace'){o.remove();c.peace(rt);return;}if(k==='war'){o.remove();c.war(rt);return;}if(k==='more'){o.remove();c.tab('diplomacy',rt);return;}if(k==='aid'){o.remove();c.tab('diplomacy');setTimeout(()=>{const b=document.querySelector(`button[data-dip="aid"][data-r="${rt}"]`) as any;if(b){const f=b.closest('details');if(f)f.open=true;b.scrollIntoView({block:'center'});b.click();}},250);return;}try{c.status(k==='gift'?sendGift(s,rt,'token'):k==='visit'?inviteRuler(s,rt):askPassage(s,rt));c.afterChange();}catch(e:any){c.status(e.message,true);}draw();});};
  // Amount fields keep their focus: only the answer is redrawn while they move

@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim,adjacency,validateSim} from '../src/sim.ts';import {initGame,advanceGame} from '../src/game.ts';import {shareGrowth} from '../src/towns.ts';
+const make=seed=>{const s={world:generate({seed,count:100,pattern:'Mixed continents'})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);return s;};
+test('a tenth of a town\'s growth goes to the smaller towns beside it, split evenly; nobody is made or lost',()=>{const s=make('gs1'),P=s.world.provinces,adj=adjacency(s.world);shareGrowth(s);
+ const i=P.map((_,k)=>k).filter(k=>adj[k].filter(j=>P[j].population<P[k].population).length>=2)[0],small=adj[i].filter(j=>P[j].population<P[i].population+1000),big=adj[i].filter(j=>P[j].population>=P[i].population+1000);
+ const before=P.map(p=>p.population);P[i].population+=1000;s.sim.ledger.births[i]+=1000;shareGrowth(s);const got=P.map((p,k)=>p.population-before[k]);
+ assert.equal(got[i],900);assert.equal(small.reduce((t,j)=>t+got[j],0),100);const each=small.map(j=>got[j]);assert.ok(Math.max(...each)-Math.min(...each)<=1);for(const j of big)assert.equal(got[j],0);
+ const now=P.map(p=>p.population);shareGrowth(s);assert.deepEqual(P.map(p=>p.population),now,'what was received is not passed on');});
+test('a town that shrinks shares nothing, and two years of play keep the books straight',()=>{const s=make('gs2'),P=s.world.provinces;shareGrowth(s);P[0].population-=50;s.sim.ledger.deaths[0]+=50;const b=P.map(p=>p.population);shareGrowth(s);assert.deepEqual(P.map(p=>p.population),b);advanceGame(s,720);assert.deepEqual(validateSim?.(s.world,s.sim)??[],[]);});
+test('the people who move bring their money, their learning and their ways',()=>{const s=make('gs3'),g=s.sim.game,P=s.world.provinces,adj=adjacency(s.world);shareGrowth(s);const i=P.map((_,k)=>k).find(k=>adj[k].some(j=>P[j].population<P[k].population)),to=adj[i].filter(j=>P[j].population<P[i].population+20000);
+ (g.budgets??={}).learning=P.map(()=>10);g.budgets.learning[i]=80;g.treasury.fill(100);g.treasury[i]=50000;const sum=g.treasury.reduce((a,b)=>a+b,0),shares=to.map(j=>JSON.stringify(P[j].shares));P[i].population+=20000;s.sim.ledger.births[i]+=20000;shareGrowth(s);
+ for(const j of to){assert.ok(g.treasury[j]>100);assert.ok(g.budgets.learning[j]>10&&g.budgets.learning[j]<80);}assert.ok(to.some((j,k)=>JSON.stringify(P[j].shares)!==shares[k]));assert.ok(Math.abs(g.treasury.reduce((a,b)=>a+b,0)-sum)<1e-6);});

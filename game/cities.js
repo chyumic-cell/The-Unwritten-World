@@ -8,8 +8,8 @@
 import {W,H,clamp} from './core.js';
 import {ground as drawn} from './ground.js';
 const UP=51.6; // how far a height lifts the land on screen at the usual tilt, in map units
-                                                           
-                                                                                                         
+                                                                       
+                                                                                                                                      
 const memo=new WeakMap            (),near=new WeakMap                           ();
 export const BLOCK=3,TOWER=9; // homes in a block and in a skyscraper, against one in a house
 const ROOM=.34,noise=(n       )=>{const v=Math.sin(n*12.9898)*43758.5453;return v-Math.floor(v);};
@@ -23,9 +23,12 @@ function lay(w    )    {let L=memo.get(w.height);if(L)return L;const gr=drawn(w)
   q.tall=Math.floor((room-.5-.5*size)/(.23*size));if(q.tall>=1)own[z].push(q);}
  // the middle of town, near the district's centre, and two or three hamlets around it
  const site=P.map((p    ,i       )=>{let best={x:p.x,y:p.y},bs=1e9;for(const q of own[i]){const s=Math.hypot(q.x-p.x,q.y-p.y)/size+(q.tall<10?2:0);if(s<bs){bs=s;best=q;}}return {x:best.x,y:best.y};});
- own.forEach((l,i)=>{const seeds                               =[{...site[i],o:0}];for(let k=0;k<3&&l.length>12;k++){let far          =null,fd=0;for(const q of l){const d=Math.min(...seeds.map(s=>Math.hypot(s.x-q.x,s.y-q.y)))*(.6+.4*noise(q.id*2.1));if(d>fd){fd=d;far=q;}}if(far&&fd>4*size)seeds.push({x:far.x,y:far.y,o:(2.2+k*1.1)*size});}
+ const hubs                        =[];own.forEach((l,i)=>{const seeds                               =[{...site[i],o:0}];for(let k=0;k<3&&l.length>12;k++){let far          =null,fd=0;for(const q of l){const d=Math.min(...seeds.map(s=>Math.hypot(s.x-q.x,s.y-q.y)))*(.6+.4*noise(q.id*2.1));if(d>fd){fd=d;far=q;}}if(far&&fd>4*size)seeds.push({x:far.x,y:far.y,o:(2.2+k*1.1)*size});}
+  hubs[i]=seeds.map(q=>({x:q.x,y:q.y}));for(const q of l){let b=1e9;seeds.forEach((s,k)=>{const d=Math.hypot(s.x-q.x,s.y-q.y);if(d<b){b=d;q.hub=k;}});}
   const key=new Map(l.map(q=>[q.id,Math.min(...seeds.map(s=>Math.hypot(s.x-q.x,s.y-q.y)*(s.o?1.5:1)+s.o))+noise(q.id*5.3)*1.5*size]));l.sort((a,b)=>key.get(a.id) -key.get(b.id) ||a.id-b.id);if(l.length>4)l.length=Math.max(4,Math.round(l.length*ROOM));if(!l.length)l.push({x:P[i].x,y:P[i].y,id:-1-i,tall:1});});
- const people=P.reduce((t       ,p    )=>t+(p.initialPopulation??p.population),0),each=n<=200?13:13*(200/n)**.4;L={size,own,site,start:P.map((p    )=>p.initialPopulation??p.population),per:Math.max(20,people/n/each),tier:own.map(l=>[l.length,l.filter(q=>q.tall>=3).length,l.filter(q=>q.tall>=9).length])};memo.set(w.height,L);return L;}
+ const people=P.reduce((t       ,p    )=>t+(p.initialPopulation??p.population),0),each=n<=200?13:13*(200/n)**.4;L={size,own,site,hubs,start:P.map((p    )=>p.initialPopulation??p.population),per:Math.max(20,people/n/each),tier:own.map(l=>[l.length,l.filter(q=>q.tall>=3).length,l.filter(q=>q.tall>=9).length])};memo.set(w.height,L);return L;}
+// For the map picture only: the size of a house, every plot of a district in the order it fills, and the middle of each cluster.
+export const plotsOf=(w    )=>{const L=lay(w);return {size:L.size,own:L.own,hubs:L.hubs,site:L.site};};
 export const siteOf=(w    ,p    )=>lay(w).site[p.index];
 // How many residents stand behind one home on the map.
 export const perHome=(w    )=>lay(w).per;
@@ -62,11 +65,11 @@ export function* buildingSteps(s    ,decay=false)                          {cons
  if(changed||g.buildingVersion===undefined)g.buildingVersion=(g.buildingVersion||0)+1; // the map is only redrawn when a building really changed
 }
 export function townsYear(s    ){updateBuildings(s,true);}
-export function cityBuildings(w    ,g     ){const L=lay(w),out                                                               =[],now=cityPlots(w);
+export function cityBuildings(w    ,g     ){const L=lay(w),out                                                                                     =[],now=cityPlots(w);
  now.forEach((plots,i)=>{const mix=townMix(w.provinces[i]),desired=new Map(plots.map(q=>[q.id,q.kind])),H=g?.structures?.[i];
   const standing=H?L.own[i].filter(q=>H[q.id]).map(q=>({...q,kind:H[q.id].kind})):plots;
   for(const q of standing){const target=desired.get(q.id)??-1,worn=target<q.kind?1:0,v=noise(Math.abs(q.id)*3.7),f=q.kind===0?1:q.kind===1?Math.min(q.tall,3+Math.floor(v*3)):Math.min(q.tall,9+Math.floor(v*6));
-   out.push({x:q.x,y:q.y,kind:`h${mix[Math.floor(noise(Math.abs(q.id)*7.9)*mix.length)]}.${f}.${Math.floor(noise(Math.abs(q.id)*1.3)*5)}${worn?'.1':''}`,size:L.size,condition:worn?'Needs repair':'Maintained'});
+   out.push({x:q.x,y:q.y,kind:`h${mix[Math.floor(noise(Math.abs(q.id)*7.9)*mix.length)]}.${f}.${Math.floor(noise(Math.abs(q.id)*1.3)*5)}${worn?'.1':''}`,size:L.size,id:q.id,prov:i,condition:worn?'Needs repair':'Maintained'});
   }
  });return out;
 }

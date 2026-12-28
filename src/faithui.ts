@@ -1,4 +1,5 @@
 // The Religion tab of the realm window, the faith section of a town's panel, and the dialog that sends a mission anywhere.
+import {sure} from './askbox.ts';
 import {sigilSvg} from './sigil.ts';
 import * as F from './faith.ts';
 import {realmName,playerRoot,sovereign,realm,capitalOf} from './game.ts';
@@ -73,7 +74,7 @@ export function initFaithUi(c:any){const {esc}=c,S=()=>c.state(),G=()=>S().sim.g
   if(pop-org>pop*.005)h+=`<div style="display:flex;align-items:center;gap:6px;margin:3px 0"><span style="width:22px"></span><span style="flex:1">Folk ways <small class="muted">${n0(pop-org)}</small></span>${bar((pop-org)/pop,'#777')} <small>${pct((pop-org)/pop)}</small></div>`;
   const ms=R.m.filter((m:any)=>m.by===rt&&m.status==='active'),foreign=R.m.filter((m:any)=>m.status==='active'&&m.by!==rt&&sovereign(w,m.at)===rt);
   h+=`<h4>Missions</h4><p>You run ${ms.length} mission${ms.length===1?'':'s'} costing about ${n0(ms.reduce((t:number,m:any)=>t+F.missionCost(s,m),0))} coin a month. ${foreign.length?`<b>${foreign.length} foreign mission${foreign.length===1?' works':'s work'} in your towns</b> (${esc([...new Set(foreign.map((m:any)=>realmName(w,g,m.by)))].slice(0,4).join(', '))}).`:'No foreign missions work in your towns.'} <button data-ftab="missions">Manage</button></p>
-  <div class="row"><button data-promote="${F.realmFaith(s,rt)}" ${F.realmFaith(s,rt)<0?'disabled':''}>Promote faith…</button></div><small class="muted">To preach abroad, choose any town on the map and press "Spread a faith here…" in its panel.</small>`;
+  <div class="row"><button data-promote="${F.realmFaith(s,rt)}" ${F.realmFaith(s,rt)<0?'disabled title="Your country follows no religion yet."':''}>Promote faith…</button></div><small class="muted">To preach abroad, choose any town on the map and press "Spread a faith here…" in its panel.</small>`;
   const seats=g.faiths.filter((f:any)=>!f.extinct&&f.seat>=0&&sovereign(w,f.seat)===rt);if(seats.length)h+=`<h4>Seats in your country</h4>`+seats.map((f:any)=>`<p>${fname(g,f.id,esc)} at ${esc(w.provinces[f.seat].name)}: pilgrims bring about ${n0(R.pilg[f.id]||0)} coin a month; its countries think well of you.</p>`).join('');
   return h;}
  function detail(d:number){const s=S(),w=s.world,g=G(),R=g.rel,f=g.faiths[d];if(!f)return '';const st=F.faithStats(s,d),rt=me(),mf=F.realmFaith(s,rt);
@@ -138,7 +139,7 @@ export function initFaithUi(c:any){const {esc}=c,S=()=>c.state(),G=()=>S().sim.g
   h+=`<h4>Religious disputes</h4>`+(open.length?open.map((D:any)=>{const V=F.disputeView(s,D),tot=V.old+V.nw+V.neu,f=g.faiths[D.d];const mineIn=D.sides[rt]!==undefined;
    return `<div class="card">${fname(g,D.d,esc)} — ${esc(F.CAUSE_TEXT[D.cause]||D.cause)}<br><small>${D.claim.rt?`${esc(realmName(w,g,D.claim.rt))} backs `:''}<b>${esc(D.claim.n)}</b>, who wants ${D.aim==='authority'?'to lead the whole faith':D.aim==='reform'?'reforms':D.aim==='autonomy'?'autonomy for local clergy':D.aim==='structure'?`it organised as ${esc(F.STRUCTS[D.target]?.label.toLowerCase()||'')}`:'a faith of their own'}. Decided in ${Math.max(0,Math.round((D.ends-s.sim.day)/30))} months.</small>
    <div style="position:relative;height:10px;background:#333;border-radius:4px;margin:6px 0;overflow:hidden"><span style="position:absolute;left:0;top:0;bottom:0;width:${Math.round(V.nw/Math.max(1e-9,tot)*100)}%;background:#c98a4a"></span><span style="position:absolute;right:0;top:0;bottom:0;width:${Math.round(V.old/Math.max(1e-9,tot)*100)}%;background:#5a86a8"></span><span style="position:absolute;top:0;bottom:0;left:${Math.round(V.need*100)}%;width:2px;background:#fff"></span></div><small>Challenger ${pct(V.share)} of the weight that has chosen (needs ${pct(V.need)}). ${Object.entries(D.sides).map(([k,v])=>`${esc(realmName(w,g,k))}: ${v==='new'?'challenger':v==='old'?'leadership':v}`).slice(0,10).join(' · ')}</small>
-   ${mineIn?`<div class="row">${Object.entries(F.DISPUTE_CHOICES).map(([k,l])=>`<button data-dchoice="${k}" data-d="${D.id}" ${D.mine===k?'class="active"':''}>${l}</button>`).join('')}<button data-plan="${D.d}">New denomination…</button></div>`:''}</div>`;}).join(''):'<p class="muted">No faith is divided at the moment.</p>');
+   ${mineIn?`<div class="row">${Object.entries(F.DISPUTE_CHOICES).map(([k,l])=>`<button data-dchoice="${k}" data-d="${D.id}" ${D.mine===k?'class="active"':''}>${l}</button>`).join('')}<button data-newfaith="${D.d}">New denomination…</button></div>`:''}</div>`;}).join(''):'<p class="muted">No faith is divided at the moment.</p>');
   // the planner
   const base=planD>=0&&g.faiths[planD]&&!g.faiths[planD].extinct?planD:F.realmFaith(s,rt);
   h+=`<h4>Claim leadership or found your own denomination</h4>`;
@@ -188,12 +189,12 @@ export function initFaithUi(c:any){const {esc}=c,S=()=>c.state(),G=()=>S().sim.g
   b.querySelectorAll('[data-freg]').forEach((x:any)=>x.onchange=()=>run(()=>F.setReg(S(),me(),x.dataset.freg,x.value)));
   b.querySelectorAll('[data-idlaw]').forEach((x:any)=>x.onchange=()=>{const [d,k]=x.dataset.idlaw.split(':').map(Number);run(()=>F.setIdentityLaw(S(),me(),d,k,x.value));});
   b.querySelectorAll('[data-dchoice]').forEach((x:any)=>x.onclick=()=>run(()=>F.chooseInDispute(S(),Number(x.dataset.d),x.dataset.dchoice)));
-  b.querySelectorAll('[data-plan]').forEach((x:any)=>x.onclick=()=>{planD=Number(x.dataset.plan);planAim='split';c.repaint();});
+  b.querySelectorAll('[data-newfaith]').forEach((x:any)=>x.onclick=()=>{planD=Number(x.dataset.newfaith);planAim='split';c.repaint();});
   const pf=b.querySelector('[data-planf]') as any;if(pf)pf.onchange=()=>{planD=Number(pf.value);c.repaint();};
   const pa=b.querySelector('[data-aim]') as any;if(pa)pa.onchange=()=>{planAim=pa.value;c.repaint();};
   const base=()=>planD>=0&&G().faiths[planD]&&!G().faiths[planD].extinct?planD:F.realmFaith(S(),me());
   b.querySelectorAll('[data-approach]').forEach((x:any)=>x.onclick=()=>run(()=>F.approach(S(),base(),x.dataset.approach,Number((b.querySelector('#fGift') as any)?.value||0))));
-  const pr=b.querySelector('[data-proceed]') as any;if(pr)pr.onclick=()=>{const V=F.claimView(S(),base(),planAim);if(V.short&&!confirm(`You have ${pct(V.share)} of the support you need (${pct(V.need)}). ${V.heretic?'You will be called a heretic. ':''}Proceed anyway?`))return;run(()=>F.proceedClaim(S(),base(),planAim));};
+  const pr=b.querySelector('[data-proceed]') as any;if(pr)pr.onclick=async()=>{const V=F.claimView(S(),base(),planAim);if(V.short&&!await sure('Not enough support yet',`You have ${pct(V.share)} of the support you need (${pct(V.need)}). ${V.heretic?'You will be called a heretic.':''}`,'Go ahead anyway'))return;run(()=>F.proceedClaim(S(),base(),planAim));};
   b.querySelectorAll('[data-fin]').forEach((x:any)=>x.onclick=()=>run(()=>F.financeClergy(S(),Number(x.dataset.fin),Number(x.dataset.amt))));
   b.querySelectorAll('[data-cust]').forEach((x:any)=>x.onclick=()=>{const [d,k]=x.dataset.cust.split(':');const who=k==='condemn'?(b.querySelector(`[data-custwho="${d}"]`) as any)?.value||null:null;run(()=>F.custodyAct(S(),me(),Number(d),k,who));});
   b.querySelectorAll('[data-seatreq]').forEach((x:any)=>x.onclick=()=>run(()=>F.requestSeat(S(),Number(x.dataset.seatreq))));

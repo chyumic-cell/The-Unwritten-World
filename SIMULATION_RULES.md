@@ -162,6 +162,7 @@ Great wars last longer the larger the empire (up to three times), hosts grow wit
 ## Towns and cities (src/towns.ts, src/cities.ts)
 - A town drifts toward the size its place supports: seat of power, roads, ports, trade. About fifteen years to go half the way.
 - On the map every so many residents is one home. Order: houses fill the plots of the district; then multi-floor blocks (3 homes) replace them from the middle; when every plot is used, skyscrapers (9 homes) and spill-over begin together, one person moving next door for each one housed in a tower. Those who move are residents of the neighbouring district and build first on the side facing the city. Few cross into another realm.
+- A tenth of the people a growing town gains each month settle in the smaller towns next to it, split evenly. They bring their language, faith, customs and citizenship, their share of the town's coin, and its learning. What a town receives this way is not passed on again.
 - No plot is on water, behind a ridge, or outside its district, and no roof may stand in front of water behind it (checked at the usual tilt; at other tilts a roof may overlap a shore a little).
 - Twenty cultures, twenty ways of building (ten roof forms, two families of proportions, own colours). A town's buildings follow its people's shares, so migration changes its look.
 - Deserters, men of unpaid armies and 40% of those struck in battle go home instead of dying, and families are larger where land is empty. Before this the world lost half its people in 200 years.
@@ -472,6 +473,7 @@ Great wars last longer the larger the empire (up to three times), hosts grow wit
 ## Towns and cities (src/towns.ts, src/cities.ts)
 - A town drifts toward the size its place supports: seat of power, roads, ports, trade. About fifteen years to go half the way.
 - On the map every so many residents is one home. Order: houses fill the plots of the district; then multi-floor blocks (3 homes) replace them from the middle; when every plot is used, skyscrapers (9 homes) and spill-over begin together, one person moving next door for each one housed in a tower. Those who move are residents of the neighbouring district and build first on the side facing the city. Few cross into another realm.
+- A tenth of the people a growing town gains each month settle in the smaller towns next to it, split evenly. They bring their language, faith, customs and citizenship, their share of the town's coin, and its learning. What a town receives this way is not passed on again.
 - No plot is on water, behind a ridge, or outside its district, and no roof may stand in front of water behind it (checked at the usual tilt; at other tilts a roof may overlap a shore a little).
 - Twenty cultures, twenty ways of building (ten roof forms, two families of proportions, own colours). A town's buildings follow its people's shares, so migration changes its look.
 - Deserters, men of unpaid armies and 40% of those struck in battle go home instead of dying, and families are larger where land is empty. Before this the world lost half its people in 200 years.

@@ -56,15 +56,14 @@ test('trade form uses typed amounts, preserves scroll and cancels before payment
  d.mine.coin=-1;assert.equal(judgeDeal(s,host,d).ok,false);
  const go={},sug={dataset:{sug:'mine'}},body={scrollTop:480},field={dataset:{side:'mine',k:'coin'},value:'120',setCustomValidity(){}};
  const veil={querySelector:k=>k==='input:invalid'?null:k==='.askbody'?body:k==='[data-go]'?go:{},querySelectorAll:k=>k==='input[data-k]'?[field]:k==='[data-sug]'?[sug]:[],set innerHTML(t){this.html=t;body.scrollTop=0;}};
- globalThis.document={createElement:()=>veil,body:{appendChild:()=>{}}};
- const start=g.treasury[0];let question='';
- globalThis.confirm=m=>{question=m;return false;};
+ const box={},made=[veil,box];globalThis.document={createElement:()=>made.shift(),body:{appendChild:()=>{}}};
+ const start=g.treasury[0];
  try{
   openDealScreen({state:()=>s,esc:String,status:m=>assert.fail(m)},host);
   assert.ok(!veil.html.includes('type="range"'));assert.match(veil.html,/inputmode="numeric"/);
-  field.oninput();go.onclick();assert.match(question,/120 coin now/);assert.equal(g.treasury[0],start);
+  field.oninput();go.onclick();assert.match(box.innerHTML,/120 coin now/);assert.equal(g.treasury[0],start);
   sug.onclick();assert.equal(body.scrollTop,480);
- }finally{delete globalThis.document;delete globalThis.confirm;}
+ }finally{delete globalThis.document;}
 });
 import {initWarUi} from '../src/warui.ts';
 test('diplomacy exposes exploration and embassy requests',()=>{

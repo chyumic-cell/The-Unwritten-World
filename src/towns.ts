@@ -18,7 +18,7 @@ export function centrality(s:any){const w=s.world,g=s.sim.game,adj=adjacency(w),
   const d=deals.get(rt)||0;if(d&&(i===cap||port[i]))add(Math.min(.3,d*.07),'trade treaties');{const tr=g.tradeSum?.[i]||0;if(tr>0)add(Math.min(.6,tr*.06),'trade with nearby towns: imported food and work feed more people');}if(g.stab[i]<35)add(-.15,'unrest');if(g.war?.occ?.[i]!==undefined)add(-.3,'occupied by an enemy');
   out.push({value:clamp(v,.55,3.4),why});}
  return out;}
-export function townsMonth(s:any){const c=centrality(s);s.world.provinces.forEach((p:any,i:number)=>{const now=centreOf(p);p.pull=now+(c[i].value-now)*.004;});spillMonth(s);homesMonth(s);}
+export function townsMonth(s:any){const c=centrality(s);s.world.provinces.forEach((p:any,i:number)=>{const now=centreOf(p);p.pull=now+(c[i].value-now)*.004;});spillMonth(s);shareGrowth(s);homesMonth(s);}
 /* Building and losing homes. A town that is nearly full and doing well builds more, a year's worth spread over the
    months: a little for any town, much more for one in a trade that pays (high tech and finance most), more with learning
    and trade, and more again where people are spilling in from a packed city next door to build suburbs. There is no top:
@@ -47,3 +47,14 @@ export function homesMonth(s:any){if(s.sim.day%360<30)buildGrants(s);const w=s.w
 // their own ways, and settle first beside the city they left. Few cross into another realm.
 export function spillMonth(s:any){const w=s.world,g=s.sim.game,P=w.provinces,L=s.sim.ledger,adj=adjacency(w),full=P.map((p:any)=>capacity(p)*.97);void roomFor;for(let i=0;i<P.length;i++){const p=P[i],over=p.population-full[i];if(over<=0)continue;const mine=sovereign(w,i),to=adj[i].map((j:number)=>[j,Math.max(0,full[j]-P[j].population)*(sovereign(w,j)===mine?1:.12)]),sum=to.reduce((t:number,x:number[])=>t+x[1],0);if(sum<=0)continue;const move=Math.min(over*.03,sum*.02);
   for(const [j,v] of to){const n=Math.floor(move*v/sum);if(n<1)continue;mixIn(w,g,i,j,n);p.population-=n;P[j].population+=n;L.moveOut[i]+=n;L.moveIn[j]+=n;P[j].suburbs={...(P[j].suburbs||{}),[i]:(P[j].suburbs?.[i]||0)+n};}}}
+// A town that grows lifts the smaller towns beside it: a tenth of the people it gained in the month settle there instead,
+// split evenly between them. What a town receives this way is not passed on again as growth of its own.
+export const SHARED=.1;
+// They come as they are: language, faith, customs and citizenship (mixIn), with their share of the town's coin and its learning.
+function bring(g:any,P:any[],i:number,j:number,n:number){const coin=Math.max(0,g.treasury[i])*n/Math.max(1,P[i].population),K=g.budgets?.learning;g.treasury[i]-=coin;g.treasury[j]+=coin;if(K)K[j]=(K[j]??10)+((K[i]??10)-(K[j]??10))*n/(P[j].population+n);}
+export function shareGrowth(s:any){const w=s.world,g=s.sim.game,P=w.provinces,L=s.sim.ledger,adj=adjacency(w),was:number[]=g.grownFrom,owed:number[]=(g.growthOwed??=[]);
+ if(was){const grew=P.map((p:any,i:number)=>p.population-(was[i]??p.population)),size=P.map((p:any)=>p.population),shut=new Set<number>(Object.keys(g.war?.occ||{}).map(Number));for(const a of g.war?.armies||[])if(besieging(s,a))shut.add(a.at);
+  for(let i=0;i<P.length;i++){if(grew[i]<=0||shut.has(i))continue;const to=adj[i].filter((j:number)=>size[j]<size[i]&&!shut.has(j));if(!to.length)continue;
+   const due=grew[i]*SHARED+(owed[i]||0),n=Math.floor(due);owed[i]=due-n;const each=Math.floor(n/to.length),odd=n%to.length,turn=Math.floor(s.sim.day/30);
+   for(let k=0;k<to.length;k++){const j=to[k],m=each+((k+turn)%to.length<odd?1:0);if(!m)continue;mixIn(w,g,i,j,m);bring(g,P,i,j,m);P[i].population-=m;P[j].population+=m;L.moveOut[i]+=m;L.moveIn[j]+=m;}}}
+ g.grownFrom=P.map((p:any)=>p.population);}
