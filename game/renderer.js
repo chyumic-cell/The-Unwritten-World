@@ -207,9 +207,9 @@ export class Renderer{
  sprite(kind       ,pixels       ){if(!(pixels>0))pixels=8;const tq=Math.round(this.tilt/3)*3,key=`${kind}:${tq}:${pixels}`;let s=this.sprites.get(key);if(s)return s;
   const own=kind[0]==='x'?structure(kind):null,m=own?own:kind==='town'?settlement():kind[0]==='h'?building(...(kind.slice(1).split('.').map(Number)                                 )):kind==='ruin'?ruin():kind==='conifer'?conifer():kind==='pines'?trees():broadleaf(Number(kind.slice(1))||0),size=own?Math.max(16,Math.ceil(pixels*room(own,tq))):Math.max(24,Math.round(pixels*(kind[0]==='h'?3+.75*Number(kind.split('.')[1]):kind.startsWith('town')||kind==='ruin'||kind==='pines'?4.4:2.6))),res=rasterModel(m,tq,pixels,size);
   let x0=size,y0=size,x1=-1,y1=-1;for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(res.rgba[(y*size+x)*4+3]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
-  const full=document.createElement('canvas');full.width=full.height=size;full.getContext('2d') .putImageData(new ImageData(res.rgba,size,size),0,0);
-  const cw=Math.max(1,x1-x0+1),ch=Math.max(1,y1-y0+1),canvas=document.createElement('canvas');canvas.width=cw;canvas.height=ch;const cg=canvas.getContext('2d',{willReadFrequently:true}) ;cg.drawImage(full,x0,y0,cw,ch,0,0,cw,ch);
-  s={rgba:cg.getImageData(0,0,cw,ch).data,canvas,ax:res.anchor[0]-x0,ay:res.anchor[1]-y0,w:cw,h:ch,pixels,full,size,model:m};if(this.sprites.size>900)this.sprites.clear();this.sprites.set(key,s);return s;}
+  // cut straight out of the raster: a canvas for each of a few hundred houses took longer than drawing them
+  const cw=Math.max(1,x1-x0+1),ch=Math.max(1,y1-y0+1),cut=new Uint8ClampedArray(cw*ch*4);if(x1>=0)for(let y=0;y<ch;y++)cut.set(res.rgba.subarray(((y0+y)*size+x0)*4,((y0+y)*size+x0+cw)*4),y*cw*4);else x0=y0=0;
+  s={rgba:cut,ax:res.anchor[0]-x0,ay:res.anchor[1]-y0,w:cw,h:ch,pixels,size};if(this.sprites.size>2400)this.sprites.clear();this.sprites.set(key,s);return s;}
  /** Everything at once, for a new world or a first picture. */
  rebuild(){this.job=null;const it=this.steps();while(!it.next().done);this.paint(performance.now());}
  // The same picture painted in small pieces. The painter keeps a view of its own, put in place only while it works, so
@@ -226,7 +226,7 @@ export class Renderer{
   if(st.flat){const hs=new Float32Array(bw*bh);for(let y=0;y<bh;y+=32){paintFlat(w,st,this.landColors,P0,nz,{y0:y,y1:y+32,hs});yield;}}
   else for(let x=0;x<bw;x+=16){paintTerrain(w,this.landColors,hmax,P0,x,x+16);yield;}
   const t1=performance.now();this.buf.width=bw;this.buf.height=bh;const g=this.buf.getContext('2d',{willReadFrequently:true}) ;g.putImageData(image,0,0);this.rendered={ox:this.ox,oy:this.oy,scale:this.scale,tilt:this.tilt,res,bw,bh,mx,my,show:null};yield;
-  if(draft){yield* this.fogSteps(g,this.pick,bw,bh);this.present(bw,bh);return;}
+  if(draft){yield* this.fogSteps(g,this.pick,bw,bh);this.present(bw,bh);this.rendered.rough=true;return;}
   g.setTransform(res,0,0,res,mx*res,my*res);yield* this.scene(g,width,height,mx,my,'below');if(st.flat)for(const k of this.copies(width,mx))drawMarks(this,g,st,width,height,mx,my,k*W);g.setTransform(1,0,0,1,0,0);const tf=performance.now();if(!st.flat){yield;const withGround=g.getImageData(0,0,bw,bh);yield;yield* this.blitForest(withGround,width,height,mx,my,res);g.putImageData(withGround,0,0);yield;}yield* this.fogSteps(g,this.pick,bw,bh);this.sceneTiming.trees=Math.round(performance.now()-tf);g.setTransform(res,0,0,res,mx*res,my*res);g.setTransform(1,0,0,1,0,0);yield;const t2=performance.now();
   {const mk=this.colorKey+this.fogKey;if(this.miniKey!==mk||this.miniOf!==w){yield* this.paintMini(w);yield;this.miniKey=mk;this.miniOf=w;}}this.timing={colorsAndSetup:Math.round(t0-start),terrain:Math.round(t1-t0),scene:Math.round(t2-t1),mini:Math.round(performance.now()-t2)};
   // Border paths in map-pixel space; drawn live so line weight and dot spacing stay constant in screen pixels.
@@ -253,13 +253,15 @@ export class Renderer{
  job                                                                               =null;onready                =null;started='';
  /** Paint a sharp picture of the present view in the background. */
  refine(){if(this.heightOf!==this.state.world.height){/* another world: the old picture is of no use */this.heightOf=this.state.world.height;this.rendered={...this.rendered,show:null};this.wide=this.lines=this.marks=null;this.urgent=true;this.view(this.vw,this.vh);}
-  this.started=this.viewKey();/* a rough picture has no trees or houses: it is only for when there is nothing to show yet. Otherwise the finished one stays up until the next is ready, so nothing blinks */const draft=this.urgent&&!this.rendered.show;this.hurry=this.urgent;this.urgent=false;this.job={it:this.steps(draft),view:{...this.viewNow(),buf:this.spare},w:this.state.world,main:true,draft};this.wanted=true;}
+  this.started=this.viewKey();/* a rough picture has no trees or houses: it is only for when there is nothing to show yet. Otherwise the finished one stays up until the next is ready, so nothing blinks */const draft=this.urgent&&!this.rendered.show||this.lost();this.hurry=this.urgent;this.urgent=false;this.job={it:this.steps(draft),view:{...this.viewNow(),buf:this.spare},w:this.state.world,main:true,draft};this.wanted=true;}
  heightOf    =null;
+ /** The map has jumped so far that a good part of the screen has no sharp picture at all: then the bare land comes first, at once. */
+ lost(){return !!this.rendered.show&&this.room(this.rendered)<-.3;}
  viewKey(){const c=this.state.camera;return [c.zoom,c.panX,c.panY,c.tilt,c.relief,this.vw,this.vh].join();}
  viewNow(){return {ox:this.ox,oy:this.oy,scale:this.scale,angle:this.angle,up:this.up,tilt:this.tilt,rendered:this.rendered,pick:this.pick,buf:this.buf,shiftX:this.shiftX};}
  work(ms       ){const j=this.job;if(!j)return;if(j.w!==this.state.world&&j.w.height!==this.state.world.height){this.job=null;return;}
   if(j.w!==this.state.world){if(j.main)this.refine();else this.job=null;return;}/* a border moved meanwhile: start again */
-  const mine=this.viewNow(),end=performance.now()+ms;Object.assign(this,j.view);let done=false;try{do{if(j.it.next().done){done=true;break;}}while(performance.now()<end);}catch(e){this.job=null;Object.assign(this,mine);throw e;}
+  const mine=this.viewNow(),end=performance.now()+ms;Object.assign(this,j.view);let done=false;try{do{if(j.it.next().done){done=true;break;}}while(performance.now()<end);}catch(e){this.job=null;Object.assign(this,mine);this.started='';this.restUntil=performance.now()+2000;/* try again shortly: one bad picture must not leave the old one up for good */throw e;}
   if(!done){j.view=this.viewNow();Object.assign(this,mine);return;}
   this.job=null;if(j.main){if(j.draft){this.lines=null;this.started='';}else this.hurry=false;this.spare=mine.buf;this.view(this.vw,this.vh);this.onready?.();if(j.draft){this.refine();this.hurry=true;}}else Object.assign(this,mine);this.wanted=true;}
  // The whole world, small and soft: what is seen at the edges while the map is moved further than the sharp picture reaches.
@@ -267,7 +269,7 @@ export class Renderer{
   if(st.flat){const hs=new Float32Array(bw*bh);for(let y=0;y<bh;y+=32){paintFlat(w,st,this.landColors,P0,nz,{y0:y,y1:y+32,hs});yield;}}else for(let x=0;x<bw;x+=8){paintTerrain(w,this.landColors,this.hmax(w),P0,x,x+8);yield;}
   const show=document.createElement('canvas');show.width=bw;show.height=bh;const g=show.getContext('2d') ;g.putImageData(image,0,0);yield* this.fogSteps(g,pick,bw,bh);this.wide={ox:0,oy:0,scale,tilt,res:1,bw,bh,mx:0,my:0,show};this.wideKey=key;}
  // ---- moving about ------------------------------------------------------------------------------------------
- wanted=false;movingUntil=0;wasMoving=false;lines    =null;linesAt=0;linesCanvas=document.createElement('canvas');
+ restUntil=0;wanted=false;movingUntil=0;wasMoving=false;lines    =null;linesAt=0;linesCanvas=document.createElement('canvas');
  touched=-1e9;urgent=false;hurry=false;
  get moving(){return performance.now()<this.movingUntil;}
  /** The map is being dragged or zoomed: slide the finished pictures, sharpen later. */
@@ -277,10 +279,10 @@ export class Renderer{
  /** Once per screen refresh. */
  tick(now       ,busy=false){const moving=now<this.movingUntil;if(!this.rendered.show){if(!this.job||!this.job.main)this.refine();this.work(90);if(!this.rendered.show)return;}
   if(this.wasMoving&&!moving)this.wanted=true;this.wasMoving=moving;
-  if(!this.job){const off=this.room(this.rendered)<(moving?.02:.05),blur=!moving&&(this.rendered.scale!==this.scale||Math.abs(this.rendered.tilt-this.tiltNow())>.01);
-   if((off||blur)&&this.started!==this.viewKey()&&(!moving||this.rendered.scale===this.scale))this.refine();
+  if(!this.job&&now>=this.restUntil){const off=this.room(this.rendered)<(moving?.02:.05),blur=!moving&&(this.rendered.scale!==this.scale||Math.abs(this.rendered.tilt-this.tiltNow())>.01);
+   if((off||blur||!this.started/* a picture that failed is still owed */)&&this.started!==this.viewKey()&&(!moving||this.rendered.scale===this.scale))this.refine();
    else if(!moving){const k=[this.colorKey,this.fogKey,this.angle,this.up].join('~');if(this.wideKey!==k&&this.miniOf===this.state.world)this.job={it:this.wideSteps(k),view:this.viewNow(),w:this.state.world,main:false};}}
-  if(this.job)this.work(moving?6:now-this.touched<250?10:this.hurry?80:busy?10:32);/* nothing else to do: get it sharp quickly */
+  if(this.job)this.work(moving?6:now-this.touched<250?10:this.hurry?80:this.rendered.rough||this.room(this.rendered)<0?45:busy?10:32);/* nothing else to do: get it sharp quickly */
   if(this.wanted)this.paint(now,moving);}
  tiltNow(){return styleOfView(this.state.view).flat?0:effectiveTilt(this.state.camera);}
  // How much of a picture is left beyond the edge of the screen, as a share of it; below nothing, the edge is showing.
@@ -538,8 +540,14 @@ export class Renderer{
  middle                    =()=>[this.vw/2,this.vh/2];
  centerOn(x       ,y       ){const [sx,sy]=this.screen(x,y),[mx,my]=this.middle();this.state.camera.panX+=mx-sx;this.state.camera.panY+=my-sy;this.view(this.vw,this.vh);this.lines=null;this.wanted=true;}
  minimapToWorld(fx       ,fy       ){const m=this.mini,s=Math.min(m.width/(W*3),m.height/(H*3)),ox=(m.width-W*3*s)/2,oy=(m.height-H*3*s)/2;return [clamp((fx*m.width-ox)/(3*s),0,W-1),clamp((fy*m.height-oy)/(3*s),0,H-1)];}
+ /** The spot of the map under a point of the screen, worked out from the land itself, so it does not matter which picture is up. */
+ cellAt(sx       ,sy       ){const hh=ground(this.state.world);let x=Math.round((sx-this.ox)/(3*this.scale));if(WRAP.x)x=((x%W)+W)%W;if(x<0||x>=W)return -1;
+  const z=(sy-this.oy)/this.scale-90,flat=z/(3*this.angle),rows=WRAP.y?[-H,0,H]:[0];
+  // the nearest land hides what lies behind it: from the front backwards, the first spot that reaches up to the point
+  for(let y=Math.ceil(flat+this.up*this.hmax(this.state.world)/this.angle)+1;y>=Math.floor(flat)-1;y--)for(const r of rows){const q=y+r;if(q<0||q>=H)continue;const top=(y-.5)*3*this.angle-Math.max(0,hh[q*W+x])*this.up*3;if(top<=z)return q*W+x;}
+  return -1;}
  hit(sx       ,sy       ){const w=this.state.world,period=W*3*this.scale,wrap=WRAP.x,periodY=H*3*this.angle*this.scale,nearest=w.provinces.map((p    )=>{const at=siteOf(w,p);let [x,y]=this.screen(at.x,at.y);if(wrap)x+=Math.round((sx-x)/period)*period;if(WRAP.y)y+=Math.round((sy-y)/periodY)*periodY;return {p,d:Math.hypot(x-sx,y-sy)};}).sort((a    ,b    )=>a.d-b.d)[0];if(this.state.view.settlements&&nearest.d<16)return {province:nearest.p,x:nearest.p.x,y:nearest.p.y};
-  const R=this.rendered;if(!R.show)return null;const k=this.scale/R.scale;let cr=R.ox+(sx-this.ox)/k;if(wrap){const pr=W*3*R.scale;cr+=Math.round((this.vw/2-cr)/pr)*pr;}let cy=R.oy+(sy-this.oy)/k;if(WRAP.y){const pr=H*3*this.angle*R.scale;cy+=Math.round((this.vh/2-cy)/pr)*pr;}const bx=Math.floor((cr+R.mx)*R.res),by=Math.floor((cy+R.my)*R.res);if(bx<0||by<0||bx>=R.bw||by>=R.bh)return null;const cell=this.pick[by*R.bw+bx];if(cell<0)return null;
+  const cell=this.cellAt(sx,sy);if(cell<0)return null;
   // in the dark nobody can tell land from water, so a click there means the nearest unexplored land
   if(w.zones[cell]<0){if(!this.sight||!this.fogCells||this.fogCells[cell]<190)return null;const cx=cell%W,cy=cell/W|0,dark=w.provinces.filter((p    )=>!this.sight .lv[p.index]);if(!dark.length)return null;const p=dark.reduce((a    ,b    )=>Math.hypot(b.x-cx,b.y-cy)<Math.hypot(a.x-cx,a.y-cy)?b:a);return {province:p,x:p.x,y:p.y};}
   return {province:w.provinces[w.zones[cell]],x:cell%W,y:cell/W|0};}
