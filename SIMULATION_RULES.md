@@ -326,6 +326,10 @@ Choose another court's town you know and Invite people to your realm: pick your 
 
 Each district holds a share of citizens and of subjects. Moving people inside the realm keeps what they are: citizens put among subjects stay citizens, subjects put in a citizens' town stay subjects. Taxes, calm, mood and how many soldiers a district gives follow the share. Granting rights, a new conquest or taking rights away applies to everyone living there at that moment.
 
+The country has one rule for becoming a citizen (by grant, by birth or by time), and any town can have its own instead: Government, Citizenship, Where. A town's own rule also works in conquered towns and colonies, which the country's rule does not reach. It lapses if the town changes hands.
+
+Tax and every service (settler incentives, schools, housing and the rest) can also be set for one town alone: Government, Services for your people, Where. Unless you are a dictator, the town's governor adjusts what you order a little.
+
 ## Children
 
 A married woman of 18 to 41 may bear a child at least eighteen months after the last, at about 6% a month (9% in ruling families). Fathers have no age limit. About one person in sixteen, man or woman, can never have children; profiles and marriage offers say so. Children of ruling families are always born as named people, however crowded their town.

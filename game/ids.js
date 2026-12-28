@@ -18,7 +18,7 @@ export function rekeyRealm(g    ,from       ,to       ){if(from===to)return;
  if(g.coalition)g.coalition.members=[...new Set(g.coalition.members.map((m       )=>m===from?to:m))];
  if(g.colonies)for(const k of Object.keys(g.colonies))if(k.startsWith(from+'@')){g.colonies[to+k.slice(from.length)]=g.colonies[k];delete g.colonies[k];}
  for(const d of g.decisions||[])if(d.status==='open'&&d.colony?.startsWith(from+'@'))d.colony=to+d.colony.slice(from.length);
- for(const x of Object.values(g.subject||{})         )if(x.of===from)x.of=to;
+ for(const x of Object.values(g.subject||{})         )if(x.of===from)x.of=to;for(const x of Object.values(g.citTown||{})         )if(x.of===from)x.of=to;
  for(const x of g.spies||[])if(x.owner===from)x.owner=to;for(const q of g.seen||[])if(q&&q.o===from)q.o=to;
  for(const x of g.wards||[]){if(x.lord===from)x.lord=to;if(x.ward===from)x.ward=to;}
  for(const x of g.aside||[]){if(x.rt===from)x.rt=to;if(x.foe===from)x.foe=to;}

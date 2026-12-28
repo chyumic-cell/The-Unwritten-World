@@ -48,7 +48,7 @@ export function ensureBudgets(s:any){const g=s.sim.game,n=s.world.provinces.leng
  return B;}
 // --- who decides what a town gets ----------------------------------------------------------------------------------------
 // The crown sets the realm's spending, and, as far down the ladder as its control reaches, the spending of provinces,
-// divisions and (for a dictator) single towns. Below that reach every governor on the way down takes what comes from above and
+// divisions. Single towns can always be given their own; unless he is a dictator their governor adjusts it a little. Below that reach every governor on the way down takes what comes from above and
 // divides it his own way (reshape). The town pays for what the crown ordered; what arrives is what the governors let through.
 const sk=(q:any,name:string)=>q?.sk?.[SKILLS.indexOf(name)]??5;
 const tr=(q:any,k:number)=>!!q?.tr?.includes(k);/* 0 Ambitious 1 Compassionate 2 Loyal 3 Ruthless 4 Reformist 5 Devout 6 Pragmatic 7 Bold 8 Cautious 9 Generous */
@@ -77,19 +77,20 @@ export function flowOf(s:any,i:number):{set:Budget;got:Budget;kept:number;by:str
  bosses.forEach((node,d)=>{const q=leaderAt(s,seatOfNode(s,node)),mine=rt===me&&d<reach&&B.node[node];
   if(mine){v={...v,...B.node[node]};set={...set,...B.node[node]};}
   else{const f=d<reach?free*.35:free;/* inside the crown's reach a governor only adjusts; beyond it he decides */const before=SKEYS.reduce((t,k)=>t+v[k],0);v=reshape(s,v,q,i,f,seatOfNode(s,node)===i);if(q&&f>.1)by.push(node);void before;}});
- if(rt===me&&reach>bosses.length&&B.local[i]){v={...v,...B.local[i]};set={...set,...B.local[i]};}
+ // an order for this one town: with every town in the crown's reach it arrives as written; otherwise its governor adjusts it a little
+ if(rt===me&&B.local[i]){set={...set,...B.local[i]};v={...v,...B.local[i]};if(reach<=bosses.length&&bosses.length){const node=bosses[bosses.length-1];v=reshape(s,v,leaderAt(s,seatOfNode(s,node)),i,free*.35,seatOfNode(s,node)===i);if(!by.includes(node))by.push(node);}}
  const kept=Math.max(0,SKEYS.reduce((t,k)=>t+set[k],0)-SKEYS.reduce((t,k)=>t+v[k],0));return {set,got:v,kept,by};}
 // what one town receives for each service (after governors)
 export function budgetOf(s:any,i:number):Budget{return flowOf(s,i).got;}
-// where the crown may set spending: the realm, each division its control reaches, and (for a dictator) every town
-export function placesFor(s:any){const w=s.world,g=s.sim.game,me=playerRoot(w,g)!,n=controlOf(g,me),nodes=new Map<string,number>();let towns=false;
- for(const i of realm(w,me)){const b=bossesOf(w,i),r=reachOf(n,b.length);b.forEach((node,d)=>{if(d<r)nodes.set(node,d);});if(r>b.length)towns=true;}
+// where the crown may set spending: the realm, each division its control reaches, and every town
+export function placesFor(s:any){const w=s.world,g=s.sim.game,me=playerRoot(w,g)!,n=controlOf(g,me),nodes=new Map<string,number>(),towns=realm(w,me).length>0;
+ for(const i of realm(w,me)){const b=bossesOf(w,i),r=reachOf(n,b.length);b.forEach((node,d)=>{if(d<r)nodes.set(node,d);});}
  return {nodes:[...nodes].map(([id,d])=>({id,depth:d,name:w.nodes[id]?.name||id,seat:seatOfNode(s,id)})),towns,control:n};}
 export function setBudget(s:any,where:number|string|'realm',key:string,v:number){const g=s.sim.game,w=s.world,me=playerRoot(w,g);if(!me)throw Error('No country');const sv=S_.get(key);if(!sv)throw Error('No such service');
  if(!(v>=0&&v<=sv.max+1e-9))throw Error(`Between 0 and ${sv.max} coin per 100 people a month.`);const B=ensureBudgets(s);v=Math.round(v*100)/100;
  if(where==='realm'){B.realm[key]=v;return;}const P=placesFor(s);
  if(typeof where==='string'){if(!P.nodes.some(x=>x.id===where))throw Error('Your word does not reach that far down. Take more control first.');(B.node[where]??={})[key]=v;return;}
- if(!realm(w,me).includes(where))throw Error('Not your town');if(!P.towns)throw Error('Only a dictator sets the spending of single towns.');(B.local[where]??={})[key]=v;}
+ if(!realm(w,me).includes(where))throw Error('Not your town');(B.local[where]??={})[key]=v;}
 export function clearPlace(s:any,where:number|string){const B=ensureBudgets(s);if(typeof where==='string')delete B.node[where];else delete B.local[where];}
 export function clearLocal(s:any,i:number){delete ensureBudgets(s).local[i];}
 // How much of each service a town needs is not fixed: it moves with the town. A hamlet needs a constable; a city of a

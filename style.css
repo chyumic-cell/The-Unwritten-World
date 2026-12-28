@@ -466,3 +466,4 @@ body:not(.phone) aside#inspector{bottom:124px}body:not(.phone) #armyCard{left:16
 body:not(.phone) #cameraReadout{display:none}#floaters .floater{min-height:40px}
 /* sideways phone: a passing message stands on the right while the left is in use by the news */
 @media(orientation:landscape) and (min-width:560px){.phone:not(.sheet):not(.armyOpen):not(.askOpen) .statusline{left:calc(46vw + 14px);right:8px}.phone.said:not(#_):not(.sheet):not(.armyOpen):not(.askOpen) #floaters{bottom:calc(var(--nav) + 8px)}}
+#budWhere,#citHead{scroll-margin-top:120px}

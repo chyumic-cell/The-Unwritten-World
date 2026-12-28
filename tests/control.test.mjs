@@ -3,15 +3,15 @@ import {generate} from '../src/world.ts';import {initSim,validateSim} from '../s
 import {initGame,startCampaign,playerRoot,capitalOf,realm,joinRealms,advanceGame,validateGame,sovereign} from '../src/game.ts';
 import {neighboursOfRealm} from '../src/war.ts';import {divide} from '../src/offices.ts';
 import {controlOf,setControl,reachOf,bossesOf,aiControl} from '../src/control.ts';
-import {ensureBudgets,setBudget,flowOf,placesFor,aiBudget,leanOf,budgetsMonth,SKEYS} from '../src/budgets.ts';
+import {ensureBudgets,setBudget,clearPlace,flowOf,placesFor,aiBudget,leanOf,budgetsMonth,SKEYS} from '../src/budgets.ts';
 function big(seed='ctl'){const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
  const rt=()=>playerRoot(s.world,g);let k=0;while(realm(s.world,rt()).length<16&&k++<60)joinRealms(s,capitalOf(s.world,g,neighboursOfRealm(s.world,rt())[0]),g.player.prov,'t');for(let i=0;i<100;i++)g.treasury[i]=50000;divide(s,rt(),1);ensureBudgets(s);return {s,g,rt};}
 const clean=s=>assert.deepEqual([...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)],[]);
 const sum=b=>SKEYS.reduce((t,k)=>t+(b[k]||0),0);
 
 test('the control scale decides how far down the ruler sets spending',()=>{const {s,g,rt}=big();const me=rt(),town=realm(s.world,me).find(i=>bossesOf(s.world,i).length>0);
- assert.equal(controlOf(g,me),5);setControl(s,me,0,true);assert.equal(placesFor(s).nodes.length,0);assert.equal(placesFor(s).towns,false);
- assert.throws(()=>setBudget(s,town,'police',1),/dictator/);assert.throws(()=>setBudget(s,bossesOf(s.world,town)[0],'police',1),/does not reach/);
+ assert.equal(controlOf(g,me),5);setControl(s,me,0,true);assert.equal(placesFor(s).nodes.length,0);assert.equal(placesFor(s).towns,true,'any town can be given its own');
+ setBudget(s,town,'police',1);assert.ok(flowOf(s,town).got.police>.2,'the order arrives, a little changed by the governor');clearPlace(s,town);assert.throws(()=>setBudget(s,bossesOf(s.world,town)[0],'police',1),/does not reach/);
  setControl(s,me,6,true);assert.ok(placesFor(s).nodes.length>0,'a province can be set');setBudget(s,bossesOf(s.world,town)[0],'police',1.2);
  setControl(s,me,10,true);assert.ok(g.decree[me],'ten is dictatorship');assert.equal(placesFor(s).towns,true);setBudget(s,town,'schools',1.5);assert.equal(flowOf(s,town).got.schools,1.5,'a dictator\'s word reaches the town untouched');
  setControl(s,me,4,true);assert.ok(!g.decree?.[me],'below ten the dictatorship ends');assert.equal(reachOf(10,2),3);assert.equal(reachOf(0,2),0);clean(s);});
