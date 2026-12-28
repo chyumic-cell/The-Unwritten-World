@@ -38,7 +38,7 @@ export function giveTown(s    ,prov       ,to       ){const w=s.world,sim=s.sim,
  const name=w.provinces[prov].name,opts=recipients(s,prov),o=opts.find(x=>x.to===to);if(!o)throw Error('They cannot take it.');
  const past       =g.past[prov]||[],olds=[...new Set(past.map(p=>p.r))].filter(r=>r!==to&&r!==me&&alive(s,r));
  let text='';
- if(to==='free'){const nr=breakFree(s,me,[prov],false);text=`${name} is free, and parts from you as a friend (${realmName(s.world,g,nr)}).`;}
+ if(to==='free'){const nr=breakFree(s,me,[prov],false);text=`${name} is free, and parts from you as a friend${realmName(s.world,g,nr)===name?'':` (${realmName(s.world,g,nr)})`}.`;}
  else{s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[prov].id,target:to});
   const same=o.back&&past.some(p=>p.r===to&&p.ruler===rulerOf(s,to)&&p.ruler>0),gain=o.back?(same?35:22):12;addOpinion(g,to,me,gain);
   g.player.infamy=Math.max(0,(g.player.infamy||0)-(o.back?8:3));if(o.back)g.stab[prov]=clamp(g.stab[prov]+10,0,100);

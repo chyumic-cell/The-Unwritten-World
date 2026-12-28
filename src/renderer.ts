@@ -3,7 +3,7 @@ import {drawSiege} from './siegefx.ts';
 import {faithPaint} from './faith.ts';
 import {activeRoutes,shipment} from './commerce.ts';import {SECTOR_COLOURS} from './citytrade.ts';
 import {drawUnitMark} from './unitmarks.ts';
-import {roadList} from './roads.ts';import {drawRoads,ROAD_WIDE,roadUnit,ROAD_BEND,drawFlatRoads} from './roadart.ts';
+import {roadList} from './roads.ts';import {drawRoads,ROAD_WIDE,roadUnit,drawFlatRoads} from './roadart.ts';import {netSteps,net,roadsNow,city,planSteps,ALONG,DOWN,type Roads,type City} from './layout.ts';import {drawStreets,drawPorts} from './streetart.ts';import {structure,room} from './cityart.ts';
 import {playerSight,type Sight} from './sight.ts';
 import {seaLanes,alongSea,isSea,seaSight} from './sea.ts';
 import {LADDER,styleFor,isHigh,borderStyles,simplifyLine,sharedArcs,loopsAround,type Arc,type BorderKind} from './borders.ts';
@@ -11,7 +11,7 @@ const arcMemo=new WeakMap<any,Arc[]>();
 import {W,H,setGrid,setWrap,wrapOf,WRAP,wdx,wdy,clamp,lerp,sample,palette,rgb,nationalColor,neighbors,rng} from './core.ts';
 import {localShares,similarity,referencePopulation} from './world.ts';
 import {root,chain,borderTier} from './politics.ts';import {realm,playerRoot} from './game.ts';
-import {siteOf,cityBuildings} from './cities.ts';import {SEATS,placed} from './council.ts';import {deposits,COLOURS} from './goods.ts';
+import {siteOf} from './cities.ts';import {SEATS,placed} from './council.ts';import {deposits,COLOURS} from './goods.ts';
 import {ground} from './ground.ts';
 import {WAYS} from './ways.ts';import {drawHost,figuresFor,figureTime} from './troops.ts';
 import {stances,STANCE_COLOUR} from './stance.ts';import {startTones,TONE_COLOUR} from './coach.ts';
@@ -81,7 +81,7 @@ function paintTerrain(w:any,lc:Float32Array,hmax:number,P:Paint,from=0,to=P.widt
  }
 }
 const SPRITE_STEPS=[8,10,12,16,20,26,32,42,54,68];
-const kind0=(o:any)=>o.kind[0]==='h',B_STEPS=[4,5,6,7,8,10,12,14,17,20,24,29,35,42,50,60,72];
+const kind0=(o:any)=>o.kind[0]==='h'||o.kind[0]==='x',B_STEPS=[4,5,6,7,8,10,12,14,17,20,24,29,35,42,50,60,72];
 const snapB=(p:number)=>B_STEPS.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:a);
 const snap=(p:number)=>SPRITE_STEPS.reduce((a,b)=>Math.abs(b-p)<Math.abs(a-p)?b:a);
 
@@ -190,13 +190,8 @@ export class Renderer{
   this.colorWorld=w;this.colorKey=key;return true;
  }
  // Nearest same-landmass neighbour for every fourth settlement; computed once per world.
- // The roads of the running game, each as a line of map points bending a little with the land, straighter the better the road.
- roadWays(w:any):{level:number;peak:number;pts:number[][]}[]{const s=this.state;if(!s.sim?.game)return this.roadPairs(w).map(([p,q]:any)=>({level:1,peak:1,pts:this.roadLine(w,p,q,1)})).filter(r=>r.pts.length);
-  return roadList(s).map(r=>({level:r.level,peak:r.peak,pts:this.roadLine(w,w.provinces[r.a],w.provinces[r.b],r.peak)})).filter(r=>r.pts.length);}
- roadLine(w:any,p:any,q:any,l:number):number[][]{const amp=.65,steps=40,seed=Math.min(p.index,q.index),f=p.index<q.index?1:-1;
-  const pts=Array.from({length:steps+1},(_,i)=>{const t=f>0?i/steps:1-i/steps,b=Math.sin(t*Math.PI)*amp;return [lerp(p.x,q.x,i/steps)+b*Math.sin(seed),lerp(p.y,q.y,i/steps)+b*Math.cos(seed)];});
-  return pts.some(([x,y])=>sample(w.height,x,y)<=.01)?[]:pts;}
- roadPairs(w:any):any[][]{let r=this.roadCache.get(w.height);if(r)return r;r=[];for(const p of w.provinces){if(p.index%4)continue;let best:any=null,bd=1e9;for(const q of w.provinces){if(q===p||q.component!==p.component)continue;const d=(q.x-p.x)**2+(q.y-p.y)**2;if(d<bd){bd=d;best=q;}}if(best)r.push([p,best]);}this.roadCache.set(w.height,r);return r;}
+ // The roads of the running game: one network, worked out once for a world, with the kind each stretch has today.
+ roadNet(w:any):Roads{void w;return roadsNow(this.state,net(this.state.world));}
  hmax(w:any){let m=this.hmaxCache.get(w.height);if(m===undefined){m=0;for(const n of w.height)if(n>m)m=n;this.hmaxCache.set(w.height,m);}return m;}
  forest(w:any){let f=this.treeCache.get(w.height);if(f)return f;
   const r=rng(w.settings.seed+'/render/trees');
@@ -210,7 +205,7 @@ export class Renderer{
   const order=Array.from(xs.keys()).sort((a,b)=>ys[a]-ys[b]);f={x:Float32Array.from(order,i=>xs[i]),y:Float32Array.from(order,i=>ys[i]),k:Uint8Array.from(order,i=>ks[i]),n:order.length};this.treeCache.set(w.height,f);return f;}
  // 3D source geometry rasterised with lighting and depth testing, cropped to its bounding box and cached per tilt and pixel density.
  sprite(kind:string,pixels:number){if(!(pixels>0))pixels=8;const tq=Math.round(this.tilt/3)*3,key=`${kind}:${tq}:${pixels}`;let s=this.sprites.get(key);if(s)return s;
-  const m=kind==='town'?settlement():kind[0]==='h'?building(...(kind.slice(1).split('.').map(Number) as [number,number,number,number])):kind==='ruin'?ruin():kind==='conifer'?conifer():kind==='pines'?trees():broadleaf(Number(kind.slice(1))||0),size=Math.max(24,Math.round(pixels*(kind[0]==='h'?3+.75*Number(kind.split('.')[1]):kind.startsWith('town')||kind==='ruin'||kind==='pines'?4.4:2.6))),res=rasterModel(m,tq,pixels,size);
+  const own=kind[0]==='x'?structure(kind):null,m=own?own:kind==='town'?settlement():kind[0]==='h'?building(...(kind.slice(1).split('.').map(Number) as [number,number,number,number])):kind==='ruin'?ruin():kind==='conifer'?conifer():kind==='pines'?trees():broadleaf(Number(kind.slice(1))||0),size=own?Math.max(16,Math.ceil(pixels*room(own,tq))):Math.max(24,Math.round(pixels*(kind[0]==='h'?3+.75*Number(kind.split('.')[1]):kind.startsWith('town')||kind==='ruin'||kind==='pines'?4.4:2.6))),res=rasterModel(m,tq,pixels,size);
   let x0=size,y0=size,x1=-1,y1=-1;for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(res.rgba[(y*size+x)*4+3]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
   const full=document.createElement('canvas');full.width=full.height=size;full.getContext('2d')!.putImageData(new ImageData(res.rgba,size,size),0,0);
   const cw=Math.max(1,x1-x0+1),ch=Math.max(1,y1-y0+1),canvas=document.createElement('canvas');canvas.width=cw;canvas.height=ch;const cg=canvas.getContext('2d',{willReadFrequently:true})!;cg.drawImage(full,x0,y0,cw,ch,0,0,cw,ch);
@@ -304,43 +299,32 @@ export class Renderer{
   const on=(sx:number,sy:number,m=60)=>sx>-mx-m&&sy>-my-m&&sx<width+mx+m&&sy<height+my+m;g.lineJoin='round';g.lineCap='round';
   const T:any=this.sceneTiming=phase==='below'?{}:this.sceneTiming,mark=(k:string,t:number)=>{T[k]=Math.round(performance.now()-t);};let tt=performance.now();
   if(phase==='below'){const st=styleOfView(v);
-  // Farm fields around settlements.
-  this.fieldSpots=[];if(c>3&&v.settlements&&!st.flat){const tones=[[196,184,104],[160,178,84],[214,196,128],[178,160,92],[142,168,78]];
-   for(const p0 of w.provinces){const p={...p0,...siteOf(w,p0)};const [px,py]=P(p.x,p.y);if(!on(px,py,200))continue;const fr=rng(w.settings.seed+'/farm/'+p.id),n=3+(p.index%4);
-    for(let k=0;k<n;k++){const ang=fr()*Math.PI*2,rad=1.2+fr()*1.6,cx=p.x+Math.cos(ang)*rad,cy=p.y+Math.sin(ang)*rad,a=.35+fr()*.5,b=.3+fr()*.4,phi=fr()*Math.PI,tone=tones[Math.floor(fr()*tones.length)];
-     const pts=[[-a,-b],[a,-b],[a,b],[-a,b]].map(([u,t])=>{const x=cx+u*Math.cos(phi)-t*Math.sin(phi),y=cy+u*Math.sin(phi)+t*Math.cos(phi);return {x,y,h:sample(ground(w),x,y)};});
-     if(pts.some(q=>q.h<.02||q.h>.2||w.biome[Math.round(q.y)*W+Math.round(q.x)]===3))continue;this.fieldSpots.push([cx,cy,Math.min(a,b)*1.05]);
-     g.beginPath();pts.forEach((q,i)=>{const [sx,sy]=P(q.x,q.y);i?g.lineTo(sx,sy):g.moveTo(sx,sy);});g.closePath();g.fillStyle=`rgba(${tone[0]},${tone[1]},${tone[2]},.78)`;g.fill();g.strokeStyle='rgba(70,60,30,.35)';g.lineWidth=.7;g.stroke();}}}
-  mark('fields',tt);yield;tt=performance.now();
-  // Trodden ground: a worn patch under every house, and paths from each to the nearest one built before it.
-  this.built=v.settlements&&!st.flat&&c>2.4?cityBuildings(w,this.state.sim?.game):[];
-  if(c>=5&&this.built.length){const plain=v.mode==='Terrain'?1:.45,by=new Map<number,any[]>();for(const o of this.built){const z=w.zones[Math.round(o.y)*W+Math.round(o.x)];if(!by.has(z))by.set(z,[]);by.get(z)!.push(o);}
-   g.save();g.fillStyle=`rgba(158,146,98,${.2*plain})`;for(const o of this.built){const [sx,sy]=P(o.x,o.y);if(!on(sx,sy))continue;for(const q of [1.25,.85]){g.beginPath();g.ellipse(sx,sy,c*o.size*q,c*o.size*q*this.angle,0,0,7);g.fill();}}
-   g.beginPath();for(const l of by.values())l.forEach((o,k)=>{if(!k)return;let best:any=null,bd=1e9;for(let m=0;m<k;m++){const d=(l[m].x-o.x)**2+(l[m].y-o.y)**2;if(d<bd){bd=d;best=l[m];}}if(bd>(5*o.size)**2)return;const [ax,ay]=P(o.x,o.y+.3*o.size);if(!on(ax,ay))return;const [bx,by2]=P(best.x,best.y+.3*o.size),[mx2,my2]=P((o.x+best.x)/2+(best.y-o.y)*.16,(o.y+best.y)/2+.3*o.size-(best.x-o.x)*.16);g.moveTo(ax,ay);g.quadraticCurveTo(mx2,my2,bx,by2);});
-   const wd=c*this.built[0].size;g.lineWidth=wd*.34;g.strokeStyle=`rgba(120,102,62,${.35*plain})`;g.stroke();g.lineWidth=wd*.2;g.strokeStyle=`rgba(196,176,128,${.7*plain})`;g.stroke();g.restore();}
-  mark('paths',tt);yield;tt=performance.now();
-  // Roads between neighbouring towns, following the terrain.
-  // Roads, grown from use: dirt paths, roads, paved roads and highways. The busier the kind, the further out it shows.
-  this.roadK=roadUnit(c)/c;if(v.infrastructure){const ways=this.roadWays(w);if(st.flat)drawFlatRoads(g,ways,P,c,st.id);else{yield;for(let k=1;k<=7;k++){const some=ways.filter(r=>r.peak===k);for(let q=0;q<some.length;q+=120){drawRoads(g,some.slice(q,q+120),P,c,this.tilt);yield;}}}}
-  mark('roads',tt);yield;tt=performance.now();
+  const N=yield* netSteps(w),R=roadsNow(this.state,N);yield;if(!st.flat&&c>2.4&&v.settlements)yield* planSteps(this.state,N,R);yield;this.city=!st.flat&&c>2.4&&v.settlements?city(this.state,N,R):null;this.built=this.city?[...this.city.homes,...(c>=6?this.city.things:[])]:[];
+  mark('plan',tt);yield;tt=performance.now();
   // Rivers: smoothed, widening towards the mouth.
   {const wid=clamp(this.scale*.5,.9,3.4);
    for(const river of w.rivers){let pts:number[][]=river.map((i:number)=>[i%W,(i/W|0)]);for(let r=0;r<2;r++){const out=[pts[0]];for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];out.push([.75*a[0]+.25*b[0],.75*a[1]+.25*b[1]],[.25*a[0]+.75*b[0],.25*a[1]+.75*b[1]]);}out.push(pts.at(-1)!);pts=out;}
     const sp=pts.map(([x,y])=>P(x,y));if(!sp.some(([x,y])=>on(x,y,30)))continue;
     for(const [style,mul] of (st.flat?[[st.river,.75]]:[['rgba(86,120,132,.9)',1.7],['rgba(176,204,208,.95)',1]]) as [string,number][]){for(let k=1;k<sp.length;k++){const f=k/sp.length;g.beginPath();g.moveTo(sp[k-1][0],sp[k-1][1]);g.lineTo(sp[k][0],sp[k][1]);g.lineWidth=(.5+1.9*f)*wid*mul;g.strokeStyle=style;g.stroke();}}}}
-  mark('rivers',tt);}
+  mark('rivers',tt);yield;tt=performance.now();
+  // Streets, blocks and fields of the towns; then the roads over them, with their junctions; then the quays.
+  this.roadK=roadUnit(c)/c;if(this.city&&c>=5)yield* drawStreets(g,this.city,P,c,(x:number,y:number)=>on(x,y,c*this.city!.plan.size*6),v.mode==='Terrain'?1:.5);mark('streets',tt);yield;tt=performance.now();
+  if(v.infrastructure){if(st.flat)drawFlatRoads(g,R.ways,P,c,st.id);else yield* drawRoads(g,R,P,c,this.tilt,on);}
+  if(this.city&&c>=6)drawPorts(g,this.city,P,c,on);
+  mark('roads',tt);}
  }
  // Forests: individual rounded trees (3D-rendered sprites) copied straight into the pixel buffer, far-to-near.
  *blitForest(image:ImageData,width:number,height:number,mx:number,my:number,res:number):Generator<void,void,void>{const oy=this.oy,ch=H*3*this.angle*this.scale;for(const r of this.rows(height,my)){this.oy=oy+r*ch;for(const k of this.copies(width,mx)){this.shiftX=k*W;yield* this.blitForestOne(image,width,height,mx,my,res);}this.shiftX=0;}this.oy=oy;}
- built:any[]=[];roadK=.2;mask=new Uint8Array(0);fieldSpots:number[][]=[];
+ built:any[]=[];city:City|null=null;roadK=.2;mask=new Uint8Array(0);
  // Where no tree may stand (2) and where only some may (1), four spots to a map unit: houses and ruins, fields, roads, rivers.
  *clearings(w:any,objs:any[]):Generator<void,Uint8Array,void>{let turn=0;const Q=4,w4=W*Q,h4=H*Q,M=this.mask.length===w4*h4?this.mask.fill(0):(this.mask=new Uint8Array(w4*h4)),disc=(x:number,y:number,r:number,v:number)=>{const X=(x+.5)*Q,Y=(y+.5)*Q,q=r*Q;for(let b=Math.max(0,Math.floor(Y-q));b<=Math.min(h4-1,Y+q);b++)for(let a=Math.max(0,Math.floor(X-q));a<=Math.min(w4-1,X+q);a++)if((a-X)**2+(b-Y)**2<=q*q&&M[b*w4+a]<v)M[b*w4+a]=v;};
   // roads first (value 3, sampled finely so there are no gaps), then only the buildings that do not stand on one
-  if(this.state.view.infrastructure)for(const r of this.roadWays(w)){if(++turn%30===0)yield;const rad=Math.max(.14,ROAD_WIDE[r.peak]*this.roadK/2+.12);for(let i=0;i<r.pts.length;i++){const [x,y]=r.pts[i];disc(x,y,rad,3);if(i){const [x0,y0]=r.pts[i-1],n=Math.max(1,Math.ceil(Math.hypot(x-x0,y-y0)/(rad*.6)));for(let k=1;k<n;k++)disc(lerp(x0,x,k/n),lerp(y0,y,k/n),rad,3);}}}
-  for(let i=objs.length-1;i>=0;i--){const o=objs[i];if(M[clamp((o.y+.5)*Q|0,0,h4-1)*w4+clamp((o.x+.5)*Q|0,0,w4-1)]===3)objs.splice(i,1);}yield;
-  for(const o of objs){disc(o.x,o.y,o.size*1.3,1);disc(o.x,o.y-.12*o.size,o.size*.46,2);}
+  if(this.state.view.infrastructure)for(const r of this.roadNet(w).ways){if(++turn%30===0)yield;const rad=Math.max(.14,ROAD_WIDE[r.peak]*this.roadK/2+.12);for(let i=0;i<r.pts.length;i++){const [x,y]=r.pts[i];disc(x,y,rad,3);if(i){const [x0,y0]=r.pts[i-1],n=Math.max(1,Math.ceil(Math.hypot(x-x0,y-y0)/(rad*.6)));for(let k=1;k<n;k++)disc(lerp(x0,x,k/n),lerp(y0,y,k/n),rad,3);}}}
+  for(let i=objs.length-1;i>=0;i--){const o=objs[i];if((o.loose||o.kind==='ruin')&&M[clamp((o.y+.5)*Q|0,0,h4-1)*w4+clamp((o.x+.5)*Q|0,0,w4-1)]===3)objs.splice(i,1);}yield;
+  if(this.city&&3*this.scale>=5){const p=this.city.plan;for(const b of this.city.blocks)for(let u=-.05;u<=1.06;u+=.183)for(let v=-.1;v<=1.11;v+=.3)disc(b.x+((u-.5)*p.lot*4)*ALONG[0]+((v-.5)*p.lot*2)*DOWN[0],b.y+((u-.5)*p.lot*4)*ALONG[1]+((v-.5)*p.lot*2)*DOWN[1],p.lot*.55,2);p.ports.forEach((o,i)=>{if(!o||!this.city!.things.some(t=>t.at<0&&t.prov===i))return;const {q,big}=o,S=p.size;for(let a=big?-3:-.5;a<=(big?3:1);a+=.5)for(let d=big?-2.3:-.5;d<1;d+=.5)disc(q.x-q.dy*a*S+q.dx*d*S,q.y+q.dx*a*S+q.dy*d*S,S*.45,2);});yield;}
+  for(const o of objs){if(o.kind[0]==='x')continue;disc(o.x,o.y,o.size*1.3,1);disc(o.x,o.y-.12*o.size,o.size*.46,2);}
   yield;for(const river of w.rivers)for(let k=1;k<river.length;k++){const a=river[k-1],b=river[k];for(let f=0;f<1;f+=.25)disc(lerp(a%W,b%W,f),lerp(a/W|0,b/W|0,f),.3,2);}
-  for(const [x,y,r] of this.fieldSpots)disc(x,y,r,2);return M;}
+  return M;}
  *blitForestOne(image:ImageData,width:number,height:number,mx:number,my:number,res:number):Generator<void,void,void>{
   const w=this.state.world,c=3*this.scale;if(c<=2.4)return;const f=this.state.view.woods===false?{n:0,x:[],y:[],k:[]} as any:this.forest(w);const strideC=c<4?3:c<6?2:1,pix=clamp(Math.round(c*res),6,60),sprites=[0,1,2,3].map(k=>this.sprite('b'+k,pix)).concat(this.sprite('conifer',pix)),data=image.data,bw=image.width,bh=image.height;
   const yMin=((-my-this.oy)/this.scale-90-20)/(3*this.angle)-2,yMax=((height+my-this.oy)/this.scale-90+3*this.up*this.hmax(w))/(3*this.angle)+2,hh=ground(w);
@@ -357,7 +341,7 @@ export class Renderer{
  // A building or ruin: soft ground shadow, then the 3D-rendered sprite, its colours a little weathered.
  blitObject(o:any,data:Uint8ClampedArray,bw:number,bh:number,width:number,height:number,mx:number,my:number,res:number,hh:any){const c=3*this.scale;
   {const sx0=this.ox+(o.x+this.shiftX)*3*this.scale;if(sx0<-mx-60||sx0>width+mx+60)return;const hr=Math.max(0,sample(hh,o.x,o.y)),sy0=this.oy+(90+o.y*3*this.angle-hr*this.up*3)*this.scale;if(sy0<-my-60||sy0>height+my+60)return;
-   const want=c*res*o.size*(o.kind[0]==='h'?.9:1);if(want<(kind0(o)?4:6)){const bx=Math.round((sx0+mx)*res),by=Math.round((sy0+my)*res),n=want<3.5?1:2;for(let y=by-n;y<=by;y++)for(let x=bx-n;x<=bx;x++){if(x<0||y<0||x>=bw||y>=bh)continue;const di=(y*bw+x)*4;data[di]=226;data[di+1]=196;data[di+2]=150;}return;}
+   const want=c*res*o.size*(o.kind[0]==='h'?.9:1);if(want<(kind0(o)?4:6)){if(o.kind[0]==='x')return;const bx=Math.round((sx0+mx)*res),by=Math.round((sy0+my)*res),n=want<3.5?1:2;for(let y=by-n;y<=by;y++)for(let x=bx-n;x<=bx;x++){if(x<0||y<0||x>=bw||y>=bh)continue;const di=(y*bw+x)*4;data[di]=226;data[di+1]=196;data[di+2]=150;}return;}
    const s=this.sprite(o.kind,kind0(o)?snapB(want):clamp(Math.round(want),6,80)),cx=(sx0+mx)*res+c*res*.18*o.size,cy=(sy0+my)*res+c*res*.1*o.size,rx=c*res*.44*o.size,ry=c*res*.16*o.size;
    if(0)for(let y=Math.max(0,Math.floor(cy-ry));y<=Math.min(bh-1,Math.ceil(cy+ry));y++)for(let x=Math.max(0,Math.floor(cx-rx));x<=Math.min(bw-1,Math.ceil(cx+rx));x++){const e=((x-cx)/rx)**2+((y-cy)/ry)**2;if(e<1){const di=(y*bw+x)*4,k=1-.34*(1-e)**.7;data[di]*=k;data[di+1]*=k;data[di+2]*=k;}}
    const bx=Math.round((sx0+mx)*res-s.ax),by=Math.round((sy0+my)*res-s.ay),rgba=s.rgba;

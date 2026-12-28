@@ -2,7 +2,7 @@
 // A style decides every colour and mark on the map, and how each kind of information is shown in its own palette.
 import {W,H,clamp,lerp,sample,neighbors,rgb} from './core.ts';
 import {ground} from './ground.ts';
-import {siteOf,cityBuildings} from './cities.ts';
+import {siteOf} from './cities.ts';import {net,roadsNow,city} from './layout.ts';
 import {capitalOf} from './game.ts';
 import {root} from './politics.ts';
 import {stitchSegments,simplifyLine,relaxLine} from './borders.ts';
@@ -98,7 +98,7 @@ export function drawMarks(R:any,g:CanvasRenderingContext2D,st:Style,width:number
   g.globalAlpha=1;}
  if(v.settlements){const game=R.state.sim?.game,seats=new Set<number>(),crowns=new Set<number>(),towns=new Map<string,number>();for(const p of w.provinces){const q=root(w,p.id);towns.set(q,(towns.get(q)||0)+1);}if(game)for(const [q,n] of towns)if(n>1)crowns.add(capitalOf(w,game,q));/* a star marks the capital of a country of several towns, and your own */if(game)for(const q of new Set(w.provinces.map((p:any)=>root(w,p.id))) as Set<string>)seats.add(capitalOf(w,game,q));const mid=w.provinces.map((p:any)=>p.population).sort((a:number,b:number)=>a-b)[w.provinces.length>>1]||1;
   // Close up, every house stands in its place, drawn the way this map draws houses.
-  const close=cell>=9;if(close)for(const o of cityBuildings(w,game).sort((a:any,b:any)=>a.y-b.y)){const [x,y]=P(o.x,o.y);if(!on(x,y))continue;const [cul,fl,variant,worn]=o.kind.slice(1).split('.').map(Number),z=Math.max(1.6,cell*o.size*.42),odd=hash(Math.round(o.x*50),Math.round(o.y*50));
+  const close=cell>=9;if(close)for(const o of (N=>city(R.state,N,roadsNow(R.state,N)).homes)(net(w)).sort((a:any,b:any)=>a.y-b.y)){const [x,y]=P(o.x,o.y);if(!on(x,y))continue;const [cul,fl,variant,worn]=o.kind.slice(1).split('.').map(Number),z=Math.max(1.6,cell*o.size*.42),odd=hash(Math.round(o.x*50),Math.round(o.y*50));
    if(st.id==='modern'){g.fillStyle=fl>=9?'#8a6f86':fl>=3?'#b08f86':'#c9b3a2';g.strokeStyle='rgba(70,56,60,.7)';g.lineWidth=.6;g.beginPath();const q=z*(fl>=3?.95:.75);if(odd<.3){g.moveTo(x-q,y-q*.7);g.lineTo(x+q,y-q*.7);g.lineTo(x+q,y);g.lineTo(x,y);g.lineTo(x,y+q*.7);g.lineTo(x-q,y+q*.7);g.closePath();}else g.rect(x-q,y-q*(.5+odd*.3),q*2,q*(1+odd*.6));g.fill();g.stroke();}
    else if(st.id==='digital'){const q=z*.8,d=q*.45,h=z*(.7+Math.min(14,fl)*.42),col=fl>=9?'255,214,130':fl>=3?'130,230,255':'90,180,230';g.strokeStyle=`rgba(${col},.8)`;g.lineWidth=.8;g.fillStyle=`rgba(${col},.12)`;g.beginPath();g.rect(x-q,y-h,q*2,h);g.moveTo(x-q,y-h);g.lineTo(x-q+d,y-h-d);g.lineTo(x+q+d,y-h-d);g.lineTo(x+q,y-h);g.moveTo(x+q+d,y-h-d);g.lineTo(x+q+d,y-d);g.lineTo(x+q,y);g.fill();g.stroke();if(fl>=3){g.beginPath();for(let k=1;k<Math.min(fl,8);k+=2){const t=y-h*k/Math.min(fl,8);g.moveTo(x-q,t);g.lineTo(x+q,t);}g.strokeStyle=`rgba(${col},.35)`;g.stroke();}}
    else{const q=z*.8,h=q*(.8+Math.min(6,fl)*.4);g.strokeStyle=st.ink;g.lineWidth=.8;g.fillStyle='#eddcb2';g.beginPath();g.rect(x-q,y-h,q*2,h);g.fill();g.stroke();g.fillStyle=['#a8553a','#8d6b3e','#6f7c5a','#94503f','#7a6a74'][Math.abs(cul)%5];g.beginPath();if(cul%4===1){g.arc(x,y-h,q,Math.PI,0);g.closePath();}else if(cul%4===2){g.rect(x-q*1.1,y-h-q*.35,q*2.2,q*.4);}else{g.moveTo(x-q*1.25,y-h);g.lineTo(x,y-h-q*(cul%4===3?2:1.1));g.lineTo(x+q*1.25,y-h);g.closePath();}g.fill();g.stroke();}
