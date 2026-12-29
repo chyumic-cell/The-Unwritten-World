@@ -491,3 +491,7 @@ body:not(.phone) #realm .pickRow{display:none}
 .landTop{display:flex;justify-content:space-between;align-items:center;gap:8px}.landTop a{font-size:16px}.landTop button{margin:0!important}
 #realm details.more{margin:0;padding:0;border:0;background:none}#realm details.more>summary{min-height:32px;padding:6px 0;font-weight:400}#trBar button{margin:0}body:not(.phone) #trBar{bottom:-15px;padding:7px 8px}
 .trPick+.row,#realm .row:has([data-trtown],[data-trserve]){display:flex;flex-wrap:wrap;gap:6px}
+.want{display:flex;gap:8px;margin:7px 0;padding:7px 9px;border-radius:7px;background:#0003;border-left:3px solid #8a6a46;font-size:13.5px;line-height:1.4}.want.with{border-color:#6fa85f}.want.against{border-color:#c0503a}
+.aim p{margin:5px 0}.aim.got{opacity:.75}
+.endFacts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.endFacts div{flex:1 1 74px;text-align:center;padding:8px 4px;border:1px solid #8a6a4666;border-radius:8px;background:#0003}.endFacts b{display:block;font-size:22px;color:#ffe0a0}.endFacts small{color:var(--muted)}#gameover ul{padding-left:18px;margin:6px 0}#gameover li{margin:5px 0}
+.speeds button:first-child,.speeds button:last-child{font-size:14px}

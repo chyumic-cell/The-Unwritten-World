@@ -37,7 +37,7 @@
     <main>
       <section class="atlas">
         <div class="mapTitle"><span id="seedTitle"></span>
-          <h2 id="mapTitle">The physical world</h2>
+          <h2 id="mapTitle">Terrain</h2>
           <p id="hint">Select a settlement. Its history has not begun.</p>
         </div>
         <canvas id="map" tabindex="0" aria-label="Interactive world map. Drag to pan, scroll to zoom, or use arrow keys. Select settlements using the inspector list."></canvas>
@@ -52,22 +52,28 @@
             </select></label><label>Colour by
             <select id="modeSel">
               <option value="Start" title="Green is easy, orange is medium, red is hard" hidden disabled>How hard to start</option>
+              <optgroup label="Power">
               <option value="Terrain" title="Land, woods and mountains">Terrain</option>
               <option value="Sides" title="Your land, your friends and your enemies">Friend or foe</option>
               <option value="Political" title="Who rules what">Countries</option>
-              <option value="Population" title="Where the people live">Population</option>
-              <option value="Contentment" title="Where people are calm and happy, or angry">Stability</option>
-              <option value="Resources" title="Iron, fuel and luxuries">Resources</option>
-              <option value="Ministries" title="Where your ministries are working">Ministries</option>
               <option value="Provinces" title="Every province in its own colour">Provinces</option>
               <option value="Administration" title="How realms divide their land">Divisions</option>
+              <option value="Regard" title="What the people of the chosen region think of every other region: green is friendly, red hostile">Views</option>
+              </optgroup>
+              <optgroup label="People">
+              <option value="Population" title="Where the people live">Population</option>
+              <option value="Contentment" title="Where people are calm and happy, or angry">Stability</option>
               <option value="Culture" title="Customs of the people">Culture</option>
               <option value="Language" title="What people speak">Language</option>
               <option value="Ethnicity" title="Where people descend from">Ancestry</option>
               <option value="Religion" title="What people believe">Religion</option>
               <option value="Connections" title="How much each place has in common with the chosen one">Likeness</option>
-              <option value="Regard" title="What the people of the chosen region think of every other region: green is friendly, red hostile">Views</option>
+              </optgroup>
+              <optgroup label="Land and work">
+              <option value="Resources" title="Iron, fuel and luxuries">Resources</option>
               <option value="Trade" title="Each district in the colour of its business; lines show which towns trade, thicker for more coin, with an arrow toward the buyer">Trade</option>
+              <option value="Ministries" title="Where your ministries are working">Ministries</option>
+              </optgroup>
             </select></label></div>
         <div id="legend"></div>
         <canvas id="minimap" width="340" height="224" tabindex="0" aria-label="World navigation map. Click to move the camera; press Enter to fit the world."></canvas>
@@ -196,6 +202,7 @@
     <dialog id="gameover">
       <h2 id="gameoverTitle">The campaign has ended</h2>
       <p id="gameoverText"></p>
+      <div id="gameoverStory"></div>
       <p class="muted" id="gameoverNote">No heir was invented. The world carries on without you; you can keep observing it.</p>
       <div class="row"><button id="gameoverNew" class="gold">New game</button><button id="gameoverClose">Keep watching</button></div>
     </dialog>

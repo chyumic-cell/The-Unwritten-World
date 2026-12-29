@@ -20,7 +20,7 @@ import {heirs,adjacency,capacity,age,addEvent,elect,rulesElsewhere,foundCharter,
 import {owners,root,command,children} from './politics.ts';
 import {lateAge,ensureWar,warDay,aiWar,quietWars,validateWar,declareWar} from './war.ts';
 import {eventsMonth,applyEvent,aiPick,ensureFaith,opinion,addOpinion} from './events.ts';import {sagasMonth} from './sagas.ts';import {SAGA_BOOKS} from './sagabook.ts';void SAGA_BOOKS;
-import {tally,tallyTowns,closeBooks} from './books.ts';import {goalsMonth} from './goals.ts';
+import {tally,tallyTowns,closeBooks} from './books.ts';import {remember} from './epilogue.ts';import {goalsMonth} from './goals.ts';import {agendasMonth,resolveAgenda,validateAgendas} from './agendas.ts';
 import {factionsMonth,resolveFaction,validateFactions,ultimatumMonth,resolveUltimatum,aiFracture,coalitionMonth,defiance} from './factions.ts';import {subjectOf} from './offices.ts';
 
 import {rekeyRealm,absorbRealm} from './ids.ts';
@@ -163,6 +163,7 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
  else if(d.kind==='goods'){result=resolveGoods(s,d,key);}
  else if(d.kind==='sanction'){result=resolveSanction(s,d,key);}
  else if(d.kind==='bargain'){result=resolveBargain(s,d,key);}
+ else if(d.kind==='agenda'){result=resolveAgenda(s,d,key);}
  else if(d.kind==='cession'){result=resolveCession(s,d,key);}else if(d.kind==='landdemand'){result=resolveLandDemand(s,d,key);}
  else if(d.kind==='homage'){const alive=w.provinces.some((_:any,i:number)=>sovereign(w,i)===d.from);result=key!=='accept'?'They remain free, for now.':!alive?'That country no longer exists.':joinRealms(s,capitalOf(w,g,d.from),g.player.prov,`${realmName(w,g,d.from)} bowed to ${w.provinces[g.player.prov].name}`);}
  else if(['honour','join','protection','jointwar'].includes(d.kind)){result=resolveDeal(s,d,key);}
@@ -264,7 +265,7 @@ function aiChoose(s:any,d:any){const w=s.world,sim=s.sim,g=sim.game,i=d.prov,p=w
  if(d.kind==='raid'){const def=DEFENSE_POWER[sim.charters[p.id].defense]*(g.paid?.[i]===false?.5:1);return def>d.strength*1.15||(bold&&def>d.strength*.9)?'fight':cautious||g.treasury[i]>p.population*.5?'pay':ruthless?'fight':'hide';}
  if(d.kind==='union')return unionAppraisal(s,d.from,i).ok?'accept':'decline';
  if(d.kind==='faction')return 'ignore';
- if(d.kind==='ultimatum')return 'refuse';if(d.kind==='cession')return 'decline';if(d.kind==='landdemand')return 'refuse';
+ if(d.kind==='ultimatum')return 'refuse';if(d.kind==='cession')return 'decline';if(d.kind==='landdemand'||d.kind==='agenda')return 'refuse';
  if(d.kind==='event')return aiPick(d,{ld,g,i});
  return d.options[0].key;}
 
@@ -335,7 +336,7 @@ export function* stepDays(s:any,days:number):Generator<void,void,void>{clearFloo
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.slice()]));
    nameRealms(s);yield;stepMonth(w,sim);yield;if(sim.day%(MONTH*3)===0){stepQuarter(w,sim);yield;}if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);learnYear(s);}
-   betrothalsMonth(s);tally(s,'other');yield;growthMonth(s);tally(s,'services');yield;settlersMonth(s);tally(s,'settlers');yield;budgetsMonth(s);tally(s,'services');yield;beginCommerce(s);yield;tradeMonth(s);yield;yield* goodsSteps(s);yield;closeCommerce(s);tally(s,'trade');yield;termsMonth(s);tally(s,'trade');yield;hoards(s);tally(s,'idle');yield;coloniesMonth(s);tally(s,'colonies');yield;bondsMonth(s);tally(s,'other');yield;troubleMonth(s);unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;yield* shakeupSteps(s);yield;moodMonth(s);yield;tradeMingle(s);tally(s,'other');yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));tally(s,'events');yield;yield* faithSteps(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);tally(s,'other');yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);tally(s,'other');yield;spiesMonth(s);tally(s,'ministries');yield;councilMonth(s);tally(s,'ministries');yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;yield* buildingSteps(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;tally(s,'other');goalsMonth(s);tally(s,'events');closeBooks(s);yield;collectNotices(s);
+   betrothalsMonth(s);tally(s,'other');yield;growthMonth(s);tally(s,'services');yield;settlersMonth(s);tally(s,'settlers');yield;budgetsMonth(s);tally(s,'services');yield;beginCommerce(s);yield;tradeMonth(s);yield;yield* goodsSteps(s);yield;closeCommerce(s);tally(s,'trade');yield;termsMonth(s);tally(s,'trade');yield;hoards(s);tally(s,'idle');yield;coloniesMonth(s);tally(s,'colonies');yield;bondsMonth(s);tally(s,'other');yield;troubleMonth(s);unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;agendasMonth(s);yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;yield* shakeupSteps(s);yield;moodMonth(s);yield;tradeMingle(s);tally(s,'other');yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));tally(s,'events');yield;yield* faithSteps(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);tally(s,'other');yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);tally(s,'other');yield;spiesMonth(s);tally(s,'ministries');yield;councilMonth(s);tally(s,'ministries');yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;yield* buildingSteps(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;tally(s,'other');goalsMonth(s);tally(s,'events');closeBooks(s);remember(s);yield;collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.map((n:number,i:number)=>n-before[k][i])]));
    if(g.player?.over)return;}
   else{if(sim.day%7===0)expireAndAuto(s);
@@ -435,7 +436,7 @@ export function validateGame(w:any,sim:any){const g=sim.game,errors:string[]=[];
   if(g.tax[i]<0||g.tax[i]>.4)errors.push('tax range '+p.id);const a=g.alloc[i];if(a.granary+a.works>1.0001)errors.push('allocation '+p.id);});
  const ids=new Set<number>();for(const d of g.decisions){if(ids.has(d.id))errors.push('duplicate decision');ids.add(d.id);}
  if(g.player&&!g.player.over&&!lead(sim,w,g.player.prov))errors.push('player seat empty while playing');
- errors.push(...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateOaths(sim.game),...validateOfficials(sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g));
+ errors.push(...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateOaths(sim.game),...validateOfficials(sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g),...validateAgendas(g));
  return errors;}
 
 void [children,simAdvance,capacity];

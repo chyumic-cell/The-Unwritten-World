@@ -9,7 +9,7 @@ import {mapQuotes,describeMap} from './charts.js';
 // their live answer, and buttons that suggest a fair amount.
 import {giftOffer,sendGift,realmName} from './game.js';import {inviteRuler,visitCost} from './council.js';import {askPassage,ensureWar} from './war.js';import {neighboursOfRealm} from './war.js';import {judgeDeal,strikeDeal,limits,luxuriesOf,emptyDeal,suggest,         } from './dealscreen.js';
 import {playerRoot,capitalOf,sovereign,realm} from './game.js';import {partners} from './matchmaking.js';import {household,folk} from './people.js';import {claimsIfWed} from './personpage.js';import {betrothalOf} from './betrothal.js';import {age} from './sim.js';
-import {opinion} from './events.js';
+import {opinion} from './events.js';import {agendaView} from './agendas.js';
 export function reviewDeal(name       ,d     ){
  const side=(x             )=>[
   x.coin.toLocaleString('en-US')+' coin now',
@@ -56,7 +56,7 @@ export function openDealScreen(c                                                
   const foes=neighboursOfRealm(w,rt).filter((f       )=>f!==pr&&neighboursOfRealm(w,pr).includes(f));
   const theirNew=theirLux.filter(l=>!mineLux.includes(l)),v=judgeDeal(s,rt,d);
   const scroll=(o.querySelector('.askbody')               )?.scrollTop||0;
-  o.innerHTML=`<div class="askbox dealbox"><h3>Talk to ${name}</h3><div class="askbody"><p><b class="${atWar||op<-15?'badtext':op>=15?'goodtext':''}">${atWar?'At war':mood(op)}</b> <small class="muted">(they think of you at ${op})</small></p>
+  o.innerHTML=`<div class="askbox dealbox"><h3>Talk to ${name}</h3><div class="askbody"><p><b class="${atWar||op<-15?'badtext':op>=15?'goodtext':''}">${atWar?'At war':mood(op)}</b> <small class="muted">(they think of you at ${op})</small></p>${(()=>{const v=agendaView(s,rt);return v?`<div class="want ${v.side}"><span>${v.icon}</span><span>${esc(v.text[0].toUpperCase()+v.text.slice(1))}${v.part?` <small class="muted">(${v.part})</small>`:''}.${v.side?`<br><b class="${v.side==='with'?'goodtext':'badtext'}">${v.side==='with'?'With you':'Against you'}</b>: ${esc(v.why)}.`:''}</span></div>`:'';})()}
    <div class="talkbar">${atWar?`<button data-act="peace">Make peace…</button>`:`<button data-act="gift">Gift (${giftOffer(s,rt,'token').cost} coin)</button><button data-act="visit">Invite ruler (${visitCost(s,rt)} coin)</button><button data-act="passage">Ask passage</button><button data-act="war">Declare war</button>${aidView(s,rt).ok?'<button data-act="aid" class="gold">Join war</button>':''}`}<button data-act="more">All diplomacy…</button></div>
    <small class="muted">${atWar?'You are at war: peace is the only deal on offer.':'Each side has its own list, so a term can go one way only. Their answer shows at the bottom before you send anything.'}</small>
    <small class="muted">${theirNew.length?'They have luxuries you do not: <b>'+theirNew.map(esc).join(', ')+'</b>.':'They have no luxury you lack.'} ${mineLux.length?'You can offer: '+mineLux.map(esc).join(', ')+'.':'You have no spare luxuries.'}</small>

@@ -738,3 +738,17 @@ Once the player has fought at least three wars of their own and won about two th
 Government & policies, Treasury, holds every rule about coin: Taxes, Services, Towns (rules of their own) and Ledger. A change is tried out first: the monthly balance follows the sliders, and nothing is in force until Apply. Discard drops it.
 
 The ledger is counted, not estimated. The month's work is done step by step, and after each step the difference in the country's chests is written down under that step's name, so the lines always add up to what really happened. Next month's column repeats the same sums with the rules as they stand (or as they are being tried out). Events and answers cannot be foretold and are shown as a question mark.
+
+## What each country wants (src/agendas.ts)
+
+Every country but the player's has one aim: all who share its language, customs, descent or faith under its flag, safety, trade, or the whole world. The aim is looked at again once a year. It decides whom the country likes, whom it swears pacts with, whom it attacks and why. A country can so be with the player or against them for its own reasons; the country's card and the Talk screen name the aim and the reason.
+
+From the fourth year its envoys may come with an offer or a demand: a pact against a shared enemy, a joint war, coin for standing aside, or rights for a people in the player's towns. Every answer has the effect written under it. An aim that is reached never ends the game. Only ruling every province wins.
+
+## Great aims (src/goals.ts)
+
+Seven long aims stand beside the small ones. Each pays once and none of them ends the game.
+
+## The end of a campaign (src/epilogue.ts)
+
+When a campaign ends, the game shows years, rulers, the most towns ever held and the wars won. After a defeat it names what was wrong in the last month before it: no soldiers, a stronger enemy, several wars at once, no sworn friend, unhappy towns, no heir. The facts are kept once a month while the player rules.
