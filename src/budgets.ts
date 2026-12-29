@@ -198,6 +198,10 @@ export function budgetsMonth(s:any){mayorTaxes(s);const w=s.world,g=s.sim.game,m
   // the radio wins over whoever runs the town; a clergy that is paid for keeps the faith alive
   {const l=s.sim.leaders[p.id],o=l?g.officials?.[l.id]:null,h=b(s,'heralds',i);if(o&&Math.abs(h)>.1)o.loyal=clamp(o.loyal+h*.6,0,100);if(g.devout&&g.faith?.[i]>=0&&A_(B,'temples',i)>.05)g.devout[i]=clamp(g.devout[i]+Math.max(0,Math.min(1,b(s,'temples',i)))*.01,0,1);}}
  B.short=short;B.kept=kept;}
+// How far a service has come on the money it gets: what it has built is `have`, what the money can keep up is `aim`.
+export function progressOf(have:number,aim:number,lag:number):{done:number;years:number;way:'none'|'full'|'up'|'down'}{if(aim<.005&&have<.02)return {done:0,years:0,way:'none'};
+ if(have>aim+.03)return {done:Math.round(have*100),years:lag/1.5*Math.log((have-aim)/.03)/12,way:'down'};if(have>=aim*.9)return {done:100,years:0,way:'full'};return {done:Math.round(have/aim*100),years:lag*Math.log((aim-have)/(aim*.1))/12,way:'up'};}
+export function progressText(have:number,aim:number,lag:number){const p=progressOf(have,aim,lag),t=p.years<1?'within a year':`in about ${Math.round(p.years)} year${Math.round(p.years)===1?'':'s'}`;return p.way==='none'?'':p.way==='full'?'Built up fully for what you pay.':p.way==='up'?`Built ${p.done}% so far, nearly all of it ${t}.`:`Falling apart: too little is paid to keep what was built. Down to what you pay for ${t}.`;}
 // --- the screen ----------------------------------------------------------------------------------------------------------
 export function budgetView(s:any,where:number|string|'realm'){const w=s.world,g=s.sim.game,me=playerRoot(w,g)!,B=ensureBudgets(s),towns=realm(w,me);
  const at=where==='realm'?towns:typeof where==='string'?towns.filter((i:number)=>bossesOf(w,i).includes(where)):[where];
