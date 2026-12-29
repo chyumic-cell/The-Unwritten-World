@@ -9,7 +9,7 @@
 // pact or a treaty with it, and the abandoned realm hates the oath-breaker for years.
 import {openOf} from './desk.js';
 import {capitalOf,playerRoot,notify,realmName} from './game.js';
-import {ensureWar,declareWar,atWar,muster} from './war.js';
+import {ensureWar,declareWar,atWar,muster,neighboursOfRealm} from './war.js';
 import {addOpinion} from './events.js';
 import {guardsOf,warPower} from './rivals.js';
 import {isAside} from './deals.js';
@@ -46,12 +46,19 @@ export function honourOaths(s    ,aRoot       ,bRoot       ){const w=s.world,g=s
  // the player always hears what their own pact was worth, and who comes to help the country they attack
  if(pr&&(pr===bRoot||pr===aRoot)){const say=(kind       ,text       )=>{notify(g,s.sim,kind,capitalOf(w,g,pr),text);g.notices[g.notices.length-1].urgent=true;};
   if(came.length)say('war',pr===bRoot?`${came.map(x=>nm(s,x)).join(', ')} kept ${came.length===1?'its':'their'} defence pact with you and joined the war on your side.`:`${came.map(x=>nm(s,x)).join(', ')} came to defend ${nm(s,bRoot)} against you.`);
+  if(pr===bRoot&&excused.length)say('diplomacy',`${excused.map(x=>nm(s,x)).join(', ')} will not come this time: ${excused.length===1?'it has':'they have'} promised to stay out of a war between you and ${nm(s,aRoot)}. Your defence pact still stands.`);
   if(pr===bRoot)for(const [o,why] of broke)say('diplomacy',`${nm(s,o)} broke its defence pact and will not help you: it is ${why}. The pact is over, and other countries will trust its word less.`);}
  // tell the player about oaths around them
  if(pr&&pr!==bRoot&&(came.length||broke.length)&&[aRoot,bRoot].some(x=>x===pr)===false&&(broke.length||came.length)){const parts=[came.length?`${came.map(x=>x===pr?'you':nm(s,x)).join(', ')} came to defend ${nm(s,bRoot)}`:'',broke.length?`${broke.map(([x])=>nm(s,x)).join(', ')} broke ${broke.length===1?'its':'their'} oath to ${nm(s,bRoot)}`:''].filter(Boolean);
   if(parts.length&&(came.includes(pr)||broke.length))notify(g,s.sim,'rival',capitalOf(w,g,bRoot),parts.join('; ')+'.');}
  return {came,excused,broke};}
 
+/** Before you rely on a pact: would they really come, as things stand today? */
+export function pactNote(s    ,guard       ,ward       )         {const w=s.world,g=s.sim.game,day=s.sim.day,out         =[],near=neighboursOfRealm(w,ward).filter(o=>o!==guard),names=(L         )=>L.slice(0,3).map(o=>nm(s,o)).join(', ')+(L.length>3?` and ${L.length-3} more`:''),mine=warPower(s,ward)+warPower(s,guard);
+ if(openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===guard||x.b===guard)))out.push('They are fighting a war now. Until it ends they would not come.');
+ const aside=near.filter(o=>isAside(g,guard,ward,day)||isAside(g,guard,o,day));if(aside.length)out.push(`They promised to stay out if ${names(aside)} attacks.`);
+ const strong=near.filter(o=>!aside.includes(o)&&mine/Math.max(1,warPower(s,o))<.45);if(strong.length)out.push(`They would not dare to face ${names(strong)}: even together you are too weak.`);
+ return out;}
 // What a court asks before swearing to someone: their word must be worth something.
 export function oathRefusal(g    ,asker       ){const c=credibility(g,asker),r=ensureOaths(g)[asker];
  if(c<.45&&r)return `Your country ${credWord(c)}: ${r.broke} oath${r.broke===1?'':'s'} broken against ${r.kept} kept. Countries will not swear to you until you have kept your word for a while.`;return null;}
