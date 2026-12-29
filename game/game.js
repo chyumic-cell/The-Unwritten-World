@@ -20,7 +20,7 @@ import {heirs,adjacency,capacity,age,addEvent,elect,rulesElsewhere,foundCharter,
 import {owners,root,command,children} from './politics.js';
 import {lateAge,ensureWar,warDay,aiWar,quietWars,validateWar,declareWar} from './war.js';
 import {eventsMonth,applyEvent,aiPick,ensureFaith,opinion,addOpinion} from './events.js';import {sagasMonth} from './sagas.js';import {SAGA_BOOKS} from './sagabook.js';void SAGA_BOOKS;
-import {goalsMonth} from './goals.js';
+import {tally,tallyTowns,closeBooks} from './books.js';import {goalsMonth} from './goals.js';
 import {factionsMonth,resolveFaction,validateFactions,ultimatumMonth,resolveUltimatum,aiFracture,coalitionMonth,defiance} from './factions.js';import {subjectOf} from './offices.js';
 
 import {rekeyRealm,absorbRealm} from './ids.js';
@@ -328,19 +328,19 @@ function unrest(s    ){let w=s.world;const sim=s.sim,g=sim.game,r=rng(w.settings
 export function* stepDays(s    ,days       )                          {clearFloor(s.world);
  ensureWar(s.sim.game);ensureFaith(s.sim.game,s.world.provinces.length);ensureRel(s);ensureRoads(s);if(!s.sim.game.structures)updateBuildings(s);
  for(let d=0;d<days;d++){const sim=s.sim,g=sim.game;
-  if(sim.day%MONTH===MONTH-1){yield* economy(s.world,sim,g,Math.floor(sim.day/MONTH));yield;}
+  if(sim.day%MONTH===MONTH-1){tally(s,'other');yield* economy(s.world,sim,g,Math.floor(sim.day/MONTH));tallyTowns(s);yield;}
   sim.day++;if(g.rel)g.rel.day=sim.day;warDay(s);spiesDay(s);if(sim.day%MONTH!==0)collectNotices(s); // news of the day reaches the court the same day
   // a general given command looks at the war every five days, not only when the month turns
   if(g.player?.general&&!g.player.over&&sim.day%5===0&&sim.day%MONTH!==0)aiWar(s,Math.floor(sim.day/MONTH)*1000+sim.day%MONTH,playerRoot(s.world,g));
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.slice()]));
    nameRealms(s);yield;stepMonth(w,sim);yield;if(sim.day%(MONTH*3)===0){stepQuarter(w,sim);yield;}if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);learnYear(s);}
-   betrothalsMonth(s);yield;growthMonth(s);yield;settlersMonth(s);yield;budgetsMonth(s);yield;beginCommerce(s);yield;tradeMonth(s);yield;yield* goodsSteps(s);yield;closeCommerce(s);yield;termsMonth(s);yield;hoards(s);yield;coloniesMonth(s);yield;bondsMonth(s);yield;troubleMonth(s);unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;yield* shakeupSteps(s);yield;moodMonth(s);yield;tradeMingle(s);yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));yield;yield* faithSteps(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);yield;spiesMonth(s);yield;councilMonth(s);yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;yield* buildingSteps(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;goalsMonth(s);yield;collectNotices(s);
+   betrothalsMonth(s);tally(s,'other');yield;growthMonth(s);tally(s,'services');yield;settlersMonth(s);tally(s,'settlers');yield;budgetsMonth(s);tally(s,'services');yield;beginCommerce(s);yield;tradeMonth(s);yield;yield* goodsSteps(s);yield;closeCommerce(s);tally(s,'trade');yield;termsMonth(s);tally(s,'trade');yield;hoards(s);tally(s,'idle');yield;coloniesMonth(s);tally(s,'colonies');yield;bondsMonth(s);tally(s,'other');yield;troubleMonth(s);unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;yield* shakeupSteps(s);yield;moodMonth(s);yield;tradeMingle(s);tally(s,'other');yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));tally(s,'events');yield;yield* faithSteps(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);tally(s,'other');yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);tally(s,'other');yield;spiesMonth(s);tally(s,'ministries');yield;councilMonth(s);tally(s,'ministries');yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;yield* buildingSteps(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;tally(s,'other');goalsMonth(s);tally(s,'events');closeBooks(s);yield;collectNotices(s);
    g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]    )=>[k,v.map((n       ,i       )=>n-before[k][i])]));
    if(g.player?.over)return;}
   else{if(sim.day%7===0)expireAndAuto(s);
    // the slower monthly work is spread over the month, so the screen never stops at the month's turn
-   if(sim.day%MONTH===10)roadsMonth(s);else if(sim.day%MONTH===20){yield* cityTradeSteps(s);yield;townsMonth(s);}}yield;}
+   if(sim.day%MONTH===10)roadsMonth(s);else if(sim.day%MONTH===20){tally(s,'other');yield* cityTradeSteps(s);tally(s,'trade');yield;townsMonth(s);}}yield;}
 }
 export function advanceGame(s    ,days       ){nameRealms(s);const it=stepDays(s,days);while(!it.next().done){}}
 
