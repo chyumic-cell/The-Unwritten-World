@@ -4,6 +4,10 @@ const $=(id       )=>document.getElementById(id)       ;
                                                        
 export const freshSeed=()=>'world-'+Math.floor(Math.random()*0xffffffff).toString(36);
 const labels    ={variety:'Province size variety · even to extreme',ocean:'Ocean coverage',fragmentation:'Continental fragmentation',isolation:'Isolation',mountains:'Mountain frequency',climate:'Rainfall · dry to wet',warmth:'Warmth · cold to hot',resources:'Resource abundance',islands:'Island frequency',variation:'Starting development variation'};
+let hurry=false;/** The player asked to start at once; asking clears it. */
+export const inHurry=()=>{const h=hurry;hurry=false;return h;};
+// The same world for everybody, a new one every Monday.
+export const weekSeed=(d=new Date())=>{const m=Math.floor((d.getTime()/864e5+3)/7);return 'week-'+m;};
 let take               =()=>{},previewTimer    =0;
 /** Whoever asks last is given the next world the player describes. */
 export const onWorld=(f               )=>{take=f;};
@@ -18,4 +22,5 @@ export function initForm(){$('generatorClose').onclick=()=>$('generator').close(
  $('pattern').innerHTML=PLANETS.map(p=>`<option value="${p.id}">${p.name}</option>`).join('');$('pattern').value=defaults.pattern;$('mapAge').innerHTML=Object.entries(AGES).map(([id,a]    )=>`<option value="${id}">${a.name}</option>`).join('');$('mapWrap').innerHTML=Object.entries(WRAPS).map(([id,n])=>`<option value="${id}">${n}</option>`).join('');$('mapWrap').value='ew';$('mapAge').value=defaults.age;
  try{$('difficulty').value=localStorage.getItem('difficulty')||'good';}catch{}if(!$('difficulty').value)$('difficulty').value='good';tellMap();
  $('worldForm').addEventListener('input',(e    )=>{if(['difficulty','wantTour'].includes(e.target.id))tellMap();else preview(250);});$('randomSeed').onclick=$('another').onclick=()=>{$('seed').value=freshSeed();preview(10);};
+ $('weekly').onclick=()=>{const s=weekSeed(),n=Number(s.slice(5));$('seed').value=s;$('pattern').value=PLANETS[n%PLANETS.length].id;$('count').value='100';$('mapAge').value=defaults.age;$('mapWrap').value='ew';for(const k of Object.keys(labels))$('setting-'+k).value=String((defaults       )[k]*100);preview(10);};$('quick').onclick=()=>{hurry=true;$('worldForm').requestSubmit();};
  $('worldForm').onsubmit=(e      )=>{e.preventDefault();const tone=$('difficulty').value        ;try{localStorage.setItem('difficulty',tone);}catch{}const w={settings:settings(),tone,tour:$('wantTour').checked};$('generator').close();take(w);};}

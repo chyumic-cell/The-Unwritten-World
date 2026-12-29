@@ -1,4 +1,4 @@
-import {agendaView} from './agendas.js';import {takeCommand,toGeneral} from './war.js';import {lessonFrom,studentsOf} from './learn.js';import {ask,sure} from './askbox.js';
+import {agendaView} from './agendas.js';import {rivalOf} from './opening.js';import {takeCommand,toGeneral} from './war.js';import {lessonFrom,studentsOf} from './learn.js';import {ask,sure} from './askbox.js';
 import {openOf} from './desk.js';
 import {citDraft,setCitDraft} from './citizens.js';
 import {holyView} from './faith.js';
@@ -107,7 +107,7 @@ export function initWarUi(c    ){
   return h+`<p class="muted"><small>Armies appear on the map as soldiers with their number under them. A few soldiers stand for the whole army. Tap one to command it.</small></p>`;}
  // ---- Diplomacy tab: trade, sanctions, courts around you, and the coalition ------------------------------------------
  const pct=(v       )=>(v*100<10?(v*100).toFixed(1):Math.round(v*100))+'%';
- const wantLine=(f       )=>{const v=agendaView(S(),f);return v?`<div class="want ${v.side}"><span>${v.icon}</span><span>${esc(v.text[0].toUpperCase()+v.text.slice(1))}${v.part?` <small class="muted">(${v.part})</small>`:''}.${v.side?`<br><b class="${v.side==='with'?'goodtext':'badtext'}">${v.side==='with'?'With you':'Against you'}</b>: ${esc(v.why)}.`:''}</span></div>`:'';};
+ const wantLine=(f       )=>{const v=agendaView(S(),f),rv=rivalOf(S(),f);return (rv?`<div class="want against"><span>☠</span><span><b>Your rival, ${esc(rv.name)}.</b> The quarrel is about ${esc(rv.why)}.</span></div>`:'')+(v?`<div class="want ${v.side}"><span>${v.icon}</span><span>${esc(v.text[0].toUpperCase()+v.text.slice(1))}${v.part?` <small class="muted">(${v.part})</small>`:''}.${v.side?`<br><b class="${v.side==='with'?'goodtext':'badtext'}">${v.side==='with'?'With you':'Against you'}</b>: ${esc(v.why)}.`:''}</span></div>`:'');};
  const suspects=(f       )=>{const v=rivalView(S(),f);if(!v)return '';if(!v.seen)return '<br><small class="muted">You cannot see what this country is planning. A spy there could.</small>';if(v.sus<.2)return '';const word=v.mood==='calm'?(v.sus>=.3?'watching you':'at ease'):v.mood;return `<br><small>Expects an attack from you: <b>${Math.round(v.sus*100)}%</b>${v.reasons.length?` (${esc(v.reasons.join(', '))})`:''} · <b class="${v.mood==='ready to strike'?'badtext':''}">${esc(word)}</b>${v.soldiers?` · ${n0(Math.round(v.soldiers/10)*10)} soldiers standing`:''}${v.friends.length?` · sworn friends: ${esc(v.friends.join(', '))}`:''}</small>`;};
  // ---- spies
  let movingSpy            =null;

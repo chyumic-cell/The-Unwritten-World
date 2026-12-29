@@ -747,8 +747,14 @@ From the fourth year its envoys may come with an offer or a demand: a pact again
 
 ## Great aims (src/goals.ts)
 
-Seven long aims stand beside the small ones. Each pays once and none of them ends the game.
+Ten long aims stand beside the small ones. Each pays once and none of them ends the game.
 
 ## The end of a campaign (src/epilogue.ts)
 
 When a campaign ends, the game shows years, rulers, the most towns ever held and the wars won. After a defeat it names what was wrong in the last month before it: no soldiers, a stronger enemy, several wars at once, no sworn friend, unhappy towns, no heir. The facts are kept once a month while the player rules.
+
+## The first minute, the rival and the firsts (src/opening.ts)
+
+When a player founds a country on the screen, the first night brings a crisis from one neighbour: a named ruler who becomes the player's rival, with a quarrel of their own. There are three answers: take back what was taken (coin, but hatred), pay (two years of peace), or stand firm. The rival speaks up every other year, is followed by their successor, and is replaced when they fall. Beating them gives +8 stability everywhere.
+
+Seven firsts are cheered once in a campaign (sworn friend, trade pact, new town, child, won war, ten towns, second ruler), each with +3 stability. The line at the top also says what is coming next: a siege about to end, a child coming of age, a treaty or pact running out. The simulation without a screen has no first night.
