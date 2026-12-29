@@ -107,7 +107,7 @@ export function resolveFaction(s    ,d    ,key       ){const w=s.world,sim=s.sim
  f.discontent=clamp(f.discontent+8,0,100);return `${cap1(f.name)} were turned away from the capital.`;}
 
 // The faction rises: provinces break away as a rebel realm and go to war with you under the ordinary war rules.
-function revolt(s    ,f        ){let w=s.world;const sim=s.sim,g=sim.game,F=ensureFactions(g),rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt),mine=realm(w,rt);F.splice(F.indexOf(f),1);
+export function revolt(s    ,f        ){let w=s.world;const sim=s.sim,g=sim.game,F=ensureFactions(g),rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt),mine=realm(w,rt);if(F.includes(f))F.splice(F.indexOf(f),1);
  // rebels hold the faction's provinces, or for a court faction, the leader's home province and its unhappiest neighbour
  const home=s.sim.people[f.leader-1]?.p;g.crackAt[rt]=sim.day;
  // only the least attached provinces rise, and never more than about a seventh of the realm; the rest wait and see
@@ -144,11 +144,11 @@ export function ultimatumMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player|
   const bn=realmName(w,g,b),border=mine.filter((i       )=>i!==cap&&w.edges.some((e    )=>(e.a===i||e.b===i)&&sovereign(w,e.a===i?e.b:e.a)===b))[0];
   const income=mine.reduce((x       ,i       )=>x+(g.last?.[i]?.income||0),0)*12,amount=Math.max(50,Math.round(income*.2));
   const cede=border!==undefined&&r()<.45;g.ultAt[b]=sim.day;
-  const text=cede?`${bn}, ${Math.round(them/Math.max(1,me))} times your strength, demands that you hand over ${w.provinces[border].name}. Refuse and they will take it by force.`:`${bn}, ${Math.round(them/Math.max(1,me))} times your strength, demands tribute: ${fmt(amount)} coin a year for ten years. Refuse and they will march.`;
-  g.decisions.push({id:g.nextDecision++,kind:'ultimatum',prov:cap,day:sim.day,deadline:sim.day+MONTH*2,text,from:b,cede:cede?border:undefined,amount,status:'open',
+  const text=cede?`${bn}, ${Math.round(them/Math.max(1,me))} times your strength, demands that you hand over ${w.provinces[border].name}. You have seven days. Refuse, or say nothing, and it is war.`:`${bn}, ${Math.round(them/Math.max(1,me))} times your strength, demands tribute: ${fmt(amount)} coin a year for ten years. You have seven days. Refuse, or say nothing, and it is war.`;
+  g.decisions.push({id:g.nextDecision++,kind:'ultimatum',prov:cap,day:sim.day,deadline:sim.day+7,text,from:b,cede:cede?border:undefined,amount,status:'open',
    options:[{key:'yield',label:cede?`Hand over ${w.provinces[border].name}`:`Pay ${fmt(amount)} coin a year`,detail:cede?'You lose the province but keep the peace. Your people think less of you (−8 stability in the capital).':'Paid each year from the country treasury. Miss a payment and it is war.'},
     {key:'refuse',label:'Refuse',detail:`${bn} declares war on you.`}]});
-  notify(g,sim,'ultimatum',cap,text);return;}}
+  notify(g,sim,'ultimatum',cap,text);g.notices[g.notices.length-1].urgent=true;return;}}
 export function resolveUltimatum(s    ,d    ,key       ){const w=s.world,sim=s.sim,g=sim.game,rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt),bn=w.provinces[capitalOf(w,g,d.from)]?.name||'They';
  const alive=w.provinces.some((_    ,i       )=>sovereign(w,i)===d.from);if(!alive)return 'The power that made the demand is gone.';
  if(key==='yield'){if(d.cede!==undefined){if(sovereign(w,d.cede)!==rt)return 'The province is no longer yours to give.';try{s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[d.cede].id,target:d.from});g.stab[cap]=clamp(g.stab[cap]-8,0,100);addOpinion(g,d.from,rt,10);return `${w.provinces[d.cede].name} was handed over to ${bn}.`;}catch(e    ){return `The handover failed: ${e.message}`;}}

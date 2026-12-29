@@ -4,7 +4,7 @@
 // new owner: its soldiers serve on, its wars end, and the opinions others held of it are forgotten.
 const swap=(m    ,a       ,b       )=>{if(m&&m[a]!==undefined){if(m[b]===undefined)m[b]=m[a];delete m[a];}};
 export function rekeyRealm(g    ,from       ,to       ){if(from===to)return;
- if(g.player?.nemesis?.root===from)g.player.nemesis.root=to;for(const m of [g.agendas,g.business,g.commercial,g.surveys,g.realmNames,g.realmSeats])swap(m,from,to);/* a country that grows by joining another keeps its name */
+ if(g.player?.nemesis?.root===from)g.player.nemesis.root=to;for(const d of g.player?.demands||[])if(d.to===from)d.to=to;for(const m of [g.agendas,g.business,g.commercial,g.surveys,g.realmNames,g.realmSeats])swap(m,from,to);/* a country that grows by joining another keeps its name */
  for(const m of Object.values(g.commercial||{}))swap(m,from,to);
  for(const seat of Object.values(g.officers||{})         )for(const job of seat?.works||[])if(job.host===from)job.host=to;
  if(g.knowledge?.[from]){const into=g.knowledge[to]??={};for(const [i,q] of Object.entries(g.knowledge[from])                  )if(!into[i]||q.d>into[i].d)into[i]=q;delete g.knowledge[from];}
