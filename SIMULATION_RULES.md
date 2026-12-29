@@ -747,8 +747,22 @@ From the fourth year its envoys may come with an offer or a demand: a pact again
 
 ## Great aims (src/goals.ts)
 
-Seven long aims stand beside the small ones. Each pays once and none of them ends the game.
+Ten long aims stand beside the small ones. Each pays once and none of them ends the game.
 
 ## The end of a campaign (src/epilogue.ts)
 
 When a campaign ends, the game shows years, rulers, the most towns ever held and the wars won. After a defeat it names what was wrong in the last month before it: no soldiers, a stronger enemy, several wars at once, no sworn friend, unhappy towns, no heir. The facts are kept once a month while the player rules.
+
+## The first claim, ultimatums and the rival (src/opening.ts)
+
+A campaign founded on the screen begins with a neighbour claiming the player's land: hand it over within seven days, or it is war. The ruler who claims it is the player's rival. Refusing, or saying nothing, starts a real war at once or on the seventh day. A country with one town that gives in, or that loses this first war, lives on under the rival: it loses 15 stability and pays every year for twenty years, until it declares war to be free. Any later lost war can end the campaign as before.
+
+The rival stays for the whole game. They speak up every other year, their successor takes over the quarrel, and seven years or more after the last demand or war they may claim a border town, again with seven days to answer. When they fall another neighbour becomes the rival; beating them gives +8 stability everywhere.
+
+Much stronger neighbours also send ultimatums from year 8, with the same seven days. The player can send one to any neighbour without a treaty: a border town, or yearly coin for ten years. They give in when the player looks two to three times as strong, their sworn friends included; otherwise the war is declared on the seventh day.
+
+Seven firsts are cheered once in a campaign, each with +3 stability. The line at the top also says what is coming next. The simulation without a screen has no first claim.
+
+## Claims to a seat (src/throne.ts)
+
+In every country, all game long, grown kin of the ruler, or under elected rule whoever came closest to winning, may call the ruler a usurper. It is likeliest under a new ruler or where people are unhappy. Support runs from 0 to 100% and grows faster in an unhappy country, with a well-liked claimant, with a neighbour's shelter and after a change of ruler. Meanwhile the capital loses up to about 2 stability a month. At 100% a claimant tries a coup, which soldiers and calm in the capital make harder; against a player with several towns the least attached ones rise instead. The player can hold a vote, arrest, buy off or ignore a claimant, take in claimants from abroad for a claim on their capital, or pay for their cause.

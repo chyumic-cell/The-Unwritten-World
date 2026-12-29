@@ -3,7 +3,7 @@
 import {openOf} from './desk.ts';
 import {danger} from './capital.ts';
 import {realm,playerRoot,openDecisions,capitalOf,realmName,sovereign} from './game.ts';
-import {councilView,officers,hasWork} from './council.ts';
+import {comingUp} from './opening.ts';import {councilView,officers,hasWork} from './council.ts';
 import {household,unready} from './people.ts';
 import {ensureWar} from './war.ts';import {bestTarget,targets,nearestTown,restWhy,menOf} from './coach.ts';
 export type Step={text:string;button:string;go:string;hot?:boolean;key?:string;years?:number};
@@ -29,6 +29,7 @@ export function nextSteps(s:any,speed:number):Step[]{const g=s.sim.game,w=s.worl
  /* the aim of the game, always in sight: the next neighbour to take. It stands second, so one chore stays above it */
  if(!wars.length&&D==='none'&&restWhy(s)){if(!hush('rest'))out.splice(Math.min(out.length,chores+1),0,{text:restWhy(s),...(/unhappy/.test(restWhy(s))?{button:'Taxes and spending',go:'tab:treasury/Taxes'}:{button:'Make friends',go:'tab:diplomacy:Countries you know'}),key:'rest',years:1});}
  else if(!wars.length&&D==='none'&&!hush('goal')){const t=bestTarget(s),near=t?[]:targets(s);if(t||near.length)out.splice(Math.min(out.length,chores+1),0,{text:t?`To win, take more land. ${t.name} is weaker than you.`:'No neighbour is weaker than you yet. Grow richer and make friends first.',button:t?'Who to attack':'Compare',go:'tab:war:Who should I attack?',key:'goal',years:1});}
+ {const c=comingUp(s);if(c&&!out.some(x=>x.go===c.go))out.splice(Math.min(out.length,out.some(x=>x.hot)?2:1),0,{text:c.text,button:c.button,go:c.go,key:'soon:'+c.go,years:1});}
  if(!speed)out.splice(out.filter(x=>x.hot).length,0,{text:'The game is paused.',button:'Play ▶',go:'run'});
  else if(!out.length)out.push({text:'Nothing is urgent. Look for land, friends or trade around you.',button:'See your neighbours',go:'tab:diplomacy:Countries you know',key:'calm',years:1});
  return out.filter(x=>!x.key||!hush(x.key));}

@@ -14,4 +14,5 @@ export const markOf=(g:any):Mark=>({notice:g.nextNotice??0,battle:lastBattle(g)}
 export function callFor(s:any,from:Mark):string|null{const g=s.sim.game,w=s.world,pr=playerRoot(w,g);if(!pr)return null;const news=g.notices.filter((n:any)=>n.id>=from.notice);
  if(news.some((n:any)=>n.kind==='succession'||n.kind==='siege'&&n.big&&/ took your town of |^You have lost /.test(n.text)))return 'lament';
  if(news.some((n:any)=>n.kind==='war'&&/ is at war with /.test(n.text)))return 'warcry';
+ if(news.some((n:any)=>n.kind==='first'||n.kind==='goal'&&n.urgent))return 'triumph';
  if(lastBattle(g)!==from.battle){const b=g.war.battles.at(-1);if(b?.winner===pr)return 'triumph';if(b?.loser===pr)return 'lament';}return null;}

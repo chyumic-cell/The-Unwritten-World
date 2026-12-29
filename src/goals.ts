@@ -49,6 +49,7 @@ type Big={key:string;icon:string;title:string;text:(c:Ctx,t:number)=>string;targ
 const most=(n:number)=>Math.max(1,Math.ceil(n*.8));
 /* a people of five towns is soon gathered; it takes a country of some size to speak for one */
 const grown=(c:Ctx,cur:number,t:number)=>c.prov.length<10?Math.min(cur,t-1):cur;
+const homeLand=(c:Ctx):number[]=>{const L=landOf(c.w),at=L[c.g.player.prov];return c.w.provinces.map((_:any,i:number)=>i).filter((i:number)=>L[i]===at);};
 export const BIG:Big[]=[
  {key:'tongue',icon:'🗣️',title:'One language, one country',text:(c,t)=>`Rule ${t} towns where most are ${nameOfPeople(c.s,'tongue',kin(c,1).k)}: four in five of all there are, in a country of at least ten towns.`,target:c=>most(kin(c,1).all),cur:c=>grown(c,kin(c,1).mine,most(kin(c,1).all)),tip:'Colour the map by Language to see where they live.'},
  {key:'descent',icon:'🧬',title:'One people, one country',text:(c,t)=>`Rule ${t} towns where most are ${nameOfPeople(c.s,'descent',kin(c,2).k)}: four in five of all there are, in a country of at least ten towns.`,target:c=>most(kin(c,2).all),cur:c=>grown(c,kin(c,2).mine,most(kin(c,2).all)),tip:'Colour the map by Ancestry to see where they live.'},
@@ -56,6 +57,9 @@ export const BIG:Big[]=[
  {key:'lands',icon:'🚢',title:'Trade across the seas',text:(c,t)=>`Have trade pacts with countries on ${t} different lands at the same time.`,target:c=>Math.min(3,new Set(landOf(c.w)).size),cur:c=>lands(c),tip:'Diplomacy, Talk, Trade pact.'},
  {key:'sworn',icon:'🤝',title:'Three sworn friends',text:(c,t)=>`Have defence pacts with ${t} countries at the same time.`,target:()=>3,cur:c=>guardsOf(c.g,c.rt,c.s.sim.day).length,tip:'Countries that share your enemies are easiest to win over. See what each one wants under Diplomacy.'},
  {key:'learned',icon:'📚',title:'A learned country',text:(c,t)=>`Bring the learning of your people to ${t} on average, with at least five towns.`,target:()=>70,cur:c=>c.prov.length<5?0:Math.floor(c.prov.reduce((t:number,i:number)=>t+learningOf(c.s,i),0)/c.prov.length),tip:'Schools and scholars, under Treasury.'},
+ {key:'island',icon:'🏝️',title:'One land, one country',text:(c,t)=>`Rule every town on the land you started on: ${t} towns. If it is small, the country needs at least ten towns in all.`,target:c=>homeLand(c).length,cur:c=>grown(c,homeLand(c).filter((i:number)=>c.prov.includes(i)).length,homeLand(c).length),tip:'Take your neighbours one at a time, and make friends of the rest until their turn.'},
+ {key:'fifty',icon:'⏳',title:'Fifty years',text:(c,t)=>`Keep your country alive for ${t} years.`,target:()=>50,cur:c=>Math.floor((c.s.sim.day-(c.g.player.since||0))/YEAR),tip:'Heirs, friends and a full store matter more than land.'},
+ {key:'line',icon:'👪',title:'A house that lasts',text:(c,t)=>`Have the ${t}th ruler in a row lead your country.`,target:()=>5,cur:c=>c.g.player.generation||1,tip:'Marry early, name an heir, and keep the ministers loyal when a ruler dies.'},
  {key:'quarter',icon:'🌍',title:'A quarter of the world',text:(c,t)=>`Rule ${t} towns. From here, the rest of the world will take you seriously.`,target:c=>Math.ceil(c.w.provinces.length/4),cur:c=>c.prov.length,tip:'Every country that wants to be safe will look for friends against you.'}];
 /* paid once: about a year's taxes, a calmer country and a better name abroad */
 const bigCoin=(c:Ctx)=>Math.round(Math.max(1000,c.prov.reduce((t:number,i:number)=>t+Math.max(0,c.g.last?.[i]?.income||0),0)*12)/50)*50;

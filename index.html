@@ -164,7 +164,7 @@
         <details>
           <summary>More settings</summary>
         <label>World seed (any word makes a different world)
-          <div class="inline"><input id="seed" value="border-832" required maxlength="80"><button type="button" id="randomSeed">Random</button></div></label>
+          <div class="inline"><input id="seed" value="border-832" required maxlength="80"><button type="button" id="randomSeed">Random</button> <button type="button" id="weekly" title="The same world for everybody, a new one every Monday">World of the week</button></div></label>
           <div class="formgrid"><label>Age of the world
             <select id="mapAge"></select></label><label title="Chosen once, when the world is made. A joined edge is real: ships, armies, merchants and borders go straight across it, so lands on opposite sides of the map can be close neighbours.">Does the world wrap around?
             <select id="mapWrap"></select></label></div>
@@ -176,7 +176,7 @@
             </select></label></div>
         </details>
         <p class="muted">From 100 to 1,000 provinces. The more there are, the larger the planet, so everybody has room. Province size follows the land: fertile lowlands pack many small provinces, deserts and highlands hold a few huge ones.</p>
-        <div class="actions"><button class="gold" type="submit">Start in this world</button><button type="button" id="generatorClose">Back</button></div>
+        <div class="actions"><button class="gold" type="submit">Start in this world</button><button type="button" id="quick" title="A good town is picked for you and the game begins at once">Quick start</button><button type="button" id="generatorClose">Back</button></div>
       </form>
     </dialog>
     <dialog id="tools">
@@ -204,7 +204,7 @@
       <p id="gameoverText"></p>
       <div id="gameoverStory"></div>
       <p class="muted" id="gameoverNote">No heir was invented. The world carries on without you; you can keep observing it.</p>
-      <div class="row"><button id="gameoverNew" class="gold">New game</button><button id="gameoverClose">Keep watching</button></div>
+      <div class="row"><button id="gameoverNew" class="gold">New game</button><button id="gameoverClose">Keep watching</button><button id="gameoverPic">Save picture</button></div>
     </dialog>
     <dialog id="confirmation">
       <h2>Review reorganization</h2>
