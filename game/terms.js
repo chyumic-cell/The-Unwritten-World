@@ -75,6 +75,10 @@ export function settle(s    ,wr    ,payer       ,d     )       {const no=answerT
  if(d.tribute){(g.levies??=[]).push({from:pc,to:tc,amount:d.tribute,until:s.sim.day+YEAR*TRIBUTE_YEARS+1});said.push(`${d.tribute} coin a year for ten years`);}
  const n=(i       )=>s.world.provinces[i].name;if(d.land.length)said.unshift(d.land.map(n).join(' and '));cede(s,wr,{loser:payer,winner:taker,risk:0,fightOn:0,hope:0,offer:d.land,cost:0,agreed:true});
  return said.length?`Peace. ${n(pc)} gives ${said.join(', ')}.`:'Peace. Both armies go home.';}
+// What the map and the books look like once this is signed, in a few plain words for the player.
+export function afterDeal(s    ,wr    ,payer       ,d     ){const g=s.sim.game,w=s.world,me=playerRoot(w,g) ,foe=wr.a===me?wr.b:wr.a,gain=payer===foe,occ=ensureWar(g).occ,mine=realm(w,me).length,all=realm(w,payer),name=(i       )=>w.provinces[i].name;
+ const folk=d.land.reduce((t       ,i       )=>t+w.provinces[i].population,0),back=realm(w,foe).filter((i       )=>occ[i]===me&&!(gain&&d.land.includes(i))).map(name),home=realm(w,me).filter((i       )=>occ[i]===foe&&!(!gain&&d.land.includes(i))).map(name);
+ return {towns:gain?mine+d.land.length:mine-d.land.length,theirs:realm(w,foe).length+(gain?-1:1)*d.land.length,folk,back,home,infamy:gain?Math.round(6*d.land.length*(wr.joint?.5:1)):0,coin:(gain?1:-1)*d.coin,yearly:(gain?1:-1)*d.tribute,all:d.land.length>=all.length};}
 // The least the enemy would take from the player to stop: coin first, then yearly coin, then land.
 export function leastOffer(s    ,wr    )          {const me=playerRoot(s.world,s.sim.game) ,m=limits(s,me),d=nothing();if(answerTo(s,wr,me,d).ok)return d;for(let k=1;k<=6;k++){d.coin=Math.floor(m.coin*k/10);if(answerTo(s,wr,me,d).ok)return d;}for(let k=1;k<=5;k++){d.tribute=Math.floor(m.tribute*k/5);if(answerTo(s,wr,me,d).ok)return d;}for(const i of askable(s,wr,me)){d.land.push(i);const a=answerTo(s,wr,me,d);if(a.ok)return d;if(d.land.length>=realm(s.world,me).length-1)break;}return null;}
 // The most the enemy would give: held land first, then coin, then more land along the border.
