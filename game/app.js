@@ -1,4 +1,4 @@
-import {wholeNumbers} from './desk.js';
+import {lessonFrom} from './learn.js';import {wholeNumbers} from './desk.js';
 import {citizenships,grantPerson,movePerson} from './citizens.js';
 import {townFaithHtml,spreadDialog,faithLegend} from './faithui.js';import {ensureRel} from './faith.js';import {repairNumbers} from './repair.js';
 import {cityTradeView,townTrade,SECTORS,SECTOR_COLOURS,SECTOR_NOTES} from './citytrade.js';import {invite,inviteCheck,inviteCost,inviteCount,willing,INVITE_SHARES} from './invite.js';import {citShare} from './citizens.js';import {resettle,resettleSources,resettleCost,RESETTLE_SHARES,resettlePlan} from './resettle.js';import {ask as askBox} from './warui.js';import {claimants} from './people.js';import {pts,rarity,rareTag} from './core.js';import {identityNames,namingBank} from './naming.js';
@@ -63,6 +63,8 @@ let autosaveTimer    ;
 // A world nobody rules yet is not saved, so looking at a new world never overwrites a running campaign.
 const worthSaving=()=>!!state.sim.game.player||state.world.settings.demo;let unsaved=false;
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&unsaved&&worthSaving()){clearTimeout(autosaveTimer);packing=null;finishDay();unsaved=false;saveLocal(encode(state)).catch(()=>{});}});
+/* what this campaign has to teach is kept on this device for the next one */
+function keepLesson(){try{const L=lessonFrom(state);if(L)localStorage.setItem('lesson',JSON.stringify(L));}catch{}}
 function autosave(){if(!worthSaving())return;unsaved=true;clearTimeout(autosaveTimer);autosaveTimer=setTimeout(function go(){if(pointers.size||performance.now()-touchedAt<2500||packing||pendingDay||skipTo){autosaveTimer=setTimeout(go,1000);return;}packing=fileSteps(state);packedFor=state;},1200);}
 // A save is packed a little at each screen refresh while the clock waits. Any touch may be an order, so it starts over then.
 let packing                               =null,packedFor    =null;
@@ -159,7 +161,7 @@ let rebuildTimer    =null;
 let autoPending=false,autoAt=0,ranAt=0;const running=()=>performance.now()-ranAt<600;
 function autoRebuild(){if(renderer.job?.main){/* let the picture in hand be finished first, or it never is */autoPending=true;return;}if(!running()){scheduleRebuild(20,true);return;}const now=performance.now();if(now-autoAt>=45000){autoAt=now;autoPending=false;scheduleRebuild(20,true);}/* while time runs the map picture catches up with new roads and buildings every 45 seconds; at once when paused */else autoPending=true;}
 function flushAuto(){if(autoPending&&!renderer.job?.main&&(!running()||performance.now()-autoAt>=45000)){autoPending=false;autoAt=performance.now();scheduleRebuild(20,true);}}
-setInterval(flushAuto,1000);
+setInterval(flushAuto,1000);setInterval(()=>keepLesson(),60000);
 function scheduleRebuild(delay=110,throttle=false){if(rebuildTimer&&throttle)return;clearTimeout(rebuildTimer);rebuildTimer=setTimeout(()=>{rebuildTimer=null;renderer.refine();},delay);}
 function zoom(factor       ,anchor                     ){
  const cam=state.camera,cv=$('map'),x=anchor?.x??cv.clientWidth/2,y=anchor?.y??cv.clientHeight/2;
@@ -294,6 +296,6 @@ try{if(localStorage.getItem('explain')===null&&matchMedia('(max-width:760px),(po
 const tour=()=>{if(!state.sim.game.player||state.sim.game.player.over){status('Choose a town to rule first. Then the tour can show you around.',true);return;}setSpeed(0);startTour({openTab:(t,at)=>realmUi.openTab(t,at),closeAll:()=>{for(const [id,x] of [['realm','realmClose'],['chronicle','chronicleClose'],['mapOptions','optionsClose']])if(!$(id).hidden)$(x).click();if(document.body.classList.contains('showMe'))$('meToggle').click();showInspector(false);}});};
 $('tourOpen').onclick=tour;$('howto').onclick=()=>{howTo(false,!!state.sim.game.player&&!state.sim.game.player.over).then(t=>{if(t)tour();});};
 $('toTitle').onclick=async()=>{setSpeed(0);finishDay();try{if(worthSaving()){clearTimeout(autosaveTimer);packing=null;await saveLocal(encode(state));unsaved=false;}location.href=location.pathname;}catch(e    ){status('Your game could not be saved, so the main menu was not opened: '+e.message,true);}};
-addEventListener('campaign-begun',()=>{let seen=false;try{seen=localStorage.getItem('howto')==='1';localStorage.setItem('howto','1');}catch{}if(wantTour){wantTour=false;setTimeout(tour,60);return;}if(seen){setSpeed(1);return;}howTo(true,true).then(t=>t?tour():setSpeed(1));});
+addEventListener('campaign-begun',()=>{try{const L=JSON.parse(localStorage.getItem('lesson')||'null');if(L&&L.wars>=3&&L.rest>0&&L.towns>0&&L.purse>0&&L.budget&&!state.sim.game.lesson)state.sim.game.lesson=L;}catch{}let seen=false;try{seen=localStorage.getItem('howto')==='1';localStorage.setItem('howto','1');}catch{}if(wantTour){wantTour=false;setTimeout(tour,60);return;}if(seen){setSpeed(1);return;}howTo(true,true).then(t=>t?tour():setSpeed(1));});
 initPhone({showInspector:(v         )=>showInspector(v),resized:()=>{clearSheet();renderer.draw();}});
 (window       ).atlas={get state(){return state;},advance:(days       )=>{finishDay();advanceGame(state,days);realmUi.afterTick();clockUi(true);},realmUi,renderer,generate:(settings    )=>{setSpeed(0);state=adopt({world:generate(settings),camera:defaultCamera(),view:defaultView(),selected:'p0',home:null,point:null});refresh();},validate:()=>validate(state.world),snapshot:()=>encode(state),restore:(text       )=>{setSpeed(0);state=adopt(decode(text));enter();},setMode:(mode       )=>{state.view.mode=mode;refresh();},select:selection};

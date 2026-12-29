@@ -467,3 +467,5 @@ body:not(.phone) #cameraReadout{display:none}#floaters .floater{min-height:40px}
 /* sideways phone: a passing message stands on the right while the left is in use by the news */
 @media(orientation:landscape) and (min-width:560px){.phone:not(.sheet):not(.armyOpen):not(.askOpen) .statusline{left:calc(46vw + 14px);right:8px}.phone.said:not(#_):not(.sheet):not(.armyOpen):not(.askOpen) #floaters{bottom:calc(var(--nav) + 8px)}}
 #budWhere,#citHead{scroll-margin-top:120px}
+/* what a bar will do, live while it is dragged */
+.fx{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 6px;font-size:12.5px;line-height:1.25}.fx span{padding:3px 7px;border-radius:6px;background:#0e0c0a80;border:1px solid #3b362f}.fx .fxc{color:#e6cf9a}.fx .fxg{color:#a4dc9c;border-color:#5e8f5860}.fx .fxb{color:#f2a08f;border-color:#a8574880}

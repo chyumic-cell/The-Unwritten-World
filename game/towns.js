@@ -37,9 +37,9 @@ export function homesMonth(s    ){if(s.sim.day%360<30)buildGrants(s);const w=s.w
  for(let i=0;i<P.length;i++){const p=P[i],h=p.homes??1,x=p.population/Math.max(1,capacity(p)),fed=g.food[i]/Math.max(1,p.population)>=1,occ=W?.occ?.[i]!==undefined;
   if(siege.has(i)||occ){const loss=siege.has(i)?.015:.008;p.homes=Math.max(.3,h*(1-loss));(g.razed??=[])[i]=((g.razed[i]||0)+loss);continue;}
   if(x<.5&&h>1){p.homes=Math.max(1,h-(h-1)*.004);continue;}
-  if(x<.7||!fed||g.stab[i]<35)continue;
+  const lots=g.budgets?.stock?.housing?.[i]||0;/* paid for by the government: New homes */if(x<(lots>.2?.5:.7)||!fed||g.stab[i]<35)continue;
   const fund=g.buildFund?.[i]||0,paid=fund>0?Math.min(.04,fund/Math.max(1,p.population)*.2):0;if(fund>0)g.buildFund[i]=fund*(11/12);
-  const sub=p.suburbs&&Object.keys(p.suburbs).length?.01:0,rate=paid+.004+(BUILD[g.sector?.[i]??0]||0)+learningOf(s,i)/100*.02+Math.min(.01,(g.tradeSum?.[i]||0)*.001)+sub+(pulling.has(i)?.005:0);
+  const sub=p.suburbs&&Object.keys(p.suburbs).length?.01:0,rate=paid+.004+.06*lots+(BUILD[g.sector?.[i]??0]||0)+learningOf(s,i)/100*.02+Math.min(.01,(g.tradeSum?.[i]||0)*.001)+sub+(pulling.has(i)?.005:0);
   p.homes=h*(1+rate/12);}
  // a town that lost a tenth of its homes to war in a year: the chronicle remembers it
  if(s.sim.day%360<30&&g.razed){for(let i=0;i<P.length;i++)if((g.razed[i]||0)>=.1)addEvent(s.sim,s.sim.day,'razed',i,[],`War burned and pulled down about ${Math.round(Math.min(.9,g.razed[i])*100)}% of the homes in ${P[i].name}. It will take years to rebuild.`);g.razed=[];}}
