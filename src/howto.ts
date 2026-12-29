@@ -1,7 +1,7 @@
 // How to play, in words anyone can follow. Shown when a first campaign begins, and always under Menu.
 const WORDS:[string,string][]=[
  ['Stability','How calm and happy a town is, from 0 to 100%. Under 35% people may rebel. Lower taxes, enough food and peace raise it.'],
- ['Months of food','How long your people can eat from the stores. Below 2 is dangerous: buy extra food under Government, Taxes and spending.'],
+ ['Months of food','How long your people can eat from the stores. Below 2 is dangerous: buy extra food in the Treasury.'],
  ['Opinion','What another country thinks of you, from -100 (hates you) to +100 (loves you). Gifts and treaties raise it. War lowers it.'],
  ['Infamy','How much the world fears you. It goes up when you attack countries that did nothing to you, and fades with time. When it is high, others join together against you.'],
  ['Siege','Your army sits in an enemy town until the bar is full. Then the town is yours.'],

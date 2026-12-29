@@ -1,7 +1,7 @@
 // The guided tour: the screen goes dark except for one part, and a few plain words say what that part is for.
                                                                                                  
                                                                   
-const min=(k       )=>`.ministry[data-min="${k}"]`,fold=(t       )=>()=>[...document.querySelectorAll('#realmBody details.sect')].find((d    )=>{if(!d.textContent.trim().startsWith(t))return false;d.open=true;return true;}),row=(id       )=>()=>document.getElementById(id)?.closest('label');
+const min=(k       )=>`.ministry[data-min="${k}"]`,fold=(t       )=>()=>[...document.querySelectorAll('#realmBody details.sect')].find((d    )=>{if(!d.textContent.trim().startsWith(t))return false;d.open=true;return true;}),row=(id       )=>()=>document.getElementById(id)?.closest('.ctl');
 export const STEPS       =[
  {open:'map',title:'This is your world',text:'You rule one town. The goal is to rule them all, one neighbour at a time. Drag the map to move it, and tap a place to read about it. Dark land has not been explored yet.'},
  {open:'map',at:'#guide',title:'What to do next',text:'This box always tells you the next useful thing to do. Its gold button takes you there. If you are ever lost, follow it.'},
@@ -13,11 +13,11 @@ export const STEPS       =[
  {open:['council',min('steward')],at:min('steward'),title:'Ministry of Coin and Works',text:'Collects more tax from a town, or builds better fields and roads there. Collecting more makes people like it less.'},
  {open:['council',min('spymaster')],at:min('spymaster'),title:'Spy Agency',text:'Watches other countries, steals maps, stirs up trouble, and catches spies at home. If your spies are found out, that country will hate you for it.'},
  {open:['council',min('scholar')],at:min('scholar'),title:'Ministry of Schools and Faith',text:'Helps towns you have taken feel part of your country, and spreads your religion.'},
- {try:true,open:['government','#taxRange'],at:row('taxRange'),title:'Taxes',text:'This is where your coin comes from. 15% is normal. Higher brings more coin but makes people angry. Lower makes them happier.'},
- {try:true,open:['government','#grRange'],at:row('grRange'),title:'Food',text:'Part of your tax coin can buy extra food. Raise this when you have less than 2 months of food left, because hungry people rebel.'},
- {open:['government','#wkRange'],at:row('wkRange'),title:'Better fields',text:'Coin spent here makes every harvest a little bigger, but it takes many years.'},
- {open:['government'],at:fold('Services'),title:'Services',text:'Spend coin here to look after your people. Do not promise more than you earn. You can let your treasurer share it out for you.'},
- {open:['war'],at:fold('Who should'),title:'War',text:'Your neighbours are listed here, weakest first. Declare war, call up soldiers, send them to the enemy town, and keep them there until the siege bar is full.'},
+ {try:true,open:['treasury/Taxes','#taxRange'],at:row('taxRange'),title:'Taxes',text:'This is where your coin comes from. 15% is normal. Higher brings more coin but makes people angry. Lower makes them happier.'},
+ {try:true,open:['treasury/Taxes','#grRange'],at:row('grRange'),title:'Food',text:'Part of your tax coin can buy extra food. Raise this when you have less than 2 months of food left, because hungry people rebel.'},
+ {open:['treasury/Taxes','#wkRange'],at:row('wkRange'),title:'Better fields',text:'Coin spent here makes every harvest a little bigger, but it takes many years.'},
+ {open:['treasury/Services'],at:'#realmBody',title:'Services',text:'Spend coin here to look after your people. Do not promise more than you earn. “Choose for me” shares it out for you.'},
+ {open:['war/Wars'],at:fold('Who should'),title:'War',text:'Your neighbours are listed here, weakest first. Declare war, call up soldiers, send them to the enemy town, and keep them there until the siege bar is full.'},
  {open:['diplomacy'],at:'#realmBody',title:'Diplomacy',text:'Gifts and treaties make friends, and friends do not attack you. Attacking countries that did nothing to you makes the whole world fear you.'},
  {open:['family'],at:'#realmBody',title:'Your family',text:'You will die one day. Marry and have children, so there is someone to rule after you. In a family rule, no heir means the game is over.'},
  {open:['decisions'],at:'#realmBody',title:'What can happen',text:'Things will happen that need your answer, and they wait for you here. People may go hungry, towns may rebel when stability falls under 35%, neighbours may attack, and groups in your country may demand things.'},

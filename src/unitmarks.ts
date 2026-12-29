@@ -49,7 +49,7 @@ export function drawUnitMark(c:CanvasRenderingContext2D,x:number,y:number,size:n
   if(o.moving){const d=o.dir>=0?1:-1,x0=d*(w+4+((o.t*1.4)%1)*3);c.fillStyle='#fff';c.strokeStyle='#070c13';c.lineWidth=1.4;c.beginPath();c.moveTo(x0,-f*.45);c.lineTo(x0+d*f*.62,0);c.lineTo(x0,f*.45);c.closePath();c.stroke();c.fill();}
   if(o.afloat){c.strokeStyle='#cfe8f7';c.lineWidth=2;wave();}
   c.restore();return w+size*.2;}
- /* The medieval map: a painted wooden piece, half chess pawn and half toy soldier, in its side's colour on a round base. */
+ /* The medieval map: a painted wooden piece, a toy soldier with rifle and radio, in its side's colour on a round base. */
  if(o.style==='medieval'){const h=size*1.25,ink='#2a1a0e',lit=`rgb(${Math.min(255,r+70)},${Math.min(255,gn+70)},${Math.min(255,bl+70)})`;c.translate(0,size*.55);c.lineWidth=lw;c.strokeStyle=ink;
   if(o.selected){c.strokeStyle='#fff6d0';c.lineWidth=lw*2.4;c.beginPath();c.ellipse(0,0,size*.7,size*.26,0,0,7);c.stroke();c.strokeStyle=ink;c.lineWidth=lw;}
   c.fillStyle='rgba(0,0,0,.28)';c.beginPath();c.ellipse(size*.08,size*.04,size*.6,size*.2,0,0,7);c.fill();
@@ -57,8 +57,9 @@ export function drawUnitMark(c:CanvasRenderingContext2D,x:number,y:number,size:n
   c.beginPath();c.ellipse(0,0,size*.5,size*.17,0,0,7);c.fill();c.stroke(); /* base */
   c.beginPath();c.moveTo(-size*.42,-size*.04);c.lineTo(-size*.22,-h*.42);c.lineTo(-size*.3,-h*.5);c.lineTo(-size*.14,-h*.62);c.lineTo(size*.14,-h*.62);c.lineTo(size*.3,-h*.5);c.lineTo(size*.22,-h*.42);c.lineTo(size*.42,-size*.04);c.closePath();c.fill();c.stroke(); /* body and shoulders */
   c.beginPath();c.arc(0,-h*.75,size*.17,0,7);c.fill();c.stroke(); /* head */
-  c.beginPath();c.moveTo(-size*.22,-h*.78);c.quadraticCurveTo(0,-h*1.02,size*.22,-h*.78);c.closePath();c.fill();c.stroke(); /* helmet */
-  const d=o.dir>=0?1:-1;c.beginPath();c.moveTo(d*size*.34,-size*.02);c.lineTo(d*size*.34,-h*1.08);c.stroke(); /* spear */
+  c.beginPath();c.moveTo(-size*.22,-h*.78);c.bezierCurveTo(-size*.22,-h*.98,size*.22,-h*.98,size*.22,-h*.78);c.closePath();c.fill();c.stroke(); /* helmet */
+  const d=o.dir>=0?1:-1;c.beginPath();c.moveTo(d*size*.34,-size*.02);c.lineTo(d*size*.34,-h*1.08);c.stroke(); /* the whip of a radio, with the flag on it */
+  c.save();c.strokeStyle='#1b1d20';c.lineCap='butt';c.lineWidth=lw*1.9;c.beginPath();c.moveTo(-d*size*.3,-h*.24);c.lineTo(d*size*.26,-h*.56);c.stroke();c.lineWidth=lw*1.2;c.beginPath();c.moveTo(d*size*.2,-h*.53);c.lineTo(d*size*.44,-h*.66);c.moveTo(0,-h*.4);c.lineTo(d*size*.06,-h*.28);c.stroke();c.restore(); /* a rifle across the chest */
   c.fillStyle=o.color;c.beginPath();c.moveTo(d*size*.34,-h*1.08);c.lineTo(d*size*.78,-h*.98);c.lineTo(d*size*.34,-h*.86);c.closePath();c.fill();c.stroke(); /* pennant */
   if(o.afloat){c.strokeStyle='#2d5a7a';c.beginPath();for(let i=-1;i<=1;i+=.25){const wx=i*size*.7,wy=size*.12+Math.sin(i*9+o.t*3)*size*.05;i===-1?c.moveTo(wx,wy):c.lineTo(wx,wy);}c.stroke();}
   c.font=`700 ${Math.round(size*.42)}px 'Palatino Linotype',Georgia,serif`;c.textAlign='center';c.textBaseline='middle';const tw=c.measureText(label).width+8,ty=size*.24;c.fillStyle='rgba(240,226,193,.94)';c.strokeStyle=ink;c.lineWidth=1;c.beginPath();c.rect(-tw/2,ty,tw,size*.5);c.fill();c.stroke();c.fillStyle=ink;c.fillText(label,0,ty+size*.26);

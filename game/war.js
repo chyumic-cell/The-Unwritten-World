@@ -1,4 +1,4 @@
-import {openOf,livingIn} from './desk.js';
+import {tally} from './books.js';import {openOf,livingIn} from './desk.js';
 import {holyView,holyDeclared} from './faith.js';import {wallsK} from './budgets.js';import {learned,plot} from './learn.js';import {bondOf} from './bonds.js';
 import {note} from './trace.js';
 import {citShare,draftKeen,draftCitizens} from './citizens.js';import {armRecruits,gearPower,gearPace,aiMotor} from './goods.js';
@@ -228,7 +228,7 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
   const t=`${s.world.provinces[q.p].name} now belongs to ${realmName(s.world,g,q.o)}: the siege is won and the town is held.`;addEvent(sim,sim.day,'siege',q.p,[],t);
   for(const rr of [q.o,own])if(g.player&&!g.player.over&&rr===playerRoot(s.world,g)){notify(g,sim,'siege',q.p,rr===own?`You have lost ${s.world.provinces[q.p].name}: ${t}`:t);if(rr===own)bigNotice(g);}}
  W.annex=[];
- if(sim.day%MONTH===0)upkeep(s);}
+ if(sim.day%MONTH===0){tally(s,'other');upkeep(s);tally(s,'army');}}
 function battle(s    ,prov       ,A       ,B       ,r           ){const w=s.world,sim=s.sim,g=sim.game,W=g.war,pr=w.provinces[prov],ownerSide=sovereign(w,prov);
  const men=(L       )=>L.reduce((t,a)=>t+a.str,0),nA=men(A),nB=men(B);
  const power=(L       ,defending        )=>{const mine=men(L),foe=L===A?nB:nA;return L.reduce((t,a)=>{const c=a.cmd>0?sim.people[a.cmd-1]:null,skill=c?c.sk[2]:4;return t+a.str*(.3+.7*a.morale/100)*/* spirit counts: a host at 0 fights at less than a third of its strength */(1+(skill-5)*.04)*fightK(w,a,prov,defending,mine,foe);},0)*/* several separate hosts on one field fight worse than one: each answers to its own commander */Math.max(.75,1-.05*(L.length-1))*(risen(s,L[0].owner)?1.2:1)*(defending?1.18:1)*(.85+.3*r());};

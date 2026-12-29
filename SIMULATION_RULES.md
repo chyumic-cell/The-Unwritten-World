@@ -732,3 +732,9 @@ Once the player has fought at least three wars of their own and won about two th
 - **Aims.** There are three aims from the first day, and their coin rewards grow with your income.
 - **Factions.** Buying off a faction's leaders costs more in a populous country.
 - **The first ruler** is not carried off by a chance illness or accident in the first three years of a campaign.
+
+## The Treasury and the account book
+
+Government & policies, Treasury, holds every rule about coin: Taxes, Services, Towns (rules of their own) and Ledger. A change is tried out first: the monthly balance follows the sliders, and nothing is in force until Apply. Discard drops it.
+
+The ledger is counted, not estimated. The month's work is done step by step, and after each step the difference in the country's chests is written down under that step's name, so the lines always add up to what really happened. Next month's column repeats the same sums with the rules as they stand (or as they are being tried out). Events and answers cannot be foretold and are shown as a question mark.
