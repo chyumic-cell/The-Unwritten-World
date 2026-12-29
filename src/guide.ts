@@ -2,7 +2,7 @@
 // It only points at things that exist in the game; it never plays for the player.
 import {orderK} from './calm.ts';import {openOf} from './desk.ts';
 import {danger} from './capital.ts';
-import {realm,playerRoot,openDecisions,capitalOf,realmName,sovereign} from './game.ts';
+import {grainHelp,realm,playerRoot,openDecisions,capitalOf,realmName,sovereign} from './game.ts';
 import {comingUp} from './opening.ts';import {councilView,officers,hasWork} from './council.ts';
 import {household,unready} from './people.ts';
 import {ensureWar} from './war.ts';import {bestTarget,targets,nearestTown,restWhy,menOf} from './coach.ts';
@@ -12,6 +12,8 @@ export function putAway(g:any,key:string,day:number,years:number){(g.quiet??={})
 export function nextSteps(s:any,speed:number):Step[]{const g=s.sim.game,w=s.world,out:Step[]=[];if(!g.player||g.player.over)return out;officers(g);const rt=playerRoot(w,g)!,mine=realm(w,rt),W=ensureWar(g),wars=openOf(W.wars).filter((x:any)=>x.open&&(x.a===rt||x.b===rt));
  const asks=openDecisions(g).filter((d:any)=>mine.includes(d.prov));if(asks.length)out.push({text:asks.length===1?'Someone is waiting for your answer.':`${asks.length} people are waiting for your answer.`,button:'Answer',go:'tab:decisions',hot:true});
  const taken=W.armies.find((a:any)=>a.siege>0&&!a.path.length&&mine.includes(a.at)&&wars.some((q:any)=>q.a===a.owner||q.b===a.owner));if(taken)out.push({text:`${w.provinces[taken.at].name} is under siege!${mine.length===1?' If it falls, the game is over.':''}`,button:'Peace terms',go:'tab:war:Wars',hot:true});
+ /* hunger, before it kills: the emptiest store, with the relief that is really there */
+ {const low=mine.map((i:number)=>({i,m:g.food[i]/Math.max(1,w.provinces[i].population)})).filter((x:any)=>x.m<1).sort((x:any,y:any)=>x.m-y.m),x=low[0];if(x){const h=grainHelp(s,x.i),days=Math.max(0,Math.round(x.m*30)),more=low.length>1?` ${low.length-1} more town${low.length>2?'s are':' is'} nearly out too.`:'';if(h.canSend||h.canBuy)out.push({text:`${w.provinces[x.i].name} has food for ${days} day${days===1?'':'s'}.${more}${h.canSend?' Your other towns have grain to spare.':` Buying grain costs ${Math.min(h.cost,Math.floor(h.coin)).toLocaleString('en-US')} coin.`}`,button:h.canSend?'Send grain':'Buy grain',go:`grain:${h.canSend?'send':'buy'}:${x.i}`,hot:true});}}
  if(wars.length&&!W.armies.some((a:any)=>a.owner===rt))out.push({text:'You are at war and have no soldiers.',button:'Call up soldiers',go:'tab:war:Call up soldiers',hot:true});
  else if(wars.length){const f=wars[0].a===rt?wars[0].b:wars[0].a;
   /* soldiers standing at home during a war: say where to send them, and offer to do it */

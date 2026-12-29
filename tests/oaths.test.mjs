@@ -21,3 +21,8 @@ test('when the player is sworn, the player is brought into the war at once and t
  assert.ok(atWar(g,pr,a),'the player joined the defence');const call=g.decisions.find(x=>x.status==='open'&&x.evId==='pactCall');assert.ok(call,'the ally asks the player to honour the pact');
  resolve(s,call.id,'honour');assert.equal(ensureOaths(g)[pr].kept,1);
  assert.ok(ensureWar(g).wars.some(x=>x.open&&[x.a,x.b].includes(pr)));});
+import {pactNote} from '../src/oaths.ts';
+test('before you sign you hear whether they would really come, and an excused ally is explained',()=>{const s=make('oaths5');startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});const g=s.sim.game,me=playerRoot(s.world,g),[foe]=neighboursOfRealm(s.world,me),ally=roots(s.world).find(r=>r!==me&&r!==foe&&!neighboursOfRealm(s.world,me).includes(r));
+ const calm=pactNote(s,ally,me);(g.aside??=[]).push({rt:ally,foe:me,until:s.sim.day+3600});assert(pactNote(s,ally,me).some(x=>/stay out/.test(x)),JSON.stringify(calm));assert(!/undefined|NaN/.test(pactNote(s,ally,me).join()));swear(s,ally,me);
+ if(!atWar(g,foe,me))declareWar(s,foe,me,'conquest');const n=g.notices.find(n=>/will not come this time/.test(n.text));assert(n&&/still stands/.test(n.text)&&n.urgent,g.notices.slice(-3).map(n=>n.text).join('|'));assert(!atWar(g,ally,foe));
+ const other=neighboursOfRealm(s.world,ally).find(r=>r!==me&&r!==foe);declareWar(s,ally,other,'conquest');assert(pactNote(s,ally,me).some(x=>/fighting a war now/.test(x)));});
