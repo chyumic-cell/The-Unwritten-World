@@ -14,7 +14,7 @@ export const fxOf=(code       ,pop       )   =>{const fx    ={};for(const tok of
 const slot=(list         ,i       )=>list[((i%list.length)+list.length)%list.length];
 export const variantsOf=(kit    )=>kit.A.length*kit.B.length*LEAD_N;
 export function fill(kit    ,v       ,c    ,salt=0){const a=slot(kit.A,v),b=slot(kit.B,Math.floor(v/kit.A.length)),lead=LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N],cc=slot(kit.C,v*5+1),d=slot(kit.D,v*3+salt);
- return (t       )=>t.replace(/\{a\}/g,a).replace(/\{b\}/g,b).replace(/\{c\}/g,cc).replace(/\{d\}/g,d).replace(/\{p\}/g,c.p.name).replace(/\{n\}/g,'a neighbouring country').replace(/^./,m=>m.toUpperCase());}
+ return (t       )=>t.replace(/\{a\}/g,a).replace(/\{b\}/g,b).replace(/\{c\}/g,cc).replace(/\{d\}/g,d).replace(/\{p\}/g,c.p.name).replace(/\{n\}/g,c.nb||'a neighbouring country').replace(/\ba neighbour(ing country)?\b(?!')|\ba neighbour(ing country)?(?='s\b)/gi,m=>c.nb||m).replace(/^./,m=>m.toUpperCase());}
 export const leadOf=(kit    ,v       )=>LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N];
 const risk=(r       ,pop       )=>r?{risk:{p:r[0],fx:fxOf(r[1],pop),text:r[2]}}:{};
 const TONEFX                      ={kind:'c-.03 s3',harsh:'c.02 s-2',neutral:'s-3',cautious:'c-.01 s1 w.01',bold:'c.01 s-1'};

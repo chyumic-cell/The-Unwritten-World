@@ -138,7 +138,7 @@ export const industryOf=(s:any,i:number)=>Math.round((s.sim.game.growth?.industr
 export function econOf(s:any,i:number){const g=s.sim.game,G=g.growth;return Math.round(clamp(18+28*(G?.industry?.[i]||0)+14*(G?.farmland?.[i]||0)+.3*learningOf(s,i)+.15*(g.budgets?techOf(s,i):0)+8*have(s,'markets',i)+Math.min(10,(g.tradeSum?.[i]||0)*2)-(g.food[i]/Math.max(1,s.world.provinces[i].population)<2?12:0)-(g.war?.occ?.[i]!==undefined?25:0),0,100));}
 // --- what the services do, read by the rest of the game --------------------------------------------------------------
 // tax receipts: learned people and busy markets earn more; courts keep officials honest; too much relief, less work; crime steals
-export function incomeK(s:any,i:number){if(!s.sim.game.budgets)return 1;return Math.max(.35,PLAIN+.55*(learningOf(s,i)-10)/90+GAIN.markets*b(s,'markets',i)+GAIN.courts*Math.max(0,b(s,'courts',i))+.15*(s.sim.game.growth?.farmland?.[i]||0)-.3*overOf(s,'relief',i)-.35*crimeOf(s,i));}
+export function incomeK(s:any,i:number){if(!s.sim.game.budgets)return 1;return Math.max(.35,coinMark(s,i)+PLAIN+.55*(learningOf(s,i)-10)/90+GAIN.markets*b(s,'markets',i)+GAIN.courts*Math.max(0,b(s,'courts',i))+.15*(s.sim.game.growth?.farmland?.[i]||0)-.3*overOf(s,'relief',i)-.35*crimeOf(s,i));}
 // deaths: healers and clean water save lives
 export function mortalityK(s:any,i:number){if(!s.sim.game.budgets)return 1;return clamp(1.04-SAVES.health*Math.min(1,b(s,'health',i))-SAVES.water*Math.min(1,b(s,'water',i))-.05*learningOf(s,i)/100,.4,1.2);}
 export const lifeExpectancy=(s:any,i:number)=>Math.round(1/(.024*mortalityK(s,i)));
@@ -154,7 +154,8 @@ export function qolParts(s:any,i:number){if(!s.sim.game.budgets)return [];const 
 // a town content. Set so that the world as a whole is about as calm as before.
 export const EXPECT=6;
 // stability: lines for the town's list
-export function calmParts(s:any,i:number):[string,number][]{if(!s.sim.game.budgets)return [];return [['What people expect of a government',-EXPECT],['Town watch',CALM.police*(b(s,'police',i)-.5)],['Crime',-CRIME*crimeOf(s,i)],['Courts',CALM.courts*b(s,'courts',i)],['Poor relief',CALM.relief*b(s,'relief',i)],['Festivals and arts',CALM.culture*b(s,'culture',i)],['Temples and clergy',CALM.temples*b(s,'temples',i)],['Radio and news',CALM.heralds*b(s,'heralds',i)]];}
+import {coinMark,calmMark} from './marks.ts';
+export function calmParts(s:any,i:number):[string,number][]{if(!s.sim.game.budgets)return [];return [['What people expect of a government',-EXPECT],['Town watch',CALM.police*(b(s,'police',i)-.5)],['Crime',-CRIME*crimeOf(s,i)],['Courts',CALM.courts*b(s,'courts',i)],['Poor relief',CALM.relief*b(s,'relief',i)],['Festivals and arts',CALM.culture*b(s,'culture',i)],['Temples and clergy',CALM.temples*b(s,'temples',i)],['Radio and news',CALM.heralds*b(s,'heralds',i)],['What your decisions left here',calmMark(s,i)]];}
 // a rough reading of whether a town has enough of something, as the court hears it: never exact
 export function readingOf(s:any,k:string,i:number,aim=false){const sv=S_.get(k)!,h=aim?(budgetOf(s,i)[k]||0)/sv.max:have(s,k,i),r=(h/needOf(s,k,i)+(k==='police'?.5:0))*(1+.18*Math.sin(i*12.9898+k.length*78.233+Math.floor(s.sim.day/360)*3.7));
  return r<.45?'far too little':r<.85?'too little':r<=1.25?'about right':HARMS.has(k)?(r<1.7?'probably too much':'far too much'):'more than they need';}

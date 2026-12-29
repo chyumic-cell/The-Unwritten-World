@@ -106,22 +106,26 @@ export function resolveFaction(s:any,d:any,key:string){const w=s.world,sim=s.sim
  f.discontent=clamp(f.discontent+8,0,100);return `${cap1(f.name)} were turned away from the capital.`;}
 
 // The faction rises: provinces break away as a rebel realm and go to war with you under the ordinary war rules.
+/** Towns leave as one country under their leader, raise what they can and go to war with the country they left. */
+export function breakAway(s:any,seats:number[],leader:number,power:number,name:string,rt:string,why:string){let w=s.world;const sim=s.sim,g=sim.game;
+ s.world=command(w,{type:'split',id:w.provinces[seats[0]].id,name});w=s.world;let nr=sovereign(w,seats[0]);g.capital[nr]=seats[0];
+  for(const i of seats.slice(1)){try{const sp=command(w,{type:'split',id:w.provinces[i].id,name:w.provinces[i].name});const r2=sovereign(sp,i);s.world=command(sp,{type:'unite',ids:[nr,r2],name});w=s.world;nr=sovereign(w,seats[0]);g.capital[nr]=seats[0];}catch{}}
+  for(const i of seats){g.stab[i]=55;g.low[i]=0;}
+  // the rebels start with a war chest and raise what they can
+  g.treasury[seats[0]]+=Math.round(power*15);let raised=0;for(const i of seats){const m=maxRaise(w,g,sim,i);const n=Math.floor(Math.min(m,Math.max(0,g.treasury[i]+g.treasury[seats[0]])/2.5));if(n>=20){try{raiseArmy(s,i,n,`${name} host`);raised+=n;}catch{}}}
+  const lp=sim.leaders[w.provinces[seats[0]].id];if(!lp||lp.id!==leader){const p=sim.people[leader-1];if(p&&p.d===null){p.p=seats[0];}elect(w,sim,seats[0],false,'the rebels choose their leader');}
+  ensureWar(g);try{declareWar(s,nr,rt,why);}catch{}
+ return {nr,raised};}
 export function revolt(s:any,f:Faction){let w=s.world;const sim=s.sim,g=sim.game,F=ensureFactions(g),rt=playerRoot(w,g)!,cap=capitalOf(w,g,rt),mine=realm(w,rt);if(F.includes(f))F.splice(F.indexOf(f),1);
  // rebels hold the faction's provinces, or for a court faction, the leader's home province and its unhappiest neighbour
- const home=s.sim.people[f.leader-1]?.p;g.crackAt[rt]=sim.day;
+ const home=s.sim.people[f.leader-1]?.p;(g.crackAt??={})[rt]=sim.day;
  // only the least attached provinces rise, and never more than about a seventh of the realm; the rest wait and see
  const loose=f.members.slice().sort((a,b)=>bondAt(s,a)+g.stab[a]/200-bondAt(s,b)-g.stab[b]/200),most=Math.max(1,Math.min(4,Math.ceil(mine.length*.15))),led=f.members.find(i=>sim.leaders[w.provinces[i].id]?.id===f.leader),block=led===undefined?loose.slice(0,1):[led];
  while(block.length&&block.length<most){const next=loose.find(i=>!block.includes(i)&&block.some(j=>w.edges.some((e:any)=>e.a===i&&e.b===j||e.a===j&&e.b===i)));if(next===undefined)break;block.push(next);}
  let seats=block.length?block:[home].filter((i:any)=>i!==undefined&&i!==cap&&mine.includes(i));
  if(!seats.length){const pick=mine.filter((i:number)=>i!==cap).sort((a:number,b:number)=>g.stab[a]-g.stab[b])[0];if(pick===undefined){g.stab[cap]=clamp(g.stab[cap]-25,0,100);g.treasury[cap]=Math.round(g.treasury[cap]*.5);const t=`${cap1(f.name)} stormed the palace and looted the treasury before they were driven off.`;addEvent(sim,sim.day,'revolt',cap,[f.leader],t);notify(g,sim,'revolt',cap,t);return;}seats=[pick];}
  const name=w.provinces[seats[0]].name+(f.kind==='autonomy'?' Free League':' Rebels');
- try{s.world=command(w,{type:'split',id:w.provinces[seats[0]].id,name});w=s.world;let nr=sovereign(w,seats[0]);g.capital[nr]=seats[0];
-  for(const i of seats.slice(1)){try{const sp=command(w,{type:'split',id:w.provinces[i].id,name:w.provinces[i].name});const r2=sovereign(sp,i);s.world=command(sp,{type:'unite',ids:[nr,r2],name});w=s.world;nr=sovereign(w,seats[0]);g.capital[nr]=seats[0];}catch{}}
-  for(const i of seats){g.stab[i]=55;g.low[i]=0;}
-  // the rebels start with a war chest and raise what they can
-  g.treasury[seats[0]]+=Math.round(f.power*15);let raised=0;for(const i of seats){const m=maxRaise(w,g,sim,i);const n=Math.floor(Math.min(m,Math.max(0,g.treasury[i]+g.treasury[seats[0]])/2.5));if(n>=20){try{raiseArmy(s,i,n,`${name} host`);raised+=n;}catch{}}}
-  const lp=sim.leaders[w.provinces[seats[0]].id];if(!lp||lp.id!==f.leader){const p=sim.people[f.leader-1];if(p&&p.d===null){p.p=seats[0];}elect(w,sim,seats[0],false,'the rebels choose their leader');}
-  ensureWar(g);try{declareWar(s,nr,rt,`the rising of ${f.name}`);}catch{}
+ try{const {nr,raised}=breakAway(s,seats,f.leader,f.power,name,rt,`the rising of ${f.name}`);w=s.world;
   addOpinion(g,nr,rt,-60);
   const text=`${cap1(f.name)} have risen in arms! ${seats.map(i=>w.provinces[i].name).join(', ')} broke away as ${name}${raised?` with ${fmt(raised)} soldiers`:''} and are at war with you.`;addEvent(sim,sim.day,'revolt',seats[0],[f.leader],text);notify(g,sim,'revolt',cap,text);}catch(e:any){g.stab[cap]=clamp(g.stab[cap]-15,0,100);notify(g,sim,'revolt',cap,`${cap1(f.name)} rose but were scattered (${e.message}).`);}}
 
@@ -177,7 +181,7 @@ export function aiFracture(s:any){const sim=s.sim,g=sim.game;if(sim.day%YEAR!==0
   const oldName=w.provinces[cap].name,name=w.provinces[start].name+(bondAt(s,start)<.45?' Free League':' Rebel Warlords');
   try{let nw=command(w,{type:'split',id:w.provinces[start].id,name});let nr=sovereign(nw,start);
    for(const i of block.slice(1)){try{const sp=command(nw,{type:'split',id:nw.provinces[i].id,name:nw.provinces[i].name});const r2=sovereign(sp,i);nw=command(sp,{type:'unite',ids:[nr,r2],name});nr=sovereign(nw,start);}catch{}}
-   s.world=nw;w=nw;g.crackAt[rt]=sim.day;g.capital[nr]=start;for(const i of block){g.stab[i]=50;g.low[i]=0;}if(spent){for(const i of block){g.stab[i]=70;if(g.worn)g.worn[i]*=.3;}(g.risen??={})[start]=sim.day+YEAR*40;}
+   s.world=nw;w=nw;(g.crackAt??={})[rt]=sim.day;g.capital[nr]=start;for(const i of block){g.stab[i]=50;g.low[i]=0;}if(spent){for(const i of block){g.stab[i]=70;if(g.worn)g.worn[i]*=.3;}(g.risen??={})[start]=sim.day+YEAR*40;}
    g.treasury[start]+=Math.round(block.reduce((t:number,i:number)=>t+w.provinces[i].population,0)*.15);
    for(const i of block){const m=maxRaise(w,g,sim,i),k=Math.floor(Math.min(m,g.treasury[start]/3));if(k>=30)try{raiseArmy(s,i,k);}catch{}}
    ensureWar(g);try{declareWar(s,rt,nr,'the rebellion of '+name);}catch{}addOpinion(g,nr,rt,-60);

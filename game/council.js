@@ -52,11 +52,12 @@ export function greatProvinces(s    ,rt       ){const w=s.world,cap=capitalOf(w,
 export const snubbed=(s    ,rt       )=>{const homes=new Set(Object.values(officers(s.sim.game)).map(x=>x?.home));return greatProvinces(s,rt).filter(i=>!homes.has(i));};
 const kinOf=(a    ,b    )=>a.sp===b.id||a.ch.includes(b.id)||b.ch.includes(a.id)||a.fa>=0&&a.fa===b.fa;
 // What a person thinks of the ruler, 0 to 100, with the reasons. Ministers add their years in office and any raise.
+import {memoryOf} from './marks.js';
 export function loyaltyWhy(s    ,q    ,x      ){const g=s.sim.game,rt=me(s),l=ruler(s,rt),T=(k       )=>q.tr.includes(k),home=x?.home??q.p,ours=sovereign(s.world,home)===rt,b=ours?bondOf(s.world,g,home,s.sim.day).bond:.3,why                  =[];
  if(l&&l.id===q.id)return {v:100,why:[['this is you',50]]                     };
  const add=(t       ,v       )=>{if(Math.abs(v)>=1)why.push([t,Math.round(v)]);};
  add('a loyal nature',T(2)?20:0);add('an ambitious nature',T(0)?-15:0);add('a proud nature',T(3)?-10:0);add(b>=.5?'their home feels part of your country':'their home feels apart from your country',(b-.5)*40);
- add('family of yours',l&&kinOf(l,q)?15:0);add('your charm or lack of it',((l?.sk[6]??4)-5)*2);
+ {const m=memoryOf(g,q.id);if(m)add(m.t,m.v*25);}add('family of yours',l&&kinOf(l,q)?15:0);add('your charm or lack of it',((l?.sk[6]??4)-5)*2);
  const shared=l?.c&&q.c?q.c.filter((c       )=>l.c.includes(c)).length:0;add(shared?'they share your blood':'a different people from yours',shared?shared*6:l?-6:0);
  const liked=ours?g.mood?.liked?.[home]:undefined;if(liked!==undefined)add('what their town thinks of you',(liked-50)*.3);
  if(x){add('years in your service',Math.min(15,(s.sim.day-x.since)/YEAR*2));add('pay raises',x.raise);}add('ministers you have dismissed',-purges(g,s.sim.day)*5);
