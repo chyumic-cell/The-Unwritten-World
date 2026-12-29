@@ -19,7 +19,7 @@ import {capitalOf,initGame,advanceGame,stepDays,grainHelp,sendGrain,buyGrain,cam
 import {initRealmUi} from './realmui.ts';
 import {Renderer,defaultCamera,defaultView,effectiveTilt} from './renderer.ts';
 import {chain,children,root,command,validate} from './politics.ts';
-import {encode,decode,fileSteps,saveLocal,loadLocal,slots,dropSlot,BIGGEST,type Slot} from './persistence.ts';import {initSound,setSound,soundOn} from './sound.ts';
+import {encode,decode,fileSteps,saveLocal,loadLocal,slots,dropSlot,BIGGEST,type Slot} from './persistence.ts';import {initSound,setSound,soundOn,musicOn} from './sound.ts';
 import {rasterModel,settlement,trees,ruin} from './models.ts';
 const $=(id:string)=>document.getElementById(id) as any;
 const esc=(s:any)=>wholeNumbers(String(s)).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -47,7 +47,7 @@ async function begin(){if(query.has('new')||query.has('seed')||location.hash)ret
 let state:any=await begin(),pending:any=null,wantTour=firstWish?.tour||false,startTone:Tone=firstWish?.tone||'good';titleGone();
 const renderer=new Renderer($('map'),state);
 initSound({state:()=>state,renderer,canvas:$('map') as HTMLCanvasElement,running:()=>speed>0});
-{const b=$('sound'),show=()=>{b.textContent=soundOn()?'Sound: on':'Sound: off';};show();b.onclick=()=>{setSound(!soundOn());show();};}
+{const b=$('sound'),show=()=>{b.textContent=musicOn()?'Sound: on':soundOn()?'Sound: no music':'Sound: off';};show();b.onclick=()=>{if(musicOn())setSound(true,false);else setSound(!soundOn());show();};}
 const descriptors:any={Start:['How hard to start','Green towns are easy to begin with, orange ones are medium, red ones are hard.'],Sides:['Friend or foe','Blue is yours, red is at war with you, purple are your friends, grey is everyone else.'],Trade:['Trade','Each district in the colour of its business. Lines join towns that trade, thicker for more coin, with an arrow toward the buyer. Tap a district to see its partners.'],Regard:['Views','Choose a region: every other region is coloured by what its people think of them, from hostile (red) to brotherly (green).'],Terrain:['Terrain','Coasts, forest, quiet highlands and the remains of an older age.'],Political:['Countries','Who rules what.'],Provinces:['Provinces','Every province in its own colour.'],Administration:['Divisions','How each country divides its land: regions, provinces and districts.'],Culture:['Culture','The customs people keep. Mixed towns show mixed colours.'],Language:['Language','Languages have their own geography, independent of ancestry.'],Ethnicity:['Ancestry','Where people descend from. Borderlands are mixed.'],Religion:['Religion','Faiths in every town. Choose what the colours show in Government → Religion.'],Population:['Population','People to each piece of land, from empty country to crowded towns.'],Contentment:['Stability','Red land is close to rising. Green land is at peace.'],Resources:['Resources','Iron arms soldiers, fuel moves vehicles, luxuries please the people.'],Ministries:['Ministries','Coloured land has a team in it. Choose a place to send a team there or call one back.'],Connections:['Likeness','How much each place has in common with the chosen one.']};
 let statusTimer:any;function status(text:string,error=false){const el=$('status');el.textContent=text;el.style.color=error?'#f2a891':'';el.classList.add('show');clearTimeout(statusTimer);statusTimer=setTimeout(()=>el.classList.remove('show'),error?9000:5000);}
 function current(){return state.world.provinces.find((p:any)=>p.id===state.selected);}
@@ -65,6 +65,8 @@ const worthSaving=()=>!!state.sim.game.player||state.world.settings.demo;let uns
 document.addEventListener("visibilitychange",()=>{if(document.hidden&&unsaved&&worthSaving()){clearTimeout(autosaveTimer);packing=null;finishDay();const at=edits;/* still owed until it is really stored */saveLocal(encode(state),slotNow('auto')).then(()=>{if(at===edits)unsaved=false;}).catch(()=>{});}});
 /* what this campaign has to teach is kept on this device for the next one */
 function keepLesson(){try{const L=lessonFrom(state);if(L)localStorage.setItem('lesson',JSON.stringify(L));}catch{}}
+// The first line for a player who comes back.
+function whereWereWe(){const w=state.world,g=state.sim.game;if(!g.player||g.player.over)return 'Your campaign, where you left it.';const rt=playerRoot(w,g)!,n=realm(w,rt).length,foes=(g.war?.wars||[]).filter((x:any)=>x.open&&(x.a===rt||x.b===rt)).map((x:any)=>realmName(w,g,x.a===rt?x.b:x.a));return `Welcome back. You rule ${realmName(w,g,rt)}, ${n} town${n===1?'':'s'}. ${foes.length?`You are at war with ${foes.slice(0,2).join(' and ')}${foes.length>2?` and ${foes.length-2} more`:''}.`:'You are at peace.'}`;}
 // What the list of saved games says about this one.
 let edits=0;const gameOf=(s:any)=>s.world.settings.seed+'/'+(s.sim.game.gameId||'0');
 function slotNow(kind:'auto'|'hand'):Omit<Slot,'key'>{const w=state.world,g=state.sim.game,me=g.player,l=me?state.sim.leaders[w.provinces[me.prov].id]:null,q=l?state.sim.people[l.id-1]:null;return {kind,game:gameOf(state),ruler:q?`${q.n} ${q.f}`:me?'A fallen house':'A world to look at',town:me&&!me.over?realmName(w,g,playerRoot(w,g)!):me?w.provinces[me.prov].name:'',year:Math.floor(state.sim.day/360)+1,at:Date.now()};}
@@ -293,7 +295,7 @@ function frame(now:number){requestAnimationFrame(frame);/* asked for first, so a
 requestAnimationFrame(frame);
 clockUi();refresh();realmUi.update();if(!opened)renderer.focus();showInspector(true);
 // A campaign in progress is picked up where it was left; otherwise a new corner of a new world is waiting.
-if(opened){realmUi.fresh();showInspector(false);status('Your campaign, where you left it. ');}
+if(opened){realmUi.fresh();showInspector(false);status(whereWereWe());}
 else status('Ready. Choose a town on the map to rule.');
 // Explicit developer QA surface; observation and deterministic commands only.
 const plainMiddle=renderer.middle;renderer.middle=()=>{if(!document.body.classList.contains('phone'))return plainMiddle();const o=openPart();return [(o.left+o.right)/2,(o.top+o.low)/2];};
