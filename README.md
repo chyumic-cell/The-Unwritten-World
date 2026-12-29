@@ -21,7 +21,7 @@ There is nothing to install and no account. The game runs entirely in your brows
 | Move my capital | **Government & policies → Government → Your capital**, or tap a place, then **Move my capital here** |
 | Divide my land into regions, provinces and states | **Government & policies → Government** |
 | Deal with another ruler | Tap their land, or **Government & policies → Diplomacy** |
-| Raise soldiers or make peace | **Government & policies → War & faith** |
+| Raise soldiers or make peace | **Government & policies → Military** |
 | Change how the map looks | **Map settings** on a phone, the bottom bar on a computer |
 
 On a phone: drag to move, pinch to zoom. On a computer: drag, mouse wheel, Space to pause, 1–5 for speed.

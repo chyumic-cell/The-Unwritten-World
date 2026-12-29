@@ -79,10 +79,11 @@ export function factionsMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player||
   if(f.discontent>=100){if(sim.day-((g.crackAt??={})[rt]??-1e9)<YEAR*8){f.discontent=75;for(const i of (f.members.length?f.members:[cap]))g.stab[i]=clamp(g.stab[i]-6,0,100);notify(g,sim,'faction',cap,`${cap1(f.name)} rioted, but the country still remembers the last rising and few would follow them into another.`);continue;}revolt(s,f);return;}}}
 const cap1=(x       )=>x[0].toUpperCase()+x.slice(1);
 
-function bribeCost(s    ,f        ){return Math.round(40+f.power*6+f.members.length*30);}
+/* leaders of a rich country's great families are not bought for pocket money */
+function bribeCost(s    ,f        ){const w=s.world,g=s.sim.game,pop=realm(w,playerRoot(w,g)).reduce((t       ,i       )=>t+w.provinces[i].population,0);return Math.round(40+f.power*6+f.members.length*30+pop*(.006+f.power*.0002));}
 function askCourt(s    ,f        ){const w=s.world,sim=s.sim,g=sim.game,rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt);f.asked=sim.day;const rival=RIVAL[f.kind],rv=ensureFactions(g).find(x=>x.kind===rival);
  const grant=f.kind==='autonomy'?'Grant them self-rule (their taxes halved, +10 stability there)':f.kind==='war'?'Declare the war they want':f.kind==='peace'?'Sue for peace now':f.kind==='commons'?'Lower taxes to 10%':'Pay the stipend';
- const options=[{key:'grant',label:grant,detail:`Their discontent ends.${rv?` ${cap1(rv.name)} will be angered (+30 discontent).`:''}`},
+ const options=[{key:'grant',label:grant,detail:`${f.kind==='war'?(()=>{const n=Math.round((g.war?.armies||[]).filter((a    )=>a.owner===rt).reduce((t       ,a    )=>t+a.str,0));return n?`You have ${fmt(n)} soldiers. `:'You have no soldiers under arms: you would have to raise them at once. ';})():''}Their discontent ends.${rv?` ${cap1(rv.name)} will be angered (+30 discontent).`:''}`},
   {key:'bribe',label:`Buy off the leaders (${fmt(bribeCost(s,f))} coin)`,detail:'Discontent falls by 35 for now; the cause remains.'},
   {key:'arrest',label:`Arrest ${pname(s,f.leader)}`,detail:'If it works the faction is broken for years; if it fails they are enraged. Your ruler\'s intrigue decides.'},
   {key:'ignore',label:'Ignore them',detail:'Discontent keeps rising. At 100 they rise in arms.'}];

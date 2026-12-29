@@ -6,12 +6,13 @@ export const MINUTES=[0,10,7.5,5,3.5];
 export const eventRate=(speed       )=>speed>0?MINUTES[1]/MINUTES[Math.min(speed,MINUTES.length-1)]:0;   // how fast the wait runs down; paused, not at all
 export const RANDOM_GAP=600;   // seconds at the slowest speed between one random event and the next new one
 export const STORY_GAP=300;    // at least this long before a story under way, or what an earlier answer set in motion, goes on
+export const FIRST_GAP=40;     // and the very first almost at once
 export const START_GAP=120;    // the first few come sooner, to get a new campaign going
 export const OPENERS=3;
                                                            
 const pace=(g    )          =>g.evPace||null;
 /** dt seconds have been played, already multiplied by eventRate. young: the campaign has only just begun. */
-export function tickPlay(g    ,dt       ,young        ){const p     =g.evPace??=young?{wait:START_GAP,story:START_GAP,n:0}:{wait:RANDOM_GAP,story:STORY_GAP,n:OPENERS};delete p.off;p.wait=Math.max(0,p.wait-dt);p.story=Math.max(0,p.story-dt);}
+export function tickPlay(g    ,dt       ,young        ){const p     =g.evPace??=young?{wait:FIRST_GAP,story:START_GAP,n:0}:{wait:RANDOM_GAP,story:STORY_GAP,n:OPENERS};delete p.off;p.wait=Math.max(0,p.wait-dt);p.story=Math.max(0,p.story-dt);}
 export const clocked=(g    )=>!!pace(g);
 /** The game was paused: the day it is still finishing brings no random event. The next tick of play lifts this. */
 export function hush(g    ){const p=pace(g);if(p)p.off=true;}

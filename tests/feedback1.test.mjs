@@ -1,0 +1,26 @@
+// Faults that players and reviewers reported at the end of December 2026. Each stays fixed.
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';
+import {initGame,startCampaign,playerRoot,realm,capitalOf,advanceGame} from '../src/game.ts';
+import {shelve,SHELF,encode,decode} from '../src/persistence.ts';import * as core from '../src/core.ts';import {broadleaf} from '../src/models.ts';import {honest} from '../src/events.ts';
+import {raiseArmy,orderMove,toGeneral,aiWar,declareWar,ensureWar,neighboursOfRealm,splitHost,mergeHost} from '../src/war.ts';import {goalView} from '../src/goals.ts';import {sketch,sketchSteps} from '../src/land.ts';
+const make=(at=5)=>{const s={world:generate({seed:'fb1',count:100}),camera:{zoom:1,tilt:35,relief:1,panX:0,panY:0},view:{mode:'Terrain'},selected:'p0',home:null,point:null};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,at,{lead:'dynasty',succ:'eldest',defense:'levy'});return {s,g,me:()=>playerRoot(s.world,g)};};
+const slot=(kind,game,at)=>({kind,game,at,key:kind==='hand'?'hand-'+game:'autosave',ruler:'R',town:'T',year:1});
+test('a new game never destroys the last one, and a save made by hand is never overwritten by an autosave',()=>{let L=[];const put=x=>{const r=shelve(L,x);L=r.list;return r;};
+ put(slot('auto','a',10));put(slot('hand','a',11));assert.equal(put(slot('auto','a',12)).move,null);assert.deepEqual(put(slot('auto','b',20)).move,['autosave','old-12']);
+ assert.deepEqual(L.map(x=>x.game+x.kind).sort(),['aauto','ahand','bauto'].map(x=>x==='aauto'?'aold':x).sort());
+ // taking the old game up again swaps the two
+ put(slot('auto','a',30));assert.deepEqual(L.filter(x=>x.kind!=='hand').map(x=>x.game+x.kind).sort(),['aauto','bold']);
+ for(let k=0;k<9;k++)put(slot('auto','n'+k,40+k));assert.equal(L.filter(x=>x.kind==='old').length,SHELF);assert.ok(L.some(x=>x.kind==='hand'&&x.game==='a'));assert.equal(new Set(L.map(x=>x.key)).size,L.length);});
+test('a refused file leaves the map of the game in hand alone, and says so in plain words',()=>{const {s}=make(),bad=JSON.parse(encode(s));bad.state.selected='nowhere';core.setGrid(540,360);core.setWrap('none');
+ assert.throws(()=>decode(JSON.stringify(bad)));assert.deepEqual([core.W,core.H,core.WRAP.x,core.WRAP.y],[540,360,false,false]);for(const t of ['hello','{}','[1]','null'])assert.throws(()=>decode(t),/not a Blood & Border save/);decode(encode(s));});
+test('a garden tree beside a house with a negative number can be drawn',()=>{for(const v of [-5,-1,0,3,9])assert.ok(broadleaf(v).faces.length>0);const src=readFileSync(new URL('../src/layout.ts',import.meta.url),'utf8');assert.ok(!/'xtree\.0\.'\+o\.id%4/.test(src));});
+test('words do not promise that an answer is free when it takes coin',()=>{assert.equal(honest({detail:'No cost now; trade suffers.',fx:{coin:-40}}),'Trade suffers.');assert.equal(honest({detail:'No cost; anger.',fx:{coin:0}}),'No cost; anger.');});
+test('an army the player commands stays theirs until it is handed back',()=>{const {s,g,me}=make();advanceGame(s,30);const cap=capitalOf(s.world,g,me()),foe=neighboursOfRealm(s.world,me())[0];g.treasury[cap]=9000;const a=raiseArmy(s,cap,120),W=ensureWar(g);g.player.general=true;
+ assert.throws(()=>orderMove(s,a.id,capitalOf(s.world,g,foe)));assert.equal(a.hand,undefined,'a refused order changes nothing');assert.equal(a.ordered,undefined);
+ orderMove(s,a.id,cap);assert.equal(a.hand,true);declareWar(s,me(),foe,'ambition');s.sim.day+=400;aiWar(s,99,me());assert.ok(W.armies.includes(a)&&!a.path.length,'the general leaves it');
+ const b=splitHost(s,a.id,40);assert.equal(b.hand,true);mergeHost(s,a.id);assert.equal(a.hand,true);toGeneral(s,a.id);assert.equal(a.hand,undefined);});
+test('there are three aims from the first day, and their rewards grow with the country',()=>{const {s,g}=make();assert.equal(goalView(s).active.length,3);const before=goalView(s).active.map(x=>x.reward);g.last=s.world.provinces.map(()=>({income:9000}));assert.notDeepEqual(goalView(s).active.map(x=>x.reward),before);});
+test('the first ruler is not carried off by chance in the first three years',()=>{for(const at of [5,20,40]){const {s,g}=make(at),id=g.player.ruler,q=s.sim.people[id-1];g.war??={wars:[],armies:[]};for(let m=0;m<36&&!g.player.over;m++){for(const x of g.war.wars)x.open=false;advanceGame(s,30);}if((s.sim.day-q.b)/360<60)assert.ok(q.d===null||g.player.over||q.x,'ruler '+id);}});
+test('the little picture of a new world comes in short pieces and is the same picture',()=>{const q={...core.defaults,seed:'pic',count:100,pattern:'Water world',wrap:'ew',age:'mature'},it=sketchSteps(q,60,40);let n=0,x;while(!(x=it.next()).done)n++;assert.ok(n>20);assert.deepEqual(x.value,sketch(q,60,40));});
+test('players see no workshop tools, and a slider changes only what it says',()=>{const html=readFileSync(new URL('../index.html',import.meta.url),'utf8'),ui=readFileSync(new URL('../src/realmui.ts',import.meta.url),'utf8');assert.match(html,/id="workshop" hidden/);assert.match(html,/id="demoAsk" hidden/);assert.ok(!/Atlas workshop/.test(html));assert.match(ui,/which==='taxRange'\)setRealmTax/);assert.match(ui,/which==='ltaxRange'\?\{tax/);});

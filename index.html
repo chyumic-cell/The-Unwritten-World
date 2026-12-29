@@ -19,7 +19,7 @@
         <img class="menuWide" src="art/menu-wide.webp" width="1672" height="941" alt="A survivor with a blond braid, a red beard and blue face paint, a rifle slung on his back, before a ruined city at sunset">
         <img class="menuLand" src="art/menu-land.webp" alt=""><img class="menuMan" src="art/menu-man.webp" width="844" height="1041" alt="">
         <div id="menuMain" class="menuButtons"><button id="tNew" class="hot" disabled><span>Play new game</span></button><button id="tLoad" disabled><span>Load saved game</span></button></div>
-        <div id="menuLoad" class="menuButtons" hidden><button id="tLast" class="hot"><span>My last game</span></button><button id="tFile"><span>Open a file</span></button><button id="tBack"><span>Back</span></button></div></div>
+        <div id="menuLoad" class="menuButtons" hidden><button id="tLast" class="hot"><span>My last game</span></button><button id="tMore" hidden><span>Other games</span></button><button id="tFile"><span>Open a file</span></button><button id="tBack"><span>Back</span></button></div></div>
       <p id="titleSay" role="status"></p>
     </section>
     <header>
@@ -32,7 +32,7 @@
         <div class="stats" id="stats"></div>
         <div class="speeds" role="group" aria-label="Time controls"><button id="pause" class="active" aria-label="Pause" title="Pause (Space)">⏸︎</button><button data-speed="1" aria-label="Slow" title="Slow · a year in 12 minutes">▶</button><button data-speed="2" aria-label="Medium" title="Medium · a year in 4 minutes">▶▶</button><button data-speed="3" aria-label="Fast" title="Fast · a year in two minutes">▶▶▶</button><button data-speed="4" aria-label="Fastest" title="Fastest · a year in one minute">▶▶▶▶</button><button id="skip" aria-label="Skip ahead" title="Skip ahead until something needs you (N)">⏭︎</button></div>
       </div><button id="menuToggle" aria-expanded="false" aria-controls="mainMenu">Menu</button>
-      <nav id="mainMenu"><button id="howto" class="gold">How to play</button><button id="tourOpen">Guided tour</button><button id="generateOpen">New game</button><button id="save">Save</button><button id="load" title="Go back to your last save">Load save</button><button id="more" title="Save to a file, or open one">Files</button><button id="sound" title="Music and sound effects">Sound: on</button><button id="toTitle" title="Saves first">Main menu</button></nav>
+      <nav id="mainMenu"><button id="howto" class="gold">How to play</button><button id="tourOpen">Guided tour</button><button id="generateOpen">New game</button><button id="save" title="Keep this moment; autosaves never overwrite it">Save</button><button id="load" title="Your saved games">Load</button><button id="more" title="Save to a file, or open one">Save files</button><button id="sound" title="Music and sound effects">Sound: on</button><button id="toTitle" title="Saves first">Main menu</button></nav>
     </header>
     <main>
       <section class="atlas">
@@ -125,14 +125,14 @@
       </aside>
     </main><footer>
       <div class="mapSettings" id="mapOptions" hidden>
-        <div class="optionTitle">Map settings<button id="optionsClose" aria-label="Close map options">×</button></div><label>Tilt <input id="tilt" type="range" min="0" max="60" value="35"></label><label>Relief <input id="relief" type="range" min="0" max="180" value="33"></label><label>Borders 
+        <div class="optionTitle">Map settings<button id="optionsClose" aria-label="Close map options">×</button></div><label>Tilt <input id="tilt" type="range" min="0" max="60" value="35"></label><label>Hill height <input id="relief" type="range" min="0" max="180" value="33"></label><label>Borders 
           <select id="borders">
             <option>Off</option>
             <option>Countries</option>
             <option>Major divisions</option>
             <option>Selected depth</option>
             <option selected>Every province</option>
-          </select></label><label>Depth <input id="depth" type="number" min="0" value="1"></label><label>Overlay <input id="opacity" type="range" min="0" max="100" value="70"></label><label class="check"><input id="names" type="checkbox" checked>Names</label><label class="check"><input id="settlements" type="checkbox" checked>Towns</label><label class="check"><input id="woods" type="checkbox" checked>Woods & wild land</label><label class="check"><input id="infrastructure" type="checkbox" checked>Sites & tracks</label><label class="check" title="Symbols over places show what is happening there: your ministries, spies, armies, hunger, unrest, raiders, decisions. Rest the pointer on one to read it."><input id="symbols" type="checkbox" checked>Symbols</label>
+          </select></label><label>Border detail <input id="depth" type="number" min="0" value="1"></label><label>Colour strength <input id="opacity" type="range" min="0" max="100" value="70"></label><label class="check"><input id="names" type="checkbox" checked>Names</label><label class="check"><input id="settlements" type="checkbox" checked>Towns</label><label class="check"><input id="woods" type="checkbox" checked>Woods & wild land</label><label class="check"><input id="infrastructure" type="checkbox" checked>Sites & tracks</label><label class="check" title="Symbols over places show what is happening there: your ministries, spies, armies, hunger, unrest, raiders, decisions. Rest the pointer on one to read it."><input id="symbols" type="checkbox" checked>Symbols</label>
       </div>
       <div id="cameraReadout"></div>
       <div class="statusline"><span id="status" role="status" aria-live="polite">Preparing the atlas…</span><span>Drag to pan · wheel to zoom · arrows to move · F to focus</span></div></footer>
@@ -146,13 +146,9 @@
               <option value="bad">Hard</option>
             </select></label><label class="check tourAsk"><input type="checkbox" id="wantTour"> Show me around first (guided tour)</label></div>
         <p class="muted">You start in a town like that. You can still pick any other town on the map.</p>
-        <label>World seed (any word makes a different world)
-          <div class="inline"><input id="seed" value="border-832" required maxlength="80"><button type="button" id="randomSeed">Random</button></div></label>
         <div class="formgrid"><label>Size of the world
             <select id="count"></select></label><label>Kind of planet
-            <select id="pattern"></select></label><label>Age of the world
-            <select id="mapAge"></select></label><label title="Chosen once, when the world is made. A joined edge is real: ships, armies, merchants and borders go straight across it, so lands on opposite sides of the map can be close neighbours.">Does the world wrap around?
-            <select id="mapWrap"></select></label></div>
+            <select id="pattern"></select></label></div>
         <p id="mapText"></p>
         <div class="preview">
           <canvas id="preview" width="300" height="200"></canvas>
@@ -160,8 +156,13 @@
         </div>
         <details>
           <summary>More settings</summary>
+        <label>World seed (any word makes a different world)
+          <div class="inline"><input id="seed" value="border-832" required maxlength="80"><button type="button" id="randomSeed">Random</button></div></label>
+          <div class="formgrid"><label>Age of the world
+            <select id="mapAge"></select></label><label title="Chosen once, when the world is made. A joined edge is real: ships, armies, merchants and borders go straight across it, so lands on opposite sides of the map can be close neighbours.">Does the world wrap around?
+            <select id="mapWrap"></select></label></div>
           <div class="formgrid" id="generationSettings"></div>
-          <div class="formgrid"><label>Starting state
+          <div class="formgrid"><label id="demoAsk" hidden>Starting state
             <select id="demo">
               <option value="false">New Campaign</option>
               <option value="true">Developer Demonstration</option>
@@ -172,11 +173,11 @@
       </form>
     </dialog>
     <dialog id="tools">
-      <h2>Atlas workshop</h2>
-      <p>Everything runs locally. Save files include the world, politics, camera and selected town.</p>
-      <div class="actions"><button id="export">Export save</button><button id="import">Import save</button><button id="smoke">Smoke test</button><button id="shift" title="Developer demonstration only: realms absorb their neighbours so you can judge political borders">Show takeovers</button><button id="art">3D check</button></div><input id="fileInput" type="file" accept=".json" hidden>
+      <h2>Save files</h2>
+      <p>Keep a copy of your game as a file, or open one. The game in hand is kept in the list under Load.</p>
+      <div class="actions"><button id="export">Save to a file</button><button id="import">Open a file</button></div><div id="workshop" hidden><div class="actions"><button id="smoke">Smoke test</button><button id="shift" title="Developer demonstration only: realms absorb their neighbours so you can judge political borders">Show takeovers</button><button id="art">3D check</button></div>
       <div id="artGallery"></div>
-      <pre id="metrics"></pre><button id="toolsClose">Close</button>
+      <pre id="metrics"></pre></div><input id="fileInput" type="file" accept=".json" hidden><button id="toolsClose">Close</button>
     </dialog>
     <dialog id="charter">
       <form>

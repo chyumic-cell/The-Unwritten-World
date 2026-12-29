@@ -124,7 +124,7 @@ export function shopfront(c       ,k       ){const m=mesh(),t=k%12,v=Math.floor(
 export function settlement(){const m=mesh();house(m,-1.4,-.4,1.15,1.05,.8);house(m,.2,.3,.9,.9,.65);house(m,.15,-1.1,.65,.8,1.3);box(m,-.95,-.15,1.35,.16,.2,.45,[162,154,135]);return m;}
 export function trees(){const m=mesh();for(const [x,y,s] of [[-.6,.1,1],[.55,.4,.85],[.05,-.65,1.15]]){box(m,x-.07,y-.07,0,.14,.14,.6,[95,78,56]);for(let tier=0;tier<3;tier++){const radius=(.57-tier*.12)*s,z=(.35+tier*.38)*s;for(let j=0;j<7;j++){const a=j*Math.PI*2/7,b=(j+1)*Math.PI*2/7;face(m,[[x+Math.cos(a)*radius,y+Math.sin(a)*radius,z],[x+Math.cos(b)*radius,y+Math.sin(b)*radius,z],[x,y,z+.85*s]],[54+tier*6,99+tier*6,72+tier*4]);}}}return m;}
 // Single rounded broadleaf tree: lathe of five rings with a seeded irregular silhouette; unit = one terrain sample.
-export function broadleaf(variant=0){const m=mesh(),tones=[[66,118,46],[82,132,50],[54,102,42],[92,128,56]],c=tones[variant%tones.length],R=.36+(variant%3)*.03,z0=.2,seg=9;
+export function broadleaf(variant=0){const m=mesh(),tones=[[66,118,46],[82,132,50],[54,102,42],[92,128,56]],c=tones[(variant%tones.length+tones.length)%tones.length],R=.36+(variant%3)*.03,z0=.2,seg=9;
  box(m,-.04,-.04,0,.08,.08,z0+.1,[88,70,48]);
  const rings=[[0,.0],[.55,.55],[.95,1],[.9,.5],[0,0]].map(([a,b],k)=>({k}));void rings;
  const prof=[[.62,.0],[1,.38],[.95,.8],[.62,1.18],[.0,1.38]];

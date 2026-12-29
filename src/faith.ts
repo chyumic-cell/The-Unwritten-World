@@ -176,7 +176,7 @@ export function defaultLaw(){return {mode:'none',off:-1,fam:false,many:[] as num
 export function lawOf(g:any,rt:string){const R=g.rel;return R.law[rt]??=defaultLaw();}
 const peekLaw=(g:any,rt:string)=>g.rel?.law?.[rt]||null;
 export function isOfficial(g:any,law:any,d:number){if(!law||d<0)return false;if(law.mode==='multi')return law.many.some((x:number)=>law.fam?rootOf(g,x)===rootOf(g,d):x===d);return law.off>=0&&(law.fam?rootOf(g,law.off)===rootOf(g,d):law.off===d);}
-export function statusOf(g:any,rt:string,d:number){const law=peekLaw(g,rt);if(!law)return 'tolerated';if(law.st[d])return law.st[d];if(isOfficial(g,law,d))return 'official';
+export function statusOf(g:any,rt:string,d:number){const law=peekLaw(g,rt);if(!law)return 'tolerated';if(isOfficial(g,law,d))return 'official';if(law.st[d]&&law.st[d]!=='official')return law.st[d];
  switch(law.mode){case 'neutral':return 'recognized';case 'multi':return 'recognized';case 'official':return law.off>=0&&rootOf(g,law.off)===rootOf(g,d)?'recognized':'tolerated';
   case 'exclusive':return law.off>=0&&perceive(g,law.off,d)>=.5?'tolerated':'restricted';default:return 'tolerated';}}
 const STF:Record<string,number>={official:1.3,recognized:1,tolerated:.85,restricted:.4,illegal:.1};
@@ -273,11 +273,13 @@ export function setStateReligion(s:any,rt:string,mode:string,off:number,fam=fals
  if(was!==law.off){R.ver++;log(s,law.off>=0?law.off:was,`${realmName(s.world,g,rt)} ${law.off>=0?`made ${g.faiths[law.off].name}${law.fam?' and all its branches':''} its state religion`:'gave up its state religion'}.`);}
  return law.off>=0?`${MODES[mode]}: ${g.faiths[law.off].name}${law.fam?' (the whole family of the faith)':''}.`:MODES[mode]+'.';}
 export function setStatus(s:any,rt:string,d:number,st:string){const g=s.sim.game,law=lawOf(g,rt);if(!STATUSES.includes(st))throw Error('Unknown status');if(st==='official'&&!isOfficial(g,law,d))throw Error('Make it the state religion to make it official.');
- if(isOfficial(g,law,d)&&st!=='official')throw Error('The state religion cannot be restricted. Change the state religion first.');law.st[d]=st;g.rel.ver++;
+ if(isOfficial(g,law,d)&&st!=='official')throw Error('The state religion cannot be restricted. Change the state religion first.');if(st==='official')delete law.st[d];else law.st[d]=st;g.rel.ver++;
  if(st==='illegal'||st==='restricted')for(const rt2 of new Set(s.world.provinces.map((_:any,i:number)=>sovereign(s.world,i))) as Set<string>)if(rt2!==rt&&realmFaith(s,rt2)===d)addOpinion(g,rt2,rt,st==='illegal'?-15:-5);
  return `${g.faiths[d].name} is now ${STATUS_TEXT[st].toLowerCase()} in your country.${st==='illegal'?' Its followers will not vanish: some convert, some hide their faith, some resist.':''}`;}
 export function setReg(s:any,rt:string,k:string,v:string){const law=lawOf(s.sim.game,rt);if(!REGS[k]||!REGS[k].opts.includes(v))throw Error('Unknown rule');law.regs[k]=v;return `${REGS[k].label}: ${v}.`;}
-export function setIdentityLaw(s:any,rt:string,dim:number,k:number,st:string){const law=lawOf(s.sim.game,rt);if(!ID_STATUSES.includes(st))throw Error('Unknown status');const L=dim===1?law.lang:law.cult;if(st==='permitted')delete L[k];else L[k]=st;
+export function setIdentityLaw(s:any,rt:string,dim:number,k:number,st:string){if(dim!==0&&dim!==1)throw Error("Only language and culture have identity laws.");
+ if(!Number.isInteger(k)||k<0||k>=20)throw Error("Unknown group.");
+ const law=lawOf(s.sim.game,rt);if(!ID_STATUSES.includes(st))throw Error('Unknown status');const L=dim===1?law.lang:law.cult;if(st==='permitted')delete L[k];else L[k]=st;
  const nm=identityNames(s.world,dim)[k];return `The ${nm} ${dim===1?'language':'culture'} is now ${st} in your country.${st==='illegal'?' It will fade slowly, and its people resent it.':''}`;}
 export function convertRuler(s:any,rt:string,d:number){const g=s.sim.game,R=ensureRel(s);if(!g.faiths[d]||g.faiths[d].extinct)throw Error('No such faith');R.pers[rt]={id:rulerOf(s,rt)?.id??0,d};R.ver++;log(s,d,`The ruler of ${realmName(s.world,g,rt)} took up ${g.faiths[d].name}.`);return `You now follow ${g.faiths[d].name}. Your state religion and your people are unchanged.`;}
 
@@ -547,18 +549,18 @@ export function* faithSteps(s:any,month:number):Generator<void,void,void>{const 
   const press:Record<string,number>={},nb=adj[i]||[];for(const j of nb){const Fj=R.f[j];for(const k in Fj)press[k]=(press[k]||0)+Fj[k]/nb.length;}
   for(const j of [i,...nb])for(const k of seatAt[j]||[])if((R.f[j][k]||0)>0)press[k]=(press[k]||0)+.3;
   if(off[rt]!==undefined){press[off[rt]]=(press[off[rt]]||0)+(law.regs.fund==='state'?.3:.1)+(law.regs.edu==='state'?.1:0);}
-  for(const k in press){const d=+k,f=g.faiths[d];if(!f||f.extinct)continue;const amt=.011*press[k]*(prest[d]??1)*(STF[statusOf(g,rt,d)]??1)*(1.1-dv*.5);if(amt>1e-6)convert(s,i,d,amt);}
+  for(const k in press){const d=+k,f=g.faiths[d];if(!f||f.extinct)continue;const amt=.011*press[k]*(prest[d]??1)*(STF[statusOf(g,rt,d)]??1)*(1.1-dv*.5);if(amt>1e-6)convert(s,i,d,amt*Math.max(0,1-(F[d]||0)));}
   // families and marriages draw minorities toward the faith of most of the town; folk believers join the organised faith
   const top=topFaith(g,i);if(top.d>=0&&top.share>=.5)for(const k of Object.keys(F)){const d=+k;if(d===top.d)continue;moveShare(g,i,d,top.d,F[d]*.0025*(.4+perceive(g,d,top.d))*(['restricted','illegal'].includes(statusOf(g,rt,d))?1.5:1));}
   if(top.d>=0)convert(s,i,top.d,Math.max(0,1-sum(F))*.012*(top.share+.1));
   // temples and mission houses keep small communities growing by themselves
   for(const k of Object.keys(F)){const key=i+':'+k,L=R.inst[key];if(!L)continue;const st=statusOf(g,rt,+k);if(st!=='illegal'&&st!=='restricted')convert(s,i,+k,.004*Math.min(2,L)*(1-(F[k]||0)));R.inst[key]=L*(st==='illegal'?.9:.995);if(R.inst[key]<.02)delete R.inst[key];}
-  // the law: forbidden faiths are given up slowly (converts to the official faith, or hidden away to folk practice)
-  if(law){for(const k of Object.keys(F)){const d=+k,st=statusOf(g,rt,d);let rate=st==='illegal'?.018:st==='restricted'?.006:0;if(!isOfficial(g,law,d))rate+=law.regs.worship==='state'?.005:law.regs.worship==='regulated'?.002:0;
-    if(rate>0){const to=off[rt]!==undefined&&perceive(g,d,off[rt])>.15?off[rt]:-1;moveShare(g,i,d,to,(F[d]||0)*rate);}}}
+  // Only actual conversions change affiliation. Public concealment is tracked separately.
+  if(law){for(const k of Object.keys(F)){const d=+k,st=statusOf(g,rt,d);let rate=st==='illegal'?.005:st==='restricted'?.0015:0;if(!isOfficial(g,law,d))rate+=law.regs.worship==='state'?.0005:law.regs.worship==='regulated'?.0002:0;
+    if(rate>0){const to=off[rt];if(to!==undefined&&to!==d&&perceive(g,d,to)>.15)moveShare(g,i,d,to,(F[d]||0)*rate);}}}
   for(const k of Object.keys(F))if(F[k]*pop<.5)delete F[k];
   sync(g,i);}
- yield;identityLawsMonth(s,C);yield;
+ yield;identityLawsMonth(s,C);updateVisibility(s,C.owner);yield;
  missionsMonth(s,C);yield;
  disputesMonth(s,C);yield;
  aiFaithMonth(s,month,C);yield;aiCustody(s,month,C);yield;
@@ -572,11 +574,50 @@ export function* faithSteps(s:any,month:number):Generator<void,void,void>{const 
  if(month%12===0){R.prev={};for(const f of g.faiths)R.prev[f.id]=f.foll||0;}
  for(const k of Object.keys(R.feud)){R.feud[k]*=.97;if(R.feud[k]<.01)delete R.feud[k];}
  R.tot=C.tot;R.fam=C.fam;R.world=C.world;}
+// Fractions of each local community keeping their practice private.
+// These are rates, never additional residents. Old saves start with no recorded concealment.
+type Practice='faith'|'lang'|'cult';
+export function hiddenRate(g:any,i:number,kind:Practice,k:number):number{
+ return g.rel?.hiddenPractice?.[i]?.[kind]?.[k]??0;
+}
+function updateVisibility(s:any,owners:string[]){
+ const g=s.sim.game,R=g.rel,all=R.hiddenPractice??={};
+ for(let i=0;i<owners.length;i++){
+  const rt=owners[i],law=R.law[rt],p=s.world.provinces[i];
+  if(!law&&!all[i])continue;
+  const town=all[i]??{};
+  for(const kind of ['faith','lang','cult'] as const){
+   const faith=kind==='faith',arr=faith?R.f[i]:(p.populationShares||p.shares)[kind==='lang'?1:0];
+   const rates=town[kind]??{};
+   const keys=new Set([...Object.keys(rates),...Object.keys(faith?arr:law?.[kind]||{})]);
+   for(const k of keys){
+    if(!(arr?.[k]>0)){delete rates[k];continue;}
+    const status=faith?statusOf(g,rt,+k):law?.[kind]?.[k];
+    const worship=faith&&law&&!isOfficial(g,law,+k)?law.regs.worship:'free';
+    const target=status==='illegal'?.85:status==='restricted'?.35:worship==='state'?.3:worship==='regulated'?.1:0;
+    const old=rates[k]||0;
+    const next=old+(target-old)*(target>old?.2:.15);
+    if(next<.0001)delete rates[k];else rates[k]=next;
+   }
+   if(Object.keys(rates).length)town[kind]=rates;else delete town[kind];
+  }
+  if(Object.keys(town).length)all[i]=town;else delete all[i];
+ }
+}
+export function declaredShare(s:any,rt:string,kind:Practice,k:number){
+ const w=s.world,g=s.sim.game;
+ let total=0,open=0;
+ for(const i of realm(w,rt)){
+  const p=w.provinces[i],v=kind==='faith'?g.rel.f[i][k]:(p.populationShares||p.shares)[kind==='lang'?1:0]?.[k];
+  total+=p.population;open+=p.population*(v||0)*(1-hiddenRate(g,i,kind,k));
+ }
+ return open/Math.max(1,total);
+}
 function identityLawsMonth(s:any,C:any){const w=s.world,g=s.sim.game,R=g.rel;
  for(const rt of Object.keys(R.law)){const law=R.law[rt];const L:[number,Record<string,string>][]=[[1,law.lang],[0,law.cult]];if(!Object.keys(law.lang).length&&!Object.keys(law.cult).length)continue;
   for(const i of realm(w,rt))for(const [d,rules] of L){const ks=Object.keys(rules);if(!ks.length)continue;
    for(const key of ['populationShares','shares']){const arr=w.provinces[i][key]?.[d];if(!arr)continue;let to=-1,best=-1;for(let k=0;k<arr.length;k++)if(!rules[k]&&arr[k]>best){best=arr[k];to=k;}if(to<0)continue;
-    for(const k of ks){const v=arr[+k]||0;if(!v)continue;const mv=v*(rules[k]==='illegal'?.01:.003);arr[+k]-=mv;arr[to]+=mv;}}}}}
+    for(const k of ks){const v=arr[+k]||0;if(!v)continue;const mv=v*(rules[k]==='illegal'?.004:.0012);arr[+k]-=mv;arr[to]+=mv;}}}}}
 function missionsMonth(s:any,C:any){const w=s.world,g=s.sim.game,R=g.rel,pr=g.player&&!g.player.over?playerRoot(w,g):null;
  for(const m of R.m){if(m.status!=='active')continue;const f=g.faiths[m.d];if(!f||f.extinct){m.status='ended';m.why='the faith died out';continue;}if(!realm(w,m.by).length){m.status='ended';m.why='its sponsor is gone';continue;}
   const owner=sovereign(w,m.at),pol=policyFor(g,owner,m.by);

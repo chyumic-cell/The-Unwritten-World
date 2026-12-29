@@ -71,8 +71,9 @@ export function stepMonth(w    ,sim    ){
  for(let i=0;i<w.provinces.length;i++)if(sim.hunger?.[i])shock[i]+=sim.hunger[i];
  // 2. Named people: death, birth, marriage.
  const alive=sim.people.filter((p    )=>p.d===null),pools=new Map              (),living=w.provinces.map(()=>0);for(const p of alive)living[p.p]++;
+ /* the first ruler is not carried off by a chance fever before the campaign has properly begun */const G=sim.game,spared=G?.player&&!G.player.over&&day-(G.player.since??day)<360*3?sim.leaders[w.provinces[G.player.prov].id]?.id:-1;
  for(const p of alive){const a=age(sim,p),q=a<1?.12:a<5?.02:a<15?.004:.005+.00004*Math.exp(.1*a),extra=shock[p.p]?.04:0,m=1-Math.pow(1-q,1/12)+extra;
-  if(r()<m){p.d=day;named[p.p].deaths++;living[p.p]--;const cause=a>65?'old age':shock[p.p]?'the sickness':r()<.5?'fever':r()<.5?'an accident':'a wasting illness';
+  if(r()<m&&!(p.id===spared&&a<60)){p.d=day;named[p.p].deaths++;living[p.p]--;const cause=a>65?'old age':shock[p.p]?'the sickness':r()<.5?'fever':r()<.5?'an accident':'a wasting illness';
    addEvent(sim,day,'death',p.p,[p.id],`${p.n} ${p.f} died in ${w.provinces[p.p].name} aged ${Math.floor(a)} of ${cause}.`);if(p.sp>=0){const s=sim.people[p.sp-1];if(s&&s.d===null)s.sp=-1;}
    for(let k=0;k<w.provinces.length;k++)if(sim.leaders[w.provinces[k].id]?.id===p.id)elect(w,sim,k,false,'succession on death');}}
  // Children, grandchildren, brothers and sisters of sitting rulers are kept for political matches: they are not married off
@@ -105,7 +106,7 @@ export function clearFloor(w    ){if(w.floorCleared)return;w.floorCleared=true;f
 // last, through marriage over generations, its blood. A quarter at a time: a town that is seven tenths one people loses
 // about half its minority tongue in fifteen years, its minority customs in twenty, its minority descent in sixty.
 const BLEND=[.008,.012,.003];
-export function blendIn(w    ){for(const p of w.provinces)for(const key of ['populationShares','shares'])for(let d=0;d<3;d++){const v=p[key]?.[d];if(!v)continue;let k=0;for(let x=1;x<v.length;x++)if(v[x]>v[k])k=x;if(v[k]<.5||v[k]>=.999)continue;const r=BLEND[d]*(.5+v[k]);let moved=0;for(let x=0;x<v.length;x++)if(x!==k&&v[x]>0){const m=v[x]<.004?v[x]:v[x]*r;v[x]-=m;moved+=m;}v[k]+=moved;}}
+export function blendIn(w    ){for(const p of w.provinces)for(const key of ['populationShares','shares'])for(let d=0;d<3;d++){const v=p[key]?.[d];if(!v)continue;let k=0;for(let x=1;x<v.length;x++)if(v[x]>v[k])k=x;if(v[k]<.5||v[k]>=.999)continue;const r=BLEND[d]*(.5+v[k]);let moved=0;for(let x=0;x<v.length;x++)if(x!==k&&v[x]>0){const m=v[x]*r;v[x]-=m;moved+=m;}v[k]+=moved;}}
 export function stepQuarter(w    ,sim    ){blendIn(w);const adj=adjacency(w),r=rng(w.settings.seed+'/sim/quarter/'+Math.floor(sim.day/90)),L=sim.ledger;
  // the living of each district, in the order of the register, read once
  let homes                       =null;const at=(i       )=>{if(!homes){homes=new Map();for(const q of sim.people)if(q.d===null){const l=homes.get(q.p);if(l)l.push(q);else homes.set(q.p,[q]);}}return homes.get(i)||[];};
