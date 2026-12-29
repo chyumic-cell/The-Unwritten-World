@@ -26,6 +26,15 @@ export const isColonial=(s    ,i       ,cap       )=>{const w=s.world,L=landOf(w
 export function coloniesOf(s    ,rt       ){const w=s.world,g=s.sim.game,cap=capitalOf(w,g,rt),L=landOf(w),out=new Map                 (),all=realm(w,rt);for(const i of all)if(L[i]!==L[cap]&&isColonial(s,i,cap)){const l=out.get(L[i]);if(l)l.push(i);else out.set(L[i],[i]);}return out;}
 const goodsOf=(s    ,i       ,policy       )=>s.world.provinces[i].population*POLICY[policy].goods*(1+s.world.provinces[i].resources.reduce((t       ,r       )=>t+(RICH[r]||0),0))*clamp(s.sim.game.stab[i]/60,.2,1.2);
 const nm=(s    ,rt       )=>realmName(s.world,s.sim.game,rt);
+// How far the wish for independence moves in a month, and the reasons, largest first. The month itself and the page both ask here.
+export function driftOf(s    ,rt       ,provs         ,c                                               ){const w=s.world,g=s.sim.game,mine=realm(w,rt),P=POLICY[c.policy],pop=(l         )=>l.reduce((t,i)=>t+w.provinces[i].population,0);
+ const kin=provs.reduce((t,i)=>t+bondOf(w,g,i,s.sim.day).bond,0)/provs.length,share=pop(provs)/Math.max(1,pop(mine)),years=(s.sim.day-c.since)/YEAR;
+ const troops=ensureWar(g).armies.filter((a    )=>a.owner===rt&&provs.includes(a.at)).reduce((t       ,a    )=>t+a.str,0),watch=clamp(troops/Math.max(1,pop(provs)*.05),0,1);
+ // what they want shapes how fast the wish grows: content people drift slowly, citizens slower still
+ const wi=wishOf(s,rt,provs,{colony:true,policy:c.policy,since:c.since}),mood=(wi.want==='free'?1.3:wi.want==='stay'?.5:.8)*(c.citizens?.4:1);
+ const by=P.drift>0?P.drift*(1.3-kin)*(.7+share)*(1+Math.min(1,years/60))*(1-.6*watch)*mood:P.drift-(wi.want==='stay'?.1:0);
+ const F                  =P.drift>0?[[kin<.3?'they are strangers to you':'they feel closer to you',1.3-kin],[share>.3?'they are many beside your homeland':'they are few beside your homeland',.7+share],['ruled from afar for '+Math.floor(years)+' years',1+Math.min(1,years/60)],['your soldiers keep watch there',1-.6*watch],['they are citizens',c.citizens?.4:1]]:[];
+ return {by,want:wi.want,wi,why:F.filter(([,x])=>Math.abs(Math.log(x))>.04).sort((a,b)=>Math.abs(Math.log(b[1]))-Math.abs(Math.log(a[1]))).slice(0,3).map(([t])=>t)};}
 export function coloniesMonth(s    ){const sim=s.sim,g=sim.game,C=ensureColonies(g),r=rng(s.world.settings.seed+'/colonies/'+sim.day),pr=g.player&&!g.player.over?playerRoot(s.world,g):null,seen=new Set        ();
  const roots=[...new Set(s.world.provinces.map((_    ,i       )=>sovereign(s.world,i)))]            ;
  for(const rt of roots){const w=s.world,mine=realm(w,rt);if(mine.length<2)continue;const cap=capitalOf(w,g,rt),ld=sim.people[(sim.leaders[w.provinces[cap].id]?.id??0)-1];
@@ -34,11 +43,7 @@ export function coloniesMonth(s    ){const sim=s.sim,g=sim.game,C=ensureColonies
    const P=POLICY[c.policy];let goods=0;for(const i of provs){goods+=goodsOf(s,i,c.policy);if(c.policy==='extract')shift(g,i,-(.6));else{shift(g,i,((c.policy==='selfrule'?1.6:.8)));if(c.policy==='develop')g.works[i]+=.0008;}}
    c.goods=Math.round(goods);g.treasury[cap]+=c.goods;
    // the drift: how foreign they are, how big they have grown beside the homeland, and how long they have been ruled from afar
-   const kin=provs.reduce((t,i)=>t+bondOf(w,g,i,sim.day).bond,0)/provs.length,pop=(l         )=>l.reduce((t,i)=>t+w.provinces[i].population,0),share=pop(provs)/Math.max(1,pop(mine)),years=(sim.day-c.since)/YEAR;
-   const troops=ensureWar(g).armies.filter((a    )=>a.owner===rt&&provs.includes(a.at)).reduce((t       ,a    )=>t+a.str,0),watch=clamp(troops/Math.max(1,pop(provs)*.05),0,1);
-   // what they want shapes how fast the wish grows: content people drift slowly, citizens slower still
-   const wi=wishOf(s,rt,provs,{colony:true,policy:c.policy,since:c.since});c.want=wi.want;const mood=(wi.want==='free'?1.3:wi.want==='stay'?.5:.8)*(c.citizens?.4:1);
-   c.pull=clamp(c.pull+(P.drift>0?P.drift*(1.3-kin)*(.7+share)*(1+Math.min(1,years/60))*(1-.6*watch)*mood:P.drift-(wi.want==='stay'?.1:0)),0,100);
+   const D=driftOf(s,rt,provs,c);c.want=D.want;c.pull=clamp(c.pull+D.by,0,100);const wi=D.wi;
    // a colony that has come to want citizenship asks for it, without waiting to be angry
    if(wi.want==='citizens'&&!c.citizens&&c.pull<60&&(c.asked===undefined||sim.day-c.asked>=YEAR*6)&&sim.day-c.since>=YEAR*5){c.asked=sim.day;
     if(rt===pr)g.decisions.push({id:g.nextDecision++,kind:'colony',prov:cap,day:sim.day,deadline:sim.day+MONTH*2,status:'open',colony:key,text:`The colony of ${w.provinces[provs[0]].name} asks to be made citizens of your country. ${wishText(wi)}`,options:[
@@ -75,5 +80,5 @@ function makeCitizens(s    ,rt       ,c       ,provs         ){const g=s.sim.gam
  return `The people of ${w.provinces[provs[0]].name} are now citizens. Many will move to your great towns, and the wish to leave falls.`;}
 export function citizenColony(s    ,key       ){const g=s.sim.game,rt=g.player?playerRoot(s.world,g) :'',land=Number(key.split('@')[1]),provs=coloniesOf(s,rt).get(land),c=ensureColonies(g)[key];if(!provs||!c)throw Error('Not your colony');return makeCitizens(s,rt,c,provs);}
 export function freeColony(s    ,key       ){const g=s.sim.game;if(!g.player||!key.startsWith(playerRoot(s.world,g)+'@'))throw Error('Not your colony');return resolveColony(s,{colony:key},'free');}
-export function colonyView(s    ){const g=s.sim.game;if(!g.player||g.player.over)return [];const rt=playerRoot(s.world,g) ;return [...coloniesOf(s,rt)].map(([land,provs])=>{const key=rt+'@'+land,c=ensureColonies(g)[key]||{policy:'develop',pull:10,since:s.sim.day,goods:0};return {key,...c,wish:wishText(wishOf(s,rt,provs,{colony:true,policy:c.policy,since:c.since})),provs,name:s.world.provinces[provs.slice().sort((a,b)=>s.world.provinces[b].population-s.world.provinces[a].population)[0]].name,years:(s.sim.day-c.since)/YEAR,bond:provs.reduce((t,i)=>t+bondOf(s.world,g,i,s.sim.day).bond,0)/provs.length};});}
+export function colonyView(s    ){const g=s.sim.game;if(!g.player||g.player.over)return [];const rt=playerRoot(s.world,g) ;return [...coloniesOf(s,rt)].map(([land,provs])=>{const key=rt+'@'+land,c=ensureColonies(g)[key]||{policy:'develop',pull:10,since:s.sim.day,goods:0};const now=driftOf(s,rt,provs,c);return {key,...c,drift:now.by,why:now.why,choices:Object.keys(POLICY).map(policy=>({policy,coin:Math.round(provs.reduce((t,i)=>t+goodsOf(s,i,policy),0)),drift:driftOf(s,rt,provs,{...c,policy}).by})),wish:wishText(wishOf(s,rt,provs,{colony:true,policy:c.policy,since:c.since})),provs,name:s.world.provinces[provs.slice().sort((a,b)=>s.world.provinces[b].population-s.world.provinces[a].population)[0]].name,years:(s.sim.day-c.since)/YEAR,bond:provs.reduce((t,i)=>t+bondOf(s.world,g,i,s.sim.day).bond,0)/provs.length};});}
 export function validateColonies(g    ){const e         =[];for(const [k,c] of Object.entries(g.colonies||{})       )if(!POLICY[c.policy]||!(c.pull>=0&&c.pull<=100))e.push('colony '+k);return e;}
