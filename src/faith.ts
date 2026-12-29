@@ -173,7 +173,7 @@ moveHooks.faith=carryFaith;
 // ---- realms, laws and rulers ------------------------------------------------------------------------------------------------
 export function defaultLaw(){return {mode:'none',off:-1,fam:false,many:[] as number[],st:{} as Record<string,string>,regs:{worship:'free',inst:'free',build:'free',edu:'free',fund:'free',appoint:'free',domestic:'free'} as Record<string,string>,foreign:'tolerate',per:{} as Record<string,string>,lang:{} as Record<string,string>,cult:{} as Record<string,string>};}
 export function lawOf(g:any,rt:string){const R=g.rel;return R.law[rt]??=defaultLaw();}
-const peekLaw=(g:any,rt:string)=>g.rel?.law?.[rt]||null;
+export const peekLaw=(g:any,rt:string)=>g.rel?.law?.[rt]||null;
 export function isOfficial(g:any,law:any,d:number){if(!law||d<0)return false;if(law.mode==='multi')return law.many.some((x:number)=>law.fam?rootOf(g,x)===rootOf(g,d):x===d);return law.off>=0&&(law.fam?rootOf(g,law.off)===rootOf(g,d):law.off===d);}
 export function statusOf(g:any,rt:string,d:number){const law=peekLaw(g,rt);if(!law)return 'tolerated';if(isOfficial(g,law,d))return 'official';if(law.st[d]&&law.st[d]!=='official')return law.st[d];
  switch(law.mode){case 'neutral':return 'recognized';case 'multi':return 'recognized';case 'official':return law.off>=0&&rootOf(g,law.off)===rootOf(g,d)?'recognized':'tolerated';

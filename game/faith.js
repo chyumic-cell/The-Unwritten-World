@@ -173,7 +173,7 @@ moveHooks.faith=carryFaith;
 // ---- realms, laws and rulers ------------------------------------------------------------------------------------------------
 export function defaultLaw(){return {mode:'none',off:-1,fam:false,many:[]            ,st:{}                         ,regs:{worship:'free',inst:'free',build:'free',edu:'free',fund:'free',appoint:'free',domestic:'free'}                         ,foreign:'tolerate',per:{}                         ,lang:{}                         ,cult:{}                         };}
 export function lawOf(g    ,rt       ){const R=g.rel;return R.law[rt]??=defaultLaw();}
-const peekLaw=(g    ,rt       )=>g.rel?.law?.[rt]||null;
+export const peekLaw=(g    ,rt       )=>g.rel?.law?.[rt]||null;
 export function isOfficial(g    ,law    ,d       ){if(!law||d<0)return false;if(law.mode==='multi')return law.many.some((x       )=>law.fam?rootOf(g,x)===rootOf(g,d):x===d);return law.off>=0&&(law.fam?rootOf(g,law.off)===rootOf(g,d):law.off===d);}
 export function statusOf(g    ,rt       ,d       ){const law=peekLaw(g,rt);if(!law)return 'tolerated';if(isOfficial(g,law,d))return 'official';if(law.st[d]&&law.st[d]!=='official')return law.st[d];
  switch(law.mode){case 'neutral':return 'recognized';case 'multi':return 'recognized';case 'official':return law.off>=0&&rootOf(g,law.off)===rootOf(g,d)?'recognized':'tolerated';
