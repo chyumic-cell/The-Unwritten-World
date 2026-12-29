@@ -511,3 +511,4 @@ body:not(.phone) #realm .pickRow{display:none}
 #findDo{width:100%;min-height:44px;font-size:16px;margin:0 0 8px;box-sizing:border-box}.found{display:block;width:100%;text-align:left;min-height:44px;margin:0 0 6px}
 /* who may come in */
 .ruleRow{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin:0 0 6px}.ruleRow button{min-height:52px;padding:4px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px}.ruleRow small{opacity:.8}.ruleRow .rule1{border-color:#7fb38a;background:rgba(80,140,95,.28)}.ruleRow .rule2{border-color:#d8b25a;background:rgba(190,140,40,.38)}.ruleSay{margin:0 0 8px}
+.forecast{margin:8px 0;padding:8px 10px;border-left:3px solid #c9a24a;background:rgba(255,255,255,.04)}.forecast.good{border-left-color:#6fa86f}.forecast.bad{border-left-color:#c9583f}.trSort{display:flex;gap:8px;align-items:center;margin:0 0 8px}.trSort select{flex:1;min-height:44px}

@@ -42,14 +42,15 @@ export function investigate(s    ,rt       ,seat       ){const g=s.sim.game,w=s.
 export function dismiss(s    ,rt       ,nodeId       ,forced=false){const w=s.world,g=s.sim.game,sim=s.sim,v=governors(w,g,rt).find((x    )=>x.id===nodeId);if(!v||v.crown)throw Error('That office has no governor of its own.');
  const a=actor(s,v.seat,v.provs);if(!a)throw Error('Nobody holds that office.');const S=g.sway;if(sim.day-(g.dismissedAt?.[rt]??-1e9)<MONTH*6&&!forced)throw Error('You dismissed a governor recently; the government needs time before another.');
  (g.dismissedAt??={})[rt]=sim.day;const ruler=person(s,capitalOf(w,g,rt))?.q,decree=!!g.decree?.[rt],ok=decree||forced||rng(w.settings.seed+'/dismiss/'+sim.day+nodeId)()<.45+(ruler?.sk?.[3]??5)*.04+(100-a.popular)/400+(a.seen>=6?.15:0);
- const others=governors(w,g,rt).filter((x    )=>!x.crown&&x.id!==nodeId).map((x    )=>person(s,x.seat)?.q).filter(Boolean);const shift=(d       )=>{for(const q of others){const o=officialOf(s,q);o.loyal=clamp(o.loyal+d,0,100);}};
- if(!ok){for(const i of v.provs)S[i]=clamp((S[i]||0)+15,0,99);officialOf(s,a.q).loyal=clamp(officialOf(s,a.q).loyal-25,0,100);shift(-3);return `${a.who} refused to go, and ${v.name} stood behind them. They are stronger for it, and they will not forget.`;}
+ const others=governors(w,g,rt).filter((x    )=>!x.crown&&x.id!==nodeId).map((x    )=>person(s,x.seat)?.q).filter(Boolean);const loyal=(d       )=>{for(const q of others){const o=officialOf(s,q);o.loyal=clamp(o.loyal+d,0,100);}};
+ if(!ok){for(const i of v.provs)S[i]=clamp((S[i]||0)+15,0,99);officialOf(s,a.q).loyal=clamp(officialOf(s,a.q).loyal-25,0,100);loyal(-3);return `${a.who} refused to go, and ${v.name} stood behind them. They are stronger for it, and they will not forget.`;}
  const out         =[`${a.who} was dismissed from ${v.name}.`];
- if(a.seen>=6){shift(2);for(const i of v.provs)shift(g,i,(4));out.push('People believed they were stealing and are glad (+4 stability there); the other officials take note.');}
- else if(a.seen<=3&&a.competence>=.55){shift(-6);out.push('They were thought honest and able: every other official wonders who is next (loyalty -6).');}
+ if(a.seen>=6){loyal(2);for(const i of v.provs)shift(g,i,(4));out.push('People believed they were stealing and are glad (+4 stability there); the other officials take note.');}
+ else if(a.seen<=3&&a.competence>=.55){loyal(-6);out.push('They were thought honest and able: every other official wonders who is next (loyalty -6).');}
  if(a.popular>=60){const d=Math.round((a.popular-50)/5);for(const i of v.provs)shift(g,i,-(d));out.push(`They were well liked there (-${d} stability).`);}
  if((v.sway||0)>=45){(g.exiles??=[]).push({id:a.q.id,rt,provs:v.provs,until:sim.day+YEAR*(3+Math.round(v.sway/25)),who:a.who,node:nodeId});out.push('They had power of their own and will keep working against you from outside the office for some years.');}
- for(const i of v.provs)S[i]=Math.min(S[i]||0,15);const home=a.q.p;a.q.p=-1;elect(w,sim,v.seat,false,'after the governor was dismissed');a.q.p=home; // the dismissed stand aside while a successor is chosen, then stay on as residentsconst nq=person(s,v.seat)?.q;if(nq)officialOf(s,nq).loyal=clamp(officialOf(s,nq).loyal+10,0,100);
+ for(const i of v.provs)S[i]=Math.min(S[i]||0,15);const home=a.q.p;a.q.p=-1;elect(w,sim,v.seat,false,'after the governor was dismissed');a.q.p=home; // the dismissed stand aside while a successor is chosen, then stay on as residents
+ const nq=person(s,v.seat)?.q;if(nq)officialOf(s,nq).loyal=clamp(officialOf(s,nq).loyal+10,0,100);
  return out.join(' ');}
 // Once a month: loyalty drifts, plots surface, and dismissed men with power keep stirring their old land.
 export function governanceMonth(s    ){const w=s.world,sim=s.sim,g=sim.game,pr=g.player&&!g.player.over?playerRoot(w,g):null,r=rng(w.settings.seed+'/officials/'+sim.day);
