@@ -34,7 +34,7 @@ export function missionMonth(s:any,rt:string,x:any,skill:number,done:(message:st
   if(!fragmentOnly(s,i))return done('The landing has already been identified.');
   if(++x.done<3)return;
   (g.knowledge[rt]??={})[i]=memoryAt(s,i);delete g.fragments[i];
-  return done(`Our diplomats reached ${w.provinces[i].name}. You can now talk to the local court.`);
+  return done(`Our diplomats reached ${w.provinces[i].name}. You can now talk to its rulers.`);
  }
  if(x.job==='embassy'){
   if(atWar(g,rt,host)||opinion(g,host,rt)<(x.open?0:25))
