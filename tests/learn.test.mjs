@@ -1,0 +1,15 @@
+// Rulers of other countries take up the way the player wins, and pay for it like anyone else.
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
+import {initGame,startCampaign,playerRoot,realm,sovereign,capitalOf,advanceGame,validateGame} from '../src/game.ts';
+import {lessonFrom,learned,studentsOf,plot,lessonOf,FIRST} from '../src/learn.ts';import {neighboursOfRealm} from '../src/war.ts';import {encode,decode} from '../src/persistence.ts';
+const s={world:generate({seed:'learn',count:100}),camera:{zoom:1,tilt:35,relief:1,panX:0,panY:0},view:{mode:'Terrain'},selected:'p0',home:null,point:null};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,5,{lead:'dynasty',succ:'eldest',defense:'levy'});const me=playerRoot(s.world,g);advanceGame(s,30);
+const war=(y,why,won)=>({id:900+y,a:me,b:'g99',start:y*360,end:y*360+200,why,open:false,score:won?60:-60,annexed:won?1:0,held:1});
+test('nothing is learned from a player who has shown nothing, or who loses',()=>{assert.equal(lessonFrom(s),null);const old=g.war.wars;g.war.wars=[war(1,'claim',true),war(3,'claim',false),war(5,'raid',false)];assert.equal(lessonFrom(s),null);g.war.wars=old;assert.equal(lessonOf(g),FIRST);});
+test('the lesson says how the player fights',()=>{const old=g.war.wars;g.war.wars=[war(1,'claim',true),war(4,'claim',true),war(7,'raid',true)];const L=lessonFrom(s);g.war.wars=old;assert.equal(L.wars,3);assert.equal(L.wins,3);assert.ok(Math.abs(L.claim-2/3)<.01);assert.equal(L.rest,3);assert.equal(L.towns,1);});
+test('some rulers learn, not all, and never the player',()=>{const roots=new Set(s.world.provinces.map((_,i)=>sovereign(s.world,i))),n=studentsOf(s).length;assert.ok(n>0&&n<roots.size*.8,`${n} of ${roots.size}`);assert.equal(learned(s,me),false);});
+test('a pupil pays for its papers, waits for them, then strikes a small neighbour',()=>{const rt=studentsOf(s).find(r=>neighboursOfRealm(s.world,r).length),near=neighboursOfRealm(s.world,rt),cap=capitalOf(s.world,g,rt);for(const i of realm(s.world,rt)){g.treasury[i]=50000;g.stab[i]=80;}
+ assert.equal(plot(s,rt,near,()=>1.1,0,()=>0),undefined,'not against an equal');assert.equal(plot(s,rt,near,()=>2,30,()=>0),undefined,'not while tired');
+ assert.equal(plot(s,rt,near,()=>2,0,()=>0),null);assert.ok(g.treasury[cap]<50000);const p=g.plans[rt];assert.ok(near.includes(p.foe)&&p.at>s.sim.day+300);assert.equal(plot(s,rt,near,()=>2,0,()=>0),null,'waits');
+ const day=s.sim.day;s.sim.day=p.at;assert.equal(plot(s,rt,near,()=>1,0,()=>0),null,'holds back when it is no longer stronger');assert.deepEqual(plot(s,rt,near,()=>2,0,()=>0),{strike:p.foe});assert.equal(g.plans[rt],undefined);s.sim.day=day;});
+test('the lesson and the plans are kept in the save, and years go by without a fault',()=>{g.lesson={...FIRST,rest:1};g.plans={};advanceGame(s,360*4);assert.deepEqual([...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)],[]);const t=decode(encode(s));assert.equal(t.sim.game.lesson.rest,1);assert.deepEqual(t.sim.game.plans,g.plans);});

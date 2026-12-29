@@ -708,3 +708,18 @@ A holy war needs a cause and support: a faith that feels like another religion, 
 Other courts set laws, send and answer missions, choose sides in disputes, back seats and candidates, press their neighbours, and occasionally declare holy wars, using the same rules as the player.
 
 Limits: there is no separate spread along trade routes; trade contact is approximated through neighbours and contact.
+
+## Settings you can feel (December 2026)
+
+Every public setting has a large result and a real price, and the bars on the Government screen show both, worked out by the same sums the month uses (`effectOf` and `effectOfTax` in budgets.ts). The same rules hold for every country.
+
+- **Settlers** (settlers.ts): full incentives bring up to a tenth of a town's people a year from other countries and from other towns of the realm, nearest and unhappiest places first, at 2 coin a head on top of the monthly cost. Citizenship by time brings about 3% a year, by birth 1%; taxes below 10% and paid housing bring some too. Nobody is created. War, unrest, hunger and a town with no homes left cut the number; an empty chest stops the paid ones.
+- **Services**: enough of a service is worth up to 14 calm (watch), 10 (festivals), 9 (relief), 8 (temples), 7 (courts) and 5 (radio), and twice the need of any of these does as much harm. People expect a decent government: 6 calm are taken off everywhere. Healers cut deaths by up to 36% and clean water by 24%; housing raises births by up to 30% and builds homes; markets add up to 35% to tax receipts, courts 15%, learning 55%, farms 15% and workshops 50%. A plain town with none of these pays 72% of the basic rate.
+- **Farms and workshops** end at the level that is paid for, in two or three years. Full farms add 60% to the harvest.
+- **Radio** makes mayors loyal, **temples** deepen the faith, **courts** cut what officials steal by up to 70%, and full **walls** make sieges three times as long.
+- **Taxes** above 15% cost 1.7 calm a point, and quality of life as well; below it they win 1.4 a point.
+- **Fields** can reach +50%; once there, no more coin is taken for them.
+
+## Rulers who learn from the player (src/learn.ts)
+
+Once the player has fought at least three wars of their own and won about two thirds of them, the game reads how: the share prepared with a claim, the years between wars, the size of the victims, the coin in the chest and what the towns were given. Clever rulers (intelligence and judgment) take the lesson up, more of them as the decades pass; it belongs to the ruler, so an heir may not have it. A pupil waits until it is rested, calm and has the coin, pays for papers on one small neighbour that looks at least a third weaker, waits over a year for them, and strikes with everyone if it is still stronger. It also leans its spending toward what the player pays for. Pupils see and pay no less than others, leave sworn friends alone, and may not attack the player in the first eight years. The lesson is kept on the device and handed to the next game; before there is one, a built-in lesson from a long campaign is used.

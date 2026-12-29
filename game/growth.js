@@ -36,7 +36,7 @@ const atWar=(s    ,rt       )=>openOf(ensureWar(s.sim.game).wars).some((x    )=>
 export function qolOf(s    ,i       ){const w=s.world,g=s.sim.game,G=ensureGrowth(s),p=w.provinces[i],x=p.population/Math.max(1,capacity(p)),rt=sovereign(w,i),W=ensureWar(g);
  const need=Math.max(1,p.population),months=g.food[i]/need,unfed=g.last?.[i]?.unfed||0,pl       =rt===playerRoot(w,g)?G.policy:G.ai?.[rt]||{farm:0,industry:0,settlers:0};
  const war=atWar(s,rt),occupied=W.occ[i]!==undefined,siege=W.armies.some((a    )=>a.at===i&&a.siege>0),fighting=W.armies.some((a    )=>a.at===i&&a.owner!==rt&&openOf(W.wars).some((z    )=>z.open&&(z.a===a.owner&&z.b===rt||z.b===a.owner&&z.a===rt)));
- const col=Math.round(78+clamp(x,0,1.6)*28+g.tax[i]*90+(war?10:0)+(unfed>0?14:0)+(occupied?12:0)-G.farmland[i]*12);
+ const col=Math.round(78+clamp(x,0,1.6)*28+g.tax[i]*220+(war?10:0)+(unfed>0?14:0)+(occupied?12:0)-G.farmland[i]*12);
  const company=g.business?.[rt],commercial=Math.min(10,(company?.lux||0)*2+Math.min(2,Math.max(0,(company?.imports||0)-(company?.lux||0)))+Math.floor((company?.firms||0)/3));
  const parts       =[{label:'Imported goods and company jobs',v:commercial},{label:'Jobs and industry',v:Math.round(G.industry[i]*16)},
   {label:'Food',v:Math.round(clamp((months-2)*2,-6,6)-unfed/need*60)},
@@ -46,8 +46,10 @@ export function qolOf(s    ,i       ){const w=s.world,g=s.sim.game,G=ensureGrowt
   ...PROGRAMMES.filter(q=>(pl[q.key]||0)>0&&q.pull[pl[q.key]]).map(q=>({label:q.label,v:q.pull[pl[q.key]]})),...qolParts(s,i)];
  const safety=(war?-16:0)+(occupied?-26:0)+(siege?-12:0)+(fighting?-8:0)-Math.round((g.worn?.[i]||0)*.2);
  parts.push({label:safety?'War and danger':'Safety',v:safety||4});
- const score=Math.round(clamp(50+parts.reduce((t,q)=>t+q.v,0),0,100));
+ const score=Math.round(clamp(BASE+parts.reduce((t,q)=>t+q.v,0),0,100));
  return {score,col,parts,war:war||occupied};}
+// where the score starts: set so that an ordinary town of the age is 'good', and there is room above it and below
+const BASE=36;
 export const qolWord=(n       )=>n>=80?'Excellent':n>=65?'Good':n>=50?'Fair':n>=35?'Poor':'Grim';
 // One month: pay the subsidies, let farms and industry grow, then let people move toward better places.
 // Other courts fund the same programmes. A court that sits on coin spends it down over about four years, with a third of
@@ -62,7 +64,9 @@ export function growthMonth(s    ){const w=s.world,g=s.sim.game,sim=s.sim,G=ensu
  for(let i=0;i<n;i++){const pop=w.provinces[i].population,on=mine.has(i)?G.policy:G.ai[sovereign(w,i)]||null;let f=0,d=0;
   if(on){const cost=Math.round(pop*unitCost(on));if(cost>0){const k=!mine.has(i)&&g.treasury[i]<cost?capitalOf(w,g,sovereign(w,i)):i;/* other courts pay from the capital's chest where a district has none */if(g.treasury[k]>=cost){g.treasury[k]-=cost;f=on.farm||0;d=on.industry||0;if(g.last?.[k]){g.last[k].works=(g.last[k].works||0)+cost;g.last[k].close-=cost;}/* the ledger of whichever town paid */}else if(mine.has(i))lapsed=true;}}
   if(g.budgets){f=3*(g.budgets.stock.farms?.[i]||0);d=3*(g.budgets.stock.industry?.[i]||0);}/* the player's farms and workshops are paid through the budget bars */
-  G.farmland[i]=clamp(G.farmland[i]+.01*f-.002,0,1);G.industry[i]=clamp(G.industry[i]+.01*d-.002,0,1);/* trade builds workshops by itself, up to half the way */{const tj=Math.min(.5,(g.tradeSum?.[i]||0)*.06);if(G.industry[i]<tj)G.industry[i]=Math.min(tj,G.industry[i]+.004);}}
+  // what is paid for is what a town ends up with: farms and workshops are built up in two or three years and fall away in about ten
+  const toward=(now       ,aim       )=>clamp(aim>now?Math.min(aim,now+Math.max(.006,(aim-now)*.07)):Math.max(aim,now-.008),0,1);
+  G.farmland[i]=toward(G.farmland[i],f/3);G.industry[i]=toward(G.industry[i],Math.max(d/3,Math.min(.5,(g.tradeSum?.[i]||0)*.06)));/* trade builds workshops by itself, up to half the way */}
  G.lapsed=lapsed;
  for(let i=0;i<n;i++)G.qol[i]=qolOf(s,i).score;
  const L=sim.ledger,net=new Array(n).fill(0);

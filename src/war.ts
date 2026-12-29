@@ -1,5 +1,5 @@
 import {openOf,livingIn} from './desk.ts';
-import {holyView,holyDeclared} from './faith.ts';import {wallsK} from './budgets.ts';import {bondOf} from './bonds.ts';
+import {holyView,holyDeclared} from './faith.ts';import {wallsK} from './budgets.ts';import {learned,plot} from './learn.ts';import {bondOf} from './bonds.ts';
 import {note} from './trace.ts';
 import {citShare,draftKeen,draftCitizens} from './citizens.ts';import {armRecruits,gearPower,gearPace,aiMotor} from './goods.ts';
 import {conquered,subjectOf,garrison,corruption} from './offices.ts';
@@ -129,7 +129,7 @@ export function declareWar(s:any,aRoot:string,bRoot:string,why:string,viaAlly=fa
    for(const i of realm(w,aRoot))g.stab[i]=clamp(g.stab[i]-4,0,100);if(g.player&&!g.player.over&&aRoot===playerRoot(w,g)){g.player.infamy=(g.player.infamy||0)+20;notify(g,sim,'treaty',capitalOf(w,g,aRoot),`You broke the truce with ${realmName(w,g,bRoot)} before it ended. Your word is worth less now: other countries are slower to sign treaties and pacts with you, and your own people call it an unjust war (-4 stability).`);}}}
  if(g.player&&!g.player.over&&aRoot===playerRoot(w,g)){g.treaties??={};if((g.treaties[bRoot]||0)>sim.day){delete g.treaties[bRoot];g.player.infamy=(g.player.infamy||0)+25;for(const o of neighboursOfRealm(w,aRoot))addOpinion(g,o,aRoot,-15);notify(g,sim,'treaty',capitalOf(w,g,aRoot),'You broke your treaty of friendship. Every neighbouring country thinks less of your word.');}}
  if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why==='claim'&&!hasClaim(s,bRoot))throw Error('You have no claim to any of their land.');if(why==='seat'&&!seatClaim(s,aRoot,bRoot))throw Error('You do not hold the town they are named after.');outrage(s,bRoot,why==='agreed'||why==='claim'||why==='seat');}
- const wr={id:W.nextWar++,a:aRoot,b:bRoot,start:sim.day,why,score:0,open:true,warscore:0,battlesA:0,battlesB:0,great:isGreat(w,aRoot)&&isGreat(w,bRoot)};W.wars.push(wr);cheered(s,aRoot,bRoot,6,true);
+ const wr={id:W.nextWar++,a:aRoot,b:bRoot,start:sim.day,why,score:0,open:true,warscore:0,battlesA:0,battlesB:0,great:isGreat(w,aRoot)&&isGreat(w,bRoot),held:realm(w,bRoot).length};W.wars.push(wr);cheered(s,aRoot,bRoot,6,true);
  const ca=capitalOf(w,g,aRoot),cb=capitalOf(w,g,bRoot);addEvent(sim,sim.day,'war',ca,[],`${w.provinces[ca].name} declared war on ${w.provinces[cb].name} over ${CAUSES[why]||why}.`);
  for(const r of [aRoot,bRoot]){const c=capitalOf(w,g,r);if(g.player&&!g.player.over&&r===playerRoot(w,g)){notify(g,sim,'war',c,`${w.provinces[ca].name} is at war with ${w.provinces[cb].name} over ${CAUSES[why]||why}.`);if(r===bRoot&&aRoot!==bRoot)g.notices[g.notices.length-1].urgent=true;}}
  if(g.player&&!g.player.over&&bRoot===playerRoot(w,g))warOnPlayerLater(s,aRoot,CAUSES[why]||why);
@@ -376,7 +376,12 @@ export function aiWar(s:any,month:number,only?:string){const closed=(()=>{const 
   // a conqueror's neighbours who have come to hate it join in against it, even while it is busy elsewhere
   if(!isPlayer&&pr&&sim.day>=YEAR*8&&neighboursOfRealm(w,rt).includes(pr)&&opinion(g,rt,pr)<=-40&&!atWar(g,rt,pr)&&!recentWar(g,rt,pr,sim.day)&&strength(rt)>guess(rt,pr)*.25&&r()<.06){note('warWhy',{a:rt,b:pr,mine:Math.round(strength(rt)),theirsAsSeen:Math.round(guess(rt,pr)),opinion:opinion(g,rt,pr),reason:'hates the player'});try{declareWar(s,rt,pr,'ambition');addOpinion(g,rt,pr,10);}catch{}continue;}
   // conquerors snowball: ambitious, bold and ruthless rulers fight often, and a realm that won lately keeps going; cautious realms rarely start wars
-  if(isPlayer||war)continue;const dice=r();/* most courts have no war in mind this month: the dice are thrown first, and only a court that might march looks around */
+  if(isPlayer||war)continue;
+  // a ruler who has learned from the player prepares one war at a time (learn.ts)
+  if(!only&&learned(s,rt)){const near=neighboursOfRealm(w,rt),mine0=strength(rt),r2=rng(w.settings.seed+'/plot/'+month+'/'+rt),L=landOf(w),home=new Set(realm(w,rt).map((i:number)=>L[i]));
+   const act=plot(s,rt,near,o=>closed&&!!g.coalition?.members.includes(o)&&g.coalition.members.includes(rt)||lordOf(g,o)===rt||lordOf(g,rt)===o||o===pr&&sim.day<YEAR*8||recentWar(g,rt,o,sim.day)||(g.guards||[]).some((x:any)=>x.until>sim.day&&(x.a===rt&&x.b===o||x.b===rt&&x.a===o))?0:mine0/Math.max(1,guess(rt,o))/(realm(w,o).some((i:number)=>home.has(L[i]))?1:1.4)/(o===pr?1.25:1),worn(rt),r2);
+   if(act){note('warWhy',{a:rt,b:act.strike,why:'claim',mine:Math.round(mine0),theirsAsSeen:Math.round(guess(rt,act.strike)),reason:'learned from the player'});try{declareWar(s,rt,act.strike,'claim');muster(s,rt);}catch{}continue;}if(act===null)continue;}
+  const dice=r();/* most courts have no war in mind this month: the dice are thrown first, and only a court that might march looks around */
   const won=winners.has(rt),zeal=(ld?(ld.tr.includes(0)?.006:0)+(ld.tr.includes(7)?.004:0)+(ld.tr.includes(3)?.004:0)-(ld.tr.includes(8)?.003:0)-(ld.tr.includes(1)?.002:0):0);
   if(dice>.003+Math.max(0,zeal)*2.5+.25/* the most all the reasons below could add up to */)continue;
   const overseas=(a:string,b:string)=>{const L=landOf(w),there=new Set(realm(w,b).map((i:number)=>L[i]));return !realm(w,a).some((i:number)=>there.has(L[i]));};
