@@ -174,7 +174,7 @@ function scheduleRebuild(delay=110,throttle=false){if(rebuildTimer&&throttle)ret
 function zoom(factor:number,anchor?:{x:number;y:number}){
  const cam=state.camera,cv=$('map'),x=anchor?.x??cv.clientWidth/2,y=anchor?.y??cv.clientHeight/2;
  const localX=(x-renderer.ox)/renderer.scale,localY=(y-renderer.oy)/renderer.scale;
- cam.zoom=Math.max(.55,Math.min(10*W/360,cam.zoom*factor));
+ cam.zoom=Math.max(.55,Math.min(10*W/360,cam.zoom*factor));$('plus').disabled=cam.zoom>=10*W/360-1e-6;$('minus').disabled=cam.zoom<=.5501;$('plus').title=$('plus').disabled?'This is as close as it gets':'Zoom in';$('minus').title=$('minus').disabled?'This is as far as it gets':'Zoom out';
  renderer.view(cv.clientWidth,cv.clientHeight);
  cam.panX+=x-(renderer.ox+localX*renderer.scale);cam.panY+=y-(renderer.oy+localY*renderer.scale);
  if(cam.zoom<=1){cam.panX*=.5;cam.panY*=.5;}
@@ -201,6 +201,8 @@ $('minimap').onpointerdown=(e:PointerEvent)=>{miniDrag=true;$('minimap').setPoin
 $('minimap').onkeydown=(e:KeyboardEvent)=>{if(e.key==='Enter')$('reset').click();};
 $('generateOpen').onclick=openForm;
 onWorld(async({settings,tone,tour})=>{status('Making your world: land, rivers, provinces and people…');await new Promise(r=>setTimeout(r,40));try{wantTour=tour;startTone=tone;const w=generate(settings);setSpeed(0);state=placeStart(adopt(firstState(w)),tone);sightSig='';forgetNews();refresh();clockUi(true);realmUi.fresh();renderer.focus();const ph=document.body.classList.contains('phone');showInspector(!w.settings.demo&&!ph);if(ph){for(const [id,x] of [['realm','realmClose'],['chronicle','chronicleClose'],['mapOptions','optionsClose']])if(!$(id).hidden)$(x).click();guide();clearSheet();renderer.draw();}autosave();status(`Your new world is ready: ${w.provinces.length} provinces${w.settings.demo?', demonstration data':', every town on its own'}.`);if(inHurry()&&!w.settings.demo)realmUi.quickFound();}catch(e:any){status(e.message,true);}});
+/* larger words in every window, kept on this device */
+const textSize=(n:number)=>{document.body.style.setProperty('--words',String([1,1.12,1.25][n]||1));$('textSize').value=String(n);try{localStorage.setItem('words',String(n));}catch{}};$('textSize').onchange=()=>textSize(Number($('textSize').value));{let n=0;try{n=Number(localStorage.getItem('words')||0);}catch{}textSize(n);}
 $('save').onclick=async()=>{try{finishDay();if(!worthSaving()){status('Choose a town to rule first; then there is something to save.',true);return;}await saveLocal(encode(state),slotNow('hand'));status('Game saved. You can come back to this moment under Load.');}catch(e:any){status('Save failed: '+e.message,true);}};
 $('load').onclick=async()=>{setSpeed(0);$('tools').close();try{const key=await pickSave(await slots(),()=>{});if(!key)return;clearTimeout(autosaveTimer);packing=null;finishDay();/* the game in hand is stored before another takes its place */const text=await loadLocal(key);if(worthSaving())await saveLocal(encode(state),slotNow('auto'));state=adopt(decode(text));enter();autosave();status('Your saved game is open.');}catch(e:any){status(e.message,true);}};
 $('workshop').hidden=!query.has('dev');$('demoAsk').hidden=!query.has('dev');

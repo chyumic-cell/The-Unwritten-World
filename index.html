@@ -19,7 +19,7 @@
         <img class="menuWide" src="art/menu-wide.webp" width="1672" height="941" alt="A survivor with a blond braid, a red beard and blue face paint, a rifle slung on his back, before a ruined city at sunset">
         <img class="menuLand" src="art/menu-land.webp" alt=""><img class="menuMan" src="art/menu-man.webp" width="844" height="1041" alt="">
         <div id="menuMain" class="menuButtons"><button id="tNew" class="hot" disabled><span>Play new game</span></button><button id="tLoad" disabled><span>Load saved game</span></button></div>
-        <div id="menuLoad" class="menuButtons" hidden><button id="tLast" class="hot"><span>My last game</span></button><button id="tMore" hidden><span>Other games</span></button><button id="tFile"><span>Open a file</span></button><button id="tBack"><span>Back</span></button></div></div>
+        <div id="menuLoad" class="menuButtons" hidden><p id="loadNote" hidden>No saved games in this browser yet. If you kept one as a file, open it here.</p><button id="tLast" class="hot"><span>My last game</span></button><button id="tMore" hidden><span>Other games</span></button><button id="tFile"><span>Open a file</span></button><button id="tBack"><span>Back</span></button></div></div>
       <p id="titleSay" role="status"></p>
     </section>
     <header>
@@ -32,7 +32,7 @@
         <div class="stats" id="stats"></div>
         <div class="speeds" role="group" aria-label="Time controls"><button id="pause" class="active" aria-label="Pause" title="Pause (Space)">⏸︎</button><button data-speed="1" aria-label="Slow" title="Slow · a year in 12 minutes">▶</button><button data-speed="2" aria-label="Medium" title="Medium · a year in 4 minutes">▶▶</button><button data-speed="3" aria-label="Fast" title="Fast · a year in two minutes">▶▶▶</button><button data-speed="4" aria-label="Fastest" title="Fastest · a year in one minute">▶▶▶▶</button><button id="skip" aria-label="Skip ahead" title="Skip ahead until something needs you (N)">⏭︎</button></div>
       </div><button id="menuToggle" aria-expanded="false" aria-controls="mainMenu">Menu</button>
-      <nav id="mainMenu"><button id="howto" class="gold">How to play</button><button id="tourOpen">Guided tour</button><button id="generateOpen">New game</button><button id="save" title="Keep this moment; autosaves never overwrite it">Save</button><button id="load" title="Your saved games">Load</button><button id="more" title="Save to a file, or open one">Save files</button><button id="sound" title="Music and sound effects">Sound: on</button><button id="toTitle" title="Saves first">Main menu</button></nav>
+      <nav id="mainMenu"><button id="howto" class="gold">How to play</button><button id="tourOpen">Guided tour</button><button id="generateOpen">New game</button><button id="save" title="Keep this moment; autosaves never overwrite it">Save</button><button id="load" title="Your saved games">Load</button><button id="more" title="Save to a file, or open one">Save files</button><label class="wordsPick">Text size <select id="textSize"><option value="0">Normal</option><option value="1">Large</option><option value="2">Larger</option></select></label><button id="sound" title="Music and sound effects">Sound: on</button><button id="toTitle" title="Saves first">Main menu</button></nav>
     </header>
     <main>
       <section class="atlas">
@@ -209,7 +209,7 @@
     <dialog id="confirmation">
       <h2>Review reorganization</h2>
       <p id="preview"></p>
-      <p class="muted">This Phase 1 sandbox validates territory and history. Personnel, finances, laws and unrest are not simulated yet.</p>
+      <p class="muted">This changes only the map of this demonstration.</p>
       <div class="actions"><button id="applyCommand" class="gold">Apply change</button><button id="cancelCommand">Cancel</button></div>
     </dialog>
     <noscript>Blood &amp; Border needs JavaScript. Please turn it on in your browser and reload the page.</noscript>

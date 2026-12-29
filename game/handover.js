@@ -48,4 +48,4 @@ export function giveTown(s    ,prov       ,to       ){const w=s.world,sim=s.sim,
  g.held??={};g.held[prov]=sovereign(s.world,prov);(g.past[prov]??=[]).push({r:me,ruler:rulerOf(s,me),until:sim.day,name:realmName(s.world,g,me)});
  return text;}
 // Lines for a court's page: what it remembers of you.
-export function memoriesOf(s    ,rt       ){const w=s.world,g=s.sim.game,me=playerRoot(w,g);return (g.deeds||[]).filter((d     )=>d.to===rt&&d.by===me).map((d     )=>`You ${d.back?'gave back':'gave'} ${w.provinces[d.prov].name} in year ${year(d.day)}${d.back&&rulerOf(s,rt)===d.ruler?'; the same ruler still remembers it':''}.`);}
+

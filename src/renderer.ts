@@ -10,7 +10,7 @@ import {LADDER,styleFor,isHigh,borderStyles,simplifyLine,sharedArcs,loopsAround,
 const arcMemo=new WeakMap<any,Arc[]>();
 import {W,H,setGrid,setWrap,wrapOf,WRAP,wdx,wdy,clamp,lerp,sample,palette,rgb,nationalColor,neighbors,rng} from './core.ts';
 import {localShares,similarity,referencePopulation} from './world.ts';
-import {root,chain,borderTier} from './politics.ts';import {realm,playerRoot} from './game.ts';
+import {root,chain,borderTier} from './politics.ts';import {realm,playerRoot,sovereign} from './game.ts';
 import {siteOf} from './cities.ts';import {SEATS,placed} from './council.ts';import {deposits,COLOURS} from './goods.ts';
 import {ground} from './ground.ts';
 import {WAYS} from './ways.ts';import {drawHost,figuresFor,figureTime} from './troops.ts';
@@ -233,6 +233,7 @@ export class Renderer{
   {const mk=this.colorKey+this.fogKey;if(this.miniKey!==mk||this.miniOf!==w){yield* this.paintMini(w);yield;this.miniKey=mk;this.miniOf=w;}}this.timing={colorsAndSetup:Math.round(t0-start),terrain:Math.round(t1-t0),scene:Math.round(t2-t1),mini:Math.round(performance.now()-t2)};
   // Border paths in map-pixel space; drawn live so line weight and dot spacing stay constant in screen pixels.
   const paths:Record<string,Path2D>={};let turn=0;
+  const gf=this.state.sim?.game,meR=gf?.player&&!gf.player.over?playerRoot(w,gf):null,today=this.state.sim?.day??0,pact=new Set<string>();for(const x of gf?.guards||[])if(x.until>today){pact.add(x.a+'|'+x.b);pact.add(x.b+'|'+x.a);}for(const x of gf?.wards||[]){pact.add(x.lord+'|'+x.ward);pact.add(x.ward+'|'+x.lord);}for(const [r,t] of Object.entries(gf?.treaties||{}))if((t as number)>today&&meR){pact.add(meR+'|'+r);pact.add(r+'|'+meR);}const pals=(a:string,b:string)=>pact.has(a+'|'+b);
   const between=new Map<string,Arc[]>();for(const r of this.arcs(w)){const k=r.a+':'+r.b,l=between.get(k);if(l)l.push(r);else between.set(k,[r]);}
   if(v.borders!=='Off')for(const e of w.edges){if(++turn%60===0)yield;
    const vs=this.sight;if(vs&&!vs.lv[e.a]&&!vs.lv[e.b])continue;
@@ -241,7 +242,7 @@ export class Renderer{
    if(v.borders==='Countries'&&type!=='country')continue;
    if(v.borders==='Major divisions'&&['internal','province'].includes(type))continue;
    if(v.borders==='Selected depth'){const a=chain(w,w.provinces[e.a].id).reverse(),b=chain(w,w.provinces[e.b].id).reverse();if(a[Math.min(v.depth,a.length-1)]===b[Math.min(v.depth,b.length-1)])continue;}
-   const path=paths[type]??=new Path2D();
+   const at=type==='country'&&pals(sovereign(w,e.a),sovereign(w,e.b))?'friend':type,path=paths[at]??=new Path2D();
    for(const r of between.get(e.a+':'+e.b)||[])this.trace(path,r.points);
   }
   this.models={town:this.sprite('town',24),trees:this.sprite('pines',18),ruin:this.sprite('ruin',18)};
@@ -521,6 +522,7 @@ export class Renderer{
   for(const kc of copies){c.save();c.translate(this.ox+kc*W*3*this.scale,this.oy);c.scale(this.scale,this.scale);c.lineCap='round';c.lineJoin='round';
   this.paintOutlines(c,bf);
   // International borders get a soft dark halo so they read over any terrain; finer lines stay dotted.
+  {const soft=this.borderPaths.friend;if(soft){c.setLineDash([]);c.lineWidth=1.7*bf/this.scale;c.strokeStyle='rgba(18,16,14,.62)';c.stroke(soft);}}/* friends share a thin line, strangers a heavy one */
   const halo=this.borderPaths.country;if(halo&&!st.flat){c.lineWidth=5.5*bf/this.scale;c.strokeStyle='rgba(10,12,12,.22)';c.setLineDash([]);c.stroke(halo);}
   for(const [kind] of LADDER){const path=this.borderPaths[kind];if(!path)continue;const style=styleFor(kind,st.border);const inner=kind==='province'||kind==='internal',lw=inner?Math.max(style.width*bf,kind==='internal'?1.5:1.2):0;if(!st.flat&&inner&&!st.border?.[kind]){c.save();c.setLineDash([]);c.lineWidth=(lw+1.4)/this.scale;c.strokeStyle='rgba(8,10,10,.55)';c.stroke(path);c.restore();} // districts: a soft dark edge under a light dash, so they read on snow and on forest alike
    /* district lines keep a readable thickness however many provinces share the map */c.lineWidth=(inner?lw:style.width*bf)/this.scale;if(false){c.save();c.setLineDash([]);c.globalCompositeOperation='lighter';for(const [m,a] of [[9,.1],[5,.2]]){c.lineWidth=m*bf/this.scale;c.strokeStyle=`rgba(60,190,255,${a})`;c.stroke(path);}c.restore();c.lineWidth=style.width*bf/this.scale;}

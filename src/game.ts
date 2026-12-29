@@ -309,7 +309,6 @@ function expireAndAuto(s:any){const w=s.world,sim=s.sim,g=sim.game;
 // Administrative strain: a ruler can oversee about six units directly. Each extra direct unit of the crown, or of any
 // division, costs every province under it stability each month. Grouping provinces into regions and districts removes it.
 export function strainOf(w:any,nodeId:string){const n=children(w,nodeId).length;return Math.max(0,n-6)*.12;}
-export function provinceStrain(w:any,i:number){let t=0,id=w.provinces[i].id;const seen=new Set();while(true){const n=w.nodes[id];if(!n||seen.has(id))break;seen.add(id);if(n.parent){t+=strainOf(w,n.parent);id=n.parent;}else break;}return t;}
 // Idle coin does not keep. Beyond two years of income, a treasury loses 3% of the excess each month to graft, court
 // luxury and loans that never return, so a great hoard is worth spending. The same rule holds for every realm.
 export function hoardLeak(s:any,rt:string){const g=s.sim.game,have=realm(s.world,rt).reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]),0),keep=have<=500?500:Math.max(500,yearlyIncome(s,rt)*2);return {have,keep,leak:Math.max(0,Math.round((have-keep)*.03))};}

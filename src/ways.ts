@@ -85,4 +85,3 @@ export function fightK(w:any,a:any,prov:number,defending:boolean,men:number,foes
 // Days for one step on land, as this way marches with the gear it has.
 export const paceK=(a:any)=>{const v=armyWay(a);return v.pace*(a.motor?a.dry?1.35:Math.max(.3,1-.45*v.motor):1);};
 // The plain words for what a way of war does, for the cards.
-export const wayText=(v:Way)=>({name:v.name,how:v.how,good:v.good,bad:v.bad});

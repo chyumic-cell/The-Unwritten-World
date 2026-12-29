@@ -90,7 +90,6 @@ function shiftDoc(doc         ,r           ,n=1,axis=-1){const d=doc.slice();for
 // ---- names -------------------------------------------------------------------------------------------------------------------
 export function adjective(name       ){const word=(String(name).split(/[ '-]/).filter(x=>x.length>=3).sort((a,b)=>b.length-a.length)[0]||String(name)).replace(/[^A-Za-zÀ-ÿ]/g,'');let b=word.replace(/[aeiouyAEIOUY]+$/,'');if(b.length<3)b=word;b=b.slice(0,9);
  const suf=/[nrl]$/.test(b)?'ian':/[szx]$/.test(b)?'ian':/[tdkgcpb]$/.test(b)?'ic':/[mvfh]$/.test(b)?'ite':'an';return cap1((b+suf).toLowerCase());}
-function activeNames(g    ,skip=-1){return new Set(g.faiths.filter((x    )=>!x.extinct&&x.id!==skip).map((x    )=>x.name));}
 // The original religion's name stays; at most two words go before it, one of them a place. The first splits of a religion are
 // Eastern and Western; later ones take the name of a town or land of the world. A child does not carry its parent's words.
 export function nameFor(s    ,par    ,home       ,cause       ,founder       ,id       ){const w=s.world,g=s.sim.game,root=g.faiths[rootOf(g,par.id)],base=root.base||root.name,r=rng(w.settings.seed+'/dname/'+id);

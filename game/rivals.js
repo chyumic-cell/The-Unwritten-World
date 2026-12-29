@@ -68,13 +68,9 @@ export function resolveBargain(s    ,d    ,key       ){const w=s.world,g=s.sim.g
  const ps=realm(w,d.from),have=ps.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);if(have<d.coin)return 'Their treasury can no longer pay what was offered.';let due=d.coin;for(const i of ps){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}g.treasury[capitalOf(w,g,playerRoot(w,g) )]+=d.coin;
  g.treaties??={};g.treaties[d.from]=sim.day+YEAR*10;if(g.coalition)g.coalition.members=g.coalition.members.filter((x       )=>x!==d.from);return `${nm(s,d.from)} paid ${fmt(d.coin)} coin for ten years of peace.`;}
 // When the player attacks, sworn friends come if together they have a real chance.
-export function callGuards(s    ,victim       ){const g=s.sim.game,pr=playerRoot(s.world,g) ,came         =[],stayed         =[];
- for(const o of guardsOf(g,victim,s.sim.day)){if(o===pr||atWar(g,o,pr))continue;if(isAside(g,o,victim,s.sim.day))continue;const joint=(warPower(s,victim)+warPower(s,o))/Math.max(1,warPower(s,pr));if(!inWar(g,o)&&!((g.treaties?.[o]||0)>s.sim.day)&&joint>=.6){try{declareWar(s,o,pr,'defend',true);came.push(nm(s,o));continue;}catch{}}stayed.push(nm(s,o));}
- if(came.length||stayed.length)notify(g,s.sim,'rival',capitalOf(s.world,g,victim),(came.length?`${came.join(', ')} kept the oath and marched to help ${nm(s,victim)}.`:'')+(stayed.length?` ${stayed.join(', ')} did not dare to come.`:''));}
+
 // When someone attacks the player, sworn defenders come if they can.
-export function callPlayerGuards(s    ,attacker       ,victim       ){const g=s.sim.game,pr=victim,came         =[],stayed         =[];
- for(const o of guardsOf(g,victim,s.sim.day)){if(o===attacker||atWar(g,o,attacker))continue;if(!inWar(g,o)&&!((g.treaties?.[attacker]||0)>s.sim.day)&&warPower(s,o)>=warPower(s,attacker)*.25){try{declareWar(s,o,attacker,'defend',true);came.push(nm(s,o));continue;}catch{}}stayed.push(nm(s,o));}
- if(came.length||stayed.length)notify(g,s.sim,'rival',capitalOf(s.world,g,pr),(came.length?`${came.join(', ')} kept their oath and joined the war on your side. `:'')+(stayed.length?`${stayed.join(', ')} swore to defend you but did not come.`:''));}
+
 export function rivalView(s    ,m       ){const g=s.sim.game,q=ensureRivals(g)[m];if(!q)return null;const sg=signs(s,m),W=ensureWar(g),reasons         =[];if(sg.border>.25)reasons.push('your soldiers are near its border');if(sg.record>.3)reasons.push('your recent wars');if(sg.gap>.3)reasons.push('your strength');
  return {seen:insight(s,playerRoot(s.world,g) ,m),sus:q.sus,mood:q.mood,reasons,soldiers:W.armies.filter((a    )=>a.owner===m).reduce((t       ,a    )=>t+a.str,0),friends:guardsOf(g,m,s.sim.day).map(o=>nm(s,o)),odds:odds(s,m),ratio:sg.ratio};}
 export function validateRivals(g    ){const e         =[];for(const k of Object.keys(g.rivals||{}))if(!(g.rivals[k].sus>=0&&g.rivals[k].sus<=1))e.push('rival suspicion '+k);for(const x of g.guards||[])if(x.a===x.b)e.push('guard with itself');return e;}

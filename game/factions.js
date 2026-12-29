@@ -28,7 +28,6 @@ function pickLeader(s    ,provs         ,trait         ,r           ){const sim=
 function localHead(s    ,provs         ,r           ){const g=s.sim.game;for(const i of provs){const l=s.sim.leaders[s.world.provinces[i].id];if(l&&!l.placed&&i!==g.player?.prov&&s.sim.people[l.id-1]?.d===null)return l.id;}return pickLeader(s,provs,[0,3],r);}
 const pname=(s    ,id       )=>{const p=s.sim.people[id-1];return p?p.n+' '+p.f:'unknown';};
 const bondAt=(s    ,i       )=>bondOf(s.world,s.sim.game,i,s.sim.day).bond;
-function tradOverlap(w    ,a       ,b       ){const x=w.provinces[a].shares[0]||[],y=w.provinces[b].shares[0]||[];return x.reduce((t       ,v       ,k       )=>t+Math.min(v,y[k]||0),0);}
 function fightable(s    ,rt       ){const w=s.world,g=s.sim.game,W=g.war;return neighboursOfRealm(w,rt).filter((b       )=>!(W?.wars||[]).some((x    )=>(x.a===rt&&x.b===b||x.a===b&&x.b===rt)&&(x.open||x.end!==undefined&&s.sim.day-x.end<YEAR*5)));}
 function playerWars(g    ,rt       ){return openOf(g.war?.wars).filter((x    )=>x.open&&(x.a===rt||x.b===rt));}
 

@@ -93,7 +93,7 @@ export function setBudget(s    ,where                      ,key       ,v       )
  if(typeof where==='string'){if(!P.nodes.some(x=>x.id===where))throw Error('Your word does not reach that far down. Take more control first.');(B.node[where]??={})[key]=v;return;}
  if(!realm(w,me).includes(where))throw Error('Not your town');(B.local[where]??={})[key]=v;}
 export function clearPlace(s    ,where              ){const B=ensureBudgets(s);if(typeof where==='string')delete B.node[where];else delete B.local[where];}
-export function clearLocal(s    ,i       ){delete ensureBudgets(s).local[i];}
+
 // How much of each service a town needs is not fixed: it moves with the town. A hamlet needs a constable; a city of a
 // hundred thousand needs a great watch, or crime takes the streets and the watch itself goes bad. Crowded towns need healers
 // and drains; poor and hungry towns need relief; rich towns expect festivals; devout towns, temples; a far-flung realm,
