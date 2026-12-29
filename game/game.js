@@ -1,4 +1,4 @@
-import {leaguesMonth,resolveLeague} from './leagues.js';import {setCalm,shift,arriveCalm,heading,orderK,DRIFT} from './calm.js';import {openOf} from './desk.js';
+import {leaguesMonth,resolveLeague,validateLeagues} from './leagues.js';import {setCalm,shift,arriveCalm,heading,orderK,DRIFT} from './calm.js';import {openOf} from './desk.js';
 import {ensureRel,faithSteps} from './faith.js';
 import {note} from './trace.js';import {shakeupSteps} from './shakeup.js';
 import {clearFloor} from './sim.js';import {aiCourtsMonth} from './aicourts.js';import {cityTradeSteps} from './citytrade.js';import {aidMonth} from './aid.js';import {draftMonth} from './war.js';import {validateOaths} from './oaths.js';
@@ -435,7 +435,7 @@ export function validateGame(w    ,sim    ){const g=sim.game,errors         =[];
   if(g.tax[i]<0||g.tax[i]>.4)errors.push('tax range '+p.id);const a=g.alloc[i];if(a.granary+a.works>1.0001)errors.push('allocation '+p.id);});
  const ids=new Set        ();for(const d of g.decisions){if(ids.has(d.id))errors.push('duplicate decision');ids.add(d.id);}
  if(g.player&&!g.player.over&&!lead(sim,w,g.player.prov))errors.push('player seat empty while playing');
- errors.push(...validateThrones(w,sim),...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateOaths(sim.game),...validateOfficials(sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g),...validateAgendas(g));
+ errors.push(...validateThrones(w,sim),...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateOaths(sim.game),...validateOfficials(sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g),...validateAgendas(g),...validateLeagues(g));if(Object.values(g.calmDue||{}).some(v=>!Number.isFinite(v)))errors.push('stability on its way is not a number');
  return errors;}
 
 void [children,simAdvance,capacity];

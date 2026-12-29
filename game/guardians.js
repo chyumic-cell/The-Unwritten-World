@@ -1,4 +1,4 @@
-// Peoples inside other peoples' countries. A country looks after those who share its language, customs, descent or faith
+import {heading} from './calm.js';// Peoples inside other peoples' countries. A country looks after those who share its language, customs, descent or faith
 // wherever they live. From a twentieth of a town on they are a minority it watches: it does nothing while they are left
 // alone, but a law against them, or people driven out, brings its complaint. From a fifth of a town on it calls itself
 // their guardian and may demand the town. Several countries can demand the same town. Where no country is theirs, one of
@@ -80,3 +80,7 @@ export function resolveGuardian(s    ,d    ,key       )       {const g=s.sim.gam
  return `You refused. The radio of ${name} now calls on the ${W} in ${P[at].name} to resist you.`;}
 /** For the town's page: which countries watch over whom here. */
 export function watchers(s    ,i       ){const g=s.sim.game,host=sovereign(s.world,i),out                                                      =[];for(const x of groupsOf(s,i,WATCHED).sort((a,b)=>b.share-a.share)){const G=guardiansOf(s,host,x);if(G.length)out.push({who:who(s,x),share:x.share,by:G.map(o=>nm(s,o)),claim:x.share>=CLAIMED});}return out;}
+/** What you have just taken, in a few plain facts, and the one thing to see to first. */
+export function spoils(s    ,i       )       {const w=s.world,g=s.sim.game,p=w.provinces[i],cap=capitalOf(w,g,sovereign(w,i)),V=peopleOf(s),alike=Math.round(shareOf(s,i,0,V[0][cap])*100),calm=Math.round(heading(g,i)),food=g.food[i]/Math.max(1,p.population),by=[...new Set(watchers(s,i).filter(x=>x.claim).flatMap(x=>x.by))].slice(0,2).map(o=>realmName(w,g,o));
+ const first=food<1?'Send food first.':calm<40?'Keep soldiers there and its taxes low until it settles.':'';
+ return `${p.name} is yours: ${Math.round(p.population).toLocaleString('en-US')} people, ${alike}% of your culture, food for ${food.toFixed(1)} months. Stability is heading for ${calm}%.${by.length?` ${by.join(' and ')} may demand it, for the sake of its people.`:''}${first?' '+first:''}`;}

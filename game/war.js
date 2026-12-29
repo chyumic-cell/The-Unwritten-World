@@ -140,7 +140,7 @@ export function declareWar(s    ,aRoot       ,bRoot       ,why       ,viaAlly=fa
  if(!viaAlly&&g.player&&!g.player.over&&aRoot===playerRoot(w,g)){if(why!=='agreed'&&!(g.falseFlags||[]).some((f    )=>f.framed===bRoot&&f.until>sim.day))g.player.infamy=(g.player.infamy||0)+(why==='claim'||why==='seat'?1:4);}if(!viaAlly||lordOf(g,bRoot)===aRoot)callLord(s,aRoot,bRoot);if(!viaAlly)leagueWar(s,aRoot,bRoot);return wr;}
 const peaceCost=(w    ,wr    )=>0;void peaceCost;
 import {warOnPlayer,addOpinion,opinion} from './events.js';import {kneel} from './opening.js';const g0=(s    )=>s.sim.game.player&&!s.sim.game.player.over;
-import {honourOaths,breakOath} from './oaths.js';import {leagueWar} from './leagues.js';
+import {spoils} from './guardians.js';import {honourOaths,breakOath} from './oaths.js';import {leagueWar} from './leagues.js';
 import {callLord,lordOf} from './deals.js';
 import {outrage,defiance} from './factions.js';
 const warOnPlayerLater=(s    ,a       ,why       )=>warOnPlayer(s,a,why);
@@ -219,14 +219,15 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
  W.battles=W.battles.filter((b    )=>sim.day-b.day<MONTH);
  // A town that has fallen after a siege passes to the besieger at once, capital or not. If it was the last town of its realm, the whole realm is absorbed.
  for(const q of [...(W.annex??[]),...Object.entries(W.occ).map(([p,o])=>({p:Number(p),o:o          }))]){const w2=s.world,own=sovereign(w2,q.p);if(W.occ[q.p]!==q.o||own===q.o||!atWar(g,q.o,own))continue;const wr=warOf(g,q.o,own);if(!wr||(wr.annexed||0)>=5&&!(wr.why==='seat'&&q.o===wr.a))continue;const rest=realm(w2,own).filter((i       )=>i!==q.p),last=rest.length===0;if(last&&wr.first&&q.o===wr.a&&g0(s)&&own===playerRoot(w2,g)){wr.score=Math.max(1,wr.score);makePeace(s,wr.id);continue;}
+  const you=g.player&&!g.player.over?playerRoot(w2,g):null,won=!!you&&q.o===you; /* asked now: a country that takes the last town of another gets a new id */
   try{if(last)s.world=joinRealmsQuiet(s,capitalOf(w2,g,q.o),q.p);else s.world=command(w2,{tidy:true,type:'transfer',id:w2.provinces[q.p].id,target:q.o});}catch{continue;}
   // what is left of their realm needs a capital of its own again
   for(const i of rest){const r=sovereign(s.world,i);if(r!==q.o&&sovereign(s.world,capitalOf(s.world,g,r))!==r){const pool=realm(s.world,r);g.capital[r]=pool.sort((x       ,y       )=>s.world.provinces[y].population-s.world.provinces[x].population)[0];}}
-  wr.annexed=(wr.annexed||0)+1;delete W.occ[q.p];shift(g,q.p,-(20));conquered(s,[q.p],q.o);
+  wr.annexed=(wr.annexed||0)+1;delete W.occ[q.p];shift(g,q.p,-(20));conquered(s,[q.p],sovereign(s.world,q.p));
   seatNews(s); // whoever holds the town a country is named after has a claim on all of it
-  if(g.player&&!g.player.over&&q.o===playerRoot(s.world,g))g.player.infamy=(g.player.infamy||0)+Math.round(6*(wr.joint?.5:1));
-  const t=`${s.world.provinces[q.p].name} now belongs to ${realmName(s.world,g,q.o)}: the siege is won and the town is held.`;addEvent(sim,sim.day,'siege',q.p,[],t);
-  for(const rr of [q.o,own])if(g.player&&!g.player.over&&rr===playerRoot(s.world,g)){notify(g,sim,'siege',q.p,rr===own?`You have lost ${s.world.provinces[q.p].name}: ${t}`:t);if(rr===own)bigNotice(g);}}
+  if(won)g.player.infamy=(g.player.infamy||0)+Math.round(6*(wr.joint?.5:1));
+  const t=`${s.world.provinces[q.p].name} now belongs to ${realmName(s.world,g,sovereign(s.world,q.p))}: the siege is won and the town is held.`;addEvent(sim,sim.day,'siege',q.p,[],t);
+  for(const rr of [q.o,own])if(rr===you&&!g.player.over){notify(g,sim,'siege',q.p,rr===own?`You have lost ${s.world.provinces[q.p].name}: ${t}`:spoils(s,q.p));if(rr===own)bigNotice(g);}}
  W.annex=[];
  if(sim.day%MONTH===0){tally(s,'other');upkeep(s);tally(s,'army');}}
 const menIn=(L       )=>L.reduce((t,a)=>t+a.str,0);
