@@ -1,7 +1,7 @@
 // Land for peace. A court that is losing a war weighs it every season: what it stands to lose if it fights on, against
 // what it must sign away to stop now. It cedes land only when that is the lesser evil, and only if the enemy judges the
 // offer worth more than going on. It keeps its army, regroups, and may come back for what it gave up.
-import {openOf} from './desk.js';
+import {shift} from './calm.js';import {openOf} from './desk.js';
 import {realm,sovereign,capitalOf,playerRoot} from './game.js';
 import {ensureWar,makePeace} from './war.js';
 import {warPower} from './rivals.js';
@@ -48,7 +48,7 @@ function demandLand(s    ,wr    ){const w=s.world,g=s.sim.game,day=s.sim.day;if(
  notify(g,s.sim,'war',g.player.prov,`${who} demands ${want.map(nm).join(', ')} for peace.`);}
 export function resolveLandDemand(s    ,d    ,key       ){const g=s.sim.game,wr=ensureWar(g).wars.find((x    )=>x.id===d.war);if(!wr||!wr.open)return 'That war is already over.';if(key!=='yield')return 'You refused, and the war goes on.';
  const me=playerRoot(s.world,g) ,foe=wr.a===me?wr.b:wr.a,offer=d.offer.filter((i       )=>sovereign(s.world,i)===me);if(!offer.length)return 'Those districts are no longer yours to give.';
- const cap=capitalOf(s.world,g,me);g.stab[cap]=clamp(g.stab[cap]-6,0,100);return cede(s,wr,{loser:me,winner:foe,risk:0,fightOn:0,hope:0,offer,cost:0,agreed:true});}
+ const cap=capitalOf(s.world,g,me);shift(g,cap,-(6));return cede(s,wr,{loser:me,winner:foe,risk:0,fightOn:0,hope:0,offer,cost:0,agreed:true});}
 export function resolveCession(s    ,d    ,key       ){const wr=ensureWar(s.sim.game).wars.find((x    )=>x.id===d.war);if(!wr||!wr.open)return 'That war is already over.';if(key!=='accept')return 'You fight on.';const me=playerRoot(s.world,s.sim.game) ,foe=wr.a===me?wr.b:wr.a,offer=d.offer.filter((i       )=>sovereign(s.world,i)===foe);if(!offer.length)return 'They no longer hold what they offered.';return cede(s,wr,{loser:foe,winner:me,risk:0,fightOn:0,hope:0,offer,cost:0,agreed:true});}
 
 // ---- the player's peace table ---------------------------------------------------------------------------------------

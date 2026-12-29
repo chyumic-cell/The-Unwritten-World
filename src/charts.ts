@@ -1,5 +1,5 @@
 // A chart is a set of dated reports. The original survey cost follows each copy.
-import {rng} from './core.ts';
+import {shift} from './calm.ts';import {rng} from './core.ts';
 import {realm,sovereign,playerRoot,capitalOf,notify} from './game.ts';
 import {routes,isSea,landOf} from './sea.ts';
 import {atWar} from './war.ts';
@@ -154,7 +154,7 @@ function homeSailor(s:any,rt:string,other:()=>number[]|null){const w=s.world,g=s
    {key:'take',label:'Take the chart',detail:'We get the chart and pay nothing.'}]});}
 export function resolveHomeSailor(s:any,d:any,key:string){const w=s.world,g=s.sim.game,rt=playerRoot(w,g);if(!rt||g.player?.over)return 'The chart was lost.';
  for(const [a,b] of d.water||[])chartWater(s,a,b);
- if(key==='reward'&&pay(s,rt,8)){const cap=capitalOf(w,g,rt);g.stab[cap]=Math.min(100,g.stab[cap]+2);return 'The sailor was rewarded, and their chart is ours. More of the sea is mapped.';}
+ if(key==='reward'&&pay(s,rt,8)){const cap=capitalOf(w,g,rt);shift(g,cap,(2));return 'The sailor was rewarded, and their chart is ours. More of the sea is mapped.';}
  return 'The chart is ours. More of the sea is mapped.';}
 // Our explorers never sail and need no steering: they sit in the harbours, talk to sailors, and buy what they know. Month by
 // month the black over the oceans lifts from what they learn, and now and then something turns up in the ports.

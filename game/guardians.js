@@ -3,7 +3,7 @@
 // alone, but a law against them, or people driven out, brings its complaint. From a fifth of a town on it calls itself
 // their guardian and may demand the town. Several countries can demand the same town. Where no country is theirs, one of
 // their own speaks for them and wants a town of their own.
-import {rng,clamp} from './core.js';
+import {sameLeague} from './leagues.js';import {shift} from './calm.js';import {rng,clamp} from './core.js';
 import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.js';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.js';
 import {opinion,addOpinion} from './events.js';
@@ -35,7 +35,7 @@ const player=(s    )=>{const g=s.sim.game;return g.player&&!g.player.over?player
 const busy=(g    ,rt       )=>openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt||x.b===rt));
 const who=(s    ,x                    )=>nameOfPeople(s,KINDS[x.d],x.k);
 /** Countries that care about this group and are not ruled by the same people as its host. */
-export function guardiansOf(s    ,host       ,x                    )         {const V=peopleOf(s)[x.d],w=s.world,g=s.sim.game;if(V[capitalOf(w,g,host)]===x.k)return [];return roots(w).filter(o=>o!==host&&V[capitalOf(w,g,o)]===x.k&&near(s,o,host));}
+export function guardiansOf(s    ,host       ,x                    )         {const V=peopleOf(s)[x.d],w=s.world,g=s.sim.game;if(V[capitalOf(w,g,host)]===x.k)return [];return roots(w).filter(o=>o!==host&&!(x.d===1&&sameLeague(g,o,host,'tongue')||x.d===3&&sameLeague(g,o,host,'faith'))&&V[capitalOf(w,g,o)]===x.k&&near(s,o,host));}
 /** Someone hurt people of these groups. Their guardians think less of the country that did it, the more so the more people it touched. */
 export function hurtPeople(s    ,host       ,at       ,what       ,weight       ,groups        =groupsOf(s,at,WATCHED)){const g=s.sim.game,done=new Map              ();for(const x of groups)for(const o of guardiansOf(s,host,x)){const b=done.get(o);if(!b||b.share<x.share)done.set(o,x);}
  for(const [o,x] of done){addOpinion(g,o,host,-Math.max(2,Math.round(weight*(.5+x.share))));if(host===player(s))(g.wronged??={})[o]={d:x.d,k:x.k,at,what,day:s.sim.day};}return [...done.keys()];}
@@ -65,7 +65,7 @@ export function guardiansMonth(s    ){const g=s.sim.game,w=s.world,day=s.sim.day
  if(o){const name=nm(s,o);push(o,x,at,'town',`${name} calls itself the guardian of the ${W}. They are ${pc(x.share)} of ${T} now.${rise} ${last?'It demands that you let them rule themselves.':`It demands that you hand ${T} over.`}`,[rights,...(last?[]:[{key:'town',label:`Hand over ${T}`,detail:`${name} takes the town, becomes your friend (+45) and signs ten years of peace.`}]),{key:'refuse',label:'Refuse',detail:`${name} is angry (−15) and calls on them to resist (−6 stability in ${T}). If it is strong enough it may come with an army.`}]);notify(g,s.sim,'rival',at,`${name} claims ${T} for the ${W}.`);return;}
  const voice=s.sim.people.filter((q    )=>q.d===null&&q.p===at&&age(s.sim,q)>=22&&q.id!==s.sim.leaders[P[at].id]?.id).sort((a    ,b    )=>b.sk[0]+b.sk[3]-a.sk[0]-a.sk[3]||a.id-b.id)[0];if(!voice)return;
  push(null,x,at,'own',`${voice.n} ${voice.f} speaks for the ${W}, who are ${pc(x.share)} of ${T}.${rise} No country is theirs, so they want ${T} to be their own.`,[rights,{key:'free',label:`Let ${T} go free`,detail:'It becomes a country of its own and parts from you as a friend.'},{key:'refuse',label:'Refuse',detail:`−8 stability in ${T}. If the town is angry enough they rise, and it breaks away with ${voice.n} at its head.`}],{who:voice.id});}
-export function resolveGuardian(s    ,d    ,key       )       {const g=s.sim.game,w=s.world,day=s.sim.day,pr=playerRoot(w,g) ,at=d.at,P=w.provinces,o=d.from,x={d:d.d,k:d.k},W=who(s,x),Q=(g.guardQuiet??={}),calm=(i       ,v       )=>{g.stab[i]=clamp(g.stab[i]+v,0,100);},name=o?nm(s,o):'';
+export function resolveGuardian(s    ,d    ,key       )       {const g=s.sim.game,w=s.world,day=s.sim.day,pr=playerRoot(w,g) ,at=d.at,P=w.provinces,o=d.from,x={d:d.d,k:d.k},W=who(s,x),Q=(g.guardQuiet??={}),calm=(i       ,v       )=>{shift(g,i,(v));},name=o?nm(s,o):'';
  if(o&&(!realm(w,o).length||o===pr))return 'That country no longer exists.';if(sovereign(w,at)!==pr)return `${P[at].name} is no longer yours.`;if(o&&atWar(g,o,pr))return `You are at war with ${name} now. There is nothing left to talk about.`;
  const pay=(n       )=>{const L=[capitalOf(w,g,pr),...realm(w,pr)];if(realm(w,pr).reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0)<n)return false;let due=n;for(const i of L){const v=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=v;due-=v;if(due<=0)break;}return true;};
  if(key==='lift'){liftLaw(s,pr,x);addOpinion(g,o,pr,12);for(const i of realm(w,pr))if(shareOf(s,i,x.d,x.k)>=WATCHED)calm(i,4);return `The law against the ${W} is gone. ${name} is satisfied.`;}

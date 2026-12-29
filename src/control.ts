@@ -6,7 +6,7 @@
 // sent and divide it as they see fit, well or badly, honestly or not (see budgets.ts).
 //   Holding tighter brings in more coin and leaves governors less to steal or squander, but people and governors resent it;
 // letting go calms people and costs coin, and governors grow powerful.
-import {clamp} from './core.ts';
+import {shift} from './calm.ts';import {clamp} from './core.ts';
 import {note} from './trace.ts';
 import {YEAR} from './sim.ts';
 import {realm,capitalOf} from './game.ts';
@@ -31,7 +31,7 @@ export function setControl(s:any,rt:string,n:number,forced=false){const w=s.worl
  const now=controlOf(g,rt);if(n===now)throw Error('You already rule that way.');const at=(g.controlAt??={})[rt];if(!forced&&at!==undefined&&sim.day-at<YEAR/2)throw Error('You changed this less than half a year ago. People need time to get used to it.');
  g.controlAt[rt]=sim.day;(g.control??={})[rt]=n;g.grip??={};g.grip[rt]=gripFor(n);const mine=realm(w,rt),d=n-now;
  // tightening angers governors and towns, loosening calms them
- for(const i of mine)g.stab[i]=clamp(g.stab[i]-(d>0?d*1.2:d*.5),0,100);
+ for(const i of mine)shift(g,i,-((d>0?d*1.2:d*.5)));
  if(d>0)for(const i of mine){const l=sim.leaders[w.provinces[i].id],o=l?g.officials?.[l.id]:null;if(o)o.loyal=clamp(o.loyal-d*2,0,100);}/* this realm's officials only */
  if(n===10&&!g.decree?.[rt]){(g.decree??={})[rt]=sim.leaders[w.provinces[capitalOf(w,g,rt)].id]?.id||1;(g.decreeAt??={})[rt]=sim.day;}
  if(n<10&&g.decree?.[rt]){delete g.decree[rt];for(const i of mine){const l=sim.leaders[w.provinces[i].id];if(l&&!g.subject?.[i])delete l.placed;}}

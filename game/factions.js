@@ -2,7 +2,7 @@
 // things from each other: the war party wants a war, the peace party wants it ended; the commons want lower taxes,
 // the old families want paying. Satisfying one faction angers its rival. Ignored for long, a faction rises in arms:
 // provinces break away and fight you, using the same war rules as every other realm.
-import {openOf} from './desk.js';
+import {setCalm,shift} from './calm.js';import {openOf} from './desk.js';
 import {blur,knows,judged,mustKnow,met} from './sight.js';
 import {rng,clamp} from './core.js';
 import {addEvent,elect} from './sim.js';
@@ -70,12 +70,12 @@ export function factionsMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player||
   else if(f.kind==='nobles')d+=1.6+mine.length*.08;
   f.discontent=clamp(f.discontent+d,0,100);f.power=clamp(f.power+(f.discontent>50?1:-.3)+(f.kind==='autonomy'?f.members.length*.2:0),5,100);
   // discontent costs the realm stability in the places the faction is strong
-  if(f.discontent>60)for(const i of (f.members.length?f.members:[cap]))g.stab[i]=clamp(g.stab[i]-.8*(f.discontent-60)/40,0,100);
+  if(f.discontent>60)for(const i of (f.members.length?f.members:[cap]))shift(g,i,-(.8*(f.discontent-60)/40));
   // the faction comes to court with its demand
   const openD=g.decisions.some((x    )=>x.status==='open'&&x.kind==='faction'&&x.fid===f.id);
   if(!openD&&f.discontent>=45&&(f.asked===undefined||sim.day-f.asked>=MONTH*5)&&!(f.kind==='war'&&!f.target)&&!(f.kind==='peace'&&!wars.length))askCourt(s,f);
   if(f.discontent>=85&&!f.warned){f.warned=true;notify(g,sim,'faction',cap,`${cap1(f.name)} are arming. Unless something is done they will rise against you.`);}
-  if(f.discontent>=100){if(sim.day-((g.crackAt??={})[rt]??-1e9)<YEAR*8){f.discontent=75;for(const i of (f.members.length?f.members:[cap]))g.stab[i]=clamp(g.stab[i]-6,0,100);notify(g,sim,'faction',cap,`${cap1(f.name)} rioted, but the country still remembers the last rising and few would follow them into another.`);continue;}revolt(s,f);return;}}}
+  if(f.discontent>=100){if(sim.day-((g.crackAt??={})[rt]??-1e9)<YEAR*8){f.discontent=75;for(const i of (f.members.length?f.members:[cap]))shift(g,i,-(6));notify(g,sim,'faction',cap,`${cap1(f.name)} rioted, but the country still remembers the last rising and few would follow them into another.`);continue;}revolt(s,f);return;}}}
 const cap1=(x       )=>x[0].toUpperCase()+x.slice(1);
 
 /* leaders of a rich country's great families are not bought for pocket money */
@@ -92,7 +92,7 @@ function askCourt(s    ,f        ){const w=s.world,sim=s.sim,g=sim.game,rt=playe
 export function resolveFaction(s    ,d    ,key       ){const w=s.world,sim=s.sim,g=sim.game,F=ensureFactions(g),f=F.find(x=>x.id===d.fid);if(!f)return 'The faction has dissolved.';
  const rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt),mine=realm(w,rt),rv=F.find(x=>x.kind===RIVAL[f.kind]),r=rng(w.settings.seed+'/faction/'+d.id);
  if(key==='grant'){let out='';
-  if(f.kind==='autonomy'){for(const i of f.members){g.tax[i]=Math.min(g.tax[i],.06);g.stab[i]=clamp(g.stab[i]+10,0,100);}out=`Self-rule granted to ${f.members.map(i=>w.provinces[i].name).join(', ')}.`;F.splice(F.indexOf(f),1);}
+  if(f.kind==='autonomy'){for(const i of f.members){g.tax[i]=Math.min(g.tax[i],.06);shift(g,i,(10));}out=`Self-rule granted to ${f.members.map(i=>w.provinces[i].name).join(', ')}.`;F.splice(F.indexOf(f),1);}
   else if(f.kind==='war'){if(!f.target)return 'They have no enemy left to fight.';try{declareWar(s,rt,f.target,'the demands of the War Party');out=`War declared on ${realmName(w,g,f.target)}, as the War Party demanded.`;f.discontent=0;}catch(e    ){f.discontent=clamp(f.discontent-10,0,100);return `War could not be declared: ${e.message} The War Party grumbles.`;}}
   else if(f.kind==='peace'){const wr=playerWars(g,rt).sort((a    ,b    )=>a.start-b.start)[0];if(!wr)return 'There is no war to end.';out=makePeace(s,wr.id,'the Peace Party')||'Peace was made.';f.discontent=0;}
   else if(f.kind==='commons'){for(const i of mine)g.tax[i]=Math.min(g.tax[i],.1);out='Taxes lowered to 10% across the country.';f.discontent=0;}
@@ -102,7 +102,7 @@ export function resolveFaction(s    ,d    ,key       ){const w=s.world,sim=s.sim
  if(key==='bribe'){const c=bribeCost(s,f),have=mine.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);if(have<c)return `The treasury could not pay the ${fmt(c)} coin; ${f.name} were not bought.`;let due=c;for(const i of [cap,...mine]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}f.discontent=clamp(f.discontent-35,0,100);return `${cap1(f.name)}' leaders took ${fmt(c)} coin and went quiet, for now.`;}
  if(key==='arrest'){const ruler=sim.leaders[w.provinces[cap].id],rp=ruler?sim.people[ruler.id-1]:null,intr=(rp?.sk?.[3]??5),ok=r()<.3+intr*.05,who=pname(s,f.leader);
   if(ok){const p=sim.people[f.leader-1];if(p){p.x=sim.day;addEvent(sim,sim.day,'arrest',cap,[p.id],`${who} was arrested and the ${f.name} broken.`);const seat=w.provinces.findIndex((z    )=>sim.leaders[z.id]?.id===p.id);if(seat>=0)elect(w,sim,seat,false,'after the arrest');}f.power=clamp(f.power-45,5,100);f.discontent=clamp(f.discontent-25,0,100);const nl=pickLeader(s,f.members.length?f.members:mine,[7,3],r);if(nl<0||f.power<=10){F.splice(F.indexOf(f),1);return `${who} was seized at night; ${f.name} have scattered.`;}f.leader=nl;return `${who} was seized at night. ${cap1(f.name)} are weakened, and ${pname(s,nl)} now leads them.`;}
-  f.discontent=clamp(f.discontent+25,0,100);g.stab[cap]=clamp(g.stab[cap]-4,0,100);return `${who} was warned and escaped. ${cap1(f.name)} are enraged.`;}
+  f.discontent=clamp(f.discontent+25,0,100);shift(g,cap,-(4));return `${who} was warned and escaped. ${cap1(f.name)} are enraged.`;}
  f.discontent=clamp(f.discontent+8,0,100);return `${cap1(f.name)} were turned away from the capital.`;}
 
 // The faction rises: provinces break away as a rebel realm and go to war with you under the ordinary war rules.
@@ -110,7 +110,7 @@ export function resolveFaction(s    ,d    ,key       ){const w=s.world,sim=s.sim
 export function breakAway(s    ,seats         ,leader       ,power       ,name       ,rt       ,why       ){let w=s.world;const sim=s.sim,g=sim.game;
  s.world=command(w,{type:'split',id:w.provinces[seats[0]].id,name});w=s.world;let nr=sovereign(w,seats[0]);g.capital[nr]=seats[0];
   for(const i of seats.slice(1)){try{const sp=command(w,{type:'split',id:w.provinces[i].id,name:w.provinces[i].name});const r2=sovereign(sp,i);s.world=command(sp,{type:'unite',ids:[nr,r2],name});w=s.world;nr=sovereign(w,seats[0]);g.capital[nr]=seats[0];}catch{}}
-  for(const i of seats){g.stab[i]=55;g.low[i]=0;}
+  for(const i of seats){setCalm(g,i,55);g.low[i]=0;}
   // the rebels start with a war chest and raise what they can
   g.treasury[seats[0]]+=Math.round(power*15);let raised=0;for(const i of seats){const m=maxRaise(w,g,sim,i);const n=Math.floor(Math.min(m,Math.max(0,g.treasury[i]+g.treasury[seats[0]])/2.5));if(n>=20){try{raiseArmy(s,i,n,`${name} host`);raised+=n;}catch{}}}
   const lp=sim.leaders[w.provinces[seats[0]].id];if(!lp||lp.id!==leader){const p=sim.people[leader-1];if(p&&p.d===null){p.p=seats[0];}elect(w,sim,seats[0],false,'the rebels choose their leader');}
@@ -123,11 +123,11 @@ export function revolt(s    ,f        ){let w=s.world;const sim=s.sim,g=sim.game
  const loose=f.members.slice().sort((a,b)=>bondAt(s,a)+g.stab[a]/200-bondAt(s,b)-g.stab[b]/200),most=Math.max(1,Math.min(4,Math.ceil(mine.length*.15))),led=f.members.find(i=>sim.leaders[w.provinces[i].id]?.id===f.leader),block=led===undefined?loose.slice(0,1):[led];
  while(block.length&&block.length<most){const next=loose.find(i=>!block.includes(i)&&block.some(j=>w.edges.some((e    )=>e.a===i&&e.b===j||e.a===j&&e.b===i)));if(next===undefined)break;block.push(next);}
  let seats=block.length?block:[home].filter((i    )=>i!==undefined&&i!==cap&&mine.includes(i));
- if(!seats.length){const pick=mine.filter((i       )=>i!==cap).sort((a       ,b       )=>g.stab[a]-g.stab[b])[0];if(pick===undefined){g.stab[cap]=clamp(g.stab[cap]-25,0,100);g.treasury[cap]=Math.round(g.treasury[cap]*.5);const t=`${cap1(f.name)} stormed the palace and looted the treasury before they were driven off.`;addEvent(sim,sim.day,'revolt',cap,[f.leader],t);notify(g,sim,'revolt',cap,t);return;}seats=[pick];}
+ if(!seats.length){const pick=mine.filter((i       )=>i!==cap).sort((a       ,b       )=>g.stab[a]-g.stab[b])[0];if(pick===undefined){shift(g,cap,-(25));g.treasury[cap]=Math.round(g.treasury[cap]*.5);const t=`${cap1(f.name)} stormed the palace and looted the treasury before they were driven off.`;addEvent(sim,sim.day,'revolt',cap,[f.leader],t);notify(g,sim,'revolt',cap,t);return;}seats=[pick];}
  const name=w.provinces[seats[0]].name+(f.kind==='autonomy'?' Free League':' Rebels');
  try{const {nr,raised}=breakAway(s,seats,f.leader,f.power,name,rt,`the rising of ${f.name}`);w=s.world;
   addOpinion(g,nr,rt,-60);
-  const text=`${cap1(f.name)} have risen in arms! ${seats.map(i=>w.provinces[i].name).join(', ')} broke away as ${name}${raised?` with ${fmt(raised)} soldiers`:''} and are at war with you.`;addEvent(sim,sim.day,'revolt',seats[0],[f.leader],text);notify(g,sim,'revolt',cap,text);}catch(e    ){g.stab[cap]=clamp(g.stab[cap]-15,0,100);notify(g,sim,'revolt',cap,`${cap1(f.name)} rose but were scattered (${e.message}).`);}}
+  const text=`${cap1(f.name)} have risen in arms! ${seats.map(i=>w.provinces[i].name).join(', ')} broke away as ${name}${raised?` with ${fmt(raised)} soldiers`:''} and are at war with you.`;addEvent(sim,sim.day,'revolt',seats[0],[f.leader],text);notify(g,sim,'revolt',cap,text);}catch(e    ){shift(g,cap,-(15));notify(g,sim,'revolt',cap,`${cap1(f.name)} rose but were scattered (${e.message}).`);}}
 
 export function validateFactions(w    ,sim    ){const g=sim.game,e         =[];for(const f of g.factions||[]){if(!(f.discontent>=0&&f.discontent<=100))e.push('faction discontent out of range');if(!sim.people[f.leader-1])e.push('faction leader missing');}return e;}
 
@@ -154,9 +154,9 @@ export function ultimatumMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player|
   notify(g,sim,'ultimatum',cap,text);g.notices[g.notices.length-1].urgent=true;return;}}
 export function resolveUltimatum(s    ,d    ,key       ){const w=s.world,sim=s.sim,g=sim.game,rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt),bn=w.provinces[capitalOf(w,g,d.from)]?.name||'They';
  const alive=w.provinces.some((_    ,i       )=>sovereign(w,i)===d.from);if(!alive)return 'The power that made the demand is gone.';
- if(key==='yield'){if(d.cede!==undefined){if(sovereign(w,d.cede)!==rt)return 'The province is no longer yours to give.';try{s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[d.cede].id,target:d.from});g.stab[cap]=clamp(g.stab[cap]-8,0,100);addOpinion(g,d.from,rt,10);return `${w.provinces[d.cede].name} was handed over to ${bn}.`;}catch(e    ){return `The handover failed: ${e.message}`;}}
-  g.tribute??=[];g.tribute.push({to:d.from,amount:d.amount,since:sim.day,until:sim.day+YEAR*10});addOpinion(g,d.from,rt,10);g.stab[cap]=clamp(g.stab[cap]-4,0,100);return `You agreed to pay ${bn} ${fmt(d.amount)} coin a year for ten years.`;}
- try{declareWar(s,d.from,rt,'a refused ultimatum');}catch(e    ){return `You refused; ${bn} could not march (${e.message}).`;}g.stab[cap]=clamp(g.stab[cap]+3,0,100);return `You refused the demands of ${bn}. They have declared war.`;}
+ if(key==='yield'){if(d.cede!==undefined){if(sovereign(w,d.cede)!==rt)return 'The province is no longer yours to give.';try{s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[d.cede].id,target:d.from});shift(g,cap,-(8));addOpinion(g,d.from,rt,10);return `${w.provinces[d.cede].name} was handed over to ${bn}.`;}catch(e    ){return `The handover failed: ${e.message}`;}}
+  g.tribute??=[];g.tribute.push({to:d.from,amount:d.amount,since:sim.day,until:sim.day+YEAR*10});addOpinion(g,d.from,rt,10);shift(g,cap,-(4));return `You agreed to pay ${bn} ${fmt(d.amount)} coin a year for ten years.`;}
+ try{declareWar(s,d.from,rt,'a refused ultimatum');}catch(e    ){return `You refused; ${bn} could not march (${e.message}).`;}shift(g,cap,(3));return `You refused the demands of ${bn}. They have declared war.`;}
 
 // ---- Great realms crack, but only for a reason. A large AI realm may lose a block of provinces when one of three things
 // happens: its ruler has just died and the heir is weak (a succession crisis), the realm is in deep unrest, or it has
@@ -181,7 +181,7 @@ export function aiFracture(s    ){const sim=s.sim,g=sim.game;if(sim.day%YEAR!==0
   const oldName=w.provinces[cap].name,name=w.provinces[start].name+(bondAt(s,start)<.45?' Free League':' Rebel Warlords');
   try{let nw=command(w,{type:'split',id:w.provinces[start].id,name});let nr=sovereign(nw,start);
    for(const i of block.slice(1)){try{const sp=command(nw,{type:'split',id:nw.provinces[i].id,name:nw.provinces[i].name});const r2=sovereign(sp,i);nw=command(sp,{type:'unite',ids:[nr,r2],name});nr=sovereign(nw,start);}catch{}}
-   s.world=nw;w=nw;(g.crackAt??={})[rt]=sim.day;g.capital[nr]=start;for(const i of block){g.stab[i]=50;g.low[i]=0;}if(spent){for(const i of block){g.stab[i]=70;if(g.worn)g.worn[i]*=.3;}(g.risen??={})[start]=sim.day+YEAR*40;}
+   s.world=nw;w=nw;(g.crackAt??={})[rt]=sim.day;g.capital[nr]=start;for(const i of block){setCalm(g,i,50);g.low[i]=0;}if(spent){for(const i of block){setCalm(g,i,70);if(g.worn)g.worn[i]*=.3;}(g.risen??={})[start]=sim.day+YEAR*40;}
    g.treasury[start]+=Math.round(block.reduce((t       ,i       )=>t+w.provinces[i].population,0)*.15);
    for(const i of block){const m=maxRaise(w,g,sim,i),k=Math.floor(Math.min(m,g.treasury[start]/3));if(k>=30)try{raiseArmy(s,i,k);}catch{}}
    ensureWar(g);try{declareWar(s,rt,nr,'the rebellion of '+name);}catch{}addOpinion(g,nr,rt,-60);

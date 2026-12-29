@@ -1,4 +1,4 @@
-import {luck,luckThisMonth} from './fortune.js';import {openOf,livingIn,livingNow} from './desk.js';void livingNow;
+import {shift} from './calm.js';import {luck,luckThisMonth} from './fortune.js';import {openOf,livingIn,livingNow} from './desk.js';void livingNow;
 import {clocked,mayNew,mayGoOn,eventCame} from './pace.js';import {identityNames,newFaithName} from './naming.js';import {KITS1} from './kits1.js';import {KITS2} from './kits2.js';import {KITS3} from './kits3.js';import {KITS4} from './kits4.js';import {KITS5} from './kits5.js';import {KITS6} from './kits6.js';import {KITS7} from './kits7.js';import {shiftMood,toneMood,MOOD_WORDS} from './mood.js';import {makeStory,variantsOf,        } from './stories.js';import {betroth} from './betrothal.js';import {courtCouple,promiseCouple,townCouple,homeCouple,introduce,freeToWed,wedPair,promisePair,partPair,nameCouples} from './weddings.js';import {readyStats,makeStat,mayCome,PACE} from './statevents.js';
 // The event deck, faith and relations. Every event is built from live state (who lives here, what they believe, who
 // borders you, who hates whom) and every option states its cost. AI realms draw from the same deck and answer by the
@@ -29,13 +29,13 @@ const ACTWORDS                      ={wed:'they marry',promise:'they are betroth
 function applyFx(s    ,i       ,fx   ,r           ,x    )         {const w=s.world,sim=s.sim,g=sim.game,p=w.provinces[i],out         =[];
  if(fx.coin){const c=fx.coin<0?-Math.min(g.treasury[i],-fx.coin):fx.coin;g.treasury[i]+=c;out.push(`${c>=0?'+':''}${fmt(c)} coin`);}
  if(fx.food){const f=fx.food<0?-Math.min(g.food[i],-fx.food):fx.food;g.food[i]+=f;out.push(`${f>=0?'+':''}${fmt(f)} grain`);}
- if(fx.stab){g.stab[i]=clamp(g.stab[i]+fx.stab,0,100);out.push(`${fx.stab>0?'+':''}${fx.stab} stability`);}
+ if(fx.stab){shift(g,i,(fx.stab));out.push(`${fx.stab>0?'+':''}${fx.stab} stability`);}
  if(fx.mood)out.push(...shiftMood(g,w.provinces.length,i,fx.mood));
  if(fx.works){g.works[i]=Math.max(0,g.works[i]+fx.works);out.push(`${fx.works>0?'+':''}${Math.round(fx.works*100)}% better harvests`);}
  if(fx.pop){const n=Math.round(fx.pop);if(n<0){const d=Math.min(-n,Math.floor(p.population*.2));p.population-=d;sim.ledger.deaths[i]+=d;out.push(`${d} died`);}
   else{const src=adjacency(w)[i].filter((j       )=>w.provinces[j].population>400).sort((a       ,b       )=>w.provinces[b].population-w.provinces[a].population)[0];if(src!==undefined){const m=Math.min(n,Math.floor(w.provinces[src].population*.05));w.provinces[src].population-=m;sim.ledger.moveOut[src]+=m;p.population+=m;sim.ledger.moveIn[i]+=m;out.push(`${m} settlers arrived from ${w.provinces[src].name}`);}}}
  if(fx.morale){const rt=sovereign(w,i);let n=0;for(const ar of ensureWar(g).armies)if(ar.owner===rt){n++;ar.morale=clamp(ar.morale+fx.morale,0,100);}if(n)out.push(`${fx.morale>0?'+':''}${fx.morale} army morale`);}
- if(fx.nat){const rt=sovereign(w,i);for(const j of realm(w,rt))g.stab[j]=clamp(g.stab[j]+fx.nat,0,100);out.push(`${fx.nat>0?'+':''}${fx.nat} stability in every town of the country`);}
+ if(fx.nat){const rt=sovereign(w,i);for(const j of realm(w,rt))shift(g,j,(fx.nat));out.push(`${fx.nat>0?'+':''}${fx.nat} stability in every town of the country`);}
  if(fx.loyal||fx.graft){const l=sim.leaders[p.id],q=l?sim.people[l.id-1]:null;if(q&&q.d===null){const who=`${q.n} ${q.f}`;
   if(fx.loyal){const o=officialOf(s,q);o.loyal=clamp(o.loyal+fx.loyal,0,100);out.push(`${who}, who runs ${p.name}, is ${fx.loyal>0?'more':'less'} loyal (${fx.loyal>0?'+':''}${fx.loyal})`);}
   if(fx.graft){q.cx=clamp((q.cx||0)+fx.graft,-5,5);out.push(`${who} grows ${fx.graft>0?'more':'less'} corrupt`);}}}
@@ -248,7 +248,7 @@ export function eventsMonth(s    ,month       ){const w=s.world,sim=s.sim,g=sim.
   else{const k=aiPick(ev,ev.ctx);const dd    ={id:g.nextDecision++,kind:'event',cat:ev.cat,evId:ev.id,prov:i,place,day:sim.day,deadline:sim.day,text:ev.text,options:ev.options,status:'open',...(ev.extra||{})};g.decisions.push(dd);const res=applyEvent(s,dd,k);dd.status='done';dd.chosen=k;dd.result=res;dd.resolved=sim.day;}}}
  // faith: devotion drifts, faiths spread to neighbours, tenets pay out
  const adj=adjacency(w);for(let i=0;i<n;i++){const f=g.faith[i];if(f<0)continue;const fa=g.faiths[f];g.devout[i]=clamp(g.devout[i]+(g.devout[i]<.5?.004:-.002),0,1);
-  const p=w.provinces[i],sh=g.rel?.f?.[i]?.[f]??1;if(fa.tenets.includes('Harvest'))g.food[i]+=Math.round(p.population*.02*g.devout[i]*sh);if(fa.tenets.includes('Trade'))g.treasury[i]+=Math.round(p.population*.01*g.devout[i]*sh);if(fa.tenets.includes('Charity'))g.stab[i]=clamp(g.stab[i]+.6*g.devout[i]*sh,0,100);}
+  const p=w.provinces[i],sh=g.rel?.f?.[i]?.[f]??1;if(fa.tenets.includes('Harvest'))g.food[i]+=Math.round(p.population*.02*g.devout[i]*sh);if(fa.tenets.includes('Trade'))g.treasury[i]+=Math.round(p.population*.01*g.devout[i]*sh);if(fa.tenets.includes('Charity'))shift(g,i,(.6*g.devout[i]*sh));}
  // opinions fade toward neutral; wars sour them
  if(month%12===0)for(const k of Object.keys(g.opin)){g.opin[k]=Math.round(g.opin[k]*.85);if(!g.opin[k])delete g.opin[k];}
  for(const wr of ensureWar(g).wars)if(wr.open&&month%3===0)addOpinion(g,wr.a,wr.b,-4);}

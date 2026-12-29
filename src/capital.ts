@@ -2,7 +2,7 @@
 // how much a people feel part of the realm is measured against the people of the capital. The seat can be moved: in peace
 // to rule better from the middle, or in flight when the enemy is at the gates. Neither is free, and a court that settles
 // among strangers rules them as a minority until it marries in, or until an heir is born there.
-import {openOf} from './desk.ts';
+import {shift} from './calm.ts';import {openOf} from './desk.ts';
 import {clamp} from './core.ts';
 import {YEAR,MONTH,addEvent,elect} from './sim.ts';
 import {realm,capitalOf,playerRoot,sovereign,notify} from './game.ts';
@@ -38,7 +38,7 @@ export function moveCapital(s:any,rt:string,to:number,coup=false){const v=movePl
  if(g.subject?.[to])delete g.subject[to];
  // years lived together still count, but a new centre has to earn part of them again
  g.bond??=[];for(const i of realm(w,rt)){const b=g.bond[i];if(i===to)continue;const years=i===from?Math.max(30,...realm(w,rt).map((k:number)=>g.bond[k]?.cap===from?(sim.day-g.bond[k].since)/YEAR:0)):b?(sim.day-b.since)/YEAR*.75:0;g.bond[i]={cap:to,since:sim.day-Math.round(years*YEAR),was:from,wasYears:0};}
- for(const i of realm(w,rt))g.stab[i]=clamp(g.stab[i]-(i===from?v.oldShock:i===to?-6:v.shock),0,100);(g.movedAt??={})[rt]=sim.day;
+ for(const i of realm(w,rt))shift(g,i,-((i===from?v.oldShock:i===to?-6:v.shock)));(g.movedAt??={})[rt]=sim.day;
  const text=`${q.n} ${q.f} ${v.flight?`fled ${P[from].name} and made ${P[to].name} the capital`:`moved the capital from ${P[from].name} to ${P[to].name}`}.${v.strangers?' The court now sits among people who are not its own.':''}`;addEvent(sim,sim.day,'capital',to,[q.id],text);return text;}
 // The best places to rule from: near everything, among people like the rest of the realm, and not at the enemy's door.
 export function bestSeats(s:any,rt:string,n=5){return realm(s.world,rt).map((i:number)=>movePlan(s,rt,i)).filter((v:any)=>v.to!==v.cap&&(!v.no||!/holds|stands/.test(v.no))).sort((a:any,b:any)=>(a.after-a.kinAfter*3)-(b.after-b.kinAfter*3)||a.to-b.to).slice(0,n);}
@@ -46,5 +46,5 @@ export function bestSeats(s:any,rt:string,n=5){return realm(s.world,rt).map((i:n
 export function capitalMonth(s:any){const w=s.world,sim=s.sim,g=sim.game,pr=g.player&&!g.player.over?playerRoot(w,g)!:null;
  if(pr&&realm(w,pr).length>1){const D=danger(s,pr);if((D==='siege'||D==='lost')&&!g.decisions.some((d:any)=>d.status==='open'&&d.kind==='flight')&&sim.day-(g.fledAsk??-1e9)>=MONTH*6){const L=bestSeats(s,pr,3).filter((v:any)=>!v.no),name=w.provinces[g.player.prov].name;if(L.length){g.fledAsk=sim.day;g.decisions.push({id:g.nextDecision++,kind:'flight',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',text:D==='lost'?`${name} has fallen, but you got out. If the war ends with your capital in enemy hands you may lose everything.`:`An enemy army is besieging ${name}. If your capital falls you may lose the whole country.`,options:[...L.map((v:any)=>({key:'to'+v.to,label:`Flee to ${w.provinces[v.to].name}`,detail:`You keep ruling from there. You lose ${Math.round(v.lost*100)}% of the coin in the capital, and people everywhere lose heart (-${v.shock} stability).${v.strangers?' The people there are strangers to you: you would rule as a minority.':' The people there are much like your own.'}`})),{key:'stay',label:'Stay and fight',detail:'Your people are proud of you (+5 stability in the capital). If it falls, you can still try to flee.'}]});}}}
  if(sim.day%YEAR!==0)return;for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)))){if(rt===pr||realm(w,rt).length<12||(g.movedAt?.[rt]??-1e9)>sim.day-YEAR*50||danger(s,rt)!=='none')continue;const v=bestSeats(s,rt,1)[0];if(v&&!v.no&&!v.strangers&&v.after<v.before*.65)try{moveCapital(s,rt,v.to);}catch{}}}
-export function resolveFlight(s:any,d:any,key:string){const g=s.sim.game,rt=playerRoot(s.world,g)!;if(key==='stay'){g.stab[g.player.prov]=clamp(g.stab[g.player.prov]+5,0,100);return 'The government stayed, and the walls are manned.';}try{return moveCapital(s,rt,Number(key.slice(2)));}catch(e:any){return e.message;}}
+export function resolveFlight(s:any,d:any,key:string){const g=s.sim.game,rt=playerRoot(s.world,g)!;if(key==='stay'){shift(g,g.player.prov,(5));return 'The government stayed, and the walls are manned.';}try{return moveCapital(s,rt,Number(key.slice(2)));}catch(e:any){return e.message;}}
 void notify;void bondOf;

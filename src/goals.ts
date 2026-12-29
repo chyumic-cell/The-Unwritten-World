@@ -1,6 +1,6 @@
 // Ambitions: the player always has three things to aim for, with visible progress and rewards.
 // Pure bookkeeping over existing state: it changes nothing except the one-off reward (coin or stability) on completion.
-import {realm,playerRoot,notify,capitalOf} from './game.ts';import {peopleOf,nameOfPeople} from './agendas.ts';import {rootOf} from './faith.ts';import {landOf} from './sea.ts';import {guardsOf} from './rivals.ts';import {learningOf} from './budgets.ts';
+import {shift} from './calm.ts';import {realm,playerRoot,notify,capitalOf} from './game.ts';import {peopleOf,nameOfPeople} from './agendas.ts';import {rootOf} from './faith.ts';import {landOf} from './sea.ts';import {guardsOf} from './rivals.ts';import {learningOf} from './budgets.ts';
 import {neighboursOfRealm} from './war.ts';
 import {opinion,faithName} from './events.ts';
 const YEAR=360;
@@ -39,7 +39,7 @@ export function goalsMonth(s:any){const c=ctxOf(s);if(!c)return;const g=c.g,gs=e
  for(const goal of [...gs.active]){const d=GOALS.find(x=>x.key===goal.key)!;const cur=d.cur(c,goal);goal.cur=cur;
   if(cur>=goal.target){gs.active=gs.active.filter((x:any)=>x!==goal);gs.recent=[goal.key,...gs.recent].slice(0,4);const cap=c.s.sim.game.capital?.[c.rt]??g.player.prov;const bits:string[]=[];
    const prize=coinFor(c,d);if(prize){g.treasury[g.player.prov]+=prize;bits.push(`+${prize.toLocaleString('en-US')} coin`);}
-   if(d.reward.stab){for(const i of c.prov)g.stab[i]=Math.min(100,g.stab[i]+d.reward.stab);bits.push(`+${d.reward.stab} stability`);}
+   if(d.reward.stab){for(const i of c.prov)shift(g,i,(d.reward.stab));bits.push(`+${d.reward.stab} stability`);}
    gs.done.push({key:goal.key,title:d.title,day:s.sim.day,reward:bits.join(', ')});notify(g,s.sim,'goal',g.player.prov,`Ambition achieved: ${d.title}. ${bits.join(', ')}.`);void cap;}}
  for(let k=0;k<4&&gs.active.length<3;k++)pick(c,gs);}
 // ---- the long aims: a few for the whole campaign, each reached once. They never end the game; only the whole world does.
@@ -63,7 +63,7 @@ export const BIG:Big[]=[
  {key:'quarter',icon:'🌍',title:'A quarter of the world',text:(c,t)=>`Rule ${t} towns. From here, the rest of the world will take you seriously.`,target:c=>Math.ceil(c.w.provinces.length/4),cur:c=>c.prov.length,tip:'Every country that wants to be safe will look for friends against you.'}];
 /* paid once: about a year's taxes, a calmer country and a better name abroad */
 const bigCoin=(c:Ctx)=>Math.round(Math.max(1000,c.prov.reduce((t:number,i:number)=>t+Math.max(0,c.g.last?.[i]?.income||0),0)*12)/50)*50;
-function bigMonth(c:Ctx,gs:any){const got=(gs.big??={});for(const b of BIG){if(got[b.key]!==undefined)continue;const t=b.target(c);/* an aim that is met on the first day is not an aim: it has to be earned */if(b.cur(c)<t){(gs.open??={})[b.key]=1;continue;}if(!gs.open?.[b.key]||c.prov.length<3)continue;got[b.key]=c.s.sim.day;const coin=bigCoin(c);c.g.treasury[capitalOf(c.w,c.g,c.rt)]+=coin;for(const i of c.prov)c.g.stab[i]=Math.min(100,c.g.stab[i]+10);if(c.g.player.infamy)c.g.player.infamy=Math.max(0,c.g.player.infamy-15);
+function bigMonth(c:Ctx,gs:any){const got=(gs.big??={});for(const b of BIG){if(got[b.key]!==undefined)continue;const t=b.target(c);/* an aim that is met on the first day is not an aim: it has to be earned */if(b.cur(c)<t){(gs.open??={})[b.key]=1;continue;}if(!gs.open?.[b.key]||c.prov.length<3)continue;got[b.key]=c.s.sim.day;const coin=bigCoin(c);c.g.treasury[capitalOf(c.w,c.g,c.rt)]+=coin;for(const i of c.prov)shift(c.g,i,(10));if(c.g.player.infamy)c.g.player.infamy=Math.max(0,c.g.player.infamy-15);
   notify(c.g,c.s.sim,'goal',c.g.player.prov,`Great aim reached: ${b.title}. +${coin.toLocaleString('en-US')} coin, +10 stability everywhere, and your name stands higher abroad.`);c.g.notices[c.g.notices.length-1].urgent=true;return;}}
 export function bigView(s:any){const c=ctxOf(s);if(!c)return [];const gs=ensure(c.g),coin=bigCoin(c);return BIG.map(b=>{const t=b.target(c),cur=b.cur(c),day=gs.big?.[b.key];return {key:b.key,icon:b.icon,title:b.title,text:b.text(c,t),tip:b.tip,cur:Math.min(cur,t),target:t,done:day!==undefined?Math.floor(day/YEAR)+1:0,reward:`${coin.toLocaleString('en-US')} coin, +10 stability, a better name abroad`};});}
 export function goalView(s:any){const c=ctxOf(s);if(!c)return null;const gs=ensure(c.g);return {active:gs.active.map((goal:any)=>{const d=GOALS.find(x=>x.key===goal.key)!;const cur=goal.key==='order'?goal.count||0:d.cur(c,{...goal});return {id:goal.id,title:d.title,text:d.text(goal.target),cur:Math.min(cur,goal.target),target:goal.target,reward:[d.reward.coin?`${coinFor(c,d).toLocaleString('en-US')} coin`:'',d.reward.stab?`+${d.reward.stab} stability`:''].filter(Boolean).join(' and ')};}),done:gs.done.slice(-6).reverse()};}

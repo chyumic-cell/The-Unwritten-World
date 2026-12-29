@@ -7,7 +7,7 @@
 // What a town has moves its stability, its quality of life (and so who moves in), its tax receipts, how long its people
 // live, how learned they are, how corrupt its officials are, and how long its walls hold. Pushing a service past its sweet
 // spot also makes some events likely (see BUDGET_EVENTS), and those can cost more than the money.
-import {openOf} from './desk.js';
+import {leagueCoin,leagueCalm} from './leagues.js';import {openOf} from './desk.js';
 import {clamp} from './core.js';
 import {realm,sovereign,capitalOf,playerRoot} from './game.js';
 import {pupilLean} from './learn.js';import {FEE,FULL,offerOf} from './settlers.js';import {capacity,SKILLS} from './sim.js';import {corruption} from './offices.js';
@@ -138,7 +138,7 @@ export const industryOf=(s    ,i       )=>Math.round((s.sim.game.growth?.industr
 export function econOf(s    ,i       ){const g=s.sim.game,G=g.growth;return Math.round(clamp(18+28*(G?.industry?.[i]||0)+14*(G?.farmland?.[i]||0)+.3*learningOf(s,i)+.15*(g.budgets?techOf(s,i):0)+8*have(s,'markets',i)+Math.min(10,(g.tradeSum?.[i]||0)*2)-(g.food[i]/Math.max(1,s.world.provinces[i].population)<2?12:0)-(g.war?.occ?.[i]!==undefined?25:0),0,100));}
 // --- what the services do, read by the rest of the game --------------------------------------------------------------
 // tax receipts: learned people and busy markets earn more; courts keep officials honest; too much relief, less work; crime steals
-export function incomeK(s    ,i       ){if(!s.sim.game.budgets)return 1;return Math.max(.35,coinMark(s,i)-fledCost(s,i)+PLAIN+.55*(learningOf(s,i)-10)/90+GAIN.markets*b(s,'markets',i)+GAIN.courts*Math.max(0,b(s,'courts',i))+.15*(s.sim.game.growth?.farmland?.[i]||0)-.3*overOf(s,'relief',i)-.35*crimeOf(s,i));}
+export function incomeK(s    ,i       ){if(!s.sim.game.budgets)return 1;return Math.max(.35,coinMark(s,i)-fledCost(s,i)+leagueCoin(s,i)+PLAIN+.55*(learningOf(s,i)-10)/90+GAIN.markets*b(s,'markets',i)+GAIN.courts*Math.max(0,b(s,'courts',i))+.15*(s.sim.game.growth?.farmland?.[i]||0)-.3*overOf(s,'relief',i)-.35*crimeOf(s,i));}
 // deaths: healers and clean water save lives
 export function mortalityK(s    ,i       ){if(!s.sim.game.budgets)return 1;return clamp(1.04-SAVES.health*Math.min(1,b(s,'health',i))-SAVES.water*Math.min(1,b(s,'water',i))-.05*learningOf(s,i)/100,.4,1.2);}
 export const lifeExpectancy=(s    ,i       )=>Math.round(1/(.024*mortalityK(s,i)));
@@ -155,7 +155,7 @@ export function qolParts(s    ,i       ){if(!s.sim.game.budgets)return [];const 
 export const EXPECT=6;
 // stability: lines for the town's list
 import {coinMark,calmMark} from './marks.js';import {fledCrime,fledCalm,fledCost} from './newcomers.js';
-export function calmParts(s    ,i       )                  {if(!s.sim.game.budgets)return [];return [['What people expect of a government',-EXPECT],['Town watch',CALM.police*(b(s,'police',i)-.5)],['Crime',-CRIME*crimeOf(s,i)],['Courts',CALM.courts*b(s,'courts',i)],['Poor relief',CALM.relief*b(s,'relief',i)],['Festivals and arts',CALM.culture*b(s,'culture',i)],['Temples and clergy',CALM.temples*b(s,'temples',i)],['Radio and news',CALM.heralds*b(s,'heralds',i)],['What your decisions left here',calmMark(s,i)],['Refugees without homes or work',fledCalm(s,i)]];}
+export function calmParts(s    ,i       )                  {if(!s.sim.game.budgets)return [];return [['What people expect of a government',-EXPECT],['Town watch',CALM.police*(b(s,'police',i)-.5)],['Crime',-CRIME*crimeOf(s,i)],['Courts',CALM.courts*b(s,'courts',i)],['Poor relief',CALM.relief*b(s,'relief',i)],['Festivals and arts',CALM.culture*b(s,'culture',i)],['Temples and clergy',CALM.temples*b(s,'temples',i)],['Radio and news',CALM.heralds*b(s,'heralds',i)],['What your decisions left here',calmMark(s,i)],['Refugees without homes or work',fledCalm(s,i)],['Your leagues',leagueCalm(s,i)]];}
 // a rough reading of whether a town has enough of something, as the court hears it: never exact
 export function readingOf(s    ,k       ,i       ,aim=false){const sv=S_.get(k) ,h=aim?(budgetOf(s,i)[k]||0)/sv.max:have(s,k,i),r=(h/needOf(s,k,i)+(k==='police'?.5:0))*(1+.18*Math.sin(i*12.9898+k.length*78.233+Math.floor(s.sim.day/360)*3.7));
  return r<.45?'far too little':r<.85?'too little':r<=1.25?'about right':HARMS.has(k)?(r<1.7?'probably too much':'far too much'):'more than they need';}
