@@ -6,7 +6,7 @@
 //    out, the ruler has to live with what they did.
 // It can be cut back by cleaning a ministry out, by keeping a loyal minister and by paying for fewer teams. Changing the
 // minister makes it stronger: ministers come and go, the offices stay.
-import {preachBoost} from './faith.ts';
+import {shift} from './calm.ts';import {preachBoost} from './faith.ts';
 import {clamp} from './core.ts';
 import {MONTH,YEAR} from './sim.ts';
 import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.ts';
@@ -69,7 +69,7 @@ function card(s:any,key:string,W:any,caught:boolean):Card|null{const g=s.sim.gam
 export function reckon(s:any,key:string,W:any,caught=false){const g=s.sim.game,c=card(s,key,W,caught);if(!c)return;g.decisions.push({id:g.nextDecision++,kind:'deepstate',cat:'ministries',prov:own(s).includes(W.at)?W.at:g.player.prov,place:W.at,ministry:key,job:W.job,day:s.sim.day,deadline:s.sim.day+MONTH*3,status:'open',...c});}
 export function resolveDeep(s:any,d:any,key:string){const g=s.sim.game,w=s.world,pr=me(s),k=d.ministry,x=officers(g)[k],i=d.place,ow=i>=0?sovereign(w,i):pr,mine=ow===pr,home=['order','taxes','works','bind','preach'].includes(d.job),M=`The ${SEATS[k].ministry}`,cap=g.player.prov,n=own(s).length,fine=40+n*6;
  if(home&&!mine||!home&&d.job!=='files'&&mine)return 'The land has changed hands since, and the matter with it.';
- const st=(j:number,v:number)=>{g.stab[j]=clamp(g.stab[j]+v,0,100);},op=(v:number)=>addOpinion(g,ow,pr,v),all=(v:number)=>{for(const j of own(s))st(j,v);},drill=(v:number)=>{for(const a of ensureWar(g).armies)if(a.owner===pr)a.drill=Math.min(100,(a.drill??10)+v);},shame=(v:number)=>{g.player.infamy=(g.player.infamy||0)+v;};
+ const st=(j:number,v:number)=>{shift(g,j,(v));},op=(v:number)=>addOpinion(g,ow,pr,v),all=(v:number)=>{for(const j of own(s))st(j,v);},drill=(v:number)=>{for(const a of ensureWar(g).armies)if(a.owner===pr)a.drill=Math.min(100,(a.drill??10)+v);},shame=(v:number)=>{g.player.infamy=(g.player.infamy||0)+v;};
  if(key==='away')addGrip(g,k,6);if(key==='deny')addGrip(g,k,d.job==='sow'||d.job==='files'?-15:-8);if(key!=='deny'&&x)x.raise=Math.min(30,x.raise+3);else if(x)x.raise=Math.max(-20,x.raise-4);
  const affordable=(v:number)=>{try{payFor(s,v);return true;}catch{return false;}};
  switch(d.job+':'+key){

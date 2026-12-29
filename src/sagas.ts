@@ -5,7 +5,7 @@
 // handful of scenes. A dial pushed to its limit ends the saga early, for good or ill; some endings start another saga
 // years later. Each saga is told in ten variations (different people, things and stakes), and the computer's courts live
 // through them as well, answering as their rulers are.
-import type {EOpt} from './events.ts';
+import {worth} from './evbalance.ts';import {leaveMark} from './marks.ts';import type {EOpt} from './events.ts';
 import {applyEvent,ctxOf,sagaHook,effectLine} from './events.ts';import {clocked,mayGoOn,eventCame} from './pace.ts';
 import {fxOf} from './stories.ts';
 import {sovereign,realm,capitalOf,realmName,playerRoot,notify} from './game.ts';
@@ -66,7 +66,8 @@ export function sagaChose(s:any,d:any,key:string){const g=s.sim.game,run=runsOf(
  run.ch++;run.due=Math.floor(s.sim.day/MONTH)+3+((run.n*7+run.ch*5)%6);}
 function finish(s:any,run:any,sg:Saga,end:string){const w=s.world,sim=s.sim,g=sim.game,e=sg.ends[end]||sg.ends.done;run.over=end;g.sagaRuns=runsOf(g).filter(x=>x!==run);(g.sagaDone??=[]).push({id:sg.id,root:run.root,end,day:sim.day,path:run.path.join('')});if(g.sagaDone.length>200)g.sagaDone.shift();
  if(!e)return;const F=filler(sg,run,s),text=`${F(sg.title)}: ${F(e[0])}`,pop=w.provinces[run.place]?.population||1000;
- if(e[1]){const tmp:any={id:-run.n,place:run.place,prov:run.place,other:run.other,person:run.ids?.who,options:[{key:'end',label:F(sg.title),detail:'',fx:effects(e[1],pop,run.ids),tone:'neutral'}]};try{applyEvent(s,tmp,'end');}catch{}}
+ if(e[1]){const tmp:any={id:-run.n,place:run.place,prov:run.place,other:run.other,person:run.ids?.who,options:[{key:'end',label:F(sg.title),detail:'',fx:effects(e[1],pop,run.ids),tone:'neutral'}]};try{applyEvent(s,tmp,'end');}catch{}
+  const good=worth(tmp.options[0].fx,pop)>=0;leaveMark(s,run.place,F(sg.title),{...(sg.cat==='Land'?{food:good?.12:-.12}:sg.cat==='Trade'?{coin:good?.12:-.12}:{calm:good?6:-6}),years:10});}
  addEvent(sim,sim.day,'decision',run.place,[],text);const pr=g.player&&!g.player.over?playerRoot(w,g):null;if(pr&&run.root===pr)notify(g,sim,'event',run.place,text);
  if(e[2])start(s,run.root,e[2],run,Math.floor(sim.day/MONTH)+24+((run.n*13)%36));}
 function start(s:any,rt:string,id:string,from:any,due:number){const w=s.world,g=s.sim.game,R=realm(w,rt);if(!R.length)return null;const sg=SAGAS.find(x=>x.id===id);if(!sg)return null;

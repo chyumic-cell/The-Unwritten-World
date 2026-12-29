@@ -4,7 +4,7 @@
 // but a new country on the map does. So somebody always leaves: a
 // region, the great cities all together and in arms, or peoples who share a tongue, a descent, customs or a faith. Plague, looting, blight
 // and one more war between the same two giants did next to nothing, and are gone.
-import {sovereign,realm,capitalOf,realmName,playerRoot,notify,joinRealms} from './game.js';
+import {setCalm} from './calm.js';import {sovereign,realm,capitalOf,realmName,playerRoot,notify,joinRealms} from './game.js';
 import {adjacency,addEvent,elect,YEAR} from './sim.js';
 import {command} from './politics.js';
 import {bondOf,kinship} from './bonds.js';
@@ -43,7 +43,7 @@ function tell(s    ,i       ,kind       ,text       ,rt       ){const g=s.sim.ga
 // carve some districts off a realm as a new country; true if it happened
 function* carve(s    ,group         ,name       )                                 {let w=s.world;const g=s.sim.game,seed=group[0];try{s.world=command(w,{type:'split',id:w.provinces[seed].id,name});w=s.world;g.capital[sovereign(w,seed)]=seed;
  for(const j of group.slice(1)){yield;try{s.world=command(s.world,{type:'split',id:s.world.provinces[j].id,name:s.world.provinces[j].name});g.capital[sovereign(s.world,j)]=j;joinRealms(s,j,seed,`${s.world.provinces[j].name} and ${s.world.provinces[seed].name} broke away together`);}catch{}}
- for(const i of group){g.stab[i]=55;if(g.low)g.low[i]=0;}const P=s.world.provinces[seed];if(s.sim.leaders[P.id]?.placed)elect(s.world,s.sim,seed,false,'when the province broke away');return sovereign(s.world,seed);}catch{return null;}}
+ for(const i of group){setCalm(g,i,55);if(g.low)g.low[i]=0;}const P=s.world.provinces[seed];if(s.sim.leaders[P.id]?.placed)elect(s.world,s.sim,seed,false,'when the province broke away');return sovereign(s.world,seed);}catch{return null;}}
 // ---- peoples ---------------------------------------------------------------------------------------------------
 // what most of a town's people are: 0 customs, 1 tongue, 2 descent, 3 faith
 const mostly=(s    ,d       )=>s.world.provinces.map((p    ,i       )=>d===3?topFaith(s.sim.game,i).d:top(p.populationShares?.[d]));

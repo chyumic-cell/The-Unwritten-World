@@ -14,7 +14,7 @@ export const fxOf=(code:string,pop:number):Fx=>{const fx:any={};for(const tok of
 const slot=(list:string[],i:number)=>list[((i%list.length)+list.length)%list.length];
 export const variantsOf=(kit:Kit)=>kit.A.length*kit.B.length*LEAD_N;
 export function fill(kit:Kit,v:number,c:any,salt=0){const a=slot(kit.A,v),b=slot(kit.B,Math.floor(v/kit.A.length)),lead=LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N],cc=slot(kit.C,v*5+1),d=slot(kit.D,v*3+salt);
- return (t:string)=>t.replace(/\{a\}/g,a).replace(/\{b\}/g,b).replace(/\{c\}/g,cc).replace(/\{d\}/g,d).replace(/\{p\}/g,c.p.name).replace(/\{n\}/g,'a neighbouring country').replace(/^./,m=>m.toUpperCase());}
+ return (t:string)=>t.replace(/\{a\}/g,a).replace(/\{b\}/g,b).replace(/\{c\}/g,cc).replace(/\{d\}/g,d).replace(/\{p\}/g,c.p.name).replace(/\{n\}/g,c.nb||'a neighbouring country').replace(/\ba neighbour(ing country)?\b(?!')|\ba neighbour(ing country)?(?='s\b)/gi,m=>c.nb||m).replace(/^./,m=>m.toUpperCase());}
 export const leadOf=(kit:Kit,v:number)=>LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N];
 const risk=(r:Opt[5],pop:number)=>r?{risk:{p:r[0],fx:fxOf(r[1],pop),text:r[2]}}:{};
 const TONEFX:Record<string,string>={kind:'c-.03 s3',harsh:'c.02 s-2',neutral:'s-3',cautious:'c-.01 s1 w.01',bold:'c.01 s-1'};
@@ -25,4 +25,3 @@ export function makeStory(kit:Kit,c:any,chain:any,pickVariant:(n:number)=>number
   const ft=F(op[4]+' {d}'),fo=LATER[(v+o)%LATER.length];return {text:fo+ft.charAt(0).toLowerCase()+ft.slice(1)+' '+TAIL[(v*7+o*3)%TAIL.length],options:kit.f.map((lab,k)=>({key:['kind','harsh','let'][k],label:lab,detail:FDETAIL[k],fx:fxOf(TONEFX[['kind','harsh','neutral'][k]],pop),tone:['kind','harsh','neutral'][k]} as EOpt))};}
  const v=pickVariant(variantsOf(kit)),F=fill(kit,v,c);
  return {text:(()=>{const L=leadOf(kit,v),t=F(kit.t);return L?L+t.charAt(0).toLowerCase()+t.slice(1):t;})(),story:{k:kit.id,v},options:kit.o.map((op,o)=>({key:'o'+o,label:F(op[0]),detail:F(op[1])+(kit.sides&&(op[3]==='cautious'||op[3]==='neutral')?' Neither side will thank you.':''),fx:{...fxOf(op[2]+(kit.sides&&(op[3]==='cautious'||op[3]==='neutral')?' s-3':''),pop),...risk(op[5],pop),next:{id:'s:'+kit.id,months:2+((v+o*3)%7),data:{k:kit.id,v,o}}},tone:op[3]} as EOpt))};}
-export const VARIANTS=(k:Kit)=>variantsOf(k);

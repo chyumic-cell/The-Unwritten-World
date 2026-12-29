@@ -1,4 +1,4 @@
-import {grant,shipment,creditShipment} from './commerce.js';
+import {sanctioned} from './leagues.js';import {shift} from './calm.js';import {grant,shipment,creditShipment} from './commerce.js';
 import {note} from './trace.js';
 // Standing trade pays gross earnings less directional fees. Trade is a small part
 // of a great realm's income and a large part of a small one's. That difference is what makes sanctions work, and what
@@ -66,7 +66,7 @@ export function pain(s    ,rt       ){const g=s.sim.game;let lost=0;for(const o 
 export function sanctionRefusal(s    ,by       ,target       ,full        ){const g=s.sim.game;if(by===target)return 'Choose another country.';if(!knows(s,by,target))return 'You have never met that country.';if(sanctionOn(g,by,target))return 'You already have sanctions on them.';
  const f=forecast(s,by,target,full);if(!f.targetLoss&&!f.byLoss)return full?'Neither you nor anyone who would listen to you trades with them. Sanctions would cut nothing.':'You do not trade with them, so an embargo would cut nothing.';return null;}
 export function impose(s    ,by       ,target       ,full        ){const w=s.world,sim=s.sim,g=sim.game,T=ensureTrade(g),no=sanctionRefusal(s,by,target,full);if(no)throw Error(no);
- const f=forecast(s,by,target,full),pr=me(s),x    ={id:T.next++,by,target,full,since:sim.day,followers:[],refusers:[]};T.sanctions.push(x);const bn=nm(s,by),tn=nm(s,target);
+ const f=forecast(s,by,target,full),pr=me(s),x    ={id:T.next++,by,target,full,since:sim.day,followers:[],refusers:[]};T.sanctions.push(x);sanctioned(s,by,target);const bn=nm(s,by),tn=nm(s,target);
  addOpinion(g,by,target,-30);if(by===pr){g.player.infamy=(g.player.infamy||0)+(full?5:2);if((g.treaties?.[target]||0)>sim.day){delete g.treaties[target];g.player.infamy+=15;notify(g,sim,'treaty',g.player.prov,`Sanctioning ${tn} broke your treaty of friendship with them. Other countries took note.`);}}
  for(const a of f.asked){if(a.root===pr){g.decisions.push({id:g.nextDecision++,kind:'sanction',prov:g.player.prov,day:sim.day,deadline:sim.day+MONTH*2,status:'open',by,target,sanction:x.id,
    text:`${bn} has put sanctions on ${tn} and demands that you stop trading with them too. Your trade with ${tn} is worth ${fmt(a.lose)} coin a year; your trade with ${bn} is worth ${fmt(a.keep)}.`,
@@ -98,7 +98,7 @@ export function tradeMonth(s    ){const w=s.world,sim=s.sim,g=sim.game,T=ensureT
   void v;void creditShipment;}/* a pact pays no coin by itself: its worth is the extra trade between the two countries' towns (citytrade.ts) */
  // lost trade is felt by the people on both sides, in proportion to how much of their living it was
  const hurt=new Set        ();for(const x of T.sanctions){hurt.add(x.by);hurt.add(x.target);for(const q of [...x.followers,...x.refusers])hurt.add(q);}
- for(const rt of hurt){const p=pain(s,rt);if(p>0)for(const i of realm(w,rt))g.stab[i]=clamp(g.stab[i]-Math.min(2.5,p*7),0,100);}
+ for(const rt of hurt){const p=pain(s,rt);if(p>0)for(const i of realm(w,rt))shift(g,i,-(Math.min(2.5,p*7)));}
  for(const x of T.sanctions.slice()){const age=sim.day-x.since;if(age<MONTH*6||!T.sanctions.includes(x))continue;const p=pain(s,x.target);
   // realms look at the money again each year, and change sides if it no longer adds up
   if(yearly&&x.full){for(const q of [...x.followers]){if(q===pr)continue;const v=weigh(s,x.by,x.target,q);if(v.keep<v.need*.75){x.followers.splice(x.followers.indexOf(q),1);x.refusers.push(q);if(x.by===pr||x.target===pr)notify(g,sim,'sanction',g.player.prov,`${nm(s,q)} has gone back to trading with ${nm(s,x.target)}: following the sanctions no longer paid.`);}}

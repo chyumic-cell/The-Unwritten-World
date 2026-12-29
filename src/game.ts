@@ -1,4 +1,4 @@
-import {openOf} from './desk.ts';
+import {leaguesMonth,resolveLeague,validateLeagues} from './leagues.ts';import {setCalm,shift,arriveCalm,heading,orderK,DRIFT} from './calm.ts';import {openOf} from './desk.ts';
 import {ensureRel,faithSteps} from './faith.ts';
 import {note} from './trace.ts';import {shakeupSteps} from './shakeup.ts';
 import {clearFloor} from './sim.ts';import {aiCourtsMonth} from './aicourts.ts';import {cityTradeSteps} from './citytrade.ts';import {aidMonth} from './aid.ts';import {draftMonth} from './war.ts';import {validateOaths} from './oaths.ts';
@@ -9,8 +9,8 @@ import {resolveSailor,resolveHomeSailor} from './charts.ts';
 import {ensureRoads,roadsMonth,validateRoads} from './roads.ts';
 import {troubleMonth,troubleIn,troublePaid} from './trouble.ts';import {learnYear} from './learn.ts';import {settlersMonth} from './settlers.ts';import {capitalMonth,resolveFlight} from './capital.ts';import {theatreMonth,resolveTheatre} from './theatre.ts';import {ownersMonth} from './handover.ts';import {budgetsMonth,incomeK,calmParts} from './budgets.ts';
 import {kinWord} from './kin.ts';import {betrothalsMonth,betrothalOf} from './betrothal.ts';import {growthMonth,qolOf} from './growth.ts';
-import {refugeesMonth,resolveRefugees} from './refugees.ts';
-import {townsMonth} from './towns.ts';import {townsYear,updateBuildings,buildingSteps} from './cities.ts';
+import {refugeesMonth,newcomersMonth,resolveRefugees} from './refugees.ts';
+import {townsMonth} from './towns.ts';import {guardiansMonth,resolveGuardian} from './guardians.ts';import {townsYear,updateBuildings,buildingSteps} from './cities.ts';
 import {goodsSteps,resolveGoods,luxuryCalm,validateGoods} from './goods.ts';
 import {officesMonth,officeEffects,resolveOffice,validateOffices,tradeMingle} from './offices.ts';import {moodMonth} from './mood.ts';
 import {councilMonth,resolveCourt,validateCouncil,councilView} from './council.ts';import {resolveDeep} from './deepstate.ts';
@@ -20,7 +20,7 @@ import {heirs,adjacency,capacity,age,addEvent,elect,rulesElsewhere,foundCharter,
 import {owners,root,command,children} from './politics.ts';
 import {lateAge,ensureWar,warDay,aiWar,quietWars,validateWar,declareWar} from './war.ts';
 import {eventsMonth,applyEvent,aiPick,ensureFaith,opinion,addOpinion} from './events.ts';import {sagasMonth} from './sagas.ts';import {SAGA_BOOKS} from './sagabook.ts';void SAGA_BOOKS;
-import {tally,tallyTowns,closeBooks} from './books.ts';import {remember} from './epilogue.ts';import {thronesMonth,resolveThrone,validateThrones} from './throne.ts';import {resolveOpening,nemesisMonth,firstsMonth,dueDay} from './opening.ts';import {goalsMonth} from './goals.ts';import {agendasMonth,resolveAgenda,validateAgendas} from './agendas.ts';
+import {tally,tallyTowns,closeBooks} from './books.ts';import {remember} from './epilogue.ts';import {thronesMonth,resolveThrone,validateThrones} from './throne.ts';import {foodMark,marksMonth,forgetDead} from './marks.ts';import {resolveOpening,nemesisMonth,firstsMonth,dueDay} from './opening.ts';import {goalsMonth} from './goals.ts';import {agendasMonth,resolveAgenda,validateAgendas} from './agendas.ts';
 import {factionsMonth,resolveFaction,validateFactions,ultimatumMonth,resolveUltimatum,aiFracture,coalitionMonth,defiance} from './factions.ts';import {subjectOf} from './offices.ts';
 
 import {rekeyRealm,absorbRealm} from './ids.ts';
@@ -89,11 +89,11 @@ function* economy(w:any,sim:any,g:any,month:number):Generator<void,void,void>{
  yield;for(let i=0;i<n;i++){if(i%80===79)yield;const p=w.provinces[i],L=g.last[i],ld=lead(sim,w,i),ch=sim.charters[p.id];
   const open=g.treasury[i];let coin=open;
   // Food: harvest, then consumption, then rot. Shortage is the fraction of residents left unfed.
-  const harvest=Math.round(p.initialPopulation*1.6*season*clamp(.9+.12*(r()+r()+r()-1.5)*2,.6,1.2)*(1+Math.min(.5,g.works[i]))*(1+.6*(g.growth?.farmland?.[i]||0))*(1+(skill(ld,4)-5)*.01)*Math.max(.8,p.pull??1)),need=p.population;
+  const harvest=Math.round(p.initialPopulation*1.6*season*clamp(.9+.12*(r()+r()+r()-1.5)*2,.6,1.2)*(1+Math.min(.5,g.works[i]))*(1+.6*(g.growth?.farmland?.[i]||0))*(1+(skill(ld,4)-5)*.01)*Math.max(.8,p.pull??1)*(1+foodMark({world:w,sim},i))*(1+(orderK(g.stab[i])-1)*.6)),need=p.population;
   const foodOpen=g.food[i];let food=foodOpen+harvest;const eaten=Math.min(food,need);food-=eaten;
   const unfed=need-eaten,cap=need*12,rotted=Math.floor(Math.min(food,cap)*.01+Math.max(0,food-cap)*.08);food-=rotted; // grain beyond a year of need spoils quickly
   // Tax receipts, guard upkeep (paid only from money actually held), granary and public-works spending.
-  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+.5*(g.growth?.industry?.[i]||0))*incomeK({world:w,sim},i));
+  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+.5*(g.growth?.industry?.[i]||0))*incomeK({world:w,sim},i)*orderK(g.stab[i]));
   coin+=receipts;
   const guards=Math.min(coin,Math.round(p.population*GUARD_COST[ch.defense]));coin-=guards;
   const a=g.alloc[i],gSpend=food>need*12?0:Math.min(coin,Math.round(receipts*a.granary)),bought=gSpend*GRAIN_PER_COIN;coin-=gSpend;food+=bought;
@@ -112,7 +112,7 @@ function* economy(w:any,sim:any,g:any,month:number):Generator<void,void,void>{
   const parts:[string,number][]=[['Seen as honest or corrupt',mv('honest')],['Seen as competent or not',mv('able')+office[i].calm+(ld?0:-10)],['Seen as strong or weak',mv('strong')],['Seen as just or cruel',mv('just')-crownBitter],['Seen as generous or greedy',mv('generous')],['Liked or disliked',mv('liked')],
    ['Quality of life',qol.reduce((t,x)=>t+x[1],0)],['Economy',-(g.tax[i]-.15)*(g.tax[i]>.15?170:140)+(skill(ld,4)-5)*.8],['War weariness',-(g.worn?.[i]||0)*.12],...calmParts({world:w,sim},i)];
   const target=62+parts.reduce((t,x)=>t+x[1],0);CALM.set(g,(CALM.get(g)||[]));CALM.get(g)![i]={target,parts,qol};
-  g.stab[i]=clamp(g.stab[i]+(target-g.stab[i])*.2,0,100);if(g.ration[i]>0)g.ration[i]--;}
+  arriveCalm(g,i);g.stab[i]=clamp(g.stab[i]+(target-heading(g,i))*DRIFT,0,100);if(g.ration[i]>0)g.ration[i]--;}
  if(g.worn)for(let i=0;i<n;i++)if(g.worn[i])g.worn[i]=Math.max(0,g.worn[i]-.35); // peace heals slowly
  // Unions send a share of each member's receipts to the capital. A transfer moves coin; it creates none.
  for(let i=0;i<n;i++){const rid=sovereign(w,i),cap=capitalOf(w,g,rid);if(cap===i||income[i]<=0)continue;const t=Math.min(g.treasury[i],Math.round(income[i]*REMIT));g.treasury[i]-=t;g.treasury[cap]+=t;g.last[i].remitOut=t;g.last[cap].remitIn+=t;}
@@ -149,13 +149,13 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
  if(d.kind==='famine'){
   if(key==='buy'){try{result=buyGrain(s,i);}catch(e:any){result=e.message;}}
   else if(key==='send'){try{result=sendGrain(s,i);}catch(e:any){result=e.message;}}
-  else if(key==='ration'){g.ration[i]=3;g.food[i]+=Math.round(p.population*.45);g.stab[i]=Math.max(0,g.stab[i]-8);result=`${name} rationed for three months, stretching the stores at a cost in goodwill.`;}
+  else if(key==='ration'){g.ration[i]=3;g.food[i]+=Math.round(p.population*.45);shift(g,i,-(8));result=`${name} rationed for three months, stretching the stores at a cost in goodwill.`;}
   else result=`${name} did nothing about the shortage.`;}
  else if(d.kind==='raid'){const ch=sim.charters[p.id],def=DEFENSE_POWER[ch.defense]*(g.paid?.[i]===false?.5:1)*(1+(skill(ld,2)-5)*.05);
-  if(key==='pay'){const c=Math.min(g.treasury[i],Math.round(p.population*.25));g.treasury[i]-=c;result=`${name} paid raiders ${fmt(c)} coin to leave.`;g.stab[i]=Math.max(0,g.stab[i]-3);}
-  else if(key==='fight'){if(def*(.8+.4*r())>d.strength){g.stab[i]=Math.min(100,g.stab[i]+5);result=`${name}'s ${ch.defense==='guard'?'guards':ch.defense==='levy'?'levy':'militia'} drove the raiders off (defence ${def.toFixed(2)} against ${d.strength.toFixed(2)}).`;}
-   else{const dead=Math.max(1,Math.round(p.population*.012)),lost=Math.round(g.food[i]*.3);p.population-=dead;sim.ledger.deaths[i]+=dead;g.food[i]-=lost;g.stab[i]=Math.max(0,g.stab[i]-8);result=`${name} fought and lost (defence ${def.toFixed(2)} against ${d.strength.toFixed(2)}): ${dead} died and ${fmt(lost)} grain was taken.`;}}
-  else{const lost=Math.round(g.food[i]*.15);g.food[i]-=lost;g.stab[i]=Math.max(0,g.stab[i]-5);result=`${name} hid and let the raiders take ${fmt(lost)} grain.`;}}
+  if(key==='pay'){const c=Math.min(g.treasury[i],Math.round(p.population*.25));g.treasury[i]-=c;result=`${name} paid raiders ${fmt(c)} coin to leave.`;shift(g,i,-(3));}
+  else if(key==='fight'){if(def*(.8+.4*r())>d.strength){shift(g,i,(5));result=`${name}'s ${ch.defense==='guard'?'guards':ch.defense==='levy'?'levy':'militia'} drove the raiders off (defence ${def.toFixed(2)} against ${d.strength.toFixed(2)}).`;}
+   else{const dead=Math.max(1,Math.round(p.population*.012)),lost=Math.round(g.food[i]*.3);p.population-=dead;sim.ledger.deaths[i]+=dead;g.food[i]-=lost;shift(g,i,-(8));result=`${name} fought and lost (defence ${def.toFixed(2)} against ${d.strength.toFixed(2)}): ${dead} died and ${fmt(lost)} grain was taken.`;}}
+  else{const lost=Math.round(g.food[i]*.15);g.food[i]-=lost;shift(g,i,-(5));result=`${name} hid and let the raiders take ${fmt(lost)} grain.`;}}
  else if(d.kind==='union'){if(key==='accept'){const ap=unionAppraisal(s,d.from,i);result=ap.ok?makePact(s,i,d.from,ap.enemy).text:`It is too late to help ${w.provinces[d.from].name}: ${ap.reasons.filter((x:string)=>/No one|holding|not |distrust|at war/.test(x)).join(' ')}`;}else{result=`${name} refused to help ${w.provinces[d.from].name}.`;addOpinion(g,sovereign(w,d.from),sovereign(w,i),-15);}}
  else if(d.kind==='faction'){result=resolveFaction(s,d,key);}
  else if(d.kind==='ultimatum'){result=resolveUltimatum(s,d,key);}
@@ -168,7 +168,7 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
  else if(d.kind==='homage'){const alive=w.provinces.some((_:any,i:number)=>sovereign(w,i)===d.from);result=key!=='accept'?'They remain free, for now.':!alive?'That country no longer exists.':joinRealms(s,capitalOf(w,g,d.from),g.player.prov,`${realmName(w,g,d.from)} bowed to ${w.provinces[g.player.prov].name}`);}
  else if(['honour','join','protection','jointwar'].includes(d.kind)){result=resolveDeal(s,d,key);}
  else if(d.kind==='rally'){result=resolveRally(s,d,key);}
- else if(d.kind==='refugees'){result=resolveRefugees(s,d,key);}
+ else if(d.kind==='refugees'){result=resolveRefugees(s,d,key);}else if(d.kind==='guardian'){result=resolveGuardian(s,d,key);}else if(d.kind==='league'){result=resolveLeague(s,d,key);}
  else if(d.kind==='rights'||d.kind==='mixing'||d.kind==='desk'||d.kind==='governor'){result=resolveOffice(s,d,key);}
  else if(d.kind==='deepstate'){result=resolveDeep(s,d,key);}
  else if(d.kind==='marriage'||d.kind==='poach'){result=resolveCourt(s,d,key);}
@@ -183,7 +183,7 @@ export function resolve(s:any,id:number,key:string,byDeadline=false){
  return result;}
 
 // Merge two sovereign realms by agreement; `capitalProv` keeps the capital. Uses the same political command as the sandbox.
-export function joinRealms(s:any,absorbed:number,capitalProv:number,why:string){{const g=s.sim.game,w=s.world;for(const i of realm(w,sovereign(w,absorbed)))g.stab[i]=clamp(g.stab[i]-(why==='conquest'?20:6),0,100);}
+export function joinRealms(s:any,absorbed:number,capitalProv:number,why:string){{const g=s.sim.game,w=s.world;for(const i of realm(w,sovereign(w,absorbed)))shift(g,i,-((why==='conquest'?20:6)));}
  const w=s.world,g=s.sim.game,a=sovereign(w,absorbed),b=sovereign(w,capitalProv);if(a===b)throw Error('Already one country');
  const name=w.provinces[capitalProv].name+' Union',winner=realmName(w,g,b),loser=realmName(w,g,a);
  s.world=command(w,{type:'unite',ids:[b,a],name});
@@ -265,7 +265,7 @@ function aiChoose(s:any,d:any){const w=s.world,sim=s.sim,g=sim.game,i=d.prov,p=w
  if(d.kind==='raid'){const def=DEFENSE_POWER[sim.charters[p.id].defense]*(g.paid?.[i]===false?.5:1);return def>d.strength*1.15||(bold&&def>d.strength*.9)?'fight':cautious||g.treasury[i]>p.population*.5?'pay':ruthless?'fight':'hide';}
  if(d.kind==='union')return unionAppraisal(s,d.from,i).ok?'accept':'decline';
  if(d.kind==='faction')return 'ignore';
- if(d.kind==='ultimatum')return 'refuse';if(d.kind==='cession')return 'decline';if(d.kind==='landdemand'||d.kind==='agenda')return 'refuse';if(d.kind==='opening')return 'refuse';if(d.kind==='throne')return d.abroad?'away':'ignore';
+ if(d.kind==='ultimatum')return 'refuse';if(d.kind==='cession')return 'decline';if(d.kind==='landdemand'||d.kind==='agenda')return 'refuse';if(d.kind==='opening')return 'refuse';if(d.kind==='throne')return d.abroad?'away':d.options[d.options.length-1].key;
  if(d.kind==='event')return aiPick(d,{ld,g,i});
  return d.options[0].key;}
 
@@ -309,18 +309,17 @@ function expireAndAuto(s:any){const w=s.world,sim=s.sim,g=sim.game;
 // Administrative strain: a ruler can oversee about six units directly. Each extra direct unit of the crown, or of any
 // division, costs every province under it stability each month. Grouping provinces into regions and districts removes it.
 export function strainOf(w:any,nodeId:string){const n=children(w,nodeId).length;return Math.max(0,n-6)*.12;}
-export function provinceStrain(w:any,i:number){let t=0,id=w.provinces[i].id;const seen=new Set();while(true){const n=w.nodes[id];if(!n||seen.has(id))break;seen.add(id);if(n.parent){t+=strainOf(w,n.parent);id=n.parent;}else break;}return t;}
 // Idle coin does not keep. Beyond two years of income, a treasury loses 3% of the excess each month to graft, court
 // luxury and loans that never return, so a great hoard is worth spending. The same rule holds for every realm.
 export function hoardLeak(s:any,rt:string){const g=s.sim.game,have=realm(s.world,rt).reduce((t:number,i:number)=>t+Math.max(0,g.treasury[i]),0),keep=have<=500?500:Math.max(500,yearlyIncome(s,rt)*2);return {have,keep,leak:Math.max(0,Math.round((have-keep)*.03))};}
 function hoards(s:any){const w=s.world,g=s.sim.game;for(const rt of new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)))){const {have,leak}=hoardLeak(s,rt);if(!leak)continue;for(const i of realm(w,rt))g.treasury[i]-=Math.floor(Math.max(0,g.treasury[i])*leak/have);}}
 function unrest(s:any){let w=s.world;const sim=s.sim,g=sim.game,r=rng(w.settings.seed+'/unrest/'+sim.day);
- officeEffects(w,g,sim).forEach((o:any,i:number)=>{if(o.strain>0)g.stab[i]=clamp(g.stab[i]-o.strain,0,100);});
+ officeEffects(w,g,sim).forEach((o:any,i:number)=>{if(o.strain>0)shift(g,i,-(o.strain));});
  for(let i=0;i<w.provinces.length;i++){w=s.world;if(g.stab[i]<20)g.low[i]++;else g.low[i]=0;
   // a province in long unrest that is not the seat of its realm may break away
-  const rt=sovereign(w,i);if(g.low[i]>=3&&capitalOf(w,g,rt)!==i&&realm(w,rt).length>1&&sim.day-((g.crackAt??={})[rt]??-1e9)>YEAR*20&&r()<((1-bondOf(w,g,i,sim.day).bond)*1.1-.25+troubleIn(g,i)/160)*(sim.leaders[w.provinces[i].id]?.placed?.35:1)&&!(g.player&&!g.player.over&&g.player.prov===i)){try{g.crackAt[rt]=sim.day;const before=w;s.world=command(w,{type:'split',id:w.provinces[i].id,name:w.provinces[i].name+' Free Assembly'});const nr=sovereign(s.world,i);g.capital[nr]=i;g.low[i]=0;g.stab[i]=40;const ldr=sim.leaders[w.provinces[i].id];if(ldr?.placed){sim.people[ldr.id-1].x=sim.day;elect(s.world,sim,i,false,'after the governor sent from outside was driven out');}const head=lead(sim,s.world,i);
+  const rt=sovereign(w,i);if(g.low[i]>=3&&capitalOf(w,g,rt)!==i&&realm(w,rt).length>1&&sim.day-((g.crackAt??={})[rt]??-1e9)>YEAR*20&&r()<((1-bondOf(w,g,i,sim.day).bond)*1.1-.25+troubleIn(g,i)/160)*(sim.leaders[w.provinces[i].id]?.placed?.35:1)&&!(g.player&&!g.player.over&&g.player.prov===i)){try{g.crackAt[rt]=sim.day;const before=w;s.world=command(w,{type:'split',id:w.provinces[i].id,name:w.provinces[i].name+' Free Assembly'});const nr=sovereign(s.world,i);g.capital[nr]=i;g.low[i]=0;setCalm(g,i,40);const ldr=sim.leaders[w.provinces[i].id];if(ldr?.placed){sim.people[ldr.id-1].x=sim.day;elect(s.world,sim,i,false,'after the governor sent from outside was driven out');}const head=lead(sim,s.world,i);
    const text=`${head?`${head.n} ${head.f} led ${before.provinces[i].name} out of`:`${before.provinces[i].name} broke away from`} ${realmName(before,g,rt)} after months of unrest.`;addEvent(sim,sim.day,'secession',i,head?[head.id]:[],text);if(g.player&&!g.player.over&&rt===playerRoot(before,g))notify(g,sim,'secession',i,text);troublePaid(s,i,text);continue;}catch{}}
-  if(g.low[i]>=3){g.low[i]=0;g.stab[i]=45;const id=w.provinces[i].id,l=sim.leaders[id];if(l){const o=sim.people[l.id-1];o.x=sim.day;addEvent(sim,sim.day,'revolt',i,[o.id],`${o.n} ${o.f} was driven out of ${w.provinces[i].name} by an angry population.`);elect(w,sim,i,false,'after the revolt');troublePaid(s,i,`${o.n} ${o.f} was driven out of ${w.provinces[i].name} by an angry population.`);}}}}
+  if(g.low[i]>=3){g.low[i]=0;setCalm(g,i,45);const id=w.provinces[i].id,l=sim.leaders[id];if(l){const o=sim.people[l.id-1];o.x=sim.day;addEvent(sim,sim.day,'revolt',i,[o.id],`${o.n} ${o.f} was driven out of ${w.provinces[i].name} by an angry population.`);elect(w,sim,i,false,'after the revolt');troublePaid(s,i,`${o.n} ${o.f} was driven out of ${w.provinces[i].name} by an angry population.`);}}}}
 
 // ---- Stepping time -------------------------------------------------------------------------------------------
 // `s` is {world,sim}. The world object is replaced when realms unite, so always read s.world afresh.
@@ -336,12 +335,12 @@ export function* stepDays(s:any,days:number):Generator<void,void,void>{clearFloo
   if(sim.day%MONTH===0){const w=s.world;
    const before=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.slice()]));
    nameRealms(s);yield;stepMonth(w,sim);yield;if(sim.day%(MONTH*3)===0){stepQuarter(w,sim);yield;}if(sim.day%YEAR===0){stepYear(w,sim);townsYear(s);learnYear(s);}
-   betrothalsMonth(s);tally(s,'other');yield;growthMonth(s);tally(s,'services');yield;settlersMonth(s);tally(s,'settlers');yield;budgetsMonth(s);tally(s,'services');yield;beginCommerce(s);yield;tradeMonth(s);yield;yield* goodsSteps(s);yield;closeCommerce(s);tally(s,'trade');yield;termsMonth(s);tally(s,'trade');yield;hoards(s);tally(s,'idle');yield;coloniesMonth(s);tally(s,'colonies');yield;bondsMonth(s);tally(s,'other');yield;troubleMonth(s);unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;agendasMonth(s);yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;yield* shakeupSteps(s);yield;moodMonth(s);yield;tradeMingle(s);tally(s,'other');yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));tally(s,'events');yield;yield* faithSteps(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);tally(s,'other');yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);tally(s,'other');yield;spiesMonth(s);tally(s,'ministries');yield;councilMonth(s);tally(s,'ministries');yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);yield;yield* buildingSteps(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;tally(s,'other');goalsMonth(s);tally(s,'events');closeBooks(s);remember(s);nemesisMonth(s);firstsMonth(s);thronesMonth(s);yield;collectNotices(s);
-   g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.map((n:number,i:number)=>n-before[k][i])]));
+   betrothalsMonth(s);marksMonth(s);forgetDead(s.sim);tally(s,'other');yield;growthMonth(s);tally(s,'services');yield;settlersMonth(s);tally(s,'settlers');yield;budgetsMonth(s);tally(s,'services');yield;beginCommerce(s);yield;tradeMonth(s);yield;yield* goodsSteps(s);yield;closeCommerce(s);tally(s,'trade');yield;termsMonth(s);tally(s,'trade');yield;hoards(s);tally(s,'idle');yield;coloniesMonth(s);tally(s,'colonies');yield;bondsMonth(s);tally(s,'other');yield;troubleMonth(s);unrest(s);yield;monthlyEvents(s,Math.floor(sim.day/MONTH));yield;agendasMonth(s);yield;aiWar(s,Math.floor(sim.day/MONTH));yield;quietWars(s);yield;rallyMonth(s);yield;governanceMonth(s);yield;yield* shakeupSteps(s);yield;moodMonth(s);yield;tradeMingle(s);tally(s,'other');yield;eventsMonth(s,Math.floor(sim.day/MONTH));yield;sagasMonth(s,Math.floor(sim.day/MONTH));tally(s,'events');yield;yield* faithSteps(s,Math.floor(sim.day/MONTH));yield;expireAndAuto(s);yield;pactsMonth(s);tally(s,'other');yield;factionsMonth(s);yield;ultimatumMonth(s);yield;rivalsMonth(s);yield;dealsMonth(s);tally(s,'other');yield;spiesMonth(s);tally(s,'ministries');yield;councilMonth(s);tally(s,'ministries');yield;coalitionMonth(s);yield;aiFracture(s);yield;capitalMonth(s);theatreMonth(s);ownersMonth(s);yield;officesMonth(s);yield;aidMonth(s);yield;draftMonth(s);yield;aiCourtsMonth(s);yield;refugeesMonth(s);newcomersMonth(s);guardiansMonth(s);yield;leaguesMonth(s);yield;yield* buildingSteps(s);yield;fillSeats(s);yield;lastHoldouts(s);yield;checkPlayer(s);yield;checkWorld(s);yield;tally(s,'other');goalsMonth(s);tally(s,'events');closeBooks(s);remember(s);nemesisMonth(s);firstsMonth(s);thronesMonth(s);yield;collectNotices(s);
+   g.populationMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.map((n:number,i:number)=>n-before[k][i]+(g.midMonth?.[k]?.[i]||0))]));delete g.midMonth;
    if(g.player?.over)return;}
   else{if(sim.day%7===0)expireAndAuto(s);
    // the slower monthly work is spread over the month, so the screen never stops at the month's turn
-   if(sim.day%MONTH===10)roadsMonth(s);else if(sim.day%MONTH===20){tally(s,'other');yield* cityTradeSteps(s);tally(s,'trade');yield;townsMonth(s);}}yield;}
+   if(sim.day%MONTH===10)roadsMonth(s);else if(sim.day%MONTH===20){tally(s,'other');yield* cityTradeSteps(s);tally(s,'trade');yield;/* people who move in the middle of the month belong to that month's figures too */const was=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.slice()]));townsMonth(s);g.midMonth=Object.fromEntries(Object.entries(sim.ledger).map(([k,v]:any)=>[k,v.map((n:number,i:number)=>n-was[k][i])]));}}yield;}
 }
 export function advanceGame(s:any,days:number){nameRealms(s);const it=stepDays(s,days);while(!it.next().done){}}
 
@@ -436,7 +435,7 @@ export function validateGame(w:any,sim:any){const g=sim.game,errors:string[]=[];
   if(g.tax[i]<0||g.tax[i]>.4)errors.push('tax range '+p.id);const a=g.alloc[i];if(a.granary+a.works>1.0001)errors.push('allocation '+p.id);});
  const ids=new Set<number>();for(const d of g.decisions){if(ids.has(d.id))errors.push('duplicate decision');ids.add(d.id);}
  if(g.player&&!g.player.over&&!lead(sim,w,g.player.prov))errors.push('player seat empty while playing');
- errors.push(...validateThrones(w,sim),...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateOaths(sim.game),...validateOfficials(sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g),...validateAgendas(g));
+ errors.push(...validateThrones(w,sim),...validateWar(w,sim),...validateFactions(w,sim),...validateTrade(w,sim),...validateRoads(w,sim.game),...validateOaths(sim.game),...validateOfficials(sim.game),...validateRivals(g),...validateColonies(g),...validateDeals(g),...validateSpies(w,g),...validateCouncil({world:w,sim}),...validateOffices(w,g),...validateGoods(w,g),...validateAgendas(g),...validateLeagues(g));if(Object.values(g.calmDue||{}).some(v=>!Number.isFinite(v)))errors.push('stability on its way is not a number');
  return errors;}
 
 void [children,simAdvance,capacity];

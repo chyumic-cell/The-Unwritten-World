@@ -1,4 +1,4 @@
-import {betrothalOf} from './betrothal.ts';
+import {shift} from './calm.ts';import {betrothalOf} from './betrothal.ts';
 import {stirUp} from './trouble.ts';
 import {preachBoost} from './faith.ts';
 import {fragmentOnly,missionMonth,missionRefusal} from './missions.ts';
@@ -52,11 +52,12 @@ export function greatProvinces(s:any,rt:string){const w=s.world,cap=capitalOf(w,
 export const snubbed=(s:any,rt:string)=>{const homes=new Set(Object.values(officers(s.sim.game)).map(x=>x?.home));return greatProvinces(s,rt).filter(i=>!homes.has(i));};
 const kinOf=(a:any,b:any)=>a.sp===b.id||a.ch.includes(b.id)||b.ch.includes(a.id)||a.fa>=0&&a.fa===b.fa;
 // What a person thinks of the ruler, 0 to 100, with the reasons. Ministers add their years in office and any raise.
+import {memoryOf} from './marks.ts';
 export function loyaltyWhy(s:any,q:any,x?:Seat){const g=s.sim.game,rt=me(s),l=ruler(s,rt),T=(k:number)=>q.tr.includes(k),home=x?.home??q.p,ours=sovereign(s.world,home)===rt,b=ours?bondOf(s.world,g,home,s.sim.day).bond:.3,why:[string,number][]=[];
  if(l&&l.id===q.id)return {v:100,why:[['this is you',50]] as [string,number][]};
  const add=(t:string,v:number)=>{if(Math.abs(v)>=1)why.push([t,Math.round(v)]);};
  add('a loyal nature',T(2)?20:0);add('an ambitious nature',T(0)?-15:0);add('a proud nature',T(3)?-10:0);add(b>=.5?'their home feels part of your country':'their home feels apart from your country',(b-.5)*40);
- add('family of yours',l&&kinOf(l,q)?15:0);add('your charm or lack of it',((l?.sk[6]??4)-5)*2);
+ {const m=memoryOf(g,q.id);if(m)add(m.t,m.v*25);}add('family of yours',l&&kinOf(l,q)?15:0);add('your charm or lack of it',((l?.sk[6]??4)-5)*2);
  const shared=l?.c&&q.c?q.c.filter((c:number)=>l.c.includes(c)).length:0;add(shared?'they share your blood':'a different people from yours',shared?shared*6:l?-6:0);
  const liked=ours?g.mood?.liked?.[home]:undefined;if(liked!==undefined)add('what their town thinks of you',(liked-50)*.3);
  if(x){add('years in your service',Math.min(15,(s.sim.day-x.since)/YEAR*2));add('pay raises',x.raise);}add('ministers you have dismissed',-purges(g,s.sim.day)*5);
@@ -104,7 +105,7 @@ export function recall(s:any,seat:string,n:number){const g=s.sim.game,x=officers
 // Dismissing a minister: their home province takes it badly, the other ministers grow warier, and someone able and loyal
 // leaves embittered and stirs up their home for some years. Someone disloyal goes quietly; there is less to resent.
 export function dismiss(s:any,seat:string){const g=s.sim.game,x=officers(g)[seat];if(!x)throw Error('That seat is empty.');const q=person(s,x.id),was=loyalty(s,q,x),able=q.sk[SEATS[seat].skill]>=6.5;leave(s,seat);
- if(sovereign(s.world,x.home)===me(s))g.stab[x.home]=clamp(g.stab[x.home]-4,0,100);(g.purged??=[]).push(s.sim.day);const out=[`${full(q)} left the council. ${s.world.provinces[x.home].name} takes it badly.`,'The other ministers wonder who is next (-5 loyalty for three years).'];
+ if(sovereign(s.world,x.home)===me(s))shift(g,x.home,-(4));(g.purged??=[]).push(s.sim.day);const out=[`${full(q)} left the council. ${s.world.provinces[x.home].name} takes it badly.`,'The other ministers wonder who is next (-5 loyalty for three years).'];
  if(able&&was>=55){(g.exiles??=[]).push({id:q.id,rt:me(s),provs:[x.home],until:s.sim.day+YEAR*3,who:full(q)});out.push('They served you well and feel wronged: they will work against you in their home province for some years.');}
  return out.join(' ');}
 export function targetRefusal(s:any,seat:string,job:string,at:number){const j=SEATS[seat]?.jobs[job],w=s.world,rt=me(s);if(!j)return 'No such job';if(j.target==='none')return null;if(!w.provinces[at])return 'Choose a place';const o=sovereign(w,at);
@@ -183,14 +184,14 @@ export function councilMonth(s:any){const g=s.sim.game,sim=s.sim,w=s.world;
   else if(W.job==='calm'){const was=g.player.infamy||0;g.player.infamy=Math.max(0,was-e*.12);if(was>0)gains.push(`infamy down ${(was-g.player.infamy).toFixed(1)}`);}
   else if(W.job==='drill'){let n=0;for(const a of ensureWar(g).armies)if(a.owner===pr){a.drill=Math.min(100,(a.drill??10)+(1+k*.4)*share);n++;}if(n)gains.push(`${n} arm${n===1?'y':'ies'} drilled +${((1+k*.4)*share).toFixed(1)}`);}
   else if(W.job==='order'){const was=g.stab[t];g.stab[t]=clamp(was+e*.45,0,100);gains.push(`${w.provinces[t].name} calmer by ${(g.stab[t]-was).toFixed(1)}`);}
-  else if(W.job==='taxes'){const extra=Math.round((g.last[t]?.income||0)*(.1+k*.05)*share);g.treasury[cap]+=extra;g.stab[t]=clamp(g.stab[t]-1,0,100);gains.push(`${extra.toLocaleString('en-US')} extra coin from ${w.provinces[t].name}`);}
+  else if(W.job==='taxes'){const extra=Math.round((g.last[t]?.income||0)*(.1+k*.05)*share);g.treasury[cap]+=extra;shift(g,t,-(1));gains.push(`${extra.toLocaleString('en-US')} extra coin from ${w.provinces[t].name}`);}
   else if(W.job==='works'){const was=g.works[t];g.works[t]=Math.max(was,Math.min(.5,was+(.001+k*.0008)*share));gains.push(`${w.provinces[t].name} works +${((g.works[t]-was)*100).toFixed(2)}%`);}
   else if(W.job==='guard'){for(const f of g.factions||[])f.discontent=Math.max(0,f.discontent-e*.15);gains.push('factions quieter, spies watched for');}
   else if(W.job==='sow'){const v=stirUp(s,t,k,share);gains.push(`trouble in ${w.provinces[t].name} is at ${Math.round(v)}%`);if(r()<clamp(.07-k*.005,.015,.07)){if(!W.own){addOpinion(g,o!,pr,-25);g.player.infamy=(g.player.infamy||0)+5;}done(`${nm(s,o!)} caught the people ${full(q)} was paying to stir up trouble. They will not forget it (−25).`,true);}}
   else if(W.job==='network'){if(!ensureSpies(g).some((z:any)=>z.who===x.id&&z.work===W.n))stop();else if(o===pr)done(`${w.provinces[t].name} is yours now. The agent who watched it is free for other work.`);}
   else if(W.job==='bind'){const b=g.bond?.[t];if(b){b.since-=Math.round(e*7);gains.push(`${w.provinces[t].name} settles in ${Math.round(e*7)} days sooner`);}}
   else if(W.job==='preach'){const f=g.faith?.[cap]??-1;if(f<0||g.faith[t]===f)done(f<0?'Your capital has no faith to spread.':`${w.provinces[t].name} now shares the faith of your capital.`);else{gains.push(`faith spreading in ${w.provinces[t].name}`);preachBoost(s,t,f,.006+e*.004);g.devout[t]=Math.max(g.devout[t],.25);}}}if(gains.length)say(`${def.ministry}, ${full(q)}: ${gains.slice(0,3).join('; ')}${gains.length>3?'; and more':''}.`);}
- const left=snubbed(s,pr);for(const i of left)g.stab[i]=clamp(g.stab[i]-.8,0,100);
+ const left=snubbed(s,pr);for(const i of left)shift(g,i,-(.8));
  // houses joined by marriage stay warm while both are alive
  for(const [o,[a,b]] of Object.entries<any>(g.ties||{}))if(!alive(person(s,a))||!alive(person(s,b))||person(s,a).sp!==b)delete g.ties[o];else if(sim.day%YEAR===0)addOpinion(g,o,pr,8);
  const open=(k:string)=>g.decisions.some((d:any)=>d.status==='open'&&d.kind===k),ask=(d:any)=>g.decisions.push({id:g.nextDecision++,prov:cap,day:sim.day,deadline:sim.day+MONTH*2,status:'open',...d});

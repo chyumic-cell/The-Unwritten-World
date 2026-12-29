@@ -19,7 +19,6 @@ type Style={wall:number[];roof:number[];trim:number[];kind:number;tall:boolean;m
 const WALLS=[[214,190,146],[176,108,82],[226,222,208],[132,150,152],[206,160,104],[150,132,170],[190,202,168],[120,96,84],[232,204,176],[142,166,130],[196,140,128],[108,118,134],[222,212,160],[168,120,60],[178,190,204],[158,84,72],[204,182,196],[124,134,96],[238,230,214],[150,112,104]];
 const ROOFS=[[126,62,44],[72,96,84],[44,92,134],[158,60,48],[190,150,62],[70,64,82],[62,122,108],[182,112,58],[96,120,60],[134,46,66],[60,74,104],[176,162,130],[36,112,120],[206,122,46],[88,54,42],[52,58,60],[122,84,140],[150,138,88],[34,84,88],[186,86,70]];
 // What each people builds its walls of. Every material goes with two different roofs, so no two peoples look alike.
-export const MATERIALS=['plaster','pale cut stone','red brick','timber frame','adobe','fieldstone','logs','corrugated metal','concrete panels','wooden boards'];
 const MATCOL=[[222,214,196],[228,208,162],[166,80,58],[232,224,204],[198,152,106],[152,144,130],[140,98,62],[152,160,162],[172,170,162],[152,112,74]];
 const matOf=(c:number)=>(c*3+(c>=10?5:1))%10;
 export const styleOf=(c:number):Style=>{const mat=matOf(c),k=mat===1||mat===2||mat===5?.82:.65;return {wall:MATCOL[mat].map((v,j)=>v*k+WALLS[c%20][j]*(1-k)),roof:ROOFS[(c*7+3)%20],trim:ROOFS[(c*3+11)%20],kind:c%10,tall:c>=10,mat};};
@@ -104,7 +103,6 @@ function block(m:Mesh,c:number,f:number,k:number){switch(k%5){
   case 4:tower(m,-.5,-.42,.4,.84,f,k,c);tower(m,.1,-.42,.4,.84,Math.max(2,f-1),k+2,c);box(m,-.1,-.42,0,.2,.84,.4,mul(styleOf(c).wall,.9));break;
   default:tower(m,-.48,-.44,.94-(f>8?.1:0),.88,f,k,c);}}
 // Twelve kinds of shop, each with a shape and a trade of its own, all built the way the culture around them builds.
-export const SHOPS=['market','garage','tavern','bakery','gunsmith','scrap dealer','radio shop','clothmaker','general store','diner','greengrocer','smokehouse'];
 export function shopfront(c:number,k:number){const m=mesh(),t=k%12,v=Math.floor(k/12),S=shade(styleOf(c),v),wood=[124,92,60],iron=[104,104,104],R=mul(S.roof,.9),cloth=[S.trim,[166,142,98],[108,120,100],[150,92,70],[92,108,122]],put=(x:number,y:number,z:number,w:number,d:number,h:number,q:number[])=>box(m,x,y,z,w,d,h,q);
  const crates=(x:number,y:number,n:number,cols:number[][])=>{for(let i=0;i<n;i++){put(x+i%3*.13,y+Math.floor(i/3)*.12,0,.11,.1,.08,wood);put(x+.012+i%3*.13,y+.012+Math.floor(i/3)*.12,.08,.086,.076,.02,cols[i%cols.length]);}},barrel=(x:number,y:number)=>{cone(m,x,y,0,.055,.13,[118,82,50],8,.055);cone(m,x,y,.13,.055,.006,[90,64,42],8);},wall=(x:number,y:number,w:number,d:number,h:number)=>{MAT=S.mat;box(m,x,y,0,w,d,h,S.wall);MAT=-1;},awn=(x:number,w:number,y:number,z:number,q:number[],out=.2)=>{for(let i=0;i<5;i++)face(m,[[x+i*w/5,y,z],[x+(i+1)*w/5,y,z],[x+(i+1)*w/5,y+out,z-.1],[x+i*w/5,y+out,z-.1]],mul(q,i%2?1:.86));};
  switch(t){

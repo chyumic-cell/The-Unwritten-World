@@ -2,7 +2,7 @@
 // One bad sum can spread: a town whose people became NaN feeds NaN births, food, coin and shares month after month.
 // On opening a save, every such value is put back to something sensible, and each town's running totals are made to
 // agree again with its people. Nothing that is already a proper number is touched.
-import {capacity} from './sim.js';
+import {setCalm} from './calm.js';import {capacity} from './sim.js';
 
 const ok=(v    )=>typeof v==='number'&&Number.isFinite(v);
 
@@ -24,8 +24,8 @@ export function repairNumbers(s    ){const w=s.world,sim=s.sim,g=sim?.game;if(!w
  // 2. the mix of peoples in each town
  for(const p of P)for(const key of ['shares','populationShares']){const L=p[key];if(!Array.isArray(L))continue;L.forEach((m    ,d       )=>{if(mendShares(m)){n++;if(m.length===1)L[d]=[1];}});}
  // 3. everything the court and the world keep: coin, food, order, records, faith shares, opinions
- if(g){const per=(k       )=>k==='stab'?50:0;if(Array.isArray(g.stab))g.stab.forEach((v    ,i       )=>{if(v===null||typeof v==='number'&&!ok(v)){g.stab[i]=50;n++;}});for(const k of ['treasury','food','tax','works','devout'])if(Array.isArray(g[k])&&g[k].length===P.length)g[k].forEach((v    ,i       )=>{if(v===null||v===undefined||typeof v==='number'&&!ok(v)){g[k][i]=k==='tax'?.1:0;n++;}});n+=scrub(g,per,new Set());
-  for(const i of lost){if(Array.isArray(g.food))g.food[i]=Math.max(g.food[i]||0,P[i].population*2);if(Array.isArray(g.stab)&&!(g.stab[i]>0))g.stab[i]=40;}
+ if(g){const per=(k       )=>k==='stab'?50:0;if(Array.isArray(g.stab))g.stab.forEach((v    ,i       )=>{if(v===null||typeof v==='number'&&!ok(v)){setCalm(g,i,50);n++;}});for(const k of ['treasury','food','tax','works','devout'])if(Array.isArray(g[k])&&g[k].length===P.length)g[k].forEach((v    ,i       )=>{if(v===null||v===undefined||typeof v==='number'&&!ok(v)){g[k][i]=k==='tax'?.1:0;n++;}});n+=scrub(g,per,new Set());
+  for(const i of lost){if(Array.isArray(g.food))g.food[i]=Math.max(g.food[i]||0,P[i].population*2);if(Array.isArray(g.stab)&&!(g.stab[i]>0))setCalm(g,i,40);}
   if(g.rel?.f)for(const F of g.rel.f)for(const d of Object.keys(F||{}))if(!ok(F[d])||F[d]<0){delete F[d];n++;}}
  n+=scrub(sim.people,()=>0,new Set());n+=scrub(sim.leaders,()=>0,new Set());
  // 4. the running totals: births, deaths and moves agree again with the people who live there

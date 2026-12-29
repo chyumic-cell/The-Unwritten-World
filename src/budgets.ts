@@ -7,7 +7,7 @@
 // What a town has moves its stability, its quality of life (and so who moves in), its tax receipts, how long its people
 // live, how learned they are, how corrupt its officials are, and how long its walls hold. Pushing a service past its sweet
 // spot also makes some events likely (see BUDGET_EVENTS), and those can cost more than the money.
-import {openOf} from './desk.ts';
+import {leagueCoin,leagueCalm} from './leagues.ts';import {openOf} from './desk.ts';
 import {clamp} from './core.ts';
 import {realm,sovereign,capitalOf,playerRoot} from './game.ts';
 import {pupilLean} from './learn.ts';import {FEE,FULL,offerOf} from './settlers.ts';import {capacity,SKILLS} from './sim.ts';import {corruption} from './offices.ts';
@@ -93,7 +93,7 @@ export function setBudget(s:any,where:number|string|'realm',key:string,v:number)
  if(typeof where==='string'){if(!P.nodes.some(x=>x.id===where))throw Error('Your word does not reach that far down. Take more control first.');(B.node[where]??={})[key]=v;return;}
  if(!realm(w,me).includes(where))throw Error('Not your town');(B.local[where]??={})[key]=v;}
 export function clearPlace(s:any,where:number|string){const B=ensureBudgets(s);if(typeof where==='string')delete B.node[where];else delete B.local[where];}
-export function clearLocal(s:any,i:number){delete ensureBudgets(s).local[i];}
+
 // How much of each service a town needs is not fixed: it moves with the town. A hamlet needs a constable; a city of a
 // hundred thousand needs a great watch, or crime takes the streets and the watch itself goes bad. Crowded towns need healers
 // and drains; poor and hungry towns need relief; rich towns expect festivals; devout towns, temples; a far-flung realm,
@@ -119,7 +119,7 @@ export const benefitOf=(s:any,k:string,i:number)=>benefitAt(s,k,i,have(s,k,i));
 export function benefitAt(s:any,k:string,i:number,h:number){const r=h/needOf(s,k,i)+(k==='police'?.5:0);if(r<=1)return r;if(HARMS.has(k))return r<=1.2?1:Math.max(-1,1-(r-1.2)*2);return 1+.15*Math.min(1,r-1);}
 export const overOf=(s:any,k:string,i:number)=>{if(!HARMS.has(k))return 0;const r=have(s,k,i)/needOf(s,k,i)+(k==='police'?.5:0);return r>1.2?Math.min(1,(r-1.2)/.8):0;};
 // crime: a big town with too small a watch. Grows with the town and with how short the watch falls
-export const crimeOf=(s:any,i:number)=>{if(!s.sim.game.budgets)return 0;const r=have(s,'police',i)/needOf(s,'police',i)+.5/* the guards every charter already pays keep half the order a town needs */;return sizeOf(s.world.provinces[i])*Math.max(0,1-r)*.9;};
+export const crimeOf=(s:any,i:number)=>{if(!s.sim.game.budgets)return 0;const r=have(s,'police',i)/needOf(s,'police',i)+.5/* the guards every charter already pays keep half the order a town needs */;return Math.min(1,sizeOf(s.world.provinces[i])*Math.max(0,1-r)*.9+fledCrime(s,i)*(1.3-.6*Math.min(1,r)));};
 const have=(s:any,k:string,i:number)=>s.sim.game.budgets?.stock?.[k]?.[i]??0;
 const b=(s:any,k:string,i:number)=>benefitOf(s,k,i);
 // How strongly each service is felt when a town has enough of it. One table for the month's work and for what the bars promise.
@@ -138,7 +138,7 @@ export const industryOf=(s:any,i:number)=>Math.round((s.sim.game.growth?.industr
 export function econOf(s:any,i:number){const g=s.sim.game,G=g.growth;return Math.round(clamp(18+28*(G?.industry?.[i]||0)+14*(G?.farmland?.[i]||0)+.3*learningOf(s,i)+.15*(g.budgets?techOf(s,i):0)+8*have(s,'markets',i)+Math.min(10,(g.tradeSum?.[i]||0)*2)-(g.food[i]/Math.max(1,s.world.provinces[i].population)<2?12:0)-(g.war?.occ?.[i]!==undefined?25:0),0,100));}
 // --- what the services do, read by the rest of the game --------------------------------------------------------------
 // tax receipts: learned people and busy markets earn more; courts keep officials honest; too much relief, less work; crime steals
-export function incomeK(s:any,i:number){if(!s.sim.game.budgets)return 1;return Math.max(.35,PLAIN+.55*(learningOf(s,i)-10)/90+GAIN.markets*b(s,'markets',i)+GAIN.courts*Math.max(0,b(s,'courts',i))+.15*(s.sim.game.growth?.farmland?.[i]||0)-.3*overOf(s,'relief',i)-.35*crimeOf(s,i));}
+export function incomeK(s:any,i:number){if(!s.sim.game.budgets)return 1;return Math.max(.35,coinMark(s,i)-fledCost(s,i)+leagueCoin(s,i)+PLAIN+.55*(learningOf(s,i)-10)/90+GAIN.markets*b(s,'markets',i)+GAIN.courts*Math.max(0,b(s,'courts',i))+.15*(s.sim.game.growth?.farmland?.[i]||0)-.3*overOf(s,'relief',i)-.35*crimeOf(s,i));}
 // deaths: healers and clean water save lives
 export function mortalityK(s:any,i:number){if(!s.sim.game.budgets)return 1;return clamp(1.04-SAVES.health*Math.min(1,b(s,'health',i))-SAVES.water*Math.min(1,b(s,'water',i))-.05*learningOf(s,i)/100,.4,1.2);}
 export const lifeExpectancy=(s:any,i:number)=>Math.round(1/(.024*mortalityK(s,i)));
@@ -154,7 +154,8 @@ export function qolParts(s:any,i:number){if(!s.sim.game.budgets)return [];const 
 // a town content. Set so that the world as a whole is about as calm as before.
 export const EXPECT=6;
 // stability: lines for the town's list
-export function calmParts(s:any,i:number):[string,number][]{if(!s.sim.game.budgets)return [];return [['What people expect of a government',-EXPECT],['Town watch',CALM.police*(b(s,'police',i)-.5)],['Crime',-CRIME*crimeOf(s,i)],['Courts',CALM.courts*b(s,'courts',i)],['Poor relief',CALM.relief*b(s,'relief',i)],['Festivals and arts',CALM.culture*b(s,'culture',i)],['Temples and clergy',CALM.temples*b(s,'temples',i)],['Radio and news',CALM.heralds*b(s,'heralds',i)]];}
+import {coinMark,calmMark} from './marks.ts';import {fledCrime,fledCalm,fledCost} from './newcomers.ts';
+export function calmParts(s:any,i:number):[string,number][]{if(!s.sim.game.budgets)return [];return [['What people expect of a government',-EXPECT],['Town watch',CALM.police*(b(s,'police',i)-.5)],['Crime',-CRIME*crimeOf(s,i)],['Courts',CALM.courts*b(s,'courts',i)],['Poor relief',CALM.relief*b(s,'relief',i)],['Festivals and arts',CALM.culture*b(s,'culture',i)],['Temples and clergy',CALM.temples*b(s,'temples',i)],['Radio and news',CALM.heralds*b(s,'heralds',i)],['What your decisions left here',calmMark(s,i)],['Refugees without homes or work',fledCalm(s,i)],['Your leagues',leagueCalm(s,i)]];}
 // a rough reading of whether a town has enough of something, as the court hears it: never exact
 export function readingOf(s:any,k:string,i:number,aim=false){const sv=S_.get(k)!,h=aim?(budgetOf(s,i)[k]||0)/sv.max:have(s,k,i),r=(h/needOf(s,k,i)+(k==='police'?.5:0))*(1+.18*Math.sin(i*12.9898+k.length*78.233+Math.floor(s.sim.day/360)*3.7));
  return r<.45?'far too little':r<.85?'too little':r<=1.25?'about right':HARMS.has(k)?(r<1.7?'probably too much':'far too much'):'more than they need';}
@@ -256,6 +257,7 @@ export function effectOf(s:any,where:number|string|'realm',key:string,v:number):
  const good:string[]=[],bad:string[]=[],put=(x:number,min:number,t:(a:string)=>string)=>{if(Math.abs(x)<min)return;(x>0?good:bad).push(t((x>0?'+':'−')+Math.round(Math.abs(x)).toLocaleString('en-US')));},r2=(x:number)=>Math.abs(x)>=1000?Math.round(x/100)*100:Math.abs(x)>=100?Math.round(x/10)*10:Math.round(x);
  put(r2(T.come),1,a=>`${a} settlers a year`);put(r2(T.live),1,a=>`${a} lives saved a year`);put(r2(T.born),1,a=>`${a} babies a year`);put(T.calm/pop,1,a=>`${a} calm`);put(r2(T.coin),1,a=>`${a} coin a month`);put(T.life/pop,2,a=>`${a} quality of life`);put(T.learn/pop,1,a=>`${a} learning`);
  if(h>0){if(key==='farms')good.unshift(`+${Math.round(60*h)}% harvest`);if(key==='walls'){const x=at.reduce((t:number,i:number)=>t+1+2*Math.max(0,benefitAt(s,key,i,h)),0)/Math.max(1,at.length);good.push(`sieges take ${x.toFixed(1)} times as long`);}if(key==='heralds'&&!bad.length)good.push('mayors grow loyal');if(key==='temples'&&!bad.length)good.push('faith grows');if(key==='courts'&&!bad.length)good.push('officials steal less');}
+ if(key==='settlers'&&v>0&&T.come<1){const i=at[0];bad.push('nobody comes: '+(g.war?.occ?.[i]!==undefined?'the enemy holds the town':(g.stab[i]??50)<30?'the town is too unhappy (it needs 30 calm)':P[i].population>=capacity(P[i])?'there is no room left':'the town has nothing to offer'));}
  return {cost:Math.round(pop/100*v+(key==='settlers'?Math.max(0,T.come)/12*FEE:0)),good,bad};}
 /** What a town would pay at a rate, from what it paid last month. */
 export function taxCoin(s:any,i:number,rate:number):number{const g=s.sim.game,L=g.last?.[i];return L?.rate>.005?L.income/L.rate*rate:s.world.provinces[i].population*.2*rate*incomeK(s,i)*(1+.5*(g.growth?.industry?.[i]||0))*.85;}

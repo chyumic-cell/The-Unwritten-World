@@ -11,7 +11,12 @@ export function closeTop():boolean{const veils=document.querySelectorAll('.askve
  for(const [p,x] of [['mapOptions','optionsClose'],['realm','realmClose'],['chronicle','chronicleClose'],['inspector','inspectorClose']])if($(p)&&!$(p).hidden){$(x).click();return true;}
  const a=$('armyX');if(a&&!$('armyCard').hidden){a.click();return true;}return false;}
 const isOpen=()=>!!document.querySelector('.askveil,dialog[open]')||['menuOpen','showMe','sheet'].some(k=>document.body.classList.contains(k));
+// On a phone a window is also put away by pulling its top edge down.
+function pullDown(e:any){let at:any=null;e.addEventListener('pointerdown',(d:PointerEvent)=>{if(!document.body.classList.contains('phone')||d.clientY-e.getBoundingClientRect().top>56||(d.target as any).closest('button,select,input,a'))return;at={y:d.clientY,x:d.clientX,id:d.pointerId};try{e.setPointerCapture(d.pointerId);}catch{}});
+ e.addEventListener('pointermove',(m:PointerEvent)=>{if(!at||m.pointerId!==at.id)return;const dy=Math.max(0,m.clientY-at.y);e.style.translate=`0 ${dy}px`;e.style.opacity=String(1-Math.min(.5,dy/400));});
+ const end=(u:PointerEvent)=>{if(!at||u.pointerId!==at.id)return;const far=u.type==='pointerup'&&u.clientY-at.y>70&&Math.abs(u.clientX-at.x)<120;at=null;e.style.translate='';e.style.opacity='';if(far)closeTop();};e.addEventListener('pointerup',end);e.addEventListener('pointercancel',end);}
 export function initCloser(){
+ for(const id of ['realm','inspector','chronicle','mapOptions','me'])if($(id))pullDown($(id));
  for(const v of document.querySelectorAll('.askveil'))dress(v);
  new MutationObserver(L=>{for(const m of L)for(const n of m.addedNodes as any)if(n.classList?.contains('askveil'))dress(n);}).observe(document.body,{childList:true});
  for(const d of document.querySelectorAll('dialog') as any){const b=mk();b.onclick=()=>d.close();d.prepend(b);}

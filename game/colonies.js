@@ -5,7 +5,7 @@
 //             the realm and they stop being a colony at all.
 //  self-rule  a small tribute, and the drift reverses.
 // Every realm follows the same rules. One colony = everything one realm holds in one foreign land.
-import {resetStanding} from './citizens.js';import {rng,clamp} from './core.js';
+import {setCalm,shift} from './calm.js';import {resetStanding} from './citizens.js';import {rng,clamp} from './core.js';
 import {addEvent} from './sim.js';
 import {command} from './politics.js';
 import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.js';
@@ -31,7 +31,7 @@ export function coloniesMonth(s    ){const sim=s.sim,g=sim.game,C=ensureColonies
  for(const rt of roots){const w=s.world,mine=realm(w,rt);if(mine.length<2)continue;const cap=capitalOf(w,g,rt),ld=sim.people[(sim.leaders[w.provinces[cap].id]?.id??0)-1];
   for(const [land,provs] of coloniesOf(s,rt)){const key=rt+'@'+land;seen.add(key);let c=C[key];
    if(!c){c=C[key]={policy:rt!==pr&&ld?.tr?.includes(0)?'extract':'develop',pull:10,since:sim.day,goods:0};addEvent(sim,sim.day,'colony',provs[0],[],`${nm(s,rt)} founded a colony over the sea at ${w.provinces[provs[0]].name}, among a people who are strangers to it.`);if(rt===pr)notify(g,sim,'colony',provs[0],`${w.provinces[provs[0]].name} is now a colony: a different people, across the sea. It sends goods home each month. Choose how to rule it in Country, Government.`);}
-   const P=POLICY[c.policy];let goods=0;for(const i of provs){goods+=goodsOf(s,i,c.policy);if(c.policy==='extract')g.stab[i]=clamp(g.stab[i]-.6,0,100);else{g.stab[i]=clamp(g.stab[i]+(c.policy==='selfrule'?1.6:.8),0,100);if(c.policy==='develop')g.works[i]+=.0008;}}
+   const P=POLICY[c.policy];let goods=0;for(const i of provs){goods+=goodsOf(s,i,c.policy);if(c.policy==='extract')shift(g,i,-(.6));else{shift(g,i,((c.policy==='selfrule'?1.6:.8)));if(c.policy==='develop')g.works[i]+=.0008;}}
    c.goods=Math.round(goods);g.treasury[cap]+=c.goods;
    // the drift: how foreign they are, how big they have grown beside the homeland, and how long they have been ruled from afar
    const kin=provs.reduce((t,i)=>t+bondOf(w,g,i,sim.day).bond,0)/provs.length,pop=(l         )=>l.reduce((t,i)=>t+w.provinces[i].population,0),share=pop(provs)/Math.max(1,pop(mine)),years=(sim.day-c.since)/YEAR;
@@ -57,7 +57,7 @@ export function coloniesMonth(s    ){const sim=s.sim,g=sim.game,C=ensureColonies
 export function breakFree(s    ,rt       ,provs         ,war        ){const sim=s.sim,g=sim.game,old=nm(s,rt),pr=g.player&&!g.player.over?playerRoot(s.world,g):null,mine=realm(s.world,rt),pop=(l         )=>l.reduce((t,i)=>t+s.world.provinces[i].population,0),seat=provs.slice().sort((a,b)=>s.world.provinces[b].population-s.world.provinces[a].population)[0],name='Free '+s.world.provinces[seat].name;void mine;
  let w=command(s.world,{type:'split',id:s.world.provinces[seat].id,name}),nr=sovereign(w,seat);
  for(const i of provs)if(i!==seat)try{w=command(w,{tidy:true,type:'transfer',id:w.provinces[i].id,target:nr});}catch{}
- s.world=w;g.capital[nr]=seat;const gone=realm(w,nr);for(const i of gone){g.stab[i]=60;g.low[i]=0;}
+ s.world=w;g.capital[nr]=seat;const gone=realm(w,nr);for(const i of gone){setCalm(g,i,60);g.low[i]=0;}
  if(war){for(const i of gone.slice(0,6)){g.treasury[i]+=Math.round(w.provinces[i].population*.08);const n=Math.floor(Math.min(maxRaise(w,g,sim,i),g.treasury[i]/1.5));if(n>=30)try{raiseArmy(s,i,n);}catch{}}
   addOpinion(g,nr,rt,-60);const t=`The colony of ${w.provinces[seat].name} rose against ${old} and declared itself free (${gone.length} province${gone.length===1?'':'s'}, ${fmt(pop(gone))} people).`;addEvent(sim,sim.day,'secession',seat,[],t);if(rt===pr)notify(g,sim,'secession',seat,t);try{declareWar(s,nr,rt,'freedom',true);}catch{}}
  else{addOpinion(g,nr,rt,60);if(rt===pr){(g.treaties??={})[nr]=sim.day+YEAR*20;g.player.infamy=Math.max(0,(g.player.infamy||0)-15);}if(!dealRefusal(s,rt,nr))openDeal(s,rt,nr);addEvent(sim,sim.day,'colony',seat,[],`${old} set its colony of ${w.provinces[seat].name} free. They parted as friends.`);}
@@ -70,8 +70,8 @@ export function resolveColony(s    ,d    ,key       ){const g=s.sim.game,c=ensur
 export function setColonyPolicy(s    ,key       ,policy       ){const g=s.sim.game,C=ensureColonies(g),rt=g.player?playerRoot(s.world,g) :'';if(!rt||![...coloniesOf(s,rt).keys()].some(l=>rt+'@'+l===key))throw Error('Not your colony');const c=C[key]??={policy:'develop',pull:10,since:s.sim.day,goods:0}       ;if(!POLICY[policy])throw Error('No such policy');c.policy=policy;return POLICY[policy].text;}
 // Citizenship for a colony: its people vote, pay like everyone, and may move anywhere in the realm. The wish to leave falls.
 function makeCitizens(s    ,rt       ,c       ,provs         ){const g=s.sim.game,w=s.world,day=s.sim.day;if(c.citizens)return 'They are citizens already.';c.citizens=true;c.pull=clamp(c.pull-30,0,100);
- for(const i of provs){if(g.subject?.[i])delete g.subject[i];resetStanding(g,i);(g.citizenSince??={})[i]=day;g.stab[i]=clamp(g.stab[i]+8,0,100);}
- const kin=provs.reduce((t,i)=>t+bondOf(w,g,i,day).kin,0)/provs.length;for(const k of realm(w,rt))if(!provs.includes(k))g.stab[k]=clamp(g.stab[k]-(1-kin)*3,0,100);
+ for(const i of provs){if(g.subject?.[i])delete g.subject[i];resetStanding(g,i);(g.citizenSince??={})[i]=day;shift(g,i,(8));}
+ const kin=provs.reduce((t,i)=>t+bondOf(w,g,i,day).kin,0)/provs.length;for(const k of realm(w,rt))if(!provs.includes(k))shift(g,k,-((1-kin)*3));
  return `The people of ${w.provinces[provs[0]].name} are now citizens. Many will move to your great towns, and the wish to leave falls.`;}
 export function citizenColony(s    ,key       ){const g=s.sim.game,rt=g.player?playerRoot(s.world,g) :'',land=Number(key.split('@')[1]),provs=coloniesOf(s,rt).get(land),c=ensureColonies(g)[key];if(!provs||!c)throw Error('Not your colony');return makeCitizens(s,rt,c,provs);}
 export function freeColony(s    ,key       ){const g=s.sim.game;if(!g.player||!key.startsWith(playerRoot(s.world,g)+'@'))throw Error('Not your colony');return resolveColony(s,{colony:key},'free');}

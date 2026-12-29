@@ -3,7 +3,7 @@
 // decides whom it courts, whom it turns on and what it asks of the player, so a country is with you or against you for
 // reasons of its own, and those reasons can be read. A country that reaches its aim finds another: only the player's own
 // conquest of the world ends the game.
-import {openOf} from './desk.ts';
+import {sameLeague} from './leagues.ts';import {shift} from './calm.ts';import {openOf} from './desk.ts';
 import {rng,clamp} from './core.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.ts';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.ts';
@@ -70,7 +70,7 @@ export function tie(s:any,a:string,b:string):Tie{const g=s.sim.game,A=all(g)[a],
 /** Used by the war planners: what a war on `b` would do for `a`'s aim, and the reason it would give. */
 export function warWish(s:any,a:string,b:string):{pull:number;why:string}|null{const A=all(s.sim.game)[a];if(!A)return null;if(A.kind==='world')return {pull:1,why:'supremacy'};if(DIM[A.kind]===undefined||b===pl(s)&&(A.quiet||0)>s.sim.day)return null;const n=rivalsFor(s,a,A).find(x=>x[0]===b)?.[1]||0;return n?{pull:1+Math.min(5,n)*.1,why:A.kind==='faith'?'faithful':'people'}:null;}
 /** A country does not march on one it needs. */
-export const needed=(s:any,a:string,b:string)=>{const A=all(s.sim.game)[a];return !!A&&A.kind!=='world'&&tie(s,a,b).v>=.5;};
+export const needed=(s:any,a:string,b:string)=>{if(sameLeague(s.sim.game,a,b)&&(Math.floor(s.sim.day/YEAR)+realm(s.world,a)[0])%9)return true;/* fellow members of a league are left alone, nearly always */const A=all(s.sim.game)[a];return !!A&&A.kind!=='world'&&tie(s,a,b).v>=.5;};
 /** When a country goes to war for its aim, one that shares the enemy may march with it. */
 export function comrades(s:any,a:string,foe:string){const g=s.sim.game,pr=pl(s),r=rng(s.world.settings.seed+'/comrades/'+s.sim.day+a);if(a===pr||s.sim.day<YEAR*4)return;for(const o of neighboursOfRealm(s.world,foe)){if(o===a||o===pr||busy(g,o)||lordOf(g,o)||guardsOf(g,foe,s.sim.day).includes(o)||opinion(g,o,a)<20)continue;const t=tie(s,o,a);if(t.v>=.5&&t.foe===foe&&!(foe===pr&&s.sim.day<YEAR*8)&&r()<.12){try{const x:any=declareWar(s,o,foe,'agreed',true);x.joint=a;}catch{}return;}}}
 
@@ -117,9 +117,9 @@ export function resolveAgenda(s:any,d:any,key:string):string{const g=s.sim.game,
  if(d.ask==='aside'){if(key!=='accept'){addOpinion(g,o,pr,-8);return `You sent the envoy of ${name} away.`;}const c=capitalOf(w,g,o),paid=Math.min(d.coin,Math.max(0,g.treasury[c]));g.treasury[c]-=paid;g.treasury[capitalOf(w,g,pr)]+=paid;(g.treaties??={})[o]=Math.max(g.treaties[o]||0,day+YEAR*5);if(realm(w,d.foe).length)addOpinion(g,d.foe,pr,-10);return `${name} paid ${fmt(paid)} coin. You will keep out of its way for five years.`;}
  const yours=a?kinTowns(s,o,a).away.filter(i=>sovereign(w,i)===pr):[],cap=capitalOf(w,g,pr);
  if(key==='rights'){const cost=Math.max(40,Math.round(yours.reduce((n,i)=>n+w.provinces[i].population,0)*.15));let owe=cost;if(realm(w,pr).reduce((n:number,i:number)=>n+Math.max(0,g.treasury[i]),0)<cost)return `You could not pay the ${fmt(cost)} coin it would take, so nothing came of the promise.`;for(const i of [cap,...realm(w,pr)]){const x=Math.min(owe,Math.max(0,g.treasury[i]));g.treasury[i]-=x;owe-=x;if(owe<=0)break;}
-  for(const i of yours){if(subjectOf(w,g,i))try{grant(s,pr,i);}catch{}g.stab[i]=clamp(g.stab[i]+6,0,100);}g.stab[cap]=clamp(g.stab[cap]-4,0,100);if(a)a.quiet=day+YEAR*15;addOpinion(g,o,pr,18);return `The ${d.people||'people'} in your towns have their own schools and courts. ${name} is content, for now.`;}
+  for(const i of yours){if(subjectOf(w,g,i))try{grant(s,pr,i);}catch{}shift(g,i,(6));}shift(g,cap,-(4));if(a)a.quiet=day+YEAR*15;addOpinion(g,o,pr,18);return `The ${d.people||'people'} in your towns have their own schools and courts. ${name} is content, for now.`;}
  if(key==='town'){const i=d.town;if(!(i>=0)||sovereign(w,i)!==pr||i===cap)return 'That town is no longer yours to give.';s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[i].id,target:o});addOpinion(g,o,pr,45);(g.treaties??={})[o]=Math.max(g.treaties[o]||0,day+YEAR*10);if(a)a.quiet=day+YEAR*10;return `${w.provinces[i].name} went over to ${name}, which signed ten years of peace.`;}
- addOpinion(g,o,pr,-15);for(const i of yours)if(i!==cap)g.stab[i]=clamp(g.stab[i]-5,0,100);
+ addOpinion(g,o,pr,-15);for(const i of yours)if(i!==cap)shift(g,i,-(5));
  if(day>=YEAR*8&&!busy(g,o)&&!((g.treaties?.[o]||0)>day)&&warPower(s,o)>judged(s,o,pr)*1.05&&rng(w.settings.seed+'/refused/'+day)()<.4){try{declareWar(s,o,pr,a?.kind==='faith'?'faithful':'people');comrades(s,o,pr);return `You refused, and ${name} came for them with an army.`;}catch{}}
  return `You refused. The radio of ${name} now calls on the ${d.people||'people'} in your towns to resist you.`;}
 

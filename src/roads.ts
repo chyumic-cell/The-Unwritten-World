@@ -67,7 +67,6 @@ export function roadList(s:any){const R=s.sim.game.roads as Roads|undefined,out:
  for(const [k,p] of Object.entries(R.peak)){if(!p)continue;const l=levelOf(R.wear[k]||0),[a,b]=k.split('-').map(Number);out.push({a,b,level:l,peak:Math.max(p,l)});}return out;}
 
 // The best road leaving a province, in words, and how many of each kind it has.
-export function roadsOf(s:any,i:number){const w=s.world,R=ensureRoads(s),n=ROAD_NAMES.map(()=>0);for(const e of w.edges)if(e.a===i||e.b===i)n[levelOf(R.wear[key(e.a,e.b)]||0)]++;return n;}
 
 export function validateRoads(w:any,g:any){const e:string[]=[],R=g.roads;if(!R)return e;const ok=new Set(w.edges.map((x:any)=>key(x.a,x.b)));
  for(const [k,p] of Object.entries(R.peak||{}))if(!ok.has(k)||!(p>=0&&p<=TOP))e.push('A built road is wrong: '+k);

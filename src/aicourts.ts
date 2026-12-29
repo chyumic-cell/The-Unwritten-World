@@ -1,7 +1,7 @@
 // Computer courts use the same tools the player has: they resettle their own people, help friends at war, set customs, send
 // gifts, share maps with close friends, invite settlers, reform how they are led and defended, give back towns and stage false flags.
 // Each court weighs each tool once a month at a small chance, so the world changes steadily rather than all at once.
-import {realm,playerRoot,capitalOf,sovereign,notify,realmName} from './game.ts';
+import {shift} from './calm.ts';import {realm,playerRoot,capitalOf,sovereign,notify,realmName} from './game.ts';
 import {note} from './trace.ts';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.ts';
 import {opinion,addOpinion,warOnPlayer} from './events.ts';
@@ -22,7 +22,7 @@ export function aiCourtsMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,P=w.
  for(const rt of roots){const R=realm(w,rt);if(!R.length)continue;const cap=capitalOf(w,g,rt),C=P[cap];
   // 1. Resettlement: send the capital's people into a district of another culture, to make it theirs.
   if(R.length>1&&C.population>1500&&r()<.03){const k=top(C.populationShares?.[0]),alien=R.filter((i:number)=>i!==cap&&P[i].population>50&&top(P[i].populationShares?.[0])!==k).sort((a:number,b:number)=>P[a].populationShares[0][k]-P[b].populationShares[0][k])[0];
-   if(alien!==undefined){const n=Math.floor(C.population*(.03+r()*.05)),cost=Math.round(n*.4);if((g.treasury[cap]||0)>=cost*2){g.treasury[cap]-=cost;mixIn(w,g,cap,alien,n);C.population-=n;P[alien].population+=n;sim.ledger.moveOut[cap]+=n;sim.ledger.moveIn[alien]+=n;g.stab[cap]=Math.max(0,g.stab[cap]-4);g.stab[alien]=Math.max(0,g.stab[alien]-2);
+   if(alien!==undefined){const n=Math.floor(C.population*(.03+r()*.05)),cost=Math.round(n*.4);if((g.treasury[cap]||0)>=cost*2){g.treasury[cap]-=cost;mixIn(w,g,cap,alien,n);C.population-=n;P[alien].population+=n;sim.ledger.moveOut[cap]+=n;sim.ledger.moveIn[alien]+=n;shift(g,cap,-(4));shift(g,alien,-(2));
     addEvent(sim,sim.day,'migration',alien,[],`By order of the government of ${C.name}, ${n.toLocaleString()} people were resettled in ${P[alien].name}.`);}}}
   // 2. Help a friend at war: war funds to a court it likes (opinion 40+) fighting someone it does not.
   if(r()<.05){const friend=roots.concat(pr?[pr]:[]).filter(f=>f!==rt&&opinion(g,rt,f)>=40&&foesOf(g,f).some(o=>o!==rt&&opinion(g,rt,o)<20))[0];
@@ -56,6 +56,6 @@ export function aiCourtsMonth(s:any){const w=s.world,g=s.sim.game,sim=s.sim,P=w.
  // to buy peace. Rare, and one town a month at most, done last because it redraws the map.
  if(r()<.25)for(const rt of roots){const R=realm(s.world,rt),cap=capitalOf(s.world,g,rt);let done=false;
   for(const i of R){if(i===cap||g.stab[i]>=45||g.war?.occ?.[i]!==undefined)continue;const o=[...(g.past?.[i]||[])].reverse().map((p:any)=>p.r).find((o:string)=>o!==rt&&o!==pr&&realm(s.world,o).length>=R.length*1.5&&!atWar(g,rt,o)&&opinion(g,rt,o)<10&&opinion(g,rt,o)>-60&&neighboursOfRealm(s.world,rt).includes(o));
-   if(!o)continue;const name=P[i].name;s.world=command(s.world,{tidy:true,type:'transfer',id:P[i].id,target:o});addOpinion(g,rt,o,20);g.stab[i]=clamp(g.stab[i]+10,0,100);(g.past[i]??=[]).push({r:rt,ruler:0,until:sim.day,name:nm(s.world,g,rt)});
+   if(!o)continue;const name=P[i].name;s.world=command(s.world,{tidy:true,type:'transfer',id:P[i].id,target:o});addOpinion(g,rt,o,20);shift(g,i,(10));(g.past[i]??=[]).push({r:rt,ruler:0,until:sim.day,name:nm(s.world,g,rt)});
    addEvent(sim,sim.day,'diplomacy',i,[],`${nm(s.world,g,rt)} gave ${name} back to ${nm(s.world,g,o)} to keep the peace.`);done=true;break;}
   if(done)break;}}

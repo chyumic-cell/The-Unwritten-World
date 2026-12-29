@@ -7,7 +7,7 @@
 // become citizens after about ten years in the realm). Birth and time apply to subjects living among citizens; conquered
 // districts and colonies still need the ruler's grant. Under any law a district that is nearly all citizens loses its
 // subject standing by itself.
-import {sovereign,realm,capitalOf} from './game.js';
+import {shift} from './calm.js';import {sovereign,realm,capitalOf} from './game.js';
 import {note} from './trace.js';
 import {similarity} from './world.js';
 import {clamp} from './core.js';
@@ -30,7 +30,7 @@ export const ownLaw=(w    ,g    ,i       )            =>{const x=g.citTown?.[i];
 export const townLaw=(w    ,g    ,i       )=>ownLaw(w,g,i)||citLaw(g,sovereign(w,i));
 export function setTownLaw(s    ,rt       ,i       ,law       ){const w=s.world,g=s.sim.game,P=w.provinces,name=P[i].name;if(sovereign(w,i)!==rt)throw Error('Not your town.');
  if(law===''){if(g.citTown)delete g.citTown[i];return `${name} follows the rule of the whole country again.`;}if(!CIT_LAWS[law])throw Error('Choose one of the rules.');if(ownLaw(w,g,i)===law)return 'That is the rule there already.';
- const opens=law!=='grant'&&townLaw(w,g,i)==='grant',fear=opens?townFear(s,rt,i):0;if(fear)for(const k of realm(w,rt))g.stab[k]=clamp(g.stab[k]-fear,0,100);(g.citTown??={})[i]={of:rt,law};
+ const opens=law!=='grant'&&townLaw(w,g,i)==='grant',fear=opens?townFear(s,rt,i):0;if(fear)for(const k of realm(w,rt))shift(g,k,-(fear));(g.citTown??={})[i]={of:rt,law};
  return (fear?`Your citizens are uneasy about sharing citizenship (−${fear} stability everywhere). `:'')+(law==='grant'?`${name}: subjects stay subjects until you grant citizenship.`:law==='birth'?`${name}: the children of subjects are born citizens.`:`${name}: subjects become citizens after about ten years.`);}
 // Opening citizenship to subjects frightens the citizens, the more so the more subjects there are and the more they differ
 // from the heart of the realm in culture, language, faith and ancestry.
@@ -41,7 +41,7 @@ export function lawFear(s    ,rt       ){const w=s.world,g=s.sim.game,P=w.provin
 export function townFear(s    ,rt       ,i       ){const w=s.world,g=s.sim.game,P=w.provinces,cap=capitalOf(w,g,rt),all=realm(w,rt).reduce((t       ,k       )=>t+P[k].population,0),sub=P[i].population*(1-citShare(w,g,i));
  const diff=P[i].populationShares&&P[cap].populationShares?1-similarity(P[i].populationShares,P[cap].populationShares).value:.5;return Math.round(clamp(1+60*sub*(.3+diff)/Math.max(1,all),1,25));}
 export function setCitLaw(s    ,rt       ,law       ){if(!CIT_LAWS[law])throw Error('Choose one of the laws.');const w=s.world,g=s.sim.game,was=citLaw(g,rt);if(law===was)return 'That is the law already.';
- const fear=law==='grant'?0:lawFear(s,rt);if(fear)for(const i of realm(w,rt))g.stab[i]=clamp(g.stab[i]-fear,0,100);(g.citLaw??={})[rt]=law;
+ const fear=law==='grant'?0:lawFear(s,rt);if(fear)for(const i of realm(w,rt))shift(g,i,-(fear));(g.citLaw??={})[rt]=law;
  return (fear?`Your citizens are uneasy about sharing citizenship (−${fear} stability everywhere). `:'')+(law==='grant'?'Citizenship by grant: subjects stay subjects until you grant it, and they will ask.':law==='birth'?'Citizenship by birth: subjects stay subjects, but their children are born citizens.':'Citizenship by time: subjects become citizens after about ten years in your country.');}
 // What each law is good for. By grant keeps subjects paying a fifth more and the citizens at ease, but subjects bear it badly.
 // By birth gives subjects hope for their children: they bear being subjects far better (half the anger), at only slow cost.

@@ -26,7 +26,6 @@ const same=(a:number,b:number)=>Math.abs(a-b)<.0005;
 /** The rules one town lives by, with what is being tried out. Without a town: the whole country's. */
 export function rulesOf(s:any,d:Draft|null,i=-1):Required<Three>{const g=s.sim.game,cap=capitalOf(s.world,g,playerRoot(s.world,g)),at=i<0?cap:i,own=at!==cap&&ownRules(g,at),T=at===cap?{}:d?.town[at]||{},A=own?{}:d?.all||{},M=g.mayorTax?.[at];
  return {tax:T.tax??A.tax??M?.set??g.tax[at],food:T.food??A.food??g.alloc[at].granary,fields:T.fields??A.fields??g.alloc[at].works};}
-export function serviceAt(s:any,d:Draft|null,where:string,k:string,now:number){return d?.serve[where]?.[k]??now;}
 /** Is anything different from what is in force? What was put back by hand is no change. */
 export function changed(s:any,d:Draft):boolean{const g=s.sim.game,a=rulesOf(s,null);for(const k of ['tax','food','fields'] as const)if(d.all[k]!==undefined&&!same(d.all[k]!,a[k]))return true;
  for(const [i,t] of Object.entries(d.town)){const was=rulesOf(s,null,Number(i));for(const k of ['tax','food','fields'] as const)if(t[k]!==undefined&&!same(t[k]!,was[k]))return true;}

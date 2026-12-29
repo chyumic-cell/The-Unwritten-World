@@ -98,7 +98,7 @@ function faceSvg0(person:any,years:number,opts:{crown?:boolean;helm?:boolean;dea
  // ---- defs
  let s=`<svg data-pid="${person.id||''}" data-style="${style}" xmlns="http://www.w3.org/2000/svg" viewBox="11 4 178 178" width="100%" height="100%" preserveAspectRatio="xMidYMid slice"><defs>`;
  s+=`<filter id="${D('b1')}" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="1.2"/></filter><filter id="${D('b2')}" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="3.4"/></filter><filter id="${D('b0')}"><feGaussianBlur stdDeviation=".55"/></filter>`;
- s+=`<radialGradient id="${D('bg')}" cx=".42" cy=".38" r=".8"><stop offset="0" stop-color="${mix(bg,'#ffffff',.35)}"/><stop offset=".55" stop-color="${bg}"/><stop offset="1" stop-color="${mix(bg,'#4a4a52',.35)}"/></radialGradient>`;
+ s+=`<radialGradient id="${D('bg')}" cx=".42" cy=".38" r=".8"><stop offset="0" stop-color="${mix(bg,'#4a4138',.62)}"/><stop offset=".55" stop-color="${mix(bg,'#2c2620',.72)}"/><stop offset="1" stop-color="${mix(bg,'#17130f',.82)}"/></radialGradient>`;
  s+=`<linearGradient id="${D('sk')}" x1="0" y1="0" x2="1" y2=".2"><stop offset="0" stop-color="${lite}"/><stop offset=".42" stop-color="${base}"/><stop offset="1" stop-color="${mix(base,shad,.45)}"/></linearGradient>`;
  s+=`<linearGradient id="${D('cl')}" x1="0" y1="0" x2="1" y2=".3"><stop offset="0" stop-color="${mix(cloth,'#ffffff',.22)}"/><stop offset=".6" stop-color="${cloth}"/><stop offset="1" stop-color="${mix(cloth,'#000000',.45)}"/></linearGradient>`;
  s+=`<linearGradient id="${D('hr')}" x1="0" y1="0" x2="1" y2=".35"><stop offset="0" stop-color="${mix(hair[0],hair[2],.3)}"/><stop offset=".5" stop-color="${hair[0]}"/><stop offset="1" stop-color="${hair[1]}"/></linearGradient><linearGradient id="${D('fd')}" gradientUnits="userSpaceOnUse" x1="0" y1="40" x2="0" y2="97"><stop offset="0" stop-color="${hair[1]}"/><stop offset=".45" stop-color="${hair[1]}" stop-opacity=".8"/><stop offset="1" stop-color="${hair[1]}" stop-opacity="0"/></linearGradient>`;
@@ -226,19 +226,13 @@ function faceSvg0(person:any,years:number,opts:{crown?:boolean;helm?:boolean;dea
    const lit=x<100,pick=r(),col=lit&&pick<.35?mix(hair[0],hair[2],.4):pick<.6?hair[0]:pick<.85?mix(hair[0],hair[1],.5):hair[1];
    o+=`<path d="M${f(x)} ${f(y)}q${f(dx*.5+bx)} ${f(dy*.5)} ${f(dx)} ${f(dy)}" stroke="${col}" stroke-width="${f(.5+r()*.5)}"/>`;if(q%5===0)base+=`<path d="M${f(x)} ${f(y)}l${f(dx)} ${f(dy)}" stroke="${mix(hair[0],hair[1],.5)}" stroke-width="3.5"/>`;}
   return `<g fill="none" stroke-linecap="round">${base}${o}</g>`;}
- function topLocksOld(n:number,len=0,vol=0,fringe=0){let o='';const pts=hairline(n),px=100+part,py=26-vol;
-  for(let q=0;q<n;q++){const [x,y]=pts[q],t=q/(n-1),col=t<.35?mix(hair[0],hair[2],.25):t>.7?mix(hair[0],hair[1],.5):hair[0],dir=x<px?-1:1;
-   o+=lock(px+(r()-.5)*6,py+r()*4,x+(r()-.5)*3,y+len+(fringe&&Math.abs(x-100)<Wt*.6?fringe*(1-Math.abs(x-100)/Wt):0),15+r()*5,dir*(6+vol*.4)+(r()-.5)*4,col);}
-  for(let q=0;q<4;q++){const t=.1+q*.12,[x,y]=pts[Math.floor(t*(n-1))];o+=lock(px-4+r()*4,py+4,x+4,y-6,3.4,-5,hair[2],.55);}
-  return o;}
+
  function sideLocks(endY:number,n0:number,flare=6){let o='',base='';for(const sd of [-1,1])for(let q=0;q<n0*28;q++){const t=r(),x0=100+sd*(Wt-4+t*6),y0=62+t*22,x1=100+sd*(Wc+flare*(.5+t*.7)+(r()-.5)*5),y1=endY-(1-t)*16+(r()-.5)*10,cx1=x0+sd*(4+r()*4),cy1=y0+(y1-y0)*.3,cx2=x1+sd*(r()-.3)*6,cy2=y1-(y1-y0)*.35;
    const pick=r(),col=sd<0?(pick<.35?mix(hair[0],hair[2],.35):pick<.75?hair[0]:hair[1]):(pick<.15?hair[0]:pick<.6?mix(hair[0],hair[1],.5):hair[1]);
    if(q%5===0)base+=`<path d="M${f(x0)} ${f(y0)}C${f(cx1)} ${f(cy1)} ${f(cx2)} ${f(cy2)} ${f(x1)} ${f(y1-3)}" stroke="${mix(hair[0],hair[1],.5)}" stroke-width="5"/>`;
    o+=`<path d="M${f(x0)} ${f(y0)}C${f(cx1)} ${f(cy1)} ${f(cx2)} ${f(cy2)} ${f(x1)} ${f(y1)}" stroke="${col}" stroke-width="${f(.4+r()*.6)}"/>`;}
   return `<g fill="none" stroke-linecap="round">${base}${o}</g>`;}
- function sideLocksOld(endY:number,n:number,flare=6){let o='';for(const sd of [-1,1])for(let q=0;q<n;q++){const t=q/(n-1),x0=100+sd*(Wt-2+t*4),y0=62+t*14,x1=100+sd*(Wc+flare*(.6+t*.6)+(r()-.5)*4),y1=endY-(1-t)*14+(r()-.5)*8;
-   o+=lock(x0,y0,x1,y1,14+r()*4,sd*(4+r()*4),sd<0?(q%2?hair[0]:mix(hair[0],hair[2],.2)):(q%2?mix(hair[0],hair[1],.4):hair[1]));}
-  return o;}
+
  function curlCluster(cx:number,cy:number,rx:number,ry:number,n0:number,rr0:number){let o=`<ellipse cx="${cx}" cy="${cy}" rx="${f(rx*.96)}" ry="${f(ry*.96)}" fill="${mix(hair[0],hair[1],.5)}"/>`;const n=n0*3,rr=rr0*.5;for(let q=0;q<n;q++){const a=r()*Math.PI*2,d=Math.sqrt(r()),x=cx+Math.cos(a)*rx*d,y=cy+Math.sin(a)*ry*d,lit=x<100;
    const col=lit?(r()<.35?mix(hair[0],hair[2],.35):hair[0]):(r()<.5?hair[1]:mix(hair[0],hair[1],.4));const R=rr*(.7+r()*.5);o+=`<circle cx="${f(x)}" cy="${f(y)}" r="${f(R*.8)}" fill="${col}"/>`;
    for(let h=0;h<2;h++){const a0=r()*6.28,rad=R*(.7+h*.4),sw=lit&&h>1?mix(hair[0],hair[2],.5):h%2?hair[1]:col;let d=`M${f(x+Math.cos(a0)*rad*.3)} ${f(y+Math.sin(a0)*rad*.3)}`;for(let st=1;st<=6;st++){const a=a0+st*.95,rd=rad*(.3+st*.13);d+=`L${f(x+Math.cos(a)*rd+(r()-.5)*.6)} ${f(y+Math.sin(a)*rd+(r()-.5)*.6)}`;}o+=`<path d="${d}" fill="none" stroke="${sw}" stroke-width=".55" stroke-linejoin="round"/>`;}}return o;}

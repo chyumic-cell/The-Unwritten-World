@@ -1,4 +1,4 @@
-import {openOf} from './desk.ts';
+import {shift} from './calm.ts';import {openOf} from './desk.ts';
 import {rights,shipment,grant,creditShipment} from './commerce.ts';
 import {mapQuotes} from './charts.ts';
 import {oathRefusal} from './oaths.ts';
@@ -93,7 +93,7 @@ export function strikeDeal(s:any,rt:string,d:Deal):string{const v=judgeDeal(s,rt
  if(d.marriage){said.push(proposeMatch(s,d.marriage.a,d.marriage.b).replace(/\.$/,''));}
  if(d.joint){said.push(jointWar(s,pr,rt,d.joint).replace(/\.$/,''));}
  if(d.trade){proposeDeal(s,rt);said.push('a trade pact');}if(d.treaty){signTreaty(s,rt);said.push('a ten-year friendship treaty');}
- for(const [from,to,x,mine] of [[pr,rt,d.mine,true],[rt,pr,d.theirs,false]] as const)for(const i of x.land||[]){const name=s.world.provinces[i].name;s.world=command(s.world,{tidy:true,type:'transfer',id:s.world.provinces[i].id,target:to});said.push(`${mine?'you hand over':'they hand over'} ${name}`);if(mine){const c=capitalOf(s.world,g,pr);g.stab[c]=clamp(g.stab[c]-3,0,100);}}
+ for(const [from,to,x,mine] of [[pr,rt,d.mine,true],[rt,pr,d.theirs,false]] as const)for(const i of x.land||[]){const name=s.world.provinces[i].name;s.world=command(s.world,{tidy:true,type:'transfer',id:s.world.provinces[i].id,target:to});said.push(`${mine?'you hand over':'they hand over'} ${name}`);if(mine){const c=capitalOf(s.world,g,pr);shift(g,c,-(3));}}
  addOpinion(g,rt,pr,3);notify(g,s.sim,'trade',them,`Deal struck with ${s.world.provinces[them].name}: ${said.join('; ')}.`);return `Deal struck: ${said.join('; ')}.`;}
 
 // Help deciding what to give or ask: fill in the coin on one side so the deal comes out right.

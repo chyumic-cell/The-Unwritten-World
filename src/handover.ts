@@ -2,7 +2,7 @@
 // last month's; a change is written into the town's past, with the realm that lost it and the ruler of that realm then.
 // A town handed back to a realm that once held it earns that realm's lasting gratitude, more while the same ruler lives; a town
 // retaken by its old masters welcomes them more readily than a stranger. Land given to someone else is resented by the old owner.
-import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.ts';
+import {shift} from './calm.ts';import {realm,sovereign,capitalOf,playerRoot,realmName} from './game.ts';
 import {command} from './politics.ts';
 import {addOpinion,opinion} from './events.ts';
 import {breakFree} from './colonies.ts';
@@ -18,7 +18,7 @@ export function ownersMonth(s:any){const w=s.world,sim=s.sim,g=sim.game;g.held??
  for(let i=0;i<w.provinces.length;i++){const now=sovereign(w,i),was=g.held[i];if(was===undefined){g.held[i]=now;continue;}if(was===now)continue;
   const L:Past[]=g.past[i]??=[];
   // a town taken back by a realm that held it before: the old masters are known, and welcomed more easily than strangers
-  if(L.some(x=>x.r===now))g.stab[i]=clamp(g.stab[i]+8,0,100);
+  if(L.some(x=>x.r===now))shift(g,i,(8));
   L.push({r:was,ruler:rulerOf(s,was),until:sim.day,name:realmName(w,g,was)});if(L.length>8)L.splice(0,L.length-8);g.held[i]=now;}
  // gratitude lasts as long as the ruler who received the land: a little warmth each year while they live
  if(sim.day%YEAR===0){g.deeds=g.deeds.filter((d:Deed)=>alive(s,d.to)&&alive(s,d.by)&&sim.day-d.day<YEAR*60);
@@ -41,11 +41,11 @@ export function giveTown(s:any,prov:number,to:string){const w=s.world,sim=s.sim,
  if(to==='free'){const nr=breakFree(s,me,[prov],false);text=`${name} is free, and parts from you as a friend${realmName(s.world,g,nr)===name?'':` (${realmName(s.world,g,nr)})`}.`;}
  else{s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[prov].id,target:to});
   const same=o.back&&past.some(p=>p.r===to&&p.ruler===rulerOf(s,to)&&p.ruler>0),gain=o.back?(same?35:22):12;addOpinion(g,to,me,gain);
-  g.player.infamy=Math.max(0,(g.player.infamy||0)-(o.back?8:3));if(o.back)g.stab[prov]=clamp(g.stab[prov]+10,0,100);
+  g.player.infamy=Math.max(0,(g.player.infamy||0)-(o.back?8:3));if(o.back)shift(g,prov,(10));
   g.deeds.push({by:me,to,prov,day:sim.day,ruler:rulerOf(s,to),back:!!o.back} as Deed);
   text=o.back?`${name} is returned to ${realmName(s.world,g,to)}. ${same?'Their ruler, who lost it, will not forget this':'They will remember it'} (+${gain}).`:`${name} is given to ${realmName(s.world,g,to)} (+${gain}).`;}
  for(const r of olds){addOpinion(g,r,me,-12);text+=` ${realmName(s.world,g,r)}, who held it before, resents it (−12).`;}
  g.held??={};g.held[prov]=sovereign(s.world,prov);(g.past[prov]??=[]).push({r:me,ruler:rulerOf(s,me),until:sim.day,name:realmName(s.world,g,me)});
  return text;}
 // Lines for a court's page: what it remembers of you.
-export function memoriesOf(s:any,rt:string){const w=s.world,g=s.sim.game,me=playerRoot(w,g);return (g.deeds||[]).filter((d:Deed)=>d.to===rt&&d.by===me).map((d:Deed)=>`You ${d.back?'gave back':'gave'} ${w.provinces[d.prov].name} in year ${year(d.day)}${d.back&&rulerOf(s,rt)===d.ruler?'; the same ruler still remembers it':''}.`);}
+
