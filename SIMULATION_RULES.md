@@ -531,7 +531,7 @@ When a campaign ends, the game shows years, rulers, the most towns ever held and
 
 A campaign founded on the screen begins with a neighbour claiming the player's land: hand it over within seven days, or it is war. The ruler who claims it is the player's rival. Refusing, or saying nothing, starts a real war at once or on the seventh day. A country with one town that gives in, or that loses this first war, lives on under the rival: it loses 15 stability and pays every year for twenty years, until it declares war to be free. Any later lost war can end the campaign as before.
 
-The rival stays for the whole game. They speak up every other year, their successor takes over the quarrel, and seven years or more after the last demand or war they may claim a border town, again with seven days to answer. When they fall another neighbour becomes the rival; beating them gives +8 stability everywhere.
+The rival stays for the whole game. They speak up every other year, their successor takes over the quarrel, and seven years or more after the last demand or war they may claim a border town, again with seven days to answer. There is always one: when they fall another neighbour takes their place, or the nearest country anywhere if no neighbour is left; beating them gives +8 stability everywhere.
 
 Much stronger neighbours also send ultimatums from year 8, with the same seven days. The player can send one to any neighbour without a treaty: a border town, or yearly coin for ten years. They give in when the player looks two to three times as strong, their sworn friends included; otherwise the war is declared on the seventh day.
 
