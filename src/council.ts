@@ -15,7 +15,7 @@ import {rng,clamp} from './core.ts';
 import {age,YEAR,MONTH,addEvent,SKILLS,rulesElsewhere} from './sim.ts';import {crossBorder} from './citizens.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify,bigNotice,realmName} from './game.ts';
 import {ensureWar,neighboursOfRealm,atWar} from './war.ts';
-import {opinion,addOpinion} from './events.ts';
+import {opinion,addOpinion} from './events.ts';import {selfRun,giveWay} from './selfrun.ts';
 import {bondOf,kinship} from './bonds.ts';
 import {insight,met,mustKnow,knows,ensureSpies,spyOffer,levelOf} from './sight.ts';
 import {desk,addGrip,setupDays,packDays,skilled,gripMonth,act,reckon,gripOf,validateDeep} from './deepstate.ts';
@@ -28,8 +28,8 @@ export const SEATS:Record<string,{ministry:string;title:string;color:string;skil
  scholar:{ministry:'Ministry of Schools and Faith',title:'Minister of Schools and Faith',color:'#86d694',skill:5,jobs:{bind:{label:'Bring a province closer',btn:'Integrate',sign:'Opening schools',text:'Shared schools and customs: it settles into your country faster.',target:'own',max:3},preach:{label:'Bring a province to your capital\'s faith',btn:'Teach your faith',sign:'Spreading your faith',text:'In time its people take up the faith of your capital.',target:'own',max:3}}}};
 export const PLACE_LIMIT=2,FUND_MAX=3;
 // ready: the day the work begins; end: the day a recalled team is free; own: the ministry gave itself this work.
-export type Work={host?:string;open?:boolean;n:number;job:string;at:number;since:number;done:number;ready?:number;end?:number;own?:boolean;secret?:boolean;until?:number};
-export type Seat={id:number;works:Work[];fund:number;next:number;since:number;home:number;raise:number};
+export type Work={host?:string;open?:boolean;n:number;job:string;at:number;since:number;done:number;ready?:number;end?:number;own?:boolean;secret?:boolean;until?:number;auto?:boolean};
+export type Seat={id:number;works:Work[];fund:number;next:number;since:number;home:number;raise:number;auto?:boolean};
 const nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt),full=(q:any)=>`${q.n} ${q.f}`;
 export const person=(s:any,id:number)=>s.sim.people[id-1];
 const alive=(q:any)=>q&&q.d===null&&!q.x,ruler=(s:any,rt:string)=>{const q=person(s,s.sim.leaders[s.world.provinces[capitalOf(s.world,s.sim.game,rt)].id]?.id??0);return alive(q)?q:null;};
@@ -72,7 +72,7 @@ export function candidates(s:any,seat:string){const w=s.world,rt=me(s),k=SEATS[s
 export function appoint(s:any,seat:string,id:number){const g=s.sim.game,def=SEATS[seat];if(!def)throw Error('No such seat');const c=candidates(s,seat).find((c:any)=>c.q.id===id);if(!c)throw Error('That person cannot take this seat.');if(officers(g)[seat])dismiss(s,seat);
  // the offices outlive their ministers: whoever takes over finds the teams still at the work they were given
  const d=desk(g,seat),kept=d.left.filter((q:Work)=>!q.own);d.left=[];
- officers(g)[seat]={id,works:kept,fund:d.fund,next:d.next,since:s.sim.day,home:c.q.p,raise:0};return `${full(c.q)} is now your ${def.title}.`;}
+ officers(g)[seat]={id,works:kept,fund:d.fund,next:d.next,since:s.sim.day,home:c.q.p,raise:0,...((d as any).auto?{auto:true}:{})};return `${full(c.q)} is now your ${def.title}.`;}
 const callBack=(g:any,x:Seat,n?:number)=>{g.spies=ensureSpies(g).filter((q:any)=>q.who!==x.id||n!==undefined&&q.work!==n);};
 // A minister goes. In a large realm that only makes the offices under them stronger.
 function leave(s:any,key:string){const g=s.sim.game,x=officers(g)[key];if(!x)return;callBack(g,x);const d=desk(g,key);d.left=x.works.filter(q=>q.job!=='network'&&!q.end);d.fund=x.fund;d.next=x.next;if(realm(s.world,me(s)).length>=8)addGrip(g,key,8);delete g.officers[key];}
@@ -90,15 +90,15 @@ export function placed(s:any){const g=s.sim.game,out:{key:string;work:Work;job:J
 export const worksAt=(s:any,i:number)=>{const g=s.sim.game,out:{key:string;work:Work}[]=[];for(const [key,x] of Object.entries(officers(g)))for(const work of x?.works||[])if(work.at===i&&!work.secret)out.push({key,work});return out;};
 // Why an order cannot be given, or null. A ministry already at work in a place changes what it does there, so that needs no free team.
 // Is there any order at all this ministry could still be given? With one town, three war teams have only two things to do.
-export function hasWork(s:any,seat:string){const x=officers(s.sim.game)[seat];if(!x)return false;const w=s.world,rt=me(s),mine=new Set(realm(w,rt));
+export function hasWork(s:any,seat:string){const x=officers(s.sim.game)[seat];if(!x||x.auto)return false;const w=s.world,rt=me(s),mine=new Set(realm(w,rt));
  return Object.entries(SEATS[seat].jobs).some(([k,j])=>{if(j.rogue||x.works.filter(q=>q.job===k).length>=j.max)return false;if(j.target==='none')return true;return w.provinces.some((_:any,i:number)=>mine.has(i)===(j.target==='own')&&!x.works.some(q=>q.at===i)&&!orderRefusal(s,seat,k,i));});}
 export function placeFor(s:any,seat:string,job:string){return realm(s.world,me(s)).some((i:number)=>!orderRefusal(s,seat,job,i));}
 export function orderRefusal(s:any,seat:string,job:string,at=-1){const g=s.sim.game,x=officers(g)[seat],def=SEATS[seat],j=def?.jobs[job];if(!j||j.rogue)return 'No such work';if(!x)return `You have no ${def.title}. Appoint one first.`;const no=targetRefusal(s,seat,job,at);if(no)return no;
- const here=j.target==='none'?-1:at,same=here>=0?x.works.find(q=>q.at===here):undefined,others=x.works.filter(q=>q!==same);if(same?.end)return 'That team is still packing up.';if(same?.job===job)return 'They are already doing that there.';
+ const here=j.target==='none'?-1:at,same=here>=0?x.works.find(q=>q.at===here):undefined,others=x.works.filter(q=>q!==same&&!q.auto)/* everyday work gives way to an order */;if(same?.end)return 'That team is still packing up.';if(same?.job===job)return 'They are already doing that there.';
  if(others.filter(q=>q.job===job).length>=j.max)return j.max===1?'Only one team can do this at a time, and it is already at work.':`This can go on in ${j.max} places at most. Call one team back first.`;
  if(j.target==='court'&&others.some(q=>q.job===job&&sovereign(s.world,q.at)===sovereign(s.world,at)))return 'They are already doing that in this country.';
  if(!same&&here>=0&&new Set(worksAt(s,here).map(q=>q.key)).size>=PLACE_LIMIT)return `Two of your ministries already work here. That is the most one place can hold.`;
- if(!same&&x.works.length>=teamsOf(s,seat))return `All ${teamsOf(s,seat)} team${teamsOf(s,seat)===1?' is':'s are'} at work. Call one back, or pay for another.`;return null;}
+ if(!same&&others.length>=teamsOf(s,seat))return `All ${teamsOf(s,seat)} team${teamsOf(s,seat)===1?' is':'s are'} at work. Call one back, or pay for another.`;return null;}
 const months=(d:number)=>d<45?`${Math.max(1,Math.round(d))} days`:`${Math.round(d/30)} months`;
 export function recall(s:any,seat:string,n:number){const g=s.sim.game,x=officers(g)[seat],q=x?.works.find(q=>q.n===n);if(!x||!q)throw Error('That team is not at work.');if(q.end)throw Error('That team is already packing up.');const pack=q.ready&&q.ready>s.sim.day?0:packDays(g,seat);
  if(pack){q.end=s.sim.day+pack;q.secret=false;return `${SEATS[seat].ministry}: the order has gone out. In an office this old it will take about ${months(pack)} before the team is free.`;}callBack(g,x,n);x.works=x.works.filter(z=>z!==q);return `${SEATS[seat].ministry}: the team ${q.at>=0?'in '+(levelOf(s,q.at)?s.world.provinces[q.at].name:'unexplored land')+' ':''}is free again.`;}
@@ -117,7 +117,7 @@ export function targetRefusal(s:any,seat:string,job:string,at:number){const j=SE
  if(!met(s,o)||levelOf(s,at)<1)return 'You have never met that country. Send a spy to find out who lives there.';
  if(job==='claim'&&(claims(s.sim.game)[at]||0)>s.sim.day)return 'You already have a claim there.';return null;}
 export function assign(s:any,seat:string,job:string,at=-1){const g=s.sim.game,w=s.world,no=orderRefusal(s,seat,job,at);if(no)throw Error(no);const x=officers(g)[seat]!,j=SEATS[seat].jobs[job],here=j.target==='none'?-1:at,n=x.next,q=job==='network'?spyOffer(s,me(s),at):null;
- if(job==='network'&&!q?.path.length)throw Error('There is no way to get there.');const old=here>=0?x.works.find(z=>z.at===here):undefined;const wait=Math.round((setupDays(g,seat)+(old&&!(old.ready!>s.sim.day)?packDays(g,seat):0))*pace(person(s,x.id)?.sk[SEATS[seat].skill]??4));if(old){callBack(g,x,old.n);x.works=x.works.filter(z=>z!==old);}x.next++;
+ if(job==='network'&&!q?.path.length)throw Error('There is no way to get there.');const old=here>=0?x.works.find(z=>z.at===here):undefined;const wait=Math.round((setupDays(g,seat)+(old&&!(old.ready!>s.sim.day)?packDays(g,seat):0))*pace(person(s,x.id)?.sk[SEATS[seat].skill]??4));if(old){callBack(g,x,old.n);x.works=x.works.filter(z=>z!==old);}giveWay(x,job,j.max,teamsOf(s,seat));x.next++;
  if(q)ensureSpies(g).push({id:g.nextSpy++,owner:me(s),at:capitalOf(w,g,me(s)),path:q.path,left:wait+Math.max(1,Math.round(q.days/q.path.length)),target:at,since:s.sim.day,who:x.id,work:n} as any);
  x.works.push({n,job,at:here,host:['embassy','introduce','stealchart'].includes(job)?sovereign(w,here):undefined,since:s.sim.day,done:0,ready:s.sim.day+wait});return `${SEATS[seat].ministry}: ${j.label.toLowerCase()}${here>=0?' ('+(levelOf(s,at)?w.provinces[at].name:'unexplored land')+')':''}. ${wait?`It will be ${months(wait)} before the work begins. `:''}${teamsOf(s,seat)-x.works.length} of ${teamsOf(s,seat)} teams free.`;}
 export function councilView(s:any){const g=s.sim.game;return Object.entries(SEATS).map(([key,def])=>{const x=officers(g)[key],q=x?person(s,x.id):null;return {key,def,seat:x,q,skill:q?q.sk[def.skill]:0,loyal:q?loyalty(s,q,x):0,teams:teamsOf(s,key),used:x?.works.length||0,grip:gripOf(g,key)};});}
@@ -165,12 +165,12 @@ export function councilMonth(s:any){const g=s.sim.game,sim=s.sim,w=s.world;
     m=died?.text.match(/(aged \d+.*?)\.?$/),why=q&&q.d!==null?`has died${m?' '+m[1]:''}`:q?.x?'has been driven out of public life':ruler(s,pr)?.id===q.id?'has become your ruler and gives up the seat':`now lives in ${w.provinces[q.p]?.name||'a foreign land'}, which is no longer part of your country, and can no longer serve`;
    say(`${full(q)}, your ${def.title}, ${why}. The seat is empty and its work waits until you choose someone: open the Council to appoint a new ${def.title}.`);bigNotice(g);continue;}
   const loyal=loyalty(s,q,x);if(loyal<40&&r()<(40-loyal)/500){const sum=Math.round(Math.max(0,g.treasury[cap])*.08);g.treasury[cap]-=sum;if(sum>0)say(`${sum.toLocaleString('en-US')} coin is missing from the treasury. People point at ${full(q)}, your ${def.title}, whose loyalty was always in doubt.`);}
-  gripMonth(s,key);act(s,key,x,teamsOf(s,key),r,say);
+  selfRun(s,key);gripMonth(s,key);act(s,key,x,teamsOf(s,key),r,say);
   // extra teams are paid for by the month
   if(x.fund){const due=x.fund*fundCost(s);if(purse(s,pr)<due){x.fund--;say(`There was no coin for all the teams of the ${def.ministry}. One was sent home.`);}else pay(s,pr,due);}
   for(const q of x.works.slice(teamsOf(s,key))){callBack(g,x,q.n);x.works=x.works.filter(z=>z!==q);say(`The ${def.ministry} has fewer teams now, and stopped “${def.jobs[q.job].label.toLowerCase()}”${q.at>=0?' in '+w.provinces[q.at].name:''}.`,q.at>=0?q.at:cap);}
   // a minister who doubts the ruler drags their feet: loyalty scales how much gets done (ability still matters as much)
-  const gains:string[]=[],base=thin(x.works.length)*skilled(g,key)*tempo(k)*(.65+.45*clamp(loyal/100,0,1));for(const W of x.works.slice()){const share=base*(r()<clamp((k-8)*.03,0,.3)?2:1),t=W.at,o=t>=0?sovereign(w,t):null,e=k*share,stop=()=>{x.works=x.works.filter(z=>z!==W);callBack(g,x,W.n);},done=(text:string,caught=false)=>{stop();if(W.own)reckon(s,key,W,caught);else say(text,t>=0?t:cap);};
+  const gains:string[]=[],base=thin(x.works.length)*skilled(g,key)*tempo(k)*(.65+.45*clamp(loyal/100,0,1));for(const W of x.works.slice()){const share=base*(r()<clamp((k-8)*.03,0,.3)?2:1),t=W.at,o=t>=0?sovereign(w,t):null,e=k*share,stop=()=>{x.works=x.works.filter(z=>z!==W);callBack(g,x,W.n);},done=(text:string,caught=false)=>{stop();if(W.own)reckon(s,key,W,caught);else if(!W.auto)say(text,t>=0?t:cap);};
    if(W.end){if(sim.day>=W.end)stop();continue;}if((W.ready||0)>sim.day)continue;if(!W.open&&!W.own&&r()<clamp(.22-k*.03,0,.22))continue;if(W.own&&W.job==='claim'?sim.day>=W.until!:W.own&&sim.day>=W.until!){done('');continue;}
    // what is hidden comes out sooner or later
    if(W.secret&&r()<.05){W.secret=false;say(`It has come out that the ${def.ministry} is busy with something you never ordered: “${def.jobs[W.job].label.toLowerCase()}”${t>=0?' in '+w.provinces[t].name:''}.`,t>=0?t:cap);}
