@@ -9,7 +9,7 @@ import {stitchSegments,simplifyLine,relaxLine} from './borders.js';
                 
                                                                                                                                                                                                                                                                                                       
 export const STYLES                     ={
- living:{id:'living',name:'Satellite',flat:false,fog:[33,30,27],sea:[20,40,64],ink:'#f6ecd0',halo:'rgba(14,20,18,.72)',font:"Georgia,'Times New Roman',serif",place:'',caps:true,border:{},fill:0,edge:0,river:'',coast:'',coastWidth:0,
+ living:{id:'living',name:'Satellite',flat:false,fog:[33,30,27],sea:[20,40,64],ink:'#f6ecd0',halo:'rgba(14,20,18,.72)',font:"'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",place:'',caps:true,border:{},fill:0,edge:0,river:'',coast:'',coastWidth:0,
   people:[[60,58,66],[122,86,72],[196,128,66],[246,208,112],[255,248,214]],calm:[[168,44,40],[212,120,64],[206,190,130],[112,168,100],[44,134,92]],near:[[75,69,107],[64,134,154],[87,177,147],[245,218,135]]},
  medieval:{id:'medieval',name:'Paper map',flat:true,fog:[205,184,143],sea:[203,205,180],ink:'#3b2413',halo:'rgba(240,226,193,.8)',font:"'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif",place:"italic",caps:true,
   border:{country:{color:'#7a1f14',width:2,dash:[]},state:{color:'#5a3a20',width:1.5,dash:[9,4]},major:{color:'#5a3a20',width:1.2,dash:[6,3,1,3]},internal:{color:'#6b4a2c',width:1,dash:[2,3]},province:{color:'rgba(107,74,44,.75)',width:.8,dash:[1,3]}},

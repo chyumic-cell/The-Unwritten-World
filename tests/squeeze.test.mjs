@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {squeeze,unsqueeze} from '../src/persistence.ts';
+test('a game kept by hand is stored small and comes back letter for letter; older plain saves still open',async()=>{const t=JSON.stringify(Array.from({length:4000},(_,k)=>({name:'Zürich–'+k%50,people:k*7})));const z=await squeeze(t);assert(z instanceof Blob&&z.size<t.length/5,'size '+z.size);assert.equal(await unsqueeze(z),t);assert.equal(await unsqueeze(t),t);assert.equal(await unsqueeze(new Blob([t])),t);
+ const C=globalThis.CompressionStream;try{globalThis.CompressionStream=undefined;assert.equal(await squeeze(t),t);}finally{globalThis.CompressionStream=C;}});

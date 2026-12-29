@@ -127,7 +127,7 @@ aside#realm{top:150px;right:300px;bottom:auto;width:330px;max-height:calc(100vh 
 .offhead>span{width:56px;height:56px;overflow:hidden;border-radius:6px}.offhead>span svg,.offhead>span img,.offhead>span canvas{width:100%;height:100%;display:block}.cands .opt{text-align:left}.cands .opt span{display:block;font-weight:400;opacity:.85}#courtPanel{border-bottom:1px solid #464037;margin-bottom:12px}#courtPanel:empty{display:none}#courtPanel h3{margin:4px 0}
 
 /* Scorched steel panels (drawn in src/theme.ts). */
-:root{--sheet:linear-gradient(#17120c40,#0e0b0878),var(--plate)}
+:root{--sheet:linear-gradient(#17120ca6,#0e0b08bd),var(--plate)}
 .float,dialog,aside#chronicle,header nav,#legend,.brand,aside.inspector,aside#realm,#floaters .floater{background:var(--sheet);border-color:#8a6a4666;box-shadow:inset 0 1px 0 #ffe2b01c,inset 0 0 26px #0007,0 8px 26px #000a}
 .card,button.opt{background:#0d0b0999;border-color:#6d563c80}button.opt:hover{background:#3a2a1ac0;border-color:#c98f4a}button.opt.chosen{border-color:var(--gold);background:#3a2a1ac0}
 button.opt{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10px;min-height:0}button.opt span{display:block;font-size:12px;color:var(--muted)}

@@ -56,9 +56,13 @@ export function shelve(L       ,next     )                                      
  if(next.kind==='auto'){if(was&&was.game!==next.game){const key='old-'+was.at;move=[next.key,key];list=list.filter(x=>!(x.kind==='old'&&x.game===was.game));list.push({...was,key,kind:'old'});}
   /* a game taken up again leaves the shelf */list=list.filter(x=>!(x.kind==='old'&&x.game===next.game));}
  const old=list.filter(x=>x.kind==='old').sort((a,b)=>b.at-a.at);for(const x of old.slice(SHELF))list=list.filter(y=>y!==x);list.push(next);const keep=new Set(list.map(x=>x.key));return {list,move,gone:L.filter(x=>!keep.has(x.key)).map(x=>x.key)};}
+/** A game kept by hand is squeezed to a small part of its size where the browser can do that; anywhere else it stays plain text. */
+export async function squeeze(text            )                     {try{if(typeof CompressionStream==='undefined')return text;return await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).blob();}catch{return text;}}
+/** Reads a stored game, squeezed or not. */
+export async function unsqueeze(v            )                {if(typeof v==='string')return v;const h=new Uint8Array(await v.slice(0,2).arrayBuffer());return h[0]===31&&h[1]===139?new Response(v.stream().pipeThrough(new DecompressionStream('gzip'))).text():v.text();}
 export async function saveLocal(text            ,slot                  )              {const go=(t            )=>store('readwrite',async o=>{const key=!slot||slot.kind==='auto'?'autosave':'hand-'+slot.game;if(slot){let L=await index(o);/* a game saved before there was a list */if(key==='autosave'&&!L.some(x=>x.key===key)&&await wait(o.count('autosave')))L=[...L,{key,kind:'auto',game:'earlier',ruler:'An earlier game',town:'',year:0,at:1}];
    const r=shelve(L,{...slot,key});if(r.move){const v=await wait(o.get(r.move[0]));if(v!==undefined)await wait(o.put(v,r.move[1]));}for(const k of r.gone)await wait(o.delete(k));await wait(o.put(r.list,'index'));}await wait(o.put(t,key));});
- try{await go(text);}catch(e){/* a browser that cannot store files gets the text */if(typeof text==='string')throw e;await go(await text.text());}}
-export async function loadLocal(key='autosave')                {const got    =await store('readonly',o=>wait(o.get(key)));if(!got)throw Error('No local save yet.');return typeof got==='string'?got:got.text();}
+ try{await go(text);}catch(e){/* a browser that cannot store files gets the text */if(typeof text==='string')throw e;await go(await unsqueeze(text));}}
+export async function loadLocal(key='autosave')                {const got    =await store('readonly',o=>wait(o.get(key)));if(!got)throw Error('No local save yet.');return unsqueeze(got);}
 export const slots=()                =>store('readonly',async o=>{const L=await index(o);if(!L.some(x=>x.key==='autosave')&&await wait(o.count('autosave')))L.push({key:'autosave',kind:'auto',game:'earlier',ruler:'Your last game',town:'',year:0,at:1});return L.sort((a,b)=>b.at-a.at);});
 export const dropSlot=(key       )=>store('readwrite',async o=>{await wait(o.put((await index(o)).filter(x=>x.key!==key),'index'));await wait(o.delete(key));});
