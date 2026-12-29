@@ -18,7 +18,7 @@ import {owners,root,command} from './politics.js';
 import {routes,isSea,landOf,seas,seaPath} from './sea.js';
 import {realm,sovereign,capitalOf,playerRoot,notify,joinRealms,bigNotice,realmName,seatClaim,seatNews} from './game.js';
 const UPKEEP=.12,RAISE=.5,SPEED=3.2;       // coin per soldier per month; coin per soldier to raise; map cells per day
-                                                                                                                                                                                                                                                                                      
+                                                                                                                                                                                                                                                                                                    
 export const ensureWar=(g    )=>{if(!g.war)g.war={armies:[],wars:[],battles:[],occ:{},nextArmy:1,nextWar:1,raised:0,returned:0,fallen:0,sieges:{}};return g.war;};
 const dist=(w    ,a       ,b       )=>gap(w.provinces[a].x,w.provinces[a].y,w.provinces[b].x,w.provinces[b].y);
 const cap=(w    ,p       )=>Math.round(w.provinces[p].population*.2);
@@ -111,8 +111,12 @@ export const closedTo=(s    ,owner       )=>(i       )=>!mayPass(s,owner,i);
 export function askPassage(s    ,rt       ){const g=s.sim.game,w=s.world,pr=playerRoot(w,g) ;if(atWar(g,pr,rt))throw Error('You are at war: no need to ask.');const op=opinion(g,rt,pr);
  if((g.passage?.[rt]?.[pr]||0)>s.sim.day)throw Error('They already let your armies cross.');if(op<5)throw Error(`They do not think well enough of you (${Math.round(op)}, needs 5) to let armies cross their land.`);
  ((g.passage??={})[rt]??={})[pr]=s.sim.day+YEAR*2;return `${realmName(w,g,rt)} lets your armies cross its land for two years.`;}
-export function orderMove(s    ,id       ,to       ){const w=s.world,g=s.sim.game,a=ensureWar(g).armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
- if(g.player&&sovereign(w,a.at)!==undefined&&a.owner!==playerRoot(w,g)&&g.player)throw Error('That is not your army');if(g.player&&a.owner===playerRoot(w,g))a.ordered=s.sim.day;
+/** The player's own order. An army given one stays under the player's command until it is handed back to the general. */
+export function takeCommand(s    ,a     ){const g=s.sim.game;if(!g.player||a.owner!==playerRoot(s.world,g))return;a.ordered=s.sim.day;if(g.player.general)a.hand=true;}
+export function toGeneral(s    ,id        ){const g=s.sim.game,me=playerRoot(s.world,g);for(const a of ensureWar(g).armies)if(a.owner===me&&(id===undefined||a.id===id)){delete a.hand;delete a.ordered;}}
+export function orderMove(s    ,id       ,to       ){const r=marchTo(s,id,to);takeCommand(s,ensureWar(s.sim.game).armies.find((x     )=>x.id===id) );return r;}
+function marchTo(s    ,id       ,to       ){const w=s.world,g=s.sim.game,a=ensureWar(g).armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
+ if(g.player&&sovereign(w,a.at)!==undefined&&a.owner!==playerRoot(w,g)&&g.player)throw Error('That is not your army');
  const p=a.path.length?a.path[0]:a.at;void p;if(!mayPass(s,a.owner,to))throw Error(`Your army may not enter ${w.provinces[to].name}: it belongs to ${w.provinces[capitalOf(w,g,sovereign(w,to))].name}, you are not at war, and they have not opened their borders. Ask for passage in Diplomacy, or sign a treaty.`);/* an army already on its way finishes the step it is on (a ship does not turn back at sea): the new route starts from there */const under=a.path.length&&a.left<legFor(w,a,a.path[0])?a.path[0]:-1;if(under>=0){const tail=under===to?[]:pathTo(w,under,to,closedTo(s,a.owner));if(!tail)throw Error('No route by land or sea that does not cross closed borders. Ask a country in the way for passage in Diplomacy.');a.path=[under,...tail];a.siege=0;return {path:a.path,days:a.left+(tail.length?etaDays(w,under,tail,a):0)};}const path=pathTo(w,a.at,to,closedTo(s,a.owner));if(!path)throw Error('No route by land or sea that does not cross closed borders. Ask a country in the way for passage in Diplomacy.');a.path=path;a.left=path.length?legFor(w,a,path[0]):0;a.siege=0;if(path.length)a.training=false; // marching ends the drill
  return {path,days:etaDays(w,a.at,path,a)};}
 // ---- declaring war, peace ---------------------------------------------------------------------------------------
@@ -321,7 +325,7 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
  const winners=new Set        ();for(const x of W.wars         )if(!x.open&&x.end!==undefined&&sim.day-x.end<YEAR*15){if(x.score>0)winners.add(x.a);else if(x.score<0)winners.add(x.b);}
  for(const rt of only?[only]:roots){const isPlayer=g.player&&!g.player.over&&rt===playerRoot(w,g),capP=capitalOf(w,g,rt),ld=sim.people[(sim.leaders[w.provinces[capP].id]?.id??0)-1];
   // defend: raise a host when an enemy army is next door or the realm is at war
-  let mine=W.armies.filter((a     )=>a.owner===rt);const war=atWarAny(g,rt);
+  const led=()=>W.armies.filter((a     )=>a.owner===rt&&!(isPlayer&&a.hand)/* the general leaves alone what the player leads */);let mine=led();const war=atWarAny(g,rt);
   /* Commanders join hosts that stand idle in the same place into one (a split host fights worse, see battle). A small tired
      host poured into a big fresh one is a drop in the ocean and is welcome; what is not done is to let tired men drag a
      fresh host down: a host joins only while the whole stays fresh (morale 45 or more, and no more than 5 below the fresh
@@ -332,7 +336,7 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
     if(fresh.length)for(const a of tired)if(mean([...join,a])>=floor)join.push(a);
     const left=tired.filter(a=>!join.includes(a));
     for(const grp of [join,left].flatMap(x=>[x.filter(a=>a.motor),x.filter(a=>!a.motor)]))if(grp.length>1){/* columns on wheels and on foot stay apart: joining would take the vehicles away */const big=grp.reduce((x,y)=>y.str>x.str?y:x);try{mergeHost(s,big.id,grp.map(a=>a.id));}catch{}}}
-   mine=W.armies.filter((a     )=>a.owner===rt);}
+   mine=led();}
   // a realm at war raises from every province it holds, paid from the whole realm's treasury: big realms field big hosts
   if(!isPlayer&&war&&month%2===0)muster(s,rt);
   if(!isPlayer&&war)aiMotor(s,rt,W.armies.filter((a     )=>a.owner===rt));
@@ -342,7 +346,7 @@ export function aiWar(s    ,month       ,only        ){const closed=(()=>{const 
   let fronts=isPlayer&&g.player.general&&war?frontPlan(w,g,W,rt,mine,roots.filter(o=>atWar(g,rt,o))):null;
   /* a host far bigger than its task leaves the surplus behind as a detachment, free for the next call */
   if(fronts){let split=false;for(const a of mine){const f=fronts.get(a.id);if(!f||!isFinite(f.need)||a.path.length||a.siege>0)continue;const team=mine.filter(b=>fronts .get(b.id)?.to===f.to);if(team.length!==1)continue;const extra=Math.floor(a.str-f.need*2);if(extra>=100&&extra<=a.str-60){try{splitHost(s,a.id,extra);split=true;}catch{}}}
-   if(split){mine=W.armies.filter((a     )=>a.owner===rt);fronts=frontPlan(w,g,W,rt,mine,roots.filter(o=>atWar(g,rt,o)));}}
+   if(split){mine=led();fronts=frontPlan(w,g,W,rt,mine,roots.filter(o=>atWar(g,rt,o)));}}
   let enemies              =null;if(!isPlayer||g.player.general&&war)for(const a of mine){if(a.path.length&&!fronts?.has(a.id)||a.siege>0&&!fronts?.has(a.id)&&!(fronts&&a.morale<30))continue;
    /* under the general a worn-out host does not attack: it falls back to the nearest town of its own on the same shore and rests */
    if(fronts&&!fronts.has(a.id)&&a.morale<30){if(sovereign(w,a.at)!==rt){const L2=landOf(w),home=realm(w,rt).filter((i       )=>L2[i]===L2[a.at]&&W.occ[i]===undefined).sort((x       ,y       )=>dist(w,a.at,x)-dist(w,a.at,y))[0];if(home!==undefined){const p=pathTo(w,a.at,home,closedTo(s,a.owner));if(p&&p.length){a.path=p;a.left=legFor(w,a,p[0]);a.siege=0;}}}continue;}/* an army the player moved themself keeps its orders for a while (a year for other realms' rules, 45 days under the general), unless enemies stand in its district */if(isPlayer&&a.ordered!==undefined&&sim.day-a.ordered<(fronts?45:360)&&!W.armies.some((b     )=>b.at===a.at&&atWar(g,b.owner,rt)))continue;const foes=enemies??=war?roots.filter(o=>atWar(g,rt,o)):[];if(isPlayer&&!foes.length)continue;if(!foes.length){if(subjectOf(w,g,a.at)&&sovereign(w,a.at)===rt&&g.stab[a.at]<60)continue;const post=realm(w,rt).find((i       )=>subjectOf(w,g,i)&&g.stab[i]<45&&garrison(w,g,i)<.5&&!mine.some((b     )=>b!==a&&(b.at===i||b.path.at(-1)===i)));if(post!==undefined){const p=pathTo(w,a.at,post);if(p?.length){a.path=p;a.left=legFor(w,a,p[0]);continue;}}if(a.at!==a.home&&sovereign(w,a.home)===rt){const p=pathTo(w,a.at,a.home);if(p?.length)a.path=p,a.left=legFor(w,a,p[0]);}else if(!g.rivals?.[rt]?.arming&&r()<.3)disband(s,a.id,true);continue;}
@@ -401,7 +405,7 @@ void [root,YEAR,peaceCost];
 export function mergeHost(s    ,id       ,only          ){const g=s.sim.game,W=ensureWar(g),a=W.armies.find((x     )=>x.id===id);if(!a)throw Error('No such army');
  const rest=W.armies.filter((b     )=>b.owner===a.owner&&b.at===a.at&&b!==a&&!b.path.length&&(!only||only.includes(b.id)));if(a.path.length)throw Error('Halt the army first; only armies standing in one place can join.');if(!rest.length)throw Error('There is no other army here to join.');
  const all=[a,...rest],n=all.reduce((t       ,b     )=>t+b.str,0),mean=(f                 )=>all.reduce((t       ,b     )=>t+f(b)*b.str,0)/n;
- const biggest=all.reduce((x     ,y     )=>y.str>x.str?y:x);a.morale=mean(b=>b.morale);a.drill=mean(b=>b.drill??10);a.arms=mean(b=>b.arms??1);a.motor=all.every(b=>b.motor);a.dry=all.some(b=>b.dry);a.siege=Math.max(...all.map(b=>b.siege));a.training=all.every(b=>b.training);a.cmd=biggest.cmd;a.fought=Math.max(...all.map(b=>b.fought||0));
+ const biggest=all.reduce((x     ,y     )=>y.str>x.str?y:x);a.morale=mean(b=>b.morale);a.drill=mean(b=>b.drill??10);a.arms=mean(b=>b.arms??1);a.motor=all.every(b=>b.motor);a.dry=all.some(b=>b.dry);a.siege=Math.max(...all.map(b=>b.siege));a.training=all.every(b=>b.training);a.cmd=biggest.cmd;if(all.some(b=>b.hand))a.hand=true;a.fought=Math.max(...all.map(b=>b.fought||0));
  {const D=(g.drafted??={});for(const b of rest)if(b.home!==a.home){const here=Math.max(D[a.home]||0,livingFrom(s.world,g,a.home));D[a.home]=here+b.str;const there=Math.max(D[b.home]||0,livingFrom(s.world,g,b.home));D[b.home]=Math.max(0,there-b.str);if(D[b.home]<1)delete D[b.home];}}a.str=n;a.name=biggest.name;for(const b of rest)W.armies.splice(W.armies.indexOf(b),1);return {merged:all.length,str:n};}
 // Split off `n` soldiers as a new army standing in the same place, with the same training, arms and spirit, to send to another
 // front. The new army needs a commander: the realm's next officer if there is one, otherwise it is led by its captains (weaker).
@@ -413,7 +417,7 @@ export function splitHost(s    ,id       ,n       ){const g=s.sim.game,W=ensureW
  delete (b       ).siegeOf;a.str-=n;W.armies.push(b);return b;}
 export function hostAt(g    ,a     ){return ensureWar(g).armies.filter((b     )=>b.owner===a.owner&&b.at===a.at);}
 export function musterHost(s    ,to       ,share       ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g) ;if(!(share>0&&share<=1))throw Error('Choose a share between 1% and 100%');if(sovereign(w,to)!==rt)throw Error('Muster in one of your own provinces');let n=0,k=0,why='';
- for(const p of realm(w,rt)){const size=Math.floor(maxRaise(w,g,s.sim,p)*share);if(size<20)continue;try{const a=raiseArmy(s,p,size);n+=size;k++;if(p!==to)orderMove(s,a.id,to);}catch(e    ){why=e.message;}}
+ for(const p of realm(w,rt)){const size=Math.floor(maxRaise(w,g,s.sim,p)*share);if(size<20)continue;try{const a=raiseArmy(s,p,size);n+=size;k++;if(p!==to)marchTo(s,a.id,to);/* gathering is not yet an order of the player's own: the general may still use them */}catch(e    ){why=e.message;}}
  if(!k)throw Error(why||'No province can raise 20 more soldiers right now.');return {soldiers:n,armies:k,short:why};}
 export function sendHome(s    ){const g=s.sim.game,w=s.world,rt=playerRoot(w,g) ;if(atWarAny(g,rt))throw Error('You are still at war.');let n=0;for(const a of [...ensureWar(g).armies])if(a.owner===rt){n+=a.str;disband(s,a.id,true);}if(!n)throw Error('You have no armies.');return n;}
 // Where an army stands in taking the town it is in: how far on (0 to 1), how many days are left, or why nothing is happening.

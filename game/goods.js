@@ -59,7 +59,7 @@ export const motorCost=(a    )=>({iron:Math.ceil(a.str*EQUIP_IRON),coin:Math.cei
 export function motorRefusal(s    ,a    ){if(a.motor)return 'They already have vehicles.';const c=motorCost(a),iron=stockOf(s,a.owner,'iron'),coin=realm(s.world,a.owner).reduce((t       ,i       )=>t+Math.max(0,s.sim.game.treasury[i]),0);
  if(iron<c.iron)return `Vehicles for ${a.str} soldiers take ${c.iron} iron and your country holds ${Math.floor(iron)}.`;if(coin<c.coin)return `Vehicles cost ${c.coin} coin and your country holds ${Math.floor(coin)}.`;return null;}
 export function motorise(s    ,a    ){const no=motorRefusal(s,a);if(no)throw Error(no);const c=motorCost(a),g=s.sim.game;take(s,a.owner,'iron',c.iron);let due=c.coin;for(const i of [capitalOf(s.world,g,a.owner),...realm(s.world,a.owner)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(due<=0)break;}a.motor=true;a.dry=stockOf(s,a.owner,'fuel')<=0;
- return `${a.name} now rides. Vehicles nearly double its pace and make it a third stronger, for ${Math.ceil(c.burn)} fuel a month on the march.`;}
+ return `${a.name} now rides. Vehicles nearly double its pace and make it stronger in a fight, for ${Math.ceil(c.burn)} fuel a month on the march.`;}
 // ---- luxuries ----------------------------------------------------------------------------------------------------
 const flows=(s    ,d         )=>!blocked(s.sim.game,d.from,d.to)&&roadOpen(s,d,d.from,d.to);
 // Which luxuries each country has: worked out once, and again only when borders, wars, contracts or sanctions change, or the day does.

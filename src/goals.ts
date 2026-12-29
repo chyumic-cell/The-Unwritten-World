@@ -24,6 +24,8 @@ export const GOALS:Def[]=[
  {key:'reign',title:'A long reign',text:t=>`Hold power for ${t} more years.`,target:()=>5,cur:(c,g)=>Math.floor((c.s.sim.day-g.day)/YEAR),reward:{coin:150}},
  {key:'decide',title:'A firm hand',text:t=>`Settle ${t} petitions, disputes and crises that reach you.`,target:()=>8,cur:(c,g)=>doneDecisions(c)-(g.base||0),reward:{coin:100}},
 ];
+/* a reward worth having in a town and in an empire: about what the country takes in over one or two months */
+const coinFor=(c:Ctx,d:Def)=>d.reward.coin?Math.round(Math.max(d.reward.coin,d.reward.coin/100*c.prov.reduce((t:number,i:number)=>t+Math.max(0,c.g.last?.[i]?.income||0),0))/10)*10:0;
 const ensure=(g:any)=>{g.goals=g.goals||{active:[],done:[],next:1,recent:[]};return g.goals;};
 function pick(c:Ctx,gs:any){const taken=new Set([...gs.active.map((x:any)=>x.key),...gs.recent]);let pool=GOALS.filter(d=>!taken.has(d.key)&&d.target(c)!==null);
  if(!pool.length)pool=GOALS.filter(d=>!gs.active.some((a:any)=>a.key===d.key)&&d.target(c)!==null);if(!pool.length)return null;
@@ -36,8 +38,8 @@ export function goalsMonth(s:any){const c=ctxOf(s);if(!c)return;const g=c.g,gs=e
  for(let k=0;k<4&&gs.active.length<3;k++)pick(c,gs);
  for(const goal of [...gs.active]){const d=GOALS.find(x=>x.key===goal.key)!;const cur=d.cur(c,goal);goal.cur=cur;
   if(cur>=goal.target){gs.active=gs.active.filter((x:any)=>x!==goal);gs.recent=[goal.key,...gs.recent].slice(0,4);const cap=c.s.sim.game.capital?.[c.rt]??g.player.prov;const bits:string[]=[];
-   if(d.reward.coin){g.treasury[g.player.prov]+=d.reward.coin;bits.push(`+${d.reward.coin} coin`);}
+   const prize=coinFor(c,d);if(prize){g.treasury[g.player.prov]+=prize;bits.push(`+${prize.toLocaleString('en-US')} coin`);}
    if(d.reward.stab){for(const i of c.prov)g.stab[i]=Math.min(100,g.stab[i]+d.reward.stab);bits.push(`+${d.reward.stab} stability`);}
    gs.done.push({key:goal.key,title:d.title,day:s.sim.day,reward:bits.join(', ')});notify(g,s.sim,'goal',g.player.prov,`Ambition achieved: ${d.title}. ${bits.join(', ')}.`);void cap;}}
  for(let k=0;k<4&&gs.active.length<3;k++)pick(c,gs);}
-export function goalView(s:any){const c=ctxOf(s);if(!c)return null;const gs=ensure(c.g);return {active:gs.active.map((goal:any)=>{const d=GOALS.find(x=>x.key===goal.key)!;const cur=goal.key==='order'?goal.count||0:d.cur(c,{...goal});return {id:goal.id,title:d.title,text:d.text(goal.target),cur:Math.min(cur,goal.target),target:goal.target,reward:[d.reward.coin?`${d.reward.coin} coin`:'',d.reward.stab?`+${d.reward.stab} stability`:''].filter(Boolean).join(' and ')};}),done:gs.done.slice(-6).reverse()};}
+export function goalView(s:any){const c=ctxOf(s);if(!c)return null;const gs=ensure(c.g);return {active:gs.active.map((goal:any)=>{const d=GOALS.find(x=>x.key===goal.key)!;const cur=goal.key==='order'?goal.count||0:d.cur(c,{...goal});return {id:goal.id,title:d.title,text:d.text(goal.target),cur:Math.min(cur,goal.target),target:goal.target,reward:[d.reward.coin?`${coinFor(c,d).toLocaleString('en-US')} coin`:'',d.reward.stab?`+${d.reward.stab} stability`:''].filter(Boolean).join(' and ')};}),done:gs.done.slice(-6).reverse()};}

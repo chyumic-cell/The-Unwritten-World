@@ -47,10 +47,12 @@ export function plan(kind:string,r:R):Plan|null{const j=(v:number)=>(r()-.5)*v,f
 export type Field={land:(u:number,v:number)=>number;ridge:(u:number,v:number)=>number;soft:(u:number,v:number,f:number,o:number)=>number;seas?:number};
 // The finished shape of a world, as functions of the place on the map (0 to 1 both ways). Several are drawn at low
 // detail and the first that is truly of its kind is kept.
-export function makeField(kind:string,seed:string,set:any,fine:number):Field|null{let best:any=null,bestScore=1e9;
- for(let t=0;t<14&&bestScore>0;t++){const f=draw(kind,seed+'/land/'+t,set,fine);if(!f)return null;if(f.score<bestScore){best=f;bestScore=f.score;}}
+const done=<T>(it:Generator<void,T,void>):T=>{for(;;){const x=it.next();if(x.done)return x.value;}};
+export const makeField=(kind:string,seed:string,set:any,fine:number):Field|null=>done(fieldSteps(kind,seed,set,fine));
+function* fieldSteps(kind:string,seed:string,set:any,fine:number):Generator<void,Field|null,void>{let best:any=null,bestScore=1e9;
+ for(let t=0;t<14&&bestScore>0;t++){const f:any=yield* draw(kind,seed+'/land/'+t,set,fine);if(!f)return null;if(f.score<bestScore){best=f;bestScore=f.score;}}
  // Each world gets its own lakes: none to four, from ponds to an inland sea, set well inside the land.
- const r=rng(seed+'/lakes'),many=best.seas??Math.floor(r()*5),lakes:number[][]=[],dry=best.land;for(let t=0;lakes.length<many&&t<400;t++){const x=.08+r()*.84,y=.08+r()*.84,k=lakes.length;if(dry(x,y)<.09)continue;const big=best.seas?k<best.seas*.6:k===0&&r()<.4,a=big?.03+r()*.03:.008+r()*.016;lakes.push([x,y,a,a*(1.6+r()*2.2),r()*3.14,r()*100]);}
+ const r=rng(seed+'/lakes'),many=best.seas??Math.floor(r()*5),lakes:number[][]=[],dry=best.land;for(let t=0;lakes.length<many&&t<400;t++){if(t%60===0)yield;const x=.08+r()*.84,y=.08+r()*.84,k=lakes.length;if(dry(x,y)<.09)continue;const big=best.seas?k<best.seas*.6:k===0&&r()<.4,a=big?.03+r()*.03:.008+r()*.016;lakes.push([x,y,a,a*(1.6+r()*2.2),r()*3.14,r()*100]);}
  best.land=(u:number,v:number)=>{let h=dry(u,v);if(h<=0)return h;for(const [lx,ly,la,lb,rot,sd] of lakes){const dx=u-lx,dy=v-ly;if(dx*dx+dy*dy>.09)continue;const c=Math.cos(rot),s=Math.sin(rot),d=Math.hypot((dx*c+dy*s)/la,(-dx*s+dy*c)/lb)*(1+1.3*best.soft(u+sd,v,9,5));if(d<1)h=Math.min(h,(d-1)*.25-.01);}return h;};
  return best;}
 // Height, rain and warmth at a place. Wet at the equator and again toward the poles, dry in between, with chance on top;
@@ -62,9 +64,11 @@ export function weather(f:Field,set:any,u:number,v:number,land=f.land(u,v)){cons
 export const biomeAt=(e:number,temp:number,rr:number)=>e>.27||temp<.1?4:temp<.3?(rr>.5?6:5):e>.17?3:rr<.31?(temp>.58?(e>.09?8:2):7):rr<.4&&temp>.6?10:rr<.44?7:(rr>.66&&temp>.7)?9:(rr>.6&&e<.045&&temp>.35)?11:rr>.55?1:0;
 // A quick small picture of the world these settings would make: the same land, only coarser.
 const TONE=[[150,172,82],[78,120,60],[212,186,110],[150,135,110],[238,242,245],[160,168,140],[70,105,90],[180,176,100],[172,118,84],[44,120,56],[196,178,92],[96,126,92]];
-export function sketch(set:any,w:number,h:number):Uint8ClampedArray|null{const f=makeField(set.pattern,set.seed,set,gridFor(set.count,set.pattern)[0]);if(!f)return null;const out=new Uint8ClampedArray(w*h*4),up=new Float32Array(w);
- for(let y=0;y<h;y++){let left=0;for(let x=0;x<w;x++){const u=(x+.5)/w,v=(y+.5)/h,l=f.land(u,v),i=(y*w+x)*4;let c=[24,52+Math.max(0,.1+l)*260,82+Math.max(0,.1+l)*300],e=0;if(l>0){const q=weather(f,set,u,v,l);e=q.e;const k=clamp(1+(e-left)*3+(e-up[x])*4,.6,1.35);c=TONE[biomeAt(e,q.temp,q.rain)].map(z=>z*k);}left=up[x]=e;out[i]=c[0];out[i+1]=c[1];out[i+2]=c[2];out[i+3]=255;}}return out;}
-function draw(kind:string,seed:string,set:any,fine:number){const r=rng(seed),p=plan(kind,r);if(!p)return null;const n=noise(seed+'/n');
+export const sketch=(set:any,w:number,h:number):Uint8ClampedArray|null=>done(sketchSteps(set,w,h));
+/** The same picture a few rows at a time, so that the page never stands still while it is made. */
+export function* sketchSteps(set:any,w:number,h:number):Generator<void,Uint8ClampedArray|null,void>{const f=yield* fieldSteps(set.pattern,set.seed,set,gridFor(set.count,set.pattern)[0]);if(!f)return null;const out=new Uint8ClampedArray(w*h*4),up=new Float32Array(w);
+ for(let y=0;y<h;y++){yield;let left=0;for(let x=0;x<w;x++){const u=(x+.5)/w,v=(y+.5)/h,l=f.land(u,v),i=(y*w+x)*4;let c=[24,52+Math.max(0,.1+l)*260,82+Math.max(0,.1+l)*300],e=0;if(l>0){const q=weather(f,set,u,v,l);e=q.e;const k=clamp(1+(e-left)*3+(e-up[x])*4,.6,1.35);c=TONE[biomeAt(e,q.temp,q.rain)].map(z=>z*k);}left=up[x]=e;out[i]=c[0];out[i+1]=c[1];out[i+2]=c[2];out[i+3]=255;}}return out;}
+function* draw(kind:string,seed:string,set:any,fine:number):Generator<void,any,void>{const r=rng(seed),p=plan(kind,r);if(!p)return null;const n=noise(seed+'/n');
  const mx=r()<.5,my=r()<.5,limbs=p.limbs.map(l=>[mx?1.5-l[0]:l[0],my?1-l[1]:l[1],l[2],mx?1.5-l[3]:l[3],my?1-l[4]:l[4],l[5]]);
  // The same plan can lie turned, sheared and stretched, so no two worlds of a kind share an outline.
  {const a=(r()-.5)*.6,c=Math.cos(a),s=Math.sin(a)*.8,sx=.93+r()*.12,sy=.93+r()*.12;for(const l of limbs)for(const k of [0,3]){const x=(l[k]-.75)*sx,y=(l[k+1]-.5)*sy;l[k]=.75+x*c-y*s;l[k+1]=.5+y*c+x*s*.8;}}
@@ -88,11 +92,11 @@ function draw(kind:string,seed:string,set:any,fine:number){const r=rng(seed),p=p
   if(set.isolation>.65){const d=Math.abs(x-.78)/((set.isolation-.65)*.25+.03);if(d<1)f-=(1-d)*2.2;}
   return f;};
  // sea level
- const cw=120,ch=80,v:number[]=[];for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)v.push(raw((x+.5)/cw,(y+.5)/ch));
+ const cw=120,ch=80,v:number[]=[];for(let y=0;y<ch;y++){yield;for(let x=0;x<cw;x++)v.push(raw((x+.5)/cw,(y+.5)/ch));}
  const want=clamp(p.share*(1.3-.6*set.ocean),.06,.72),level=v.slice().sort((a,b)=>b-a)[Math.floor(v.length*want)];
  const id=new Uint8Array(v.length),sizes:number[]=[];for(let i=0;i<v.length;i++){if(id[i]||v[i]<=level)continue;const q=[i];id[i]=1;for(let k=0;k<q.length;k++){const c=q[k],x=c%cw;for(const m of [x>0?c-1:-1,x<cw-1?c+1:-1,c-cw,c+cw])if(m>=0&&m<v.length&&!id[m]&&v[m]>level){id[m]=1;q.push(m);}}sizes.push(q.length);}
  // A few islands always stand clear of the great lands, in open water.
- const isles:Limb[]=[];for(let t=0,want=3+Math.round(set.islands*4);t<500&&isles.length<want;t++){const x=.1+r()*1.3,y=.09+r()*.82,w=.02+r()*r()*.03,o=.07;if([[0,0],[o,0],[-o,0],[0,o],[0,-o]].some(([a,b])=>raw((x+a)/1.5,y+b)>level-.12)||isles.some(q=>Math.hypot(q[0]-x,q[1]-y)<.12))continue;const a=r()*6.28,l=w*(.6+r()*2);isles.push([x,y,w,x+Math.cos(a)*l,y+Math.sin(a)*l,w*(.35+r()*.5)]);}
+ const isles:Limb[]=[];for(let t=0,want=3+Math.round(set.islands*4);t<500&&isles.length<want;t++){if(t%12===0)yield;const x=.1+r()*1.3,y=.09+r()*.82,w=.02+r()*r()*.03,o=.07;if([[0,0],[o,0],[-o,0],[0,o],[0,-o]].some(([a,b])=>raw((x+a)/1.5,y+b)>level-.12)||isles.some(q=>Math.hypot(q[0]-x,q[1]-y)<.12))continue;const a=r()*6.28,l=w*(.6+r()*2);isles.push([x,y,w,x+Math.cos(a)*l,y+Math.sin(a)*l,w*(.35+r()*.5)]);}
  const isle=(u:number,v:number)=>{let h=-1;for(const [a,b,w,c,d,e] of isles){const x=u*1.5-a,y=v-b;if(x*x+y*y>.03)continue;const dx=c-a,dy=d-b,t=clamp((x*dx+y*dy)/(dx*dx+dy*dy)),q=1-Math.hypot(x-dx*t,y-dy*t)/lerp(w,e,t);h=Math.max(h,q*.07+.075*fbm(u*1.5+9,v+4,13,oct-1,.6));}return h;};
  const total=sizes.reduce((a,b)=>a+b,0)||1,lands=sizes.map(s=>s/total).sort((a,b)=>b-a);
  return {score:p.good(lands),seas:p.seas,soft:(u:number,vv:number,f:number,o:number)=>fbm(u*1.5+20,vv+20,f,o),land:(u:number,vv:number)=>{const e=Math.min(u,vv,1-u,1-vv);return e<.012?-.3:Math.max((raw(u,vv)-level)*.26,isle(u,vv));},

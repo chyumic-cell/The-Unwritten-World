@@ -204,7 +204,9 @@ export class Renderer{
    for(let k=0;k<n;k++){if(r()<.1)continue;xs.push(x+r()-.5);ys.push(y+r()-.5);ks.push(conif?4:Math.floor(r()*4));}}
   const order=Array.from(xs.keys()).sort((a,b)=>ys[a]-ys[b]);f={x:Float32Array.from(order,i=>xs[i]),y:Float32Array.from(order,i=>ys[i]),k:Uint8Array.from(order,i=>ks[i]),n:order.length};this.treeCache.set(w.height,f);return f;}
  // 3D source geometry rasterised with lighting and depth testing, cropped to its bounding box and cached per tilt and pixel density.
- sprite(kind:string,pixels:number){if(!(pixels>0))pixels=8;const tq=Math.round(this.tilt/3)*3,key=`${kind}:${tq}:${pixels}`;let s=this.sprites.get(key);if(s)return s;
+ /* one thing that cannot be drawn is left out; it must never cost the player the whole map */
+ sprite(kind:string,pixels:number):any{try{return this.makeSprite(kind,pixels);}catch(e){console.error('left out of the map: '+kind,e);const s={rgba:new Uint8ClampedArray(4),ax:0,ay:0,w:1,h:1,pixels:pixels>0?pixels:8,size:1};this.sprites.set(`${kind}:${Math.round(this.tilt/3)*3}:${s.pixels}`,s);return s;}}
+ makeSprite(kind:string,pixels:number){if(!(pixels>0))pixels=8;const tq=Math.round(this.tilt/3)*3,key=`${kind}:${tq}:${pixels}`;let s=this.sprites.get(key);if(s)return s;
   const own=kind[0]==='x'?structure(kind):null,m=own?own:kind==='town'?settlement():kind[0]==='h'?building(...(kind.slice(1).split('.').map(Number) as [number,number,number,number])):kind==='ruin'?ruin():kind==='conifer'?conifer():kind==='pines'?trees():broadleaf(Number(kind.slice(1))||0),size=own?Math.max(16,Math.ceil(pixels*room(own,tq))):Math.max(24,Math.round(pixels*(kind[0]==='h'?3+.75*Number(kind.split('.')[1]):kind.startsWith('town')||kind==='ruin'||kind==='pines'?4.4:2.6))),res=rasterModel(m,tq,pixels,size);
   let x0=size,y0=size,x1=-1,y1=-1;for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(res.rgba[(y*size+x)*4+3]){x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}
   // cut straight out of the raster: a canvas for each of a few hundred houses took longer than drawing them
@@ -551,5 +553,5 @@ export class Renderer{
   // in the dark nobody can tell land from water, so a click there means the nearest unexplored land
   if(w.zones[cell]<0){if(!this.sight||!this.fogCells||this.fogCells[cell]<190)return null;const cx=cell%W,cy=cell/W|0,dark=w.provinces.filter((p:any)=>!this.sight!.lv[p.index]);if(!dark.length)return null;const p=dark.reduce((a:any,b:any)=>Math.hypot(b.x-cx,b.y-cy)<Math.hypot(a.x-cx,a.y-cy)?b:a);return {province:p,x:p.x,y:p.y};}
   return {province:w.provinces[w.zones[cell]],x:cell%W,y:cell/W|0};}
- focus(){const p=this.state.world.provinces.find((p:any)=>p.id===this.state.selected);this.centerOn(p.x,p.y);}
+ focus(){this.view(this.vw,this.vh);/* the new zoom first, or it aims by the old one */const p=this.state.world.provinces.find((p:any)=>p.id===this.state.selected);this.centerOn(p.x,p.y);}
 }

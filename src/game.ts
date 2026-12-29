@@ -352,7 +352,7 @@ export function startCampaign(s:any,prov:number,charter:any){
  if(sovereign(w,prov)!==w.provinces[prov].id.replace(/^p/,'g'))throw Error('Choose an independent settlement');
  foundCharter(w,sim,prov,charter);
  const l=lead(sim,w,prov);if(!l)throw Error(`${w.provinces[prov].name} has no adult who can lead under this charter. Choose another charter or town.`);
- g.player={prov,over:false,since:sim.day,charter:{...charter},generation:1,ruler:l.id};g.noticeSeen=(Object.values(sim.stats) as number[]).reduce((a:number,b:number)=>a+b,0);return g.player;}
+ g.player={prov,over:false,since:sim.day,charter:{...charter},generation:1,ruler:l.id};g.noticeSeen=(Object.values(sim.stats) as number[]).reduce((a:number,b:number)=>a+b,0);goalsMonth(s);/* three aims from the first day */return g.player;}
 export function setPolicy(s:any,prov:number,patch:any){const w=s.world,g=s.sim.game;if(!g.player||!isPlayer(w,g,prov)&&!realm(w,playerRoot(w,g)).includes(prov))throw Error('Not your country');
  if(patch.tax!==undefined){if(!(patch.tax>=0&&patch.tax<=.4))throw Error('Tax must be between 0% and 40%');if(g.mayorTax)delete g.mayorTax[prov];g.tax[prov]=Math.round(patch.tax*100)/100;}
  if(patch.alloc){const a={...g.alloc[prov],...patch.alloc};if(a.granary<0||a.works<0||a.granary+a.works>1.0001)throw Error('Spending shares must be at least 0 and together at most 100%');g.alloc[prov]={granary:a.granary,works:a.works};}}

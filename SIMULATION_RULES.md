@@ -723,3 +723,12 @@ Every public setting has a large result and a real price, and the bars on the Go
 ## Rulers who learn from the player (src/learn.ts)
 
 Once the player has fought at least three wars of their own and won about two thirds of them, the game reads how: the share prepared with a claim, the years between wars, the size of the victims, the coin in the chest and what the towns were given. Clever rulers (intelligence and judgment) take the lesson up, more of them as the decades pass; it belongs to the ruler, so an heir may not have it. A pupil waits until it is rested, calm and has the coin, pays for papers on one small neighbour that looks at least a third weaker, waits over a year for them, and strikes with everyone if it is still stronger. It also leans its spending toward what the player pays for. Pupils see and pay no less than others, leave sworn friends alone, and may not attack the player in the first eight years. The lesson is kept on the device and handed to the next game; before there is one, a built-in lesson from a long campaign is used.
+
+## Changes after player and reviewer reports, end of December 2026
+
+- **Saved games.** Starting a new game no longer replaces the last one. The last four earlier games are kept, and a save made with the Save button has a place of its own that autosaves never touch. All of them are under Load.
+- **Your own armies.** Under a general, an army you give an order (march, halt or drill) stays yours until you press Return to general. Detachments and merged armies keep this.
+- **Faiths and languages under a ban.** People who hide what they are still count. The map and the town page show what is declared, and say when more is hidden.
+- **Aims.** There are three aims from the first day, and their coin rewards grow with your income.
+- **Factions.** Buying off a faction's leaders costs more in a populous country.
+- **The first ruler** is not carried off by a chance illness or accident in the first three years of a campaign.
