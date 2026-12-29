@@ -34,3 +34,8 @@ export function markersFor(s:any):Marker[]{
   for(const b of W.battles)if(sees(b.prov))out.push({prov:b.prov,kind:'battle',title:'Battle',detail:`A battle was fought at ${w.provinces[b.prov].name}; ${b.dead} soldiers fell.`,color:'#e0505a'});
   for(const [p,o] of Object.entries(W.occ)){if(sees(Number(p)))out.push({prov:Number(p),kind:'siege',title:'Occupied',sign:mine.has(Number(p))?'Enemy holds it':undefined,detail:`${w.provinces[Number(p)].name} is held by the army of ${realmName(w,g,o as string)}. It passes to the besieger within days.`,color:hexOf(o as string)});}}
  return out;}
+/** Seen from far away, your own armies that stand close together are drawn as one, with all their soldiers counted. One that is marching, fighting, besieging or chosen stays itself. */
+export function groupHosts(hosts:any[],pos:(m:any)=>[number,number],near:number,chosen:number|null):any[]{const out:any[]=[],heads:{m:any;x:number;y:number}[]=[];
+ for(const m of [...hosts].sort((a,b)=>(b.str||0)-(a.str||0))){if(!m.mine||m.to!==undefined||m.fighting||m.siege||m.sea||m.armyId===chosen){out.push(m);continue;}
+  const [x,y]=pos(m),h=heads.find(h=>Math.hypot(h.x-x,h.y-y)<near);if(h){h.m.str+=m.str||0;h.m.count=h.m.str;h.m.group=(h.m.group||1)+1;}else{const c={...m,str:m.str||0};heads.push({m:c,x,y});out.push(c);}}
+ return out;}
