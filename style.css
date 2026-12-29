@@ -212,7 +212,7 @@ body.phone.askOpen:not(#_) :is(#plus,#minus,#reset,#focus),body.phone:not(.sheet
 /* open a panel to look something up before you answer; the question waits underneath */
 .phone.sheet #decisionPop{display:none}
 /* an army's card: small enough to leave the map in sight, and out of the way while you point at a place */
-.phone.sheet #armyCard,.phone #armyCard.waiting,.phone #armyCard[hidden]{display:none}body.phone:not(.sheet) #armyCard:not([hidden],.waiting){display:block}body.phone:not(.sheet).armyOpen:not(#_) #guide{display:none}.phone #armyCard.previewing .facts,.phone #armyCard.previewing .lifeNote{display:none}.phone #armyCard .facts{grid-template-columns:repeat(4,auto);gap:4px 10px;margin:4px 0 6px}.phone #armyCard .facts b{font-size:14px}.phone #armyCard .facts span{font-size:9.5px}.phone #armyCard .facts div{padding:4px 0}.phone #armyCard .face{width:40px;height:40px}.phone #armyCard .armyHead{margin-bottom:4px}.phone #armyCard .row{display:grid;grid-template-columns:repeat(2,1fr)}.phone #armyCard #armyMove{grid-column:1/-1;background:var(--gold);color:#1b1814}.phone #armyCard .x{min-width:44px;font-size:26px}
+.phone.sheet #armyCard,.phone #armyCard.waiting,.phone #armyCard[hidden]{display:none}body.phone:not(.sheet) #armyCard:not([hidden],.waiting){display:block}body.phone:not(.sheet).armyOpen:not(#_) #guide{display:none}.phone #armyCard.previewing .facts,.phone #armyCard.previewing .lifeNote{display:none}.phone #armyCard .facts{grid-template-columns:repeat(4,auto);gap:4px 10px;margin:4px 0 6px}.phone #armyCard .facts b{font-size:14px}.phone #armyCard .facts span{font-size:12px}.phone #armyCard .facts div{padding:4px 0}.phone #armyCard .face{width:40px;height:40px}.phone #armyCard .armyHead{margin-bottom:4px}.phone #armyCard .row{display:grid;grid-template-columns:repeat(2,1fr)}.phone #armyCard #armyMove{grid-column:1/-1;background:var(--gold);color:#1b1814}.phone #armyCard .x{min-width:44px;font-size:26px}
 .phone #legend{display:none}.phone.optOpen:not(#_) #legend{display:block;position:fixed;left:8px;top:calc(var(--top) + 90px);bottom:auto;right:auto;z-index:22;max-height:120px;overflow:auto;columns:2;max-width:calc(100vw - 16px);pointer-events:auto}.phone #legend summary{min-height:34px;font-size:13px}
 .phone.optOpen:not(#_) #guide{display:none}
 /* cards and messages */
@@ -495,3 +495,6 @@ body:not(.phone) #realm .pickRow{display:none}
 .aim p{margin:5px 0}.aim.got{opacity:.75}
 .endFacts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.endFacts div{flex:1 1 74px;text-align:center;padding:8px 4px;border:1px solid #8a6a4666;border-radius:8px;background:#0003}.endFacts b{display:block;font-size:22px;color:#ffe0a0}.endFacts small{color:var(--muted)}#gameover ul{padding-left:18px;margin:6px 0}#gameover li{margin:5px 0}
 .speeds button:first-child,.speeds button:last-child{font-size:14px}
+/* a finger may land a little above or below the time buttons */
+.phone .speeds button{position:relative}.phone .speeds button::after{content:'';position:absolute;inset:-3px -2px}
+#realm .card details.more{margin:2px 0 6px}
