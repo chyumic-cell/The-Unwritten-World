@@ -7,7 +7,8 @@ const YEAR=360;
 export type Mark={coin?:number;food?:number;calm?:number;years:number};
 export type Kept=Mark&{at:number;name:string;from:number;until:number;dec?:number};
 const list=(g:any)=>(g.marks??=[]) as Kept[];
-const sum=(s:any,i:number,k:'coin'|'food'|'calm')=>{const L=s.sim.game.marks;if(!L?.length)return 0;let t=0;for(const m of L)if(m.at===i&&m.until>s.sim.day)t+=m[k]||0;return t;};
+const sum=(s:any,i:number,k:'coin'|'food'|'calm')=>{const L=s.sim.game.marks;if(!L?.length)return 0;const V:number[]=[];for(const m of L)if(m.at===i&&m.until>s.sim.day&&m[k])V.push(m[k] as number);
+ /* the strongest counts in full, the next of its kind half, the next a quarter: a town does not grow angrier without end */let t=0;for(const side of [1,-1]){let w=1;for(const v of V.filter(v=>v*side>0).sort((a,b)=>(b-a)*side)){t+=v*w;w/=2;}}return t;};
 export const coinMark=(s:any,i:number)=>clamp(sum(s,i,'coin'),-.4,.4),foodMark=(s:any,i:number)=>clamp(sum(s,i,'food'),-.4,.4),calmMark=(s:any,i:number)=>clamp(sum(s,i,'calm'),-10,10);
 export const marksAt=(s:any,i:number)=>((s.sim.game.marks||[]) as Kept[]).filter(m=>m.at===i&&m.until>s.sim.day);
 export function leaveMark(s:any,at:number,name:string,m:Mark,dec?:number){const day=s.sim.day;list(s.sim.game).push({at,name,coin:m.coin,food:m.food,calm:m.calm,years:m.years,from:day,until:day+Math.round(m.years*YEAR),...(dec?{dec}:{})});}
@@ -22,9 +23,9 @@ const scale=(m:Omit<Mark,'years'>,k:number)=>{const o:any={};for(const x of ['co
 export const looksAway=(o:{label:string;tone?:string})=>o.tone==='neutral'||AWAY.test(o.label);
 /** Money spent mends the thing itself; force and quick coin bring income and bad blood; looking away leaves the trouble there. */
 export function markFor(o:{label:string;tone?:string;fx:any},cat:string,trouble?:Mark|null):Mark{const good=GOOD[cat]||GOOD.People,c=o.fx.coin||0;
- if(looksAway(o))return trouble?{...scale(trouble,.6),years:3}:{calm:-2,years:3};
+ if(looksAway(o))return trouble?{...scale(trouble,.6),years:3}:{calm:-1,years:3};
  if(c<0&&o.tone!=='harsh')return {...good,years:5};
- if(o.tone==='harsh'||c>0)return {coin:.08,calm:-4,years:4};
+ if(o.tone==='harsh')return {coin:.08,calm:-4,years:4};if(c>0)return {coin:.06,calm:-2,years:4};
  return {...scale(good,.5),years:4};}
 // ---- troubles that are really there until they are answered ------------------------------------------------------------
 const FOOD=/granary|badfood|cattlefever|wellwater|drought|ratcatcher|locust|flood|grainprice|poorbread|famine|woodtheft|forest|beastnear|wolves|irrigation|blight|harvestfail/i;
