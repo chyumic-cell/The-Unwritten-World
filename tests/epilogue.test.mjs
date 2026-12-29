@@ -1,0 +1,11 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';import {initGame,startCampaign,advanceGame,playerRoot,realm} from '../src/game.ts';
+import {neighboursOfRealm,declareWar,makePeace,warOf,ensureWar,musterView,musterHost} from '../src/war.ts';import {epilogue,remember} from '../src/epilogue.ts';
+const make=seed=>{const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,5,{lead:'dynasty',succ:'eldest',defense:'levy'});g.player.council=true;advanceGame(s,60);return s;};
+test('the call-up button tells the truth: soldiers, coin, and what the purse cannot pay',()=>{const s=make('call'),g=s.sim.game,R=realm(s.world,playerRoot(s.world,g)),purse=()=>R.reduce((t,i)=>t+g.treasury[i],0);for(const i of R)g.treasury[i]=5000;const v=musterView(s,1),was=purse();assert(v.n>=20);const r=musterHost(s,g.player.prov,1);assert.equal(r.soldiers,v.n);assert.equal(Math.round(was-purse()),v.cost);
+ const t=make('call'),G=t.sim.game;for(const i of realm(t.world,playerRoot(t.world,G)))G.treasury[i]=0;const e=musterView(t,1);assert.equal(e.n,0);assert(e.short>=20);assert.throws(()=>musterHost(t,G.player.prov,1),/coin/);});
+test('the end is told with true numbers: a won war counts, and a defeat names its causes',()=>{const s=make('end'),g=s.sim.game,pr=playerRoot(s.world,g),near=neighboursOfRealm(s.world,pr),g0=near[0];
+ declareWar(s,pr,g0,'border');const w=warOf(g,pr,g0);w.score=30;makePeace(s,w.id);assert.equal(epilogue(s).facts.find(x=>x[0]==='Wars won')[1],'1');
+ declareWar(s,near[1],pr,'border');ensureWar(g).armies=ensureWar(g).armies.filter(a=>a.owner!==playerRoot(s.world,g));g.guards=[];for(const i of realm(s.world,playerRoot(s.world,g)))g.stab[i]=20;remember(s);g.player.over=true;g.player.reason='It fell.';const e=epilogue(s);
+ assert(e.why.some(x=>/no soldiers/.test(x)));assert(e.why.some(x=>/No one had sworn/.test(x)));assert(e.why.some(x=>/unhappy/.test(x)));assert(!/undefined|NaN/.test(JSON.stringify(e)));assert(e.moments.length>0&&e.moments.every(x=>/^Year \d+: ./.test(x)));
+ g.player.won=true;assert.deepEqual(epilogue(s).why,[]);assert.equal(epilogue(s).facts.find(x=>x[0]==='Most towns')[1],'100');});

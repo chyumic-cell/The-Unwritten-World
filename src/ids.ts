@@ -4,7 +4,7 @@
 // new owner: its soldiers serve on, its wars end, and the opinions others held of it are forgotten.
 const swap=(m:any,a:string,b:string)=>{if(m&&m[a]!==undefined){if(m[b]===undefined)m[b]=m[a];delete m[a];}};
 export function rekeyRealm(g:any,from:string,to:string){if(from===to)return;
- for(const m of [g.business,g.commercial,g.surveys,g.realmNames,g.realmSeats])swap(m,from,to);/* a country that grows by joining another keeps its name */
+ for(const m of [g.agendas,g.business,g.commercial,g.surveys,g.realmNames,g.realmSeats])swap(m,from,to);/* a country that grows by joining another keeps its name */
  for(const m of Object.values(g.commercial||{}))swap(m,from,to);
  for(const seat of Object.values(g.officers||{}) as any[])for(const job of seat?.works||[])if(job.host===from)job.host=to;
  if(g.knowledge?.[from]){const into=g.knowledge[to]??={};for(const [i,q] of Object.entries(g.knowledge[from]) as [string,any][])if(!into[i]||q.d>into[i].d)into[i]=q;delete g.knowledge[from];}
@@ -42,7 +42,7 @@ export function absorbRealm(g:any,gone:string,into:string,day:number){
  if(g.guards)g.guards=g.guards.filter((x:any)=>x.a!==gone&&x.b!==gone);if(g.rivals)delete g.rivals[gone];
  if(g.passage){delete g.passage[gone];for(const m of Object.values(g.passage) as any[])delete m[gone];}
  if(g.coalition)g.coalition.members=g.coalition.members.filter((m:string)=>m!==gone);
- if(g.business)delete g.business[gone];
+ if(g.business)delete g.business[gone];if(g.agendas)delete g.agendas[gone];
  if(g.commercial){delete g.commercial[gone];for(const m of Object.values(g.commercial) as any[])delete m[gone];}
  if(g.goods)g.goods.deals=g.goods.deals.filter((d:any)=>d.from!==gone&&d.to!==gone);
  const T=g.trade;if(T){T.deals=T.deals.filter((d:any)=>d.a!==gone&&d.b!==gone);T.sanctions=T.sanctions.filter((x:any)=>x.by!==gone&&x.target!==gone);for(const x of T.sanctions)for(const f of ['followers','refusers'])x[f]=x[f].filter((q:string)=>q!==gone);}}

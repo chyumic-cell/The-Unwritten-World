@@ -1,6 +1,6 @@
 // Ambitions: the player always has three things to aim for, with visible progress and rewards.
 // Pure bookkeeping over existing state: it changes nothing except the one-off reward (coin or stability) on completion.
-import {realm,playerRoot,notify} from './game.js';
+import {realm,playerRoot,notify,capitalOf} from './game.js';import {peopleOf,nameOfPeople} from './agendas.js';import {rootOf} from './faith.js';import {landOf} from './sea.js';import {guardsOf} from './rivals.js';import {learningOf} from './budgets.js';
 import {neighboursOfRealm} from './war.js';
 import {opinion,faithName} from './events.js';
 const YEAR=360;
@@ -31,7 +31,7 @@ function pick(c    ,gs    ){const taken=new Set([...gs.active.map((x    )=>x.key
  if(!pool.length)pool=GOALS.filter(d=>!gs.active.some((a    )=>a.key===d.key)&&d.target(c)!==null);if(!pool.length)return null;
  const d=pool[(c.s.sim.day+gs.next*7)%pool.length];const t=d.target(c) ;
  const goal    ={id:gs.next++,key:d.key,target:t,day:c.s.sim.day,count:0,base:d.key==='victor'?wonWars(c):d.key==='decide'?doneDecisions(c):0};gs.active.push(goal);return goal;}
-export function goalsMonth(s    ){const c=ctxOf(s);if(!c)return;const g=c.g,gs=ensure(g);
+export function goalsMonth(s    ){const c=ctxOf(s);if(!c)return;const g=c.g,gs=ensure(g);bigMonth(c,gs);
  for(let k=0;k<4&&gs.active.length<3;k++)pick(c,gs);
  // an ambition left unmet for four years is set aside so the list never goes stale
  for(const goal of [...gs.active])if(c.s.sim.day-goal.day>=YEAR*4){gs.active=gs.active.filter((x    )=>x!==goal);gs.recent=[goal.key,...gs.recent].slice(0,4);}
@@ -42,4 +42,24 @@ export function goalsMonth(s    ){const c=ctxOf(s);if(!c)return;const g=c.g,gs=e
    if(d.reward.stab){for(const i of c.prov)g.stab[i]=Math.min(100,g.stab[i]+d.reward.stab);bits.push(`+${d.reward.stab} stability`);}
    gs.done.push({key:goal.key,title:d.title,day:s.sim.day,reward:bits.join(', ')});notify(g,s.sim,'goal',g.player.prov,`Ambition achieved: ${d.title}. ${bits.join(', ')}.`);void cap;}}
  for(let k=0;k<4&&gs.active.length<3;k++)pick(c,gs);}
+// ---- the long aims: a few for the whole campaign, each reached once. They never end the game; only the whole world does.
+const lands=(c    )=>new Set((c.g.trade?.deals||[]).filter((d    )=>d.a===c.rt||d.b===c.rt).map((d    )=>landOf(c.w)[capitalOf(c.w,c.g,d.a===c.rt?d.b:d.a)])).size;
+const kin=(c    ,d       )=>{const V=peopleOf(c.s)[d],k=V[capitalOf(c.w,c.g,c.rt)];let all=0,mine=0;if(k>=0)V.forEach((x,i)=>{if(x===k){all++;if(c.prov.includes(i))mine++;}});return {k,all,mine};};
+                                                                                                                                   
+const most=(n       )=>Math.max(1,Math.ceil(n*.8));
+/* a people of five towns is soon gathered; it takes a country of some size to speak for one */
+const grown=(c    ,cur       ,t       )=>c.prov.length<10?Math.min(cur,t-1):cur;
+export const BIG      =[
+ {key:'tongue',icon:'🗣️',title:'One language, one country',text:(c,t)=>`Rule ${t} towns where most are ${nameOfPeople(c.s,'tongue',kin(c,1).k)}: four in five of all there are, in a country of at least ten towns.`,target:c=>most(kin(c,1).all),cur:c=>grown(c,kin(c,1).mine,most(kin(c,1).all)),tip:'Colour the map by Language to see where they live.'},
+ {key:'descent',icon:'🧬',title:'One people, one country',text:(c,t)=>`Rule ${t} towns where most are ${nameOfPeople(c.s,'descent',kin(c,2).k)}: four in five of all there are, in a country of at least ten towns.`,target:c=>most(kin(c,2).all),cur:c=>grown(c,kin(c,2).mine,most(kin(c,2).all)),tip:'Colour the map by Ancestry to see where they live.'},
+ {key:'faith',icon:'🕯️',title:'Leader of the faithful',text:(c)=>{const k=kin(c,3).k;return k<0?'Let a faith take hold in your capital, then bring most of its followers under your protection.':`Have six in ten of all ${nameOfPeople(c.s,'faith',k)} living in your country, and at least ten towns.`;},target:()=>60,cur:c=>{const k=kin(c,3).k;if(k<0)return 0;let all=0,mine=0;c.w.provinces.forEach((p    ,i       )=>{let v=0;for(const [d,x] of Object.entries(c.g.rel?.f?.[i]||{})                     )if(rootOf(c.g,+d)===k)v+=x;all+=v*p.population;if(c.prov.includes(i))mine+=v*p.population;});return all?grown(c,Math.floor(mine/all*100),60):0;},tip:'Send missionaries, or take the towns where they live.'},
+ {key:'lands',icon:'🚢',title:'Trade across the seas',text:(c,t)=>`Have trade pacts with countries on ${t} different lands at the same time.`,target:c=>Math.min(3,new Set(landOf(c.w)).size),cur:c=>lands(c),tip:'Diplomacy, Talk, Trade pact.'},
+ {key:'sworn',icon:'🤝',title:'Three sworn friends',text:(c,t)=>`Have defence pacts with ${t} countries at the same time.`,target:()=>3,cur:c=>guardsOf(c.g,c.rt,c.s.sim.day).length,tip:'Countries that share your enemies are easiest to win over. See what each one wants under Diplomacy.'},
+ {key:'learned',icon:'📚',title:'A learned country',text:(c,t)=>`Bring the learning of your people to ${t} on average, with at least five towns.`,target:()=>70,cur:c=>c.prov.length<5?0:Math.floor(c.prov.reduce((t       ,i       )=>t+learningOf(c.s,i),0)/c.prov.length),tip:'Schools and scholars, under Treasury.'},
+ {key:'quarter',icon:'🌍',title:'A quarter of the world',text:(c,t)=>`Rule ${t} towns. From here, the rest of the world will take you seriously.`,target:c=>Math.ceil(c.w.provinces.length/4),cur:c=>c.prov.length,tip:'Every country that wants to be safe will look for friends against you.'}];
+/* paid once: about a year's taxes, a calmer country and a better name abroad */
+const bigCoin=(c    )=>Math.round(Math.max(1000,c.prov.reduce((t       ,i       )=>t+Math.max(0,c.g.last?.[i]?.income||0),0)*12)/50)*50;
+function bigMonth(c    ,gs    ){const got=(gs.big??={});for(const b of BIG){if(got[b.key]!==undefined)continue;const t=b.target(c);/* an aim that is met on the first day is not an aim: it has to be earned */if(b.cur(c)<t){(gs.open??={})[b.key]=1;continue;}if(!gs.open?.[b.key]||c.prov.length<3)continue;got[b.key]=c.s.sim.day;const coin=bigCoin(c);c.g.treasury[capitalOf(c.w,c.g,c.rt)]+=coin;for(const i of c.prov)c.g.stab[i]=Math.min(100,c.g.stab[i]+10);if(c.g.player.infamy)c.g.player.infamy=Math.max(0,c.g.player.infamy-15);
+  notify(c.g,c.s.sim,'goal',c.g.player.prov,`Great aim reached: ${b.title}. +${coin.toLocaleString('en-US')} coin, +10 stability everywhere, and your name stands higher abroad.`);c.g.notices[c.g.notices.length-1].urgent=true;return;}}
+export function bigView(s    ){const c=ctxOf(s);if(!c)return [];const gs=ensure(c.g),coin=bigCoin(c);return BIG.map(b=>{const t=b.target(c),cur=b.cur(c),day=gs.big?.[b.key];return {key:b.key,icon:b.icon,title:b.title,text:b.text(c,t),tip:b.tip,cur:Math.min(cur,t),target:t,done:day!==undefined?Math.floor(day/YEAR)+1:0,reward:`${coin.toLocaleString('en-US')} coin, +10 stability, a better name abroad`};});}
 export function goalView(s    ){const c=ctxOf(s);if(!c)return null;const gs=ensure(c.g);return {active:gs.active.map((goal    )=>{const d=GOALS.find(x=>x.key===goal.key) ;const cur=goal.key==='order'?goal.count||0:d.cur(c,{...goal});return {id:goal.id,title:d.title,text:d.text(goal.target),cur:Math.min(cur,goal.target),target:goal.target,reward:[d.reward.coin?`${coinFor(c,d).toLocaleString('en-US')} coin`:'',d.reward.stab?`+${d.reward.stab} stability`:''].filter(Boolean).join(' and ')};}),done:gs.done.slice(-6).reverse()};}
