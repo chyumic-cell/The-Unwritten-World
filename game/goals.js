@@ -14,7 +14,7 @@ const doneDecisions=(c    )=>c.g.decisions.filter((d    )=>d.status!=='open').le
                                                                                                                                                                     
 export const GOALS      =[
  {key:'grow',title:'A growing people',text:t=>`Reach ${Math.round(t).toLocaleString()} residents in your country.`,target:c=>Math.ceil(c.pop*1.25/10)*10,cur:c=>c.pop,reward:{coin:120}},
- {key:'land',title:'A larger country',text:t=>`Rule ${t} provinces, by union, treaty or conquest.`,target:c=>c.prov.length+1,cur:c=>c.prov.length,reward:{coin:200,stab:5}},
+ {key:'land',title:'A larger country',text:t=>`Rule ${t} towns, by union, treaty or conquest.`,target:c=>c.prov.length+1,cur:c=>c.prov.length,reward:{coin:200,stab:5}},
  {key:'rich',title:'A full treasury',text:t=>`Hold ${Math.round(t).toLocaleString()} coin across your country.`,target:c=>Math.ceil((c.coin*1.5+150)/10)*10,cur:c=>Math.round(c.coin),reward:{stab:8}},
  {key:'order',title:'A contented country',text:t=>`Keep stability above 70% for ${t} months in a row.`,target:()=>6,cur:(c,g)=>{g.count=c.stab>=70?(g.count||0)+1:0;return g.count;},reward:{coin:150,stab:4}},
  {key:'host',title:'A standing army',text:t=>`Have ${t} soldiers under arms (raise them under Military).`,target:c=>Math.max(60,Math.ceil(c.pop*.04/10)*10),cur:c=>c.soldiers,reward:{coin:80}},

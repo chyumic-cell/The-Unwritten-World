@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';
+test('the menus call a place a town, not also a district and a province',()=>{for(const n of ['realmui','warui','councilui','peopleui','treasuryui','dealscreen','offices','war','council','factions','goals','control']){const t=readFileSync('src/'+n+'.ts','utf8').replace(/\/\*[^]*?\*\//g,'').replace(/(^|[\s;}])\/\/ .*$/gm,'');const m=t.match(/[a-z}] (districts?|provinces?) [a-z$]/g)||[];assert.deepEqual(m,[],n);}});

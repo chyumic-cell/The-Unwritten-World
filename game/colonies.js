@@ -64,7 +64,7 @@ export function breakFree(s    ,rt       ,provs         ,war        ){const sim=
  for(const i of provs)if(i!==seat)try{w=command(w,{tidy:true,type:'transfer',id:w.provinces[i].id,target:nr});}catch{}
  s.world=w;g.capital[nr]=seat;const gone=realm(w,nr);for(const i of gone){setCalm(g,i,60);g.low[i]=0;}
  if(war){for(const i of gone.slice(0,6)){g.treasury[i]+=Math.round(w.provinces[i].population*.08);const n=Math.floor(Math.min(maxRaise(w,g,sim,i),g.treasury[i]/1.5));if(n>=30)try{raiseArmy(s,i,n);}catch{}}
-  addOpinion(g,nr,rt,-60);const t=`The colony of ${w.provinces[seat].name} rose against ${old} and declared itself free (${gone.length} province${gone.length===1?'':'s'}, ${fmt(pop(gone))} people).`;addEvent(sim,sim.day,'secession',seat,[],t);if(rt===pr)notify(g,sim,'secession',seat,t);try{declareWar(s,nr,rt,'freedom',true);}catch{}}
+  addOpinion(g,nr,rt,-60);const t=`The colony of ${w.provinces[seat].name} rose against ${old} and declared itself free (${gone.length} town${gone.length===1?'':'s'}, ${fmt(pop(gone))} people).`;addEvent(sim,sim.day,'secession',seat,[],t);if(rt===pr)notify(g,sim,'secession',seat,t);try{declareWar(s,nr,rt,'freedom',true);}catch{}}
  else{addOpinion(g,nr,rt,60);if(rt===pr){(g.treaties??={})[nr]=sim.day+YEAR*20;g.player.infamy=Math.max(0,(g.player.infamy||0)-15);}if(!dealRefusal(s,rt,nr))openDeal(s,rt,nr);addEvent(sim,sim.day,'colony',seat,[],`${old} set its colony of ${w.provinces[seat].name} free. They parted as friends.`);}
  return nr;}
 export function resolveColony(s    ,d    ,key       ){const g=s.sim.game,c=ensureColonies(g)[d.colony],rt=playerRoot(s.world,g) ,land=Number(d.colony.split('@')[1]),provs=coloniesOf(s,rt).get(land);if(!c||!provs)return 'The colony is no longer yours to decide about.';

@@ -1,6 +1,6 @@
 export const VERSION='world-1.4';
 export const COUNTS=[100,200,300,500,750,1000];
-export const COUNT_NAMES                      ={100:'Few · 100 provinces',200:'200 provinces',300:'300 provinces',500:'500 provinces',750:'Many · 750 provinces',1000:'Teeming · 1,000 provinces'};
+export const COUNT_NAMES                      ={100:'Few · 100 towns',200:'200 towns',300:'300 towns',500:'500 towns',750:'Many · 750 towns',1000:'Teeming · 1,000 towns'};
 export let W=360,H=240,FW=91,FH=61;
 // The grid grows with the province count, so a crowded world is physically larger (10 km per cell) rather than more cluttered.
 const GRID_SCALE                      ={100:1,200:1.3,300:1.5,500:1.8,750:2.1,1000:2.35};

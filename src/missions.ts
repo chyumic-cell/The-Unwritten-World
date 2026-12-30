@@ -43,7 +43,7 @@ export function missionMonth(s:any,rt:string,x:any,skill:number,done:(message:st
   if(!pay(s,rt,x.open?3:60))return done('The embassy could not be funded. Our diplomats came home.');
   if(!x.open){
    x.open=true;recordKnowledge(s,[rt]);
-   notify(g,s.sim,'diplomacy',i,`The host accepted our diplomats in ${w.provinces[i].name}. The embassy now reports on the capital and nearby districts.`);
+   notify(g,s.sim,'diplomacy',i,`The host accepted our diplomats in ${w.provinces[i].name}. The embassy now reports on the capital and nearby towns.`);
   }
   return;
  }

@@ -1,6 +1,6 @@
 export type BorderKind='country'|'l8'|'l7'|'l6'|'l5'|'l4'|'state'|'major'|'internal'|'province';
 // From the finest line to the boldest, with the name each has in the key. Ten in all.
-export const LADDER:[BorderKind,string][]=[['province','District'],['internal','Region'],['major','Province'],['state','State'],['l4','Territory'],['l5','Dominion'],['l6','Viceroyalty'],['l7','Federation'],['l8','Commonwealth'],['country','Country']];
+export const LADDER:[BorderKind,string][]=[['province','Town'],['internal','Region'],['major','Province'],['state','State'],['l4','Territory'],['l5','Dominion'],['l6','Viceroyalty'],['l7','Federation'],['l8','Commonwealth'],['country','Country']];
 export const isHigh=(k:BorderKind)=>/^l\d$/.test(k);
 // The five levels above a state: longer and longer dashes, each with its own rhythm of dots.
 const HIGH:Record<string,[number,number[]]>={l4:[1.12,[13,5,.1,5]],l5:[1.22,[13,5,.1,5,.1,5]],l6:[1.32,[20,5,5,5]],l7:[1.42,[28,5,.1,5,.1,5,.1,5]],l8:[1.52,[36,5]]};

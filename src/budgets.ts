@@ -181,9 +181,9 @@ export function mayorTaxes(s:any){const w=s.world,g=s.sim.game,me=g.player&&!g.p
   const now=Math.round((set+(want-set)*mayorFree(n,!!g.localPolicy?.[i]))*100)/100;g.tax[i]=now;M[i]={set,now,who:q.id};}}
 // A town that has just become yours takes on the rules of your country: the tax and spending of its old ruler end. One that is
 // lost forgets the rules you gave it alone.
-export function adoptNew(s:any){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;if(!me)return;const now=realm(w,me),had=g.held?new Set<number>(g.held):null,cap=capitalOf(w,g,me),mine=new Set<number>(now);
+export function adoptNew(s:any){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;if(!me)return;const now=realm(w,me),had=g.ownTowns?new Set<number>(g.ownTowns):null,cap=capitalOf(w,g,me),mine=new Set<number>(now);
  for(const k of Object.keys(g.localPolicy||{}))if(!mine.has(Number(k)))delete g.localPolicy[k];
- if(had)for(const i of now)if(!had.has(i)&&i!==cap&&!ownRules(g,i))followRealm(s,i);g.held=now.slice();}
+ if(had)for(const i of now)if(!had.has(i)&&i!==cap&&!ownRules(g,i))followRealm(s,i);g.ownTowns=now.slice();}
 const A_=(B:any,k:string,i:number)=>B.stock[k]?.[i]||0;
 export function budgetsMonth(s:any){adoptNew(s);mayorTaxes(s);const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;const B=ensureBudgets(s),n=w.provinces.length;
  const roots=new Set<string>(w.provinces.map((_:any,i:number)=>sovereign(w,i)));
