@@ -58,7 +58,7 @@ function win(m     ,x       ,y       ,z       ,w       ,h       ,s      ,right=f
  if(s.kind%3===0){put(-.07,0,0,.05,h,mul(s.roof,1.1),.03);put(w+.02,0,0,.05,h,mul(s.roof,1.1),.03);}}
 const mul=(c         ,k       )=>c.map(v=>Math.max(0,Math.min(255,v*k)));
 // `v`: which of a culture's houses this is. They share walls, trim and roof; the shape, the paint and the state of the roof differ.
-const AGED=[1,.88,1.1,.95,1.04,.92],shade=(s      ,v       )      =>({...s,roof:mul(s.roof,AGED[v%6]),wall:mul(s.wall,AGED[(v+2)%6])});
+const AGED=[1,.88,1.1,.95,1.04,.92],/* most roofs are the people's own; some were mended with what lay about: tin sheet, rusted iron, tarred board */MENDED                                 ={2:[[134,138,138],.6],3:[[128,72,46],.62],5:[[78,76,74],.6]},shade=(s      ,v       )      =>{const p=MENDED[v%6],R=mul(s.roof,AGED[v%6]),mend=(c         )=>p?c.map((q,i)=>q*(1-p[1])+p[0][i]*p[1]):c;return {...s,roof:mend(R),trim:s.kind===1?mend(s.trim):s.trim/* a flat roof shows its edge most */,wall:mul(s.wall,AGED[(v+2)%6])};};
 function dwelling(m     ,x       ,y       ,w       ,d       ,h       ,c       ,v=0){const s=shade(styleOf(c),v);if(s.tall)h*=1.35;const stone=[128,122,112],F=y+d,R=x+w;
  box(m,x-.03,y-.03,0,w+.06,d+.06,.09,stone);MAT=s.mat;box(m,x,y,.09,w,d,h-.09,s.wall);MAT=-1;
  for(const [a,b] of [[x-.015,F-.05],[R-.035,F-.05],[R-.035,y]])box(m,a,b,.09,.05,.065,h-.09,mul(s.trim,.95)); // corner posts
