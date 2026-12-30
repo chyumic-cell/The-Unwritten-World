@@ -1,5 +1,5 @@
 import {shift} from './calm.ts';import {openOf} from './desk.ts';
-import {rights,shipment,grant,creditShipment} from './commerce.ts';
+import {rights,shipment,grant,creditShipment,noWay} from './commerce.ts';
 import {mapQuotes} from './charts.ts';
 import {oathRefusal} from './oaths.ts';
 // The deal screen: what you give on the left, what they give on the right, and their answer shown before you send it.
@@ -52,7 +52,7 @@ export function judgeDeal(s:any,rt:string,d:Deal):Verdict{const g=s.sim.game,pr=
   const has=rights(s,host,guest);
   if(x.carriers&&has.carriers||x.freeTrade&&has.freeTrade)return no('That commercial right is already in force.');
   const cargo=immediate(s,host,guest,x);
-  if(cargo&& !cargo.path.length)return no('No safe route for this shipment.');
+  if(cargo&& !cargo.path.length)return no(noWay(s,host,guest));
   if(cargo&&cargo.total+(guest===pr?d.mine.coin:d.theirs.coin)>purse(s,guest))return no('The buyer cannot cover transport and customs.');
  }
  for(const [who,x,mine] of [[pr,d.mine,true],[rt,d.theirs,false]] as const){const ok=new Set(giveableLand(s,who));for(const i of x.land||[])if(!ok.has(i))return no(`${s.world.provinces[i]?.name||'That town'} is not ${mine?'yours':'theirs'} to give, or it is ${mine?'your':'their'} capital.`);if((x.land||[]).length>=realm(s.world,who).length)return no('A country must keep at least one town.');}

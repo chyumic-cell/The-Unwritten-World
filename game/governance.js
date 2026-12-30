@@ -38,14 +38,20 @@ export function investigate(s    ,rt       ,seat       ){const g=s.sim.game,w=s.
  let due=cost;for(const i of [cap,...realm(w,rt)]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}
  o.checked=true;o.loyal=clamp(o.loyal-4,0,100);const a=actor(s,seat,[seat]) ;
  return `Inspectors went through the books of ${a.who}. Their corruption is ${a.corrupt} of 10${a.corrupt>=6?': they steal a great deal':a.corrupt<=2?': they are honest':''}.`;}
+// How likely a governor is to go when told to, and what would follow. Theft proven by an inspection weighs more than a rumour.
+const goChance=(s    ,rt       ,a    )=>{const g=s.sim.game;return g.decree?.[rt]?1:clamp(.45+((person(s,capitalOf(s.world,g,rt))?.q)?.sk?.[3]??5)*.04+(100-a.popular)/400+(a.seen>=6?(a.checked?.3:.15):0),0,1);};
+export function dismissView(s    ,rt       ,n    )                                        {const g=s.sim.game,a=n.actor,wait=Math.max(0,MONTH*6-(s.sim.day-(g.dismissedAt?.[rt]??-1e9))),out         =[];
+ if(a.seen>=6)out.push(a.checked?'The theft is proven, and the people will be glad.':'People think they steal and will be glad.');else if(a.seen<=3&&a.competence>=.55)out.push('They are thought honest: other governors will trust you less.');
+ if(a.popular>=60)out.push('They are well liked there, so stability drops.');if((n.sway||0)>=45)out.push('They have power of their own and will work against you afterwards.');
+ return {chance:goChance(s,rt,a),text:out.join(' '),wait};}
 // Dismissal. It goes through the realm's recall, which can fail; what follows depends on who they were and what was believed.
 export function dismiss(s    ,rt       ,nodeId       ,forced=false){const w=s.world,g=s.sim.game,sim=s.sim,v=governors(w,g,rt).find((x    )=>x.id===nodeId);if(!v||v.crown)throw Error('That office has no governor of its own.');
  const a=actor(s,v.seat,v.provs);if(!a)throw Error('Nobody holds that office.');const S=g.sway;if(sim.day-(g.dismissedAt?.[rt]??-1e9)<MONTH*6&&!forced)throw Error('You dismissed a governor recently; the government needs time before another.');
- (g.dismissedAt??={})[rt]=sim.day;const ruler=person(s,capitalOf(w,g,rt))?.q,decree=!!g.decree?.[rt],ok=decree||forced||rng(w.settings.seed+'/dismiss/'+sim.day+nodeId)()<.45+(ruler?.sk?.[3]??5)*.04+(100-a.popular)/400+(a.seen>=6?.15:0);
+ (g.dismissedAt??={})[rt]=sim.day;const ok=forced||rng(w.settings.seed+'/dismiss/'+sim.day+nodeId)()<goChance(s,rt,a);
  const others=governors(w,g,rt).filter((x    )=>!x.crown&&x.id!==nodeId).map((x    )=>person(s,x.seat)?.q).filter(Boolean);const loyal=(d       )=>{for(const q of others){const o=officialOf(s,q);o.loyal=clamp(o.loyal+d,0,100);}};
  if(!ok){for(const i of v.provs)S[i]=clamp((S[i]||0)+15,0,99);officialOf(s,a.q).loyal=clamp(officialOf(s,a.q).loyal-25,0,100);loyal(-3);return `${a.who} refused to go, and ${v.name} stood behind them. They are stronger for it, and they will not forget.`;}
  const out         =[`${a.who} was dismissed from ${v.name}.`];
- if(a.seen>=6){loyal(2);for(const i of v.provs)shift(g,i,(4));out.push('People believed they were stealing and are glad (+4 stability there); the other officials take note.');}
+ if(a.seen>=6){loyal(2);for(const i of v.provs)shift(g,i,(4));out.push(a.checked?'Everyone saw the proof of what they stole and is glad (+4 stability there); the other officials take note.':'People believed they were stealing and are glad (+4 stability there); the other officials take note.');}
  else if(a.seen<=3&&a.competence>=.55){loyal(-6);out.push('They were thought honest and able: every other official wonders who is next (loyalty -6).');}
  if(a.popular>=60){const d=Math.round((a.popular-50)/5);for(const i of v.provs)shift(g,i,-(d));out.push(`They were well liked there (-${d} stability).`);}
  if((v.sway||0)>=45){(g.exiles??=[]).push({id:a.q.id,rt,provs:v.provs,until:sim.day+YEAR*(3+Math.round(v.sway/25)),who:a.who,node:nodeId});out.push('They had power of their own and will keep working against you from outside the office for some years.');}

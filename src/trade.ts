@@ -1,4 +1,4 @@
-import {sanctioned} from './leagues.ts';import {shift} from './calm.ts';import {grant,shipment,creditShipment} from './commerce.ts';
+import {sanctioned} from './leagues.ts';import {shift} from './calm.ts';import {grant,shipment,creditShipment,noWay} from './commerce.ts';
 import {note} from './trace.ts';
 // Standing trade pays gross earnings less directional fees. Trade is a small part
 // of a great realm's income and a large part of a small one's. That difference is what makes sanctions work, and what
@@ -41,7 +41,7 @@ export function yearlyIncome(s:any,rt:string){const g=s.sim.game;return Math.max
 export function dealRefusal(s:any,from:string,to:string):string|null{const g=s.sim.game,T=ensureTrade(g),w=s.world;
  if(hasDeal(g,from,to))return 'You already trade with them.';if(!knows(s,from,to)||!knows(s,to,from))return 'Your two countries have never met.';
  if(atWar(g,from,to))return 'You are at war with them.';if(T.sanctions.some((x:any)=>x.target===from&&(x.by===to||x.followers.includes(to))||x.target===to&&(x.by===from||x.followers.includes(from))))return 'Sanctions stand between you.';
- if(!shipment(s,from,to,1).path.length)return "No safe trade route.";
+ if(!shipment(s,from,to,1).path.length)return noWay(s,from,to);
  if(dealsOf(g,from).length>=MAX_PARTNERS)return `Your merchants can serve only ${MAX_PARTNERS} partners.`;if(dealsOf(g,to).length>=MAX_PARTNERS)return 'Their merchants already have all the partners they can serve.';
  const op=opinion(g,to,from);if(op<-25)return `They do not trust you enough to trade (opinion ${Math.round(op)}, needs -25).`;return null;}
 export function openDeal(s:any,a:string,b:string){const g=s.sim.game;if(!hasDeal(g,a,b))ensureTrade(g).deals.push({a,b,since:s.sim.day});addOpinion(g,a,b,5);}
