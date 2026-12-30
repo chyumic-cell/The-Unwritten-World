@@ -1,6 +1,6 @@
 // Ambitions: the player always has three things to aim for, with visible progress and rewards.
 // Pure bookkeeping over existing state: it changes nothing except the one-off reward (coin or stability) on completion.
-import {pic} from './icons.ts';import {shift} from './calm.ts';import {realm,playerRoot,notify,capitalOf} from './game.ts';import {peopleOf,nameOfPeople} from './agendas.ts';import {rootOf} from './faith.ts';import {landOf} from './sea.ts';import {guardsOf} from './rivals.ts';import {learningOf} from './budgets.ts';
+import {pic} from './icons.ts';import {shift} from './calm.ts';import {realm,playerRoot,notify,capitalOf,hoardLeak} from './game.ts';import {peopleOf,nameOfPeople} from './agendas.ts';import {rootOf} from './faith.ts';import {landOf} from './sea.ts';import {guardsOf} from './rivals.ts';import {learningOf} from './budgets.ts';
 import {neighboursOfRealm} from './war.ts';
 import {opinion,faithName} from './events.ts';
 const YEAR=360;
@@ -12,10 +12,12 @@ const wonWars=(c:Ctx)=>(c.g.war?.wars||[]).filter((x:any)=>!x.open&&((x.a===c.rt
 const bestFriend=(c:Ctx)=>Math.max(-100,...[...neighboursOfRealm(c.w,c.rt)].map((r:string)=>opinion(c.g,c.rt,r)));
 const doneDecisions=(c:Ctx)=>c.g.decisions.filter((d:any)=>d.status!=='open').length;
 type Def={key:string;title:string;text:(t:number)=>string;target:(c:Ctx)=>number|null;cur:(c:Ctx,goal:any)=>number;reward:{coin?:number;stab?:number};unit?:string};
+const earning=(c:Ctx)=>c.prov.reduce((t:number,i:number)=>t+Math.max(0,c.g.last?.[i]?.income||0),0);
 export const GOALS:Def[]=[
  {key:'grow',title:'A growing people',text:t=>`Reach ${Math.round(t).toLocaleString()} residents in your country.`,target:c=>Math.ceil(c.pop*1.25/10)*10,cur:c=>c.pop,reward:{coin:120}},
  {key:'land',title:'A larger country',text:t=>`Rule ${t} towns, by union, treaty or conquest.`,target:c=>c.prov.length+1,cur:c=>c.prov.length,reward:{coin:200,stab:5}},
- {key:'rich',title:'A full treasury',text:t=>`Hold ${Math.round(t).toLocaleString()} coin across your country.`,target:c=>Math.ceil((c.coin*1.5+150)/10)*10,cur:c=>Math.round(c.coin),reward:{stab:8}},
+ {key:'rich',title:'A full treasury',text:t=>`Hold ${Math.round(t).toLocaleString()} coin across your country.`,target:c=>{/* never a sum that would start to leak away */const want=c.coin*1.5+150,{keep}=hoardLeak(c.s,c.rt),t=Math.floor(Math.min(want,keep)/10)*10;return t>=c.coin*1.15?t:null;},cur:c=>Math.round(c.coin),reward:{stab:8}},
+ {key:'earn',title:'A richer country',text:t=>`Take in ${Math.round(t).toLocaleString('en-US')} coin a month.`,target:c=>{const v=earning(c);return v>=20?Math.ceil(v*1.15/5)*5:null;},cur:c=>Math.round(earning(c)),reward:{coin:120,stab:3}},
  {key:'order',title:'A contented country',text:t=>`Keep stability above 70% for ${t} months in a row.`,target:()=>6,cur:(c,g)=>{g.count=c.stab>=70?(g.count||0)+1:0;return g.count;},reward:{coin:150,stab:4}},
  {key:'host',title:'A standing army',text:t=>`Have ${t} soldiers under arms (raise them under Military).`,target:c=>Math.max(60,Math.ceil(c.pop*.04/10)*10),cur:c=>c.soldiers,reward:{coin:80}},
  {key:'victor',title:'Victory in war',text:()=>`Win a war: finish it with a clear lead.`,target:()=>1,cur:(c,g)=>wonWars(c)-(g.base||0),reward:{coin:250,stab:8}},

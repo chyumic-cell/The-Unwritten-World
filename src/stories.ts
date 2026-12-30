@@ -3,7 +3,7 @@
 // give 64 distinct events per kit. Each of the three options leads, some months later, to a follow-up whose wording depends on the same slots and on
 // a twist {d}, so one choice can come back in many ways. The follow-up then asks for a last decision.
 // Effects are written short: c coin, f grain, p people (all fractions of the place's population), s stability, w works.
-import type {Fx,EOpt} from './events.ts';import {MOOD_CODES} from './mood.ts';
+import type {Fx,EOpt} from './events.ts';import {MOOD_CODES} from './mood.ts';import {endingsOf} from './fits.ts';
 export type Opt=[label:string,detail:string,fx:string,tone:string,follow:string,risk?:[number,string,string]];
 export type Kit={sides?:boolean;id:string;cat:string;w:number;when?:string;t:string;A:string[];B:string[];C:string[];D:string[];o:[Opt,Opt,Opt];f:[string,string,string]};
 const LEADS=['','At dawn, ','After a quiet week, ','On market day, ','As the season turned, ','Late one night, ','During the festival, ','Just before the rains, '];
@@ -13,7 +13,7 @@ const TAIL=['The chroniclers took note.','In the bars they argue about it still.
 export const fxOf=(code:string,pop:number):Fx=>{const fx:any={};for(const tok of code.split(' ').filter(Boolean)){const k=tok[0],v=Number(tok.slice(1));if(k==='c')fx.coin=v*pop;else if(k==='f')fx.food=v*pop;else if(k==='p')fx.pop=v*pop;else if(k==='s')fx.stab=v;else if(k==='w')fx.works=v;else if(MOOD_CODES[k])(fx.mood??={})[MOOD_CODES[k]]=v;}return fx;};
 const slot=(list:string[],i:number)=>list[((i%list.length)+list.length)%list.length];
 export const variantsOf=(kit:Kit)=>kit.A.length*kit.B.length*LEAD_N;
-export function fill(kit:Kit,v:number,c:any,salt=0){const a=slot(kit.A,v),b=slot(kit.B,Math.floor(v/kit.A.length)),lead=LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N],cc=slot(kit.C,v*5+1),d=slot(kit.D,v*3+salt);
+export function fill(kit:Kit,v:number,c:any,salt=0,o=-1){const ends=o<0?kit.D:endingsOf(kit,o), a=slot(kit.A,v),b=slot(kit.B,Math.floor(v/kit.A.length)),lead=LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N],cc=slot(kit.C,v*5+1),d=ends.length?slot(ends,v*3+salt):'';
  return (t:string)=>t.replace(/\{a\}/g,a).replace(/\{b\}/g,b).replace(/\{c\}/g,cc).replace(/\{d\}/g,d).replace(/\{p\}/g,c.p.name).replace(/\{n\}/g,c.nb||'a neighbouring country').replace(/\ba neighbour(ing country)?\b(?!')|\ba neighbour(ing country)?(?='s\b)/gi,m=>c.nb||m).replace(/^./,m=>m.toUpperCase());}
 export const leadOf=(kit:Kit,v:number)=>LEADS[Math.floor(v/(kit.A.length*kit.B.length))%LEAD_N];
 const risk=(r:Opt[5],pop:number)=>r?{risk:{p:r[0],fx:fxOf(r[1],pop),text:r[2]}}:{};
@@ -21,7 +21,7 @@ const TONEFX:Record<string,string>={kind:'c-.03 s3',harsh:'c.02 s-2',neutral:'s-
 const FDETAIL=['Costs a little coin; people remember it.','Hard, and it works. Some resent it.','Costs nothing now, but everyone notices you did nothing. Stability falls.'];
 // Builds the decision for a kit: a fresh event, or the follow-up if the chain says so.
 export function makeStory(kit:Kit,c:any,chain:any,pickVariant:(n:number)=>number){const pop=c.pop;
- if(chain?.data&&chain.data.k===kit.id){const {v,o}=chain.data,F=fill(kit,v,c,1+o*2),op=kit.o[o];
-  const ft=F(op[4]+' {d}'),fo=LATER[(v+o)%LATER.length];return {text:fo+ft.charAt(0).toLowerCase()+ft.slice(1)+' '+TAIL[(v*7+o*3)%TAIL.length],options:kit.f.map((lab,k)=>({key:['kind','harsh','let'][k],label:lab,detail:FDETAIL[k],fx:fxOf(TONEFX[['kind','harsh','neutral'][k]],pop),tone:['kind','harsh','neutral'][k]} as EOpt))};}
+ if(chain?.data&&chain.data.k===kit.id){const {v,o}=chain.data,F=fill(kit,v,c,1+o*2,o),op=kit.o[o];
+  const ft=F(op[4]+' {d}').trim(),fo=LATER[(v+o)%LATER.length];return {text:fo+ft.charAt(0).toLowerCase()+ft.slice(1)+' '+TAIL[(v*7+o*3)%TAIL.length],options:kit.f.map((lab,k)=>({key:['kind','harsh','let'][k],label:lab,detail:FDETAIL[k],fx:fxOf(TONEFX[['kind','harsh','neutral'][k]],pop),tone:['kind','harsh','neutral'][k]} as EOpt))};}
  const v=pickVariant(variantsOf(kit)),F=fill(kit,v,c);
  return {text:(()=>{const L=leadOf(kit,v),t=F(kit.t);return L?L+t.charAt(0).toLowerCase()+t.slice(1):t;})(),story:{k:kit.id,v},options:kit.o.map((op,o)=>({key:'o'+o,label:F(op[0]),detail:F(op[1])+(kit.sides&&(op[3]==='cautious'||op[3]==='neutral')?' Neither side will thank you.':''),fx:{...fxOf(op[2]+(kit.sides&&(op[3]==='cautious'||op[3]==='neutral')?' s-3':''),pop),...risk(op[5],pop),next:{id:'s:'+kit.id,months:2+((v+o*3)%7),data:{k:kit.id,v,o}}},tone:op[3]} as EOpt))};}
