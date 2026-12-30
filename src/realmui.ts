@@ -26,7 +26,7 @@ import {adjacency as adjacencyCache,capacity} from './sim.ts';
 import {openDealScreen} from './dealui.ts';import {PROGRAMMES,growthView,setGrowthPolicy,LEVELS,qolWord} from './growth.ts';import {CUSTOMS,customsOf,setCustoms} from './citytrade.ts';import {initPeopleUi} from './peopleui.ts';import {household,unready} from './people.ts';
 import {regardSummary,regardWord} from './regions.ts';
 import {ownRules,setLocalPolicy,followRealm,calmWhy,realmName} from './game.ts';import {moodView} from './mood.ts';
-import {tree as officeTree,investigate,investigateCost,dismiss as dismissGov} from './governance.ts';
+import {dismissView,tree as officeTree,investigate,investigateCost,dismiss as dismissGov} from './governance.ts';
 import {hoardLeak,startCampaign,resolve,openDecisions,setRealmTax,setRealmAlloc,successionOutlook,proposeUnion,unionAppraisal,realm,playerRoot,sovereign,capitalOf,GUARD_COST,DEFENSE_POWER} from './game.ts';
 
 export type Ctx={markers:()=>void;ping:(prov:number,kind:string)=>void;palette:string[];$:(id:string)=>any;esc:(s:any)=>string;state:()=>any;refresh:()=>void;setSpeed:(n:number)=>void;status:(t:string,bad?:boolean)=>void;autosave:()=>void;selection:(id:string)=>void;current:()=>any};
@@ -122,7 +122,7 @@ let allOffers=false,tab='home',seen=new Set<number>(),overShown=false,noticeId=0
    const gov=a?`<div class="official"><small><b>${esc(a.who)}</b>${a.placed?' (appointed)':''} · governor</small>
     <div class="ostats"><small>Ability ${pc(a.competence)}</small>${bar(pc(a.competence))}<small>Loyalty ${Math.round(a.loyal)}</small>${bar(a.loyal,a.loyal<30?'bad':'')}<small>Popularity ${a.popular}</small>${bar(a.popular)}<small>Ambition ${a.ambition}</small>${bar(a.ambition)}<small>Power ${n.sway}</small>${bar(n.sway,n.sway>=60?'bad':'')}
     <small>Corruption ${a.checked?`${a.corrupt}/10 (inspected)`:`believed ${a.seen}/10`}</small>${bar(a.seen*10,a.seen>=6?'bad':'')}</div>
-    <div class="row">${a.checked?'':`<button data-inspect="${n.seat}" title="Find out how corrupt they truly are">Inspect (${n0(investigateCost(S(),n.seat))} coin)</button>`}<button data-dismissnode="${esc(n.id)}" title="Recall them. It can fail, and what follows depends on who they are and what is believed of them">Dismiss</button></div></div>`:'';
+    <div class="row">${a.checked?'':`<button data-inspect="${n.seat}" title="Find out how corrupt they truly are">Inspect (${n0(investigateCost(S(),n.seat))} coin)</button>`}<button data-dismissnode="${esc(n.id)}" title="Recall them. It can fail, and what follows depends on who they are and what is believed of them">Dismiss</button></div>${(()=>{const d=dismissView(s,rt,n);return `<small class="muted">${d.wait?`You can dismiss again in ${Math.ceil(d.wait/30)} month${Math.ceil(d.wait/30)===1?'':'s'}.`:`Chance they go: <b>${pc(d.chance)}%</b>. ${d.text}`}</small>`;})()}</div>`:'';
    return `<li><details ${n.depth<1?'open':''}><summary>${head}</summary>${gov}<ul class="otree">${n.kids.map(row).join('')}</ul></details></li>`;};
   return `<h4 id="treePart">Who answers to whom</h4><small class="muted">Open a level to see who runs it and who answers to them. Corruption shown is what your government believes until you send inspectors. Disloyal governors gather power faster and hand over less tax.</small><ul class="otree root">${row(T)}</ul>`;}
  function governmentHtml(){const s=S(),w=s.world,g=G(),pl=g.player,st=realmStats()!,cap=pl.prov,ch=s.sim.charters[w.provinces[cap].id],L=g.last[cap];
