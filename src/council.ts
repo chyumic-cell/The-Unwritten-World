@@ -12,7 +12,7 @@ import {surveyMonth} from './charts.ts';
 // Clever people are not always loyal, and the great provinces of the realm expect one of their own at the head of one.
 import {claimWorth,kinWord} from './kin.ts';
 import {rng,clamp} from './core.ts';
-import {age,YEAR,MONTH,addEvent,SKILLS,rulesElsewhere} from './sim.ts';import {crossBorder} from './citizens.ts';
+import {age,YEAR,MONTH,addEvent,SKILLS,rulesElsewhere,heirs,barren} from './sim.ts';import {crossBorder} from './citizens.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify,bigNotice,realmName} from './game.ts';
 import {ensureWar,neighboursOfRealm,atWar} from './war.ts';
 import {opinion,addOpinion} from './events.ts';import {selfRun,giveWay} from './selfrun.ts';
@@ -132,6 +132,13 @@ export function matches(s:any,rt:string){const pr=me(s),l=ruler(s,pr),o=ruler(s,
  const nobles=(root:string,cap:number,kin:any[])=>{const home=new Set(realm(w,root));return s.sim.people.filter((q:any)=>alive(q)&&home.has(q.p)&&free(q)&&!kin.includes(q)&&q.id!==l.id&&q.id!==o.id).sort((a:any,b:any)=>(b.p===cap?3:0)+Math.max(...b.sk)-(a.p===cap?3:0)-Math.max(...a.sk)).slice(0,10);},court=nobles(rt,capitalOf(w,s.sim.game,rt),theirs),own=nobles(pr,s.sim.game.player.prov,mine),out:any[]=[];
  for(const a of [...mine,...own])for(const b of [...theirs,...court]){if(a.s===b.s||a.fa>=0&&a.fa===b.fa||a.fa===b.id||b.fa===a.id||a.mo===b.id||b.mo===a.id)continue;const kin=mine.includes(a),high=theirs.includes(b)&&kin,need=b.id===o.id&&!kin?40:(b.id===o.id?15:high?0:-15)-(a.id===l.id?10:0);out.push({a,b,high,need,rank:(b.id===o.id?4:high?2:0)+(a.id===l.id?1:0)});}
  return out.sort((x,y)=>y.rank-x.rank||Math.abs(x.a.b-x.b.b)-Math.abs(y.a.b-y.b.b)).filter((x,k,L)=>L.findIndex(z=>z.b===x.b)===k).slice(0,4);}
+// Why this match and not another: what each of them stands to inherit, whether children are likely, and what the newcomer is good at.
+export function matchNotes(s:any,rt:string,m:{a:any;b:any;high:boolean}):{t:string;good:boolean}[]{const w=s.world,sim=s.sim,g=sim.game,out:{t:string;good:boolean}[]=[],o=ruler(s,rt),pr=me(s),l=ruler(s,pr),wife=m.a.s===0?m.a:m.b,y=age(sim,wife);
+ const next=(root:string,old:any)=>{const p=capitalOf(w,g,root),ch=sim.charters[w.provinces[p].id];return old&&ch?.lead==='dynasty'?heirs(sim,old,ch.succ,p)[0]?.id:-1;};
+ if(m.b.id===o?.id)out.push({t:'Rules that country',good:true});else if(next(rt,o)===m.b.id)out.push({t:'Next to rule that country',good:true});
+ if(next(pr,l)===m.a.id)out.push({t:'Your side is your heir: their children could rule after them',good:true});
+ out.push(barren(w.settings.seed,m.a)||barren(w.settings.seed,m.b)?{t:'They cannot have children',good:false}:y>41?{t:'Too old for children',good:false}:y>36?{t:'Few years left for children',good:false}:{t:'Children likely',good:true});
+ const k=m.b.sk.indexOf(Math.max(...m.b.sk));if(m.b.sk[k]>=7)out.push({t:`${full(m.b)} is very good at ${SKILLS[k].toLowerCase()}`,good:true});return out;}
 export const weddingCost=(s:any,rt:string)=>60+realm(s.world,rt).length*20;
 export function marry(s:any,rt:string,a:number,b:number,free=false){const g=s.sim.game,pr=me(s);mustKnow(s,rt);if(atWar(g,pr,rt))throw Error('You are at war with them.');const m=matches(s,rt).find(m=>m.a.id===a&&m.b.id===b);if(!m)throw Error('That match is no longer possible.');
  if(!free&&opinion(g,rt,pr)<m.need)throw Error(`They do not think well enough of you for this match (opinion ${Math.round(opinion(g,rt,pr))}, needs ${m.need}).`);if(!free)pay(s,pr,weddingCost(s,rt));
