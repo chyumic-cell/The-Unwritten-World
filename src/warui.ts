@@ -21,7 +21,7 @@ import {age,dateText,TRAITS} from './sim.ts';
 import {facePic} from './face.ts';
 import {realm,playerRoot,sovereign,capitalOf,sendGift,giftOffer,GIFTS,realmName,seatClaim} from './game.ts';
 import {tradeView,forecast,proposeDeal,playerSanction,sanctionRefusal,sanctionOn,lift,dealRefusal,pactNet,hasDeal,pain,yearlyIncome,reach} from './trade.ts';
-import {coalitionView,fearOf,statecraftCost,signTreaty,bribeOut,sowDiscord,demandSubmission} from './factions.ts';
+import {coalitionView,fearOf,statecraftCost,signTreaty,bribeOut,sowDiscord,demandSubmission,submitOdds} from './factions.ts';
 import {motorise,motorRefusal,motorCost} from './goods.ts';
 import {legOf,willingOf} from './war.ts';import {isSea} from './sea.ts';import {targets,restWhy} from './coach.ts';import {rallyArmy,rallyCost,mergeHost,splitHost,siegeView,musterView,raiseArmy,disband,orderMove,pathTo,mayPass,closedTo,etaDays,declareWar,makePeace,neighboursOfRealm,warOf,maxRaise,CAUSES,armyView,ensureWar} from './war.ts';
 import {opinion,faithName,FAITH_TENETS} from './events.ts';
@@ -205,7 +205,7 @@ function bindDiplo(b:HTMLElement){const run=async(fn:()=>any)=>{try{const r=awai
    }if(k==='share')return shareMaps(S(),f,!sharingMaps(S(),mineRoot()!,f));
    if(k==='trade')return proposeDeal(S(),f);if(k==='treaty')return signTreaty(S(),f);if(k==='bribe')return bribeOut(S(),f);if(k==='sanction')return sanctionDialog(f);if(k==='war')return warDialog(f);
    if(k==='back')return backClaimant(S(),Number(f));if(k==='ultimatum'){const v=demandView(S(),f);if(!v.ok)return v.why;const says=(t:number)=>v.yields(t)?'they would likely give in':'they would likely fight',a=await ask('Your ultimatum',`${esc(realmName(S().world,G(),f))} gets seven days. If they refuse, <b>you are at war</b>.`,[...v.towns.slice(0,8).map((t:number)=>({label:`${S().world.provinces[t].name}: ${says(t)}`,value:String(t)})),{label:`${n0(v.amount)} coin a year: ${says(-1)}`,value:'-1'}]);return a?sendDemand(S(),f,Number(a)):null;}
-   if(k==='submit')return await ask('Demand submission','They may bow and join your country, or refuse. Either way your infamy rises, and a refusal angers their neighbours.',[{label:'Send the demand',value:'y',cls:'gold'}])==='y'?demandSubmission(S(),f):null;}));}
+   if(k==='submit')return await ask('Demand submission',`${Math.round(submitOdds(S(),f)*100)}% chance they bow and join your country. Either way your infamy rises, and a refusal angers their neighbours.`,[{label:'Send the demand',value:'y',cls:'gold'}])==='y'?demandSubmission(S(),f):null;}));}
  // The peace table: what you ask for, or what you give, with the enemy's answer before you send it.
  function peaceTable(id:number){const s=S(),g=G(),wr=ensureWar(g).wars.find((q:any)=>q.id===id);if(!wr||!wr.open)return;const rt=mineRoot()!,foe=wr.a===rt?wr.b:wr.a,w=s.world,occ=ensureWar(g).occ,name=esc(realmName(w,g,foe)),lead=wr.a===rt?wr.score:-wr.score;
   let payer=lead>=0?foe:rt,d=nothing();const o=document.createElement('div');o.className='askveil';document.body.appendChild(o);

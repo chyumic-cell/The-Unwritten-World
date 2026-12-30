@@ -2,7 +2,7 @@
 // things from each other: the war party wants a war, the peace party wants it ended; the commons want lower taxes,
 // the old families want paying. Satisfying one faction angers its rival. Ignored for long, a faction rises in arms:
 // provinces break away and fight you, using the same war rules as every other realm.
-import {setCalm,shift} from './calm.js';import {openOf} from './desk.js';
+import {taxCoin} from './budgets.js';import {setCalm,shift} from './calm.js';import {openOf} from './desk.js';
 import {blur,knows,judged,mustKnow,met} from './sight.js';
 import {rng,clamp} from './core.js';
 import {addEvent,elect} from './sim.js';
@@ -34,11 +34,11 @@ function playerWars(g    ,rt       ){return openOf(g.war?.wars).filter((x    )=>
 export function ensureFactions(g    ){g.factions??=[];g.nextFaction??=1;return g.factions             ;}
 export function factionView(s    ){const g=s.sim.game;if(!g.player||g.player.over)return [];return ensureFactions(g).map(f=>({...f,leaderName:pname(s,f.leader),places:f.members.map(i=>s.world.provinces[i].name),demand:demandText(s,f),targetName:f.target?s.world.provinces[capitalOf(s.world,g,f.target)]?.name:undefined}));}
 export function demandText(s    ,f        ){const w=s.world,g=s.sim.game;switch(f.kind){
- case 'autonomy':return `Self-rule for ${f.members.map(i=>w.provinces[i].name).join(', ')}: half the taxes and their own law.`;
+ case 'autonomy':return `Self-rule for ${f.members.map(i=>w.provinces[i].name).join(', ')}: taxes of 6% at most and their own law.`;
  case 'war':return `War against ${f.target?w.provinces[capitalOf(w,g,f.target)]?.name:'a neighbour'}, for land and glory.`;
  case 'peace':return 'An end to the war, on whatever terms can be had.';
  case 'commons':return 'Taxes lowered to 10% across the country.';
- case 'nobles':return `A yearly stipend for the old families (${fmt(stipend(s))} coin).`;}return '';}
+ case 'nobles':return `Coin for the old families (${fmt(stipend(s))} coin).`;}return '';}
 function stipend(s    ){const w=s.world,g=s.sim.game,rt=playerRoot(w,g);return Math.round(realm(w,rt).reduce((t       ,i       )=>t+w.provinces[i].population,0)*.08);}
 
 // Formation, growth and revolt, once a month.
@@ -80,11 +80,14 @@ const cap1=(x       )=>x[0].toUpperCase()+x.slice(1);
 
 /* leaders of a rich country's great families are not bought for pocket money */
 function bribeCost(s    ,f        ){const w=s.world,g=s.sim.game,pop=realm(w,playerRoot(w,g)).reduce((t       ,i       )=>t+w.provinces[i].population,0);return Math.round(40+f.power*6+f.members.length*30+pop*(.006+f.power*.0002));}
+/** What giving in on taxes takes from you each month, in towns that now pay more than the new rate. */
+export function taxLoss(s    ,towns         ,to       ){const g=s.sim.game,T=towns.filter(i=>g.tax[i]>to+1e-9);return {towns:T.length,coin:Math.round(T.reduce((t,i)=>t+taxCoin(s,i,g.tax[i])-taxCoin(s,i,to),0))};}
+export const arrestOdds=(s    )=>{const g=s.sim.game,q=s.sim.leaders[s.world.provinces[capitalOf(s.world,g,playerRoot(s.world,g) )].id];return clamp(.3+((q?s.sim.people[q.id-1]:null)?.sk?.[3]??5)*.05,0,1);};
 function askCourt(s    ,f        ){const w=s.world,sim=s.sim,g=sim.game,rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt);f.asked=sim.day;const rival=RIVAL[f.kind],rv=ensureFactions(g).find(x=>x.kind===rival);
- const grant=f.kind==='autonomy'?'Grant them self-rule (their taxes halved, +10 stability there)':f.kind==='war'?'Declare the war they want':f.kind==='peace'?'Sue for peace now':f.kind==='commons'?'Lower taxes to 10%':'Pay the stipend';
- const options=[{key:'grant',label:grant,detail:`${f.kind==='war'?(()=>{const n=Math.round((g.war?.armies||[]).filter((a    )=>a.owner===rt).reduce((t       ,a    )=>t+a.str,0));return n?`You have ${fmt(n)} soldiers. `:'You have no soldiers under arms: you would have to raise them at once. ';})():''}Their discontent ends.${rv?` ${cap1(rv.name)} will be angered (+30 discontent).`:''}`},
+ const grant=f.kind==='autonomy'?'Grant them self-rule (taxes of 6% at most, +10 stability there)':f.kind==='war'?'Declare the war they want':f.kind==='peace'?'Sue for peace now':f.kind==='commons'?'Lower taxes to 10%':'Pay them';
+ const options=[{key:'grant',label:grant,detail:`${f.kind==='war'?(()=>{const n=Math.round((g.war?.armies||[]).filter((a    )=>a.owner===rt).reduce((t       ,a    )=>t+a.str,0));return n?`You have ${fmt(n)} soldiers. `:'You have no soldiers under arms: you would have to raise them at once. ';})():''}${f.kind==='commons'||f.kind==='autonomy'?(()=>{const x=taxLoss(s,f.kind==='commons'?realm(w,rt):f.members,f.kind==='commons'?.1:.06);return x.coin>0?`You lose about ${fmt(x.coin)} coin a month from ${x.towns} town${x.towns===1?'':'s'}. `:'It costs you no taxes. ';})():''}Their discontent ends.${rv?` ${cap1(rv.name)} will be angered (+30 discontent).`:''}`},
   {key:'bribe',label:`Buy off the leaders (${fmt(bribeCost(s,f))} coin)`,detail:'Discontent falls by 35 for now; the cause remains.'},
-  {key:'arrest',label:`Arrest ${pname(s,f.leader)}`,detail:'If it works the faction is broken for years; if it fails they are enraged. Your ruler\'s intrigue decides.'},
+  {key:'arrest',label:`Arrest ${pname(s,f.leader)}`,detail:`${Math.round(arrestOdds(s)*100)}% chance, from your ruler's cunning. If it works the faction is badly weakened; if it fails they are enraged.`},
   {key:'ignore',label:'Ignore them',detail:'Discontent keeps rising. At 100 they rise in arms.'}];
  const text=`${cap1(f.name)}, led by ${pname(s,f.leader)}, come to the capital (power ${Math.round(f.power)}, discontent ${Math.round(f.discontent)}). They demand: ${demandText(s,f)}`;
  g.decisions.push({id:g.nextDecision++,kind:'faction',fid:f.id,prov:cap,day:sim.day,deadline:sim.day+MONTH*2,text,options,status:'open'});}
@@ -96,11 +99,11 @@ export function resolveFaction(s    ,d    ,key       ){const w=s.world,sim=s.sim
   else if(f.kind==='war'){if(!f.target)return 'They have no enemy left to fight.';try{declareWar(s,rt,f.target,'the demands of the War Party');out=`War declared on ${realmName(w,g,f.target)}, as the War Party demanded.`;f.discontent=0;}catch(e    ){f.discontent=clamp(f.discontent-10,0,100);return `War could not be declared: ${e.message} The War Party grumbles.`;}}
   else if(f.kind==='peace'){const wr=playerWars(g,rt).sort((a    ,b    )=>a.start-b.start)[0];if(!wr)return 'There is no war to end.';out=makePeace(s,wr.id,'the Peace Party')||'Peace was made.';f.discontent=0;}
   else if(f.kind==='commons'){for(const i of mine)g.tax[i]=Math.min(g.tax[i],.1);out='Taxes lowered to 10% across the country.';f.discontent=0;}
-  else {const c=stipend(s),have=mine.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);if(have<c)return `The treasury cannot pay the ${fmt(c)} coin stipend. The old families are insulted.`;let due=c;for(const i of [cap,...mine]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}out=`The old families were paid ${fmt(c)} coin.`;f.discontent=0;}
+  else {const c=stipend(s),have=mine.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);if(have<c)return `The treasury cannot pay the ${fmt(c)} coin. The old families are insulted.`;let due=c;for(const i of [cap,...mine]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}out=`The old families were paid ${fmt(c)} coin.`;f.discontent=0;}
   if(rv){rv.discontent=clamp(rv.discontent+30,0,100);out+=` ${cap1(rv.name)} are angered.`;}
   return out;}
  if(key==='bribe'){const c=bribeCost(s,f),have=mine.reduce((t       ,i       )=>t+Math.max(0,g.treasury[i]),0);if(have<c)return `The treasury could not pay the ${fmt(c)} coin; ${f.name} were not bought.`;let due=c;for(const i of [cap,...mine]){const t=Math.min(due,Math.max(0,g.treasury[i]));g.treasury[i]-=t;due-=t;if(!due)break;}f.discontent=clamp(f.discontent-35,0,100);return `${cap1(f.name)}' leaders took ${fmt(c)} coin and went quiet, for now.`;}
- if(key==='arrest'){const ruler=sim.leaders[w.provinces[cap].id],rp=ruler?sim.people[ruler.id-1]:null,intr=(rp?.sk?.[3]??5),ok=r()<.3+intr*.05,who=pname(s,f.leader);
+ if(key==='arrest'){const ok=r()<arrestOdds(s),who=pname(s,f.leader);
   if(ok){const p=sim.people[f.leader-1];if(p){p.x=sim.day;addEvent(sim,sim.day,'arrest',cap,[p.id],`${who} was arrested and the ${f.name} broken.`);const seat=w.provinces.findIndex((z    )=>sim.leaders[z.id]?.id===p.id);if(seat>=0)elect(w,sim,seat,false,'after the arrest');}f.power=clamp(f.power-45,5,100);f.discontent=clamp(f.discontent-25,0,100);const nl=pickLeader(s,f.members.length?f.members:mine,[7,3],r);if(nl<0||f.power<=10){F.splice(F.indexOf(f),1);return `${who} was seized at night; ${f.name} have scattered.`;}f.leader=nl;return `${who} was seized at night. ${cap1(f.name)} are weakened, and ${pname(s,nl)} now leads them.`;}
   f.discontent=clamp(f.discontent+25,0,100);shift(g,cap,-(4));return `${who} was warned and escaped. ${cap1(f.name)} are enraged.`;}
  f.discontent=clamp(f.discontent+8,0,100);return `${cap1(f.name)} were turned away from the capital.`;}
@@ -279,12 +282,15 @@ export function sowDiscord(s    ,a       ,b       ){const pr=live(s),g=s.sim.gam
  if(R()<.3-intel*.025){addOpinion(g,a,pr,-30);addOpinion(g,b,pr,-30);g.player.infamy=(g.player.infamy||0)+10;out.push('Your agents were caught: both countries know you were behind it.');}
  notify(g,sim,'discord',g.player.prov,out.join(' '));return out.join(' ');}
 // Demand that a small, much weaker neighbour submit and join your realm without a war.
-export function demandSubmission(s    ,rt       ){const pr=live(s),g=s.sim.game,sim=s.sim,w=s.world;if(!neighboursOfRealm(w,pr).includes(rt))throw Error('Only a neighbour can be made to submit.');
+/** The chance they bow, or an error that says why you cannot ask now. */
+export function submitOdds(s    ,rt       )       {const pr=live(s),g=s.sim.game,sim=s.sim,w=s.world;if(!neighboursOfRealm(w,pr).includes(rt))throw Error('Only a neighbour can be made to submit.');
  const n=realm(w,rt).length;if(n>3)throw Error(nm(s,rt)+' is too large to submit without a war (more than three towns).');
- g.submitAsk??={};if(sim.day-(g.submitLast??-1e9)<YEAR*3)throw Error('You have made such a demand in the last three years. Pressing another country so soon would unite everyone against you.');if(sim.day-(g.submitAsk[rt]??-1e9)<YEAR*3)throw Error(nm(s,rt)+' refused you less than three years ago.');
+ if(sim.day-(g.submitLast??-1e9)<YEAR*3)throw Error('You have made such a demand in the last three years. Pressing another country so soon would unite everyone against you.');if(sim.day-(g.submitAsk?.[rt]??-1e9)<YEAR*3)throw Error(nm(s,rt)+' refused you less than three years ago.');
  if(openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt||x.b===rt)))throw Error(nm(s,rt)+' is at war; it will not answer now.');
  const ratio=realmPower(s,pr)/Math.max(1,realmPower(s,rt));if(ratio<6)throw Error(`You are only ${ratio.toFixed(1)} times as strong as ${nm(s,rt)}; it takes at least six times to frighten a country into submission.`);
- g.submitAsk[rt]=sim.day;g.submitLast=sim.day;const kin=kinship(w,g,capitalOf(w,g,rt),g.player.prov);const l=ruler(s),dip=l?.sk?.[0]??5,coal=g.coalition?.members?.length||0,r=rng(w.settings.seed+'/submit/'+sim.day+rt)();
- const p=clamp((ratio-6)/30+opinion(g,rt,pr)/200+dip*.02+(kin-.5)*.6-coal*.06,0,.6);g.player.infamy=(g.player.infamy||0)+5*n;
+ const kin=kinship(w,g,capitalOf(w,g,rt),g.player.prov);const l=ruler(s),dip=l?.sk?.[0]??5,coal=g.coalition?.members?.length||0;
+ return clamp((ratio-6)/30+opinion(g,rt,pr)/200+dip*.02+(kin-.5)*.6-coal*.06,0,.6);}
+export function demandSubmission(s    ,rt       ){const p=submitOdds(s,rt),pr=live(s),g=s.sim.game,sim=s.sim,w=s.world,n=realm(w,rt).length,r=rng(w.settings.seed+'/submit/'+sim.day+rt)();(g.submitAsk??={})[rt]=sim.day;g.submitLast=sim.day;
+ g.player.infamy=(g.player.infamy||0)+5*n;
  if(r<p){const name=nm(s,rt);joinRealms(s,capitalOf(w,g,rt),g.player.prov,name+' submitted to '+w.provinces[g.player.prov].name+' without a war');notify(g,sim,'union',g.player.prov,`${name} bowed to your demand and joined your country.`);return `${name} submitted and joined your country.`;}
  for(const o of neighboursOfRealm(w,rt))if(o!==pr)addOpinion(g,o,pr,-5);addOpinion(g,rt,pr,-20);notify(g,sim,'union',g.player.prov,`${nm(s,rt)} refused to submit. Its neighbours took note.`);return `${nm(s,rt)} refused to submit.`;}

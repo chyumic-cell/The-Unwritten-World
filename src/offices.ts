@@ -139,8 +139,9 @@ function askDesk(s:any,rt:string){const w=s.world,g=s.sim.game,n=children(w,rt).
  if(gripOf(g,rt)!=='loose')o.push({key:'loose',label:'Let the towns run themselves',detail:GRIP.loose.text+' You can then handle eight people directly.'});
  o.push({key:'leave',label:'Keep ruling them yourself',detail:`Nobody else gains power, but you lose about ${Math.round(Math.min(45,worst*2))}% of the coin in the worst places and unrest grows there every month.`});
  ask(s,'desk',n>desk?`${n} people now answer directly to you, and you can deal with ${desk}. Letters go unread and taxes uncollected.`:'Some of your governors have more people under them than they can deal with. Letters go unread and taxes uncollected.',o,{levels});}
+export const recallOdds=(s:any,rt:string)=>isDecree(s.sim.game,rt)?1:Math.min(1,.35+(lead(s,capitalOf(s.world,s.sim.game,rt))?.sk?.[3]??5)*.05);
 function askGovernor(s:any,rt:string,v:any){const l=lead(s,v.seat),who=l?`${l.n} ${l.f}`:'The governor';
- const o:any[]=[{key:'recall',label:'Recall the governor',detail:'Your ruler\'s intrigue decides. If it works their power is broken. If it fails it grows.'}];
+ const o:any[]=[{key:'recall',label:'Recall the governor',detail:`${Math.round(recallOdds(s,rt)*100)}% chance, from your ruler's cunning. If it works their power is broken. If it fails it grows.`}];
  if(v.provs.length>=4)o.push({key:'cut',label:`Cut ${v.name} in two`,detail:'Halves their power. One more person answers to you, and the land there is upset (-6 stability).'});
  if(gripOf(s.sim.game,rt)!=='tight')o.push({key:'tight',label:'Take more control everywhere',detail:GRIP.tight.text});
  o.push({key:'abolish',label:'Abolish the office',detail:`Their power ends. Everyone who answered to them now answers to you, and the land there is upset (-8 stability).`});
@@ -151,7 +152,7 @@ export function resolveOffice(s:any,d:any,key:string){const w=s.world,g=s.sim.ga
  if(key==='leave')return d.kind==='desk'?'You kept the work in your own hands.':'The governor was left alone.';
  try{if(key==='divide')return divide(s,rt,d.levels);if(key==='loose'||key==='tight')return setGrip(s,rt,key,true);}catch(e:any){return e.message;}
  const v=governors(w,g,rt).find(q=>q.id===d.unit);if(!v)return 'That office no longer exists.';const S=sways(w,g),hurt=(n:number)=>{for(const i of v.provs)shift(g,i,-(n));};
- if(key==='recall'){const ruler=lead(s,capitalOf(w,g,rt)),ok=isDecree(g,rt)||rng(w.settings.seed+'/governor/'+d.id)()<.35+(ruler?.sk?.[3]??5)*.05;for(const i of v.provs)S[i]=ok?15:clamp(S[i]+15,0,99);if(!ok)return `${v.name} refused to give up its governor, who is stronger for it.`;{const old=lead(s,v.seat),home=old?.p;if(old)old.p=-1;elect(w,s.sim,v.seat,false,'after the governor was recalled');if(old)old.p=home;}return `The governor of ${v.name} was recalled and a new one took office.`;}
+ if(key==='recall'){const ok=rng(w.settings.seed+'/governor/'+d.id)()<recallOdds(s,rt);for(const i of v.provs)S[i]=ok?15:clamp(S[i]+15,0,99);if(!ok)return `${v.name} refused to give up its governor, who is stronger for it.`;{const old=lead(s,v.seat),home=old?.p;if(old)old.p=-1;elect(w,s.sim,v.seat,false,'after the governor was recalled');if(old)old.p=home;}return `The governor of ${v.name} was recalled and a new one took office.`;}
  if(key==='abolish'){s.world=command(w,{type:'dissolve',id:v.id});for(const i of v.provs)S[i]=0;hurt(8);return `${v.name} was abolished.`;}
  if(key==='cut'){s.world=command(w,{type:'halve',id:v.id});for(const i of v.provs)S[i]*=.5;hurt(6);return `${v.name} was cut in two.`;}
  return 'Nothing changed.';}
