@@ -1,7 +1,7 @@
 import {shift} from './calm.js';import {tally} from './books.js';import {warWish,needed,comrades} from './agendas.js';import {openOf,livingIn} from './desk.js';
 import {holyView,holyDeclared} from './faith.js';import {wallsK} from './budgets.js';import {learned,plot} from './learn.js';import {bondOf} from './bonds.js';
 import {note} from './trace.js';
-import {citShare,draftKeen,draftCitizens} from './citizens.js';import {armRecruits,gearPower,gearPace,aiMotor} from './goods.js';
+import {citShare,draftKeen,draftCitizens} from './citizens.js';import {armRecruits,aiMotor} from './goods.js';
 import {conquered,subjectOf,garrison,corruption} from './offices.js';
 // War: armies are real residents taken from a province's population, paid from its treasury, moved along the province
 // graph, fought, besieged and demobilised. Wars are declared between neighbouring sovereign realms, scored by battles

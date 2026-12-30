@@ -3,7 +3,20 @@
 // it annexes someone. `rekeyRealm` renames `from` to `to`; `absorbRealm` folds a realm that no longer exists into its
 // new owner: its soldiers serve on, its wars end, and the opinions others held of it are forgotten.
 const swap=(m:any,a:string,b:string)=>{if(m&&m[a]!==undefined){if(m[b]===undefined)m[b]=m[a];delete m[a];}};
+// The faith book names countries in many places (standing with the clergy, sides in a quarrel, missions, demands), often as one part
+// of a longer key such as "g12|3". Every one of them is renamed, whatever its shape; what is written in the history log stays.
+const part=(k:string,a:string,b:string)=>k.includes(a)?k.split(/([|>:])/).map(x=>x===a?b:x).join(''):k;
+function rename(o:any,a:string,b:string,deep=0){if(!o||typeof o!=='object'||deep>6||ArrayBuffer.isView(o))return;
+ for(const k of Object.keys(o)){const v=o[k];if(typeof v==='string'){if(v===a)o[k]=b;}else rename(v,a,b,deep+1);if(Array.isArray(o))continue;const n=part(k,a,b);if(n!==k){if(o[n]===undefined)o[n]=o[k];delete o[k];}}}
 export function rekeyRealm(g:any,from:string,to:string){if(from===to)return;
+ {const R=g.rel;if(R)for(const k of Object.keys(R))if(!['log','f','tot','prev','inst'].includes(k))rename(R[k],from,to);}
+ // what belongs to the country itself: its budget, its people on the way to citizenship, the stories it has already had
+ for(const m of [g.aiGiftAt,g.budgets?.ai,g.growth?.ai,g.cityCustoms,g.moodRuler,g.storySeen,g.sagaSeen])swap(m,from,to);
+ for(const x of Object.values(g.citMix||{}) as any[])if(x.of===from)x.of=to;
+ for(const i of Object.keys(g.held||{}))if(g.held[i]===from)g.held[i]=to;for(const L of Object.values(g.past||{}) as any[])for(const x of L||[])if(x.r===from)x.r=to;
+ for(const x of g.war?.wars||[])swap(x.rally,from,to);for(const f of g.faiths||[])if(f.leader?.from===from)f.leader.from=to;
+ for(const K of Object.values(g.knowledge||{}) as any[])for(const i in K)if(K[i]?.o===from)K[i].o=to;
+ if(g.pairTrade&&Object.keys(g.pairTrade).some(k=>k.split('|').includes(from))){const P:any={};for(const k of Object.keys(g.pairTrade)){const q=k.split('|').map(x=>x===from?to:x).sort();if(q[0]!==q[1])P[q.join('|')]=(P[q.join('|')]||0)+g.pairTrade[k];}g.pairTrade=P;/* a new list, so nobody answers from the old one */}
  if(g.player?.nemesis?.root===from)g.player.nemesis.root=to;for(const d of g.player?.demands||[])if(d.to===from)d.to=to;for(const m of [g.agendas,g.business,g.commercial,g.surveys,g.realmNames,g.realmSeats])swap(m,from,to);/* a country that grows by joining another keeps its name */
  for(const m of Object.values(g.commercial||{}))swap(m,from,to);
  for(const seat of Object.values(g.officers||{}) as any[])for(const job of seat?.works||[])if(job.host===from)job.host=to;
