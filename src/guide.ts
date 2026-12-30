@@ -2,7 +2,7 @@
 // It only points at things that exist in the game; it never plays for the player.
 import {orderK} from './calm.ts';import {openOf} from './desk.ts';
 import {danger} from './capital.ts';
-import {grainHelp,realm,playerRoot,openDecisions,capitalOf,realmName,sovereign} from './game.ts';
+import {hoardLeak,grainHelp,realm,playerRoot,openDecisions,capitalOf,realmName,sovereign} from './game.ts';
 import {comingUp} from './opening.ts';import {councilView,officers,hasWork} from './council.ts';
 import {household,unready} from './people.ts';
 import {ensureWar} from './war.ts';import {bestTarget,targets,nearestTown,restWhy,menOf} from './coach.ts';
@@ -27,6 +27,7 @@ export function nextSteps(s:any,speed:number):Step[]{const g=s.sim.game,w=s.worl
  const c=councilView(s),hush=(k:string)=>{const d=g.quiet?.[k];return d!==undefined&&(d<0||d>s.sim.day);},empty=c.find((v:any)=>!v.seat&&!hush('seat:'+v.def.ministry)),idle=c.filter((v:any)=>v.seat&&v.used<v.teams&&!hush('idle:'+v.def.ministry)&&hasWork(s,v.key));
  if(empty)out.push({text:`Nobody leads your ${empty.def.ministry}.`,button:'Pick a minister',go:'tab:council:'+empty.key,key:'seat:'+empty.def.ministry,years:1});
  if(idle.length)out.push({text:`Your ${idle[0].def.ministry} has ${idle[0].teams-idle[0].used} team${idle[0].teams-idle[0].used===1?'':'s'} with nothing to do.`,button:'Give orders',go:'tab:council:'+idle[0].key,key:'idle:'+idle[0].def.ministry,years:0});
+ {const h=hoardLeak(s,rt),inc=mine.reduce((t:number,i:number)=>t+(g.last?.[i]?.income||0),0);if(s.sim.day>360&&h.leak>Math.max(10,inc*.05))out.push({text:`You hold more coin than you can guard. About ${h.leak.toLocaleString('en-US')} a month is stolen or wasted.`,button:'Spend it',go:'tab:treasury/Services',key:'hoard',years:1});}
  const angry=mine.filter((i:number)=>g.stab[i]<35);if(angry.length)out.push({text:`People are angry in ${w.provinces[angry[0]].name}${angry.length>1?` and ${angry.length-1} more`:''}. It costs you about ${Math.max(1,Math.round(angry.reduce((t:number,i:number)=>t+(g.last?.[i]?.income||0)*(1/orderK(g.stab[i])-1),0))).toLocaleString('en-US')} coin a month.`,button:'Taxes and spending',go:'tab:treasury/Taxes',key:'angry',years:1});
  /* the aim of the game, always in sight: the next neighbour to take. It stands second, so one chore stays above it */
  if(!wars.length&&D==='none'&&restWhy(s)){if(!hush('rest'))out.splice(Math.min(out.length,chores+1),0,{text:restWhy(s),...(/unhappy/.test(restWhy(s))?{button:'Taxes and spending',go:'tab:treasury/Taxes'}:{button:'Make friends',go:'tab:diplomacy:Countries you know'}),key:'rest',years:1});}
