@@ -496,7 +496,7 @@ body:not(.phone) #realm .pickRow{display:none}
 .endFacts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.endFacts div{flex:1 1 74px;text-align:center;padding:8px 4px;border:1px solid #8a6a4666;border-radius:8px;background:#0003}.endFacts b{display:block;font-size:22px;color:#ffe0a0}.endFacts small{color:var(--muted)}#gameover ul{padding-left:18px;margin:6px 0}#gameover li{margin:5px 0}
 .speeds button:first-child,.speeds button:last-child{font-size:14px}
 /* a finger may land a little above or below the time buttons */
-.phone .speeds button{position:relative}.phone .speeds button::after{content:'';position:absolute;inset:-3px -2px}
+.phone #menuToggle::after{content:'';position:absolute;inset:-4px -4px -1px}.phone .speeds button{position:relative}.phone .speeds button::after{content:'';position:absolute;inset:-3px -2px}
 #realm .card details.more{margin:2px 0 6px}
 
 /* larger words; symbols for pause and skip as large as play; nothing under 12px */
