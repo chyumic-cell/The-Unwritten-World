@@ -3,7 +3,7 @@
 // decides whom it courts, whom it turns on and what it asks of the player, so a country is with you or against you for
 // reasons of its own, and those reasons can be read. A country that reaches its aim finds another: only the player's own
 // conquest of the world ends the game.
-import {sameLeague} from './leagues.ts';import {shift} from './calm.ts';import {openOf} from './desk.ts';
+import {pic} from './icons.ts';import {sameLeague} from './leagues.ts';import {shift} from './calm.ts';import {openOf} from './desk.ts';
 import {rng,clamp} from './core.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.ts';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.ts';
@@ -124,7 +124,7 @@ export function resolveAgenda(s:any,d:any,key:string):string{const g=s.sim.game,
  return `You refused. The radio of ${name} now calls on the ${d.people||'people'} in your towns to resist you.`;}
 
 // ---- what the player can read ----------------------------------------------------------------------------------------------
-export const AIM_ICON:Record<Kind,string>={tongue:'🗣️',customs:'🎭',descent:'🧬',faith:'🕯️',safety:'🛡️',trade:'📦',world:'🌍'};
+export const AIM_ICON:Record<Kind,string>={tongue:pic('tongue'),customs:pic('customs'),descent:pic('descent'),faith:pic('faith'),safety:pic('safety'),trade:pic('trade'),world:pic('world')};
 export function aimOf(s:any,rt:string):{icon:string;text:string;part:string}|null{const a=all(s.sim.game)[rt];if(!a)return null;const icon=AIM_ICON[a.kind];if(a.kind==='safety')return {icon,text:'wants to keep its own land safe',part:''};if(a.kind==='trade')return {icon,text:'wants to grow rich by trade',part:''};if(a.kind==='world')return {icon,text:'wants to rule the whole world',part:`${realm(s.world,rt).length} of ${s.world.provinces.length} towns`};
  const {mine,away}=kinTowns(s,rt,a);return {icon,text:`wants all ${nameOfPeople(s,a.kind,a.k)} under its flag`,part:`${mine.length} of ${mine.length+away.length} towns`};}
 /** For the player: what a country wants, and whether that sets it with them or against them. */

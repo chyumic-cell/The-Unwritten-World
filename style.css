@@ -526,3 +526,5 @@ body:not(.phone):has(#realm:not([hidden])) #guide{width:calc(100vw - 342px - 300
 @media(max-width:1540px){body:not(.phone):has(#realm:not([hidden])) #guide{display:none}}
 /* Messages always appear in the same free strip along the bottom, never over a panel. */
 @media(min-width:1200px){body:not(.phone) footer{transform:none}body:not(.phone) .statusline{left:712px;right:206px;bottom:22px;transform:none;width:max-content;max-width:calc(100vw - 926px);text-align:left}body:not(.phone) #guide{left:352px}body:not(.phone) #mapOptions{translate:0 -36px}}
+
+.pic{width:1.25em;height:1.25em;vertical-align:-.25em;flex:none}.home .hi .pic{width:30px;height:30px;vertical-align:middle}#realmNav .pic{width:19px;height:19px;vertical-align:middle}.want .pic{width:20px;height:20px}
