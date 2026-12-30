@@ -24,7 +24,7 @@ test('the death of the ruler\'s heir or close family pauses the game and says wh
  const s={world:generate({seed:'mourning',count:100})};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
  advanceGame(s,30);const l=s.sim.people[s.sim.leaders[s.world.provinces[g.player.prov].id].id-1];const fam=[l.sp,...l.ch].filter(x=>x>=0).map(id=>s.sim.people[id-1]).find(q=>q&&q.d===null);if(!fam)return;
  fam.d=s.sim.day;addEvent(s.sim,s.sim.day,'death',fam.p,[fam.id],`${fam.n} ${fam.f} died.`);
- const before=g.notices.length;advanceGame(s,1);const n=g.notices.slice(before).find(x=>x.kind==='death');assert.ok(n,'a notice');assert.equal(n.urgent,true,'it pauses the game');assert.match(n.text,/ruler's/);});
+ const before=g.notices.length;advanceGame(s,1);const n=g.notices.slice(before).find(x=>x.kind==='death');assert.ok(n,'a notice');assert.equal(n.urgent,true,'it pauses the game');assert.match(n.text,/was your /);});
 test('dismissing a well liked governor angers their provinces, spares the rest, and leaves every loyalty a real number',()=>{const {s,g,rt}=big(),v=governors(s.world,g,rt()).find(x=>!x.crown);assert.ok(v);
  for(const i of v.provs){g.stab[i]=95;if(g.calmDue)delete g.calmDue[i];}const a=actor(s,v.seat,v.provs);a.q.sk[6]=9;assert.ok(actor(s,v.seat,v.provs).popular>=60);const far=realm(s.world,rt()).find(i=>!v.provs.includes(i)),was=far===undefined?0:heading(g,far),said=dismiss(s,rt(),v.id,true);
  assert.match(said,/well liked/);for(const i of v.provs)assert.ok(heading(g,i)<95,'their land is angry');if(far!==undefined)assert.equal(heading(g,far),was);for(const x of Object.values(g.officials))assert.ok(Number.isFinite(x.loyal),'loyalty is a number');

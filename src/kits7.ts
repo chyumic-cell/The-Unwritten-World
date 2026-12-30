@@ -212,7 +212,7 @@ export const KITS7:Kit[]=[
  D:['The chronicle is still read.','It was burned.','It was rewritten later.','It is the only record of the time.'],
  o:[['Let them write freely','Honest; some embarrassment.','h3 j1 l-1','kind','The chronicler of {p} wrote freely.'],['Pay them to flatter','Costly; a pleasant lie.','c-.02 h-3 l1','bold','The chronicler of {p} was paid to flatter.'],['Burn it','Quiet; a scandal if found.','h-2 g1 j-2','harsh','The chronicle of {p} was burned.']],
  f:['Keep a copy','Write your own','Let it be']},
-{id:'courtpoison',cat:'Court',w:.1,t:'Someone in the capital in {p} {a}. {b}.',
+{id:'courtpoison',cat:'Court',w:.1,t:'Someone close to the government in {p} {a}. {b}.',
  A:['tried to poison your wine','was found with poison','died after a feast','accused the cook','fled after a meal','sent poisoned sweets'],
  B:['Suspicion falls on a rival family','The cook swears innocence','It may have been bad meat','Foreign agents are suspected'],
  C:['the cook','a rival','your spymaster','a taster','a doctor'],

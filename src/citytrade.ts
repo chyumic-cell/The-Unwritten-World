@@ -17,7 +17,7 @@ import {mixIn} from './offices.ts';
 import {ensureGrowth} from './growth.ts';
 import {seas} from './sea.ts';
 import {learningOf} from './budgets.ts';
-import {atWar,besieging} from './war.ts';
+import {atWar,besieged} from './war.ts';
 export type Link={a:number;b:number;s:number;since:number;coin:number;moved:number;carry:number;ab?:number;ba?:number;kab?:number;kba?:number};
 const key=(a:number,b:number)=>a<b?a+'-'+b:b+'-'+a;
 
@@ -66,7 +66,7 @@ function terms(s:any,a:string,b:string){const g=s.sim.game;
  const shut=atWar(g,a,b)||sanctioned(g,a,b),x=rights(s,a,b),y=rights(s,b,a),free=!!(x.freeTrade||y.freeTrade),car=!!(x.carriers||y.carriers),pact=hasDeal(g,a,b),ra=free?0:customsOf(g,a),rb=free?0:customsOf(g,b);
  return {f:shut?0:(1-2*rb)*(car?1:.75)*(pact?1.5:1),customs:!free&&(ra>0||rb>0),carriers:car,same:false,pact,ra,rb,shut};}
 const SAME={f:1,customs:false,carriers:true,same:true,pact:false,ra:0,rb:0,shut:false};
-function besieged(s:any){const S=new Set<number>();for(const a of s.sim.game.war?.armies||[])if(besieging(s,a))S.add(a.at);return S;}
+
 // A seller's pull on a buyer: bigger, more learned, longer in the trade, and nearer.
 function pull(s:any,i:number,hops:number,years:number){const p=s.world.provinces[i];return Math.sqrt(Math.max(1,p.population))*(1+Math.min(20,years)/10)*(1+learningOf(s,i)/100)*(hops===1?1:.6);}
 const yearsIn=(s:any,i:number)=>Math.max(0,(s.sim.day-(s.sim.game.secSince?.[i]??s.sim.day))/360);

@@ -314,6 +314,7 @@ clockUi();refresh();realmUi.update();if(!opened)renderer.focus();showInspector(t
 if(opened){realmUi.fresh();showInspector(false);status(whereWereWe());}else if(inHurry()&&!state.world.settings.demo)setTimeout(()=>realmUi.quickFound(),30);
 else status('Ready. Choose a town on the map to rule.');
 // Explicit developer QA surface; observation and deterministic commands only.
+/* on a phone the boxes above take the top of the map: once they stand, your town goes to the middle of what is left */addEventListener('campaign-begun',()=>setTimeout(()=>{if(!document.body.classList.contains('phone'))return;const p=state.world.provinces.find((q:any)=>q.id===state.home);if(p){guide();renderer.centerOn(p.x,p.y);renderer.draw();}},60));
 const plainMiddle=renderer.middle;renderer.middle=()=>{if(!document.body.classList.contains('phone'))return plainMiddle();const o=openPart();return [(o.left+o.right)/2,(o.top+o.low)/2];};
 {const mp=$('mapPicker');const t=document.createElement('button');t.type='button';t.className='pickToggle';t.textContent='Map colours';t.setAttribute('aria-expanded','false');t.onclick=()=>{const on=mp.classList.toggle('open');t.textContent=on?'Map colours ×':'Map colours';t.setAttribute('aria-expanded',String(on));if(on&&document.body.classList.contains('phone')&&document.querySelector('.digestList'))(document.querySelector('.digestHead') as any)?.click();};mp.prepend(t);}
 // On a phone nothing can be hovered, so what each button does is written under it until the player turns that off.
