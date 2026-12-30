@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {generate} from '../src/world.ts';import {net,wideWater} from '../src/layout.ts';import {W} from '../src/core.ts';
+test('a pond never counts as water for a container port, the open sea does',()=>{let narrow=0,wide=0;for(const seed of ['p2','p4']){const w=generate({seed});for(const q of net(w).shores)if(q){const c=Math.round(q.y+q.dy*3)*W+Math.round(q.x+q.dx*3);if(q.wide)wide++;else{narrow++;if(w.height[c]<=0)assert(!wideWater(w.height,c));}}}assert(narrow>0&&wide>narrow);
+ const h=new Float32Array(360*240).fill(1);for(let i=0;i<50;i++)h[50*W+20+i]=0;assert(!wideWater(h,50*W+30));h.fill(0);assert(wideWater(h,50*W+30));});

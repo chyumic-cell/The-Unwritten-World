@@ -12,20 +12,23 @@ import {roadList} from './roads.ts';
 export type Node={x:number;y:number;town:number};
 export type Stretch={a:number;b:number;users:number[];pts:number[][]};
 export type Net={nodes:Node[];segs:Stretch[];ways:number;shores:(Shore|null)[]};
-export type Shore={x:number;y:number;dx:number;dy:number;far:number};
+export type Shore={x:number;y:number;dx:number;dy:number;far:number;/** a sea or a great lake, where big ships can turn; a pond gets a fishing pier at most */wide:boolean};
 export type Way={level:number;peak:number;pts:number[][];a:number;b:number};
 export type Roads={ways:Way[];nodes:Node[]};
 // Half the ground a road of each kind takes, in map units, seen close up.
 export const HALF=[0,.12,.23,.28,.32,.46,.7,.92];
 
+/** Is the water at this cell part of a body of at least `most` cells? */
+export function wideWater(h:ArrayLike<number>,c:number,most=400):boolean{const q=[c],seen=new Set(q);for(let t=0;t<q.length;t++){if(q.length>=most)return true;const u=q[t],x=u%W;for(const v of [x?u-1:-1,x<W-1?u+1:-1,u-W,u+W])if(v>=0&&v<W*H&&h[v]<=0&&!seen.has(v)){seen.add(v);q.push(v);}}return q.length>=most;}
 // The nearest open shore of a district to its town, and the way out to sea from there.
-function shoreOf(w:any,i:number,site:{x:number;y:number}):Shore|null{if(!seas(w).of[i]?.length)return null;const h=w.height,gr=ground(w);let best:Shore|null=null,score=1e9;
+function shoreOf(w:any,i:number,site:{x:number;y:number}):Shore|null{if(!seas(w).of[i]?.length)return null;const h=w.height,gr=ground(w);let best:Shore|null=null,score=1e9,at=0;
  for(const c of w.provinces[i].footprint){const x=c%W,y=c/W|0;if(x<4||y<4||x>W-5||y>H-5)continue;if(h[c-1]>0&&h[c+1]>0&&h[c-W]>0&&h[c+W]>0)continue;const far=Math.hypot(x-site.x,y-site.y);if(best&&far>=score)continue;
   let dx=0,dy=0;for(let b=-3;b<=3;b++)for(let a=-3;a<=3;a++)if(h[c+a+b*W]<=0){dx+=a;dy+=b;}const L=Math.hypot(dx,dy);if(L<8)continue;dx/=L;dy/=L;
   let open=true;for(let k=2;k<=6;k++){const X=Math.round(x+dx*k),Y=Math.round(y+dy*k);if(X<0||Y<0||X>=W||Y>=H||h[Y*W+X]>0){open=false;break;}}if(!open)continue;
   // a straight piece of coast is worth a longer road: sea in front of the whole quay, land behind it
   let bad=0;for(const a of [-3,-1.5,1.5,3])for(const d of [-2.5,2.5]){const X=clamp(Math.round(x+dx*d-dy*a),0,W-1),Y=clamp(Math.round(y+dy*d+dx*a),0,H-1);if((h[Y*W+X]>0)!==(d<0))bad++;}if(far+bad*1.6>=score)continue;score=far+bad*1.6;
-  let k=-1.5;while(k<3&&sample(gr,x+dx*k,y+dy*k)>0)k+=.1;best={x:x+dx*k,y:y+dy*k,dx,dy,far};}
+  let k=-1.5;while(k<3&&sample(gr,x+dx*k,y+dy*k)>0)k+=.1;best={x:x+dx*k,y:y+dy*k,dx,dy,far,wide:true};at=Math.round(y+dy*3)*W+Math.round(x+dx*3);}
+ if(best)best.wide=wideWater(h,at);
  return best;}
 
 const nets=new WeakMap<object,Net>();
@@ -75,7 +78,7 @@ const K=(a:number,b:number)=>a<b?a+'-'+b:b+'-'+a;
 // The roads that stand today: a stretch several ways share is as good as the best of them.
 export function roadsNow(s:any,N:Net):Roads{const w=s.world,g=s.sim?.game,L=new Int8Array(w.edges.length+w.provinces.length),B=new Int8Array(L.length);
  if(g){const id=new Map<string,number>(w.edges.map((e:any,i:number)=>[K(e.a,e.b),i]));for(const r of roadList(s)){const i=id.get(K(r.a,r.b));if(i!==undefined){L[i]=r.level;B[i]=r.peak;}}
-  w.provinces.forEach((_:any,i:number)=>{const q=N.shores[i];if(q){const big=g.sector?.[i]===3;if(big||q.far<=PIER_REACH)L[w.edges.length+i]=B[w.edges.length+i]=big?4:2;}});}
+  w.provinces.forEach((_:any,i:number)=>{const q=N.shores[i];if(q){const big=g.sector?.[i]===3&&q.wide;if(big||q.far<=PIER_REACH)L[w.edges.length+i]=B[w.edges.length+i]=big?4:2;}});}
  else w.edges.forEach((e:any,i:number)=>{if((e.a+e.b)%4===0)L[i]=B[i]=1;});
  const ways:Way[]=[];for(const q of N.segs){let l=0,b=0;for(const u of q.users){if(L[u]>l)l=L[u];if(B[u]>b)b=B[u];}if(b)ways.push({level:l,peak:b,pts:q.pts,a:q.a,b:q.b});}return {ways,nodes:N.nodes};}
 
@@ -100,7 +103,7 @@ export function* planSteps(s:any,N:Net,R:Roads):Generator<void,Plan,void>{const 
  const by=new Map<number,number[][]>();for(const r of R.ways){const half=HALF[r.peak];for(const [x,y] of r.pts){const c=Math.round(y)*W+Math.round(x),l=by.get(c);if(l)l.push([x,y,half]);else by.set(c,[[x,y,half]]);}}
  const ends=new Map<number,number[][][]>();for(const r of R.ways)for(const [k,p] of [[r.a,r.pts],[r.b,r.pts.slice().reverse()]] as [number,number[][]][]){const t=N.nodes[k].town;if(t>=0){const l=ends.get(t);if(l)l.push(p);else ends.set(t,[p]);}}
  const out:Plan={size,street,place:new Map(),towns:[],ports:[]};
- for(let i=0;i<w.provinces.length;i++){if(i%8===7)yield;const plots=L.own[i],q=N.shores[i],big=sector[i]===3,port=q&&(big||q.far<=PIER_REACH)?{big,q}:null,town:Town={streets:[],things:[],parks:[],shore:[]},S=town.streets;out.towns.push(town);out.ports.push(port);
+ for(let i=0;i<w.provinces.length;i++){if(i%8===7)yield;const plots=L.own[i],q=N.shores[i],big=sector[i]===3&&!!q?.wide,port=q&&(big||q.far<=PIER_REACH)?{big,q}:null,town:Town={streets:[],things:[],parks:[],shore:[]},S=town.streets;out.towns.push(town);out.ports.push(port);
   let seed=i*7919;const rnd=()=>hash(seed++,i,5);
   const land=(x:number,y:number,r:number)=>{for(const [a,b] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const X=Math.round(x+a),Y=Math.round(y+b);if(X<2||Y<2||X>=W-2||Y>=H-2)return false;const c=Y*W+X;if(h[c]<=.012||zones[c]!==i||river[c])return false;}return sample(gr,x+r,y+r)>.004&&sample(gr,x-r,y+r)>.004;};
   const roadNear=(x:number,y:number,r:number)=>{const X=Math.round(x),Y=Math.round(y);for(let b=-2;b<=2;b++)for(let a=-2;a<=2;a++)for(const p of by.get((Y+b)*W+X+a)||[])if((p[0]-x)**2+(p[1]-y)**2<(p[2]+r)**2)return true;return false;};
