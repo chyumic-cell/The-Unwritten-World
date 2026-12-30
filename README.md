@@ -48,4 +48,4 @@ Then open http://127.0.0.1:4173.
 
 `npm test` runs the checks. The source is in `src/`; `npm run build` turns it into `game/`, which is what the page loads, and the rules are written down in `SIMULATION_RULES.md`.
 
-All pictures are drawn by the game's own code. This is a work in progress.
+The menu picture is an image file; the map, the towns and the faces are drawn by the game's own code. This is a work in progress.

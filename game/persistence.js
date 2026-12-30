@@ -7,9 +7,11 @@ const types={Float32Array,Float64Array,Int32Array,Uint8Array};
 const packed=new WeakMap            ();
 const base64=(v    )=>{const bytes=new Uint8Array(v.buffer,v.byteOffset,v.byteLength);let s='';for(let i=0;i<bytes.length;i+=8190)s+=btoa(String.fromCharCode(...bytes.subarray(i,i+8190)));return s;};
 const typedText=(v    )=>`{"$typed":"${v.constructor.name}","data":"${base64(v)}"}`;
-// Typed arrays are taught how to be written only while a piece is being written: asking about every value is far slower.
-const TYPED=Object.getPrototypeOf(Uint8Array.prototype);
-const inner=(v    )                 =>{TYPED.toJSON=function(){return {$typed:this.constructor.name,data:base64(this)};};try{return JSON.stringify(v);}finally{delete TYPED.toJSON;}};
+// Typed arrays are written by a rule handed to this one call, so nothing the browser owns is changed. The rule is only used on
+// pieces that hold a typed array: asking about every value is far slower.
+const holds=(v    ,d=0)        =>{if(v===null||typeof v!=='object')return false;if(ArrayBuffer.isView(v))return true;if(d>12)return true;if(Array.isArray(v)){for(const x of v)if(x!==null&&typeof x==='object'&&holds(x,d+1))return true;return false;}for(const k in v){const x=v[k];if(x!==null&&typeof x==='object'&&holds(x,d+1))return true;}return false;};
+const rule=(_       ,v    )=>ArrayBuffer.isView(v)?{$typed:v.constructor.name,data:base64(v)}:v;
+const inner=(v    )                 =>holds(v)?JSON.stringify(v,rule):JSON.stringify(v);
 const landOf=(state    )=>{const w=state?.world;return new Set     (w?[w.height,w.rain,w.biome,w.zones,...(Array.isArray(w.fields)?w.fields:[])].filter(x=>ArrayBuffer.isView(x)):[]);};
 /** Packs a save piece by piece, pausing between pieces. Nothing in the world may change until it is done. */
 function* pieces(state    )                              {const land=landOf(state),out         =[];

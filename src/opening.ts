@@ -52,7 +52,7 @@ const now=(g:any,f:(n:any)=>void)=>f(g.notices[g.notices.length-1]);
 /** Once a month: the rival grows old, dies, falls or is beaten, and is never quite silent. */
 export function nemesisMonth(s:any){const w=s.world,g=s.sim.game,p=g.player;if(!p||p.over)return;tributesMonth(s);if(!p.nemesis){if(s.sim.day-(p.since||0)>=(g.firstNight?MONTH:YEAR*8))nextRival(s,playerRoot(w,g)!);return;}const pr=playerRoot(w,g)!,v:Nemesis=p.nemesis,day=s.sim.day;
  if(v.root===pr||!realm(w,v.root).length){const by=sovereign(w,v.cap);p.beaten=[...(p.beaten||[]),{name:v.name,day,by:by===pr?'you':realmName(w,g,by)}].slice(-8);
-  if(by===pr||v.root===pr){notify(g,s.sim,'first',v.cap,`You have beaten your rival. The country of ${v.name} is yours and nobody will dispute ${v.why} again. +8 stability everywhere.`);now(g,n=>n.urgent=true);for(const i of realm(w,pr))shift(g,i,(8));}
+  if(by===pr||v.root===pr){notify(g,s.sim,'first',v.cap,`You have beaten your rival. The country of ${v.name} is yours, and their claim to ${v.why} is settled for good. +8 stability everywhere.`);now(g,n=>n.urgent=true);for(const i of realm(w,pr))shift(g,i,(8));}
   else notify(g,s.sim,'rival',v.cap,`Your rival ${v.name} has fallen, and not to you: ${realmName(w,g,by)} holds the town now.`);
   nextRival(s,pr);return;}
  if(atWar(g,pr,v.root))g.tribute=(g.tribute||[]).filter((t:any)=>t.to!==v.root);/* whoever fights has stopped paying */

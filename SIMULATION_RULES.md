@@ -113,7 +113,7 @@ Where this section differs from the one above, this section is current.
 
 **Unrest.** A realm can lose a province to long unrest at most once in twenty years (was five).
 
-**Clock.** Speeds are .5, 1.5, 4 and 12 days a second. Skip ahead (N) runs until something needs the player, for at most a year.
+**Clock.** Speeds are .5, 1.5, 3 and 6 days a second. Skip ahead (N) runs until something needs the player, for at most a year.
 
 ## What you can see (session 7)
 
@@ -180,7 +180,7 @@ Great wars last longer the larger the empire (up to three times), hosts grow wit
 - Contracts last ten years. War or sanctions end them.
 
 ## Map views (src/styles.ts)
-- Satellite, Medieval, Modern, Digital. Each has its own colours, lettering, buildings and way to show every layer.
+- Satellite, Paper map, Modern, Digital. Each has its own colours, lettering, buildings and way to show every layer.
 
 ## Family history and claims by blood (src/kin.ts, src/people.ts)
 Every living person starts with real parents and grandparents (great-grandparents in ruling houses), all dead or old before Year 1, so siblings, cousins, uncles and nephews exist from the first day, some of them across borders. Parents are at least 18 years older. Heirs are taken from the ruler's real kin: children, grandchildren, siblings, nephews, cousins. Being related to another ruler gives a claim: strong enough on its own for close kin, and for more distant kin it makes forging a claim faster and safer. Close kin cannot marry. Only family living in your realm can be married off, and both must be 18.
@@ -561,3 +561,6 @@ Anything that happens to a town's stability is felt by a quarter at once (at lea
 
 ## Leagues and condemnation (src/leagues.ts)
 Four kinds: market, defence, one language, one faith. A country can be in one of each. Those who ask to come in need more than half of the members' votes; a member votes by its opinion, trade, pacts, kinship, fear of a big neighbour and the asker's record, and coin buys an undecided vote for a year. Members pay 1.5 to 4% of their taxes into a chest that helps members who are attacked, hungry or poor. A market league adds 3% to taxes for each other member (at most 9%); a league of language or faith adds up to 4 to stability where its people live and ends claims between members; a defence league calls its members when one is attacked, and those who refuse can be voted out. Attacking a fellow member puts a country out at once, as do sanctions inside a market league and laws against the league's own people. Leagues and countries whose people were wronged can condemn the player, at most once in three years: 2 to 14 stability in each town, most where those people live, for three months. The player can apologise and pay, silence them, or wait.
+
+## Plots: rumour and proof (src/governance.ts)
+A governor of yours with real power (55 or more), ambition (55 or more) and loyalty under 25 plots. What you hear is a rumour unless your Spymaster proves it: the chance is six tenths of their skill when it starts, then 15% of their skill each month. Now and then a rumour names somebody innocent. An inspection settles it either way. With proof a dismissal is 30% likelier to work and the other governors gain 3 loyalty; on a rumour alone they lose 4. A rumour is forgotten after two years.
