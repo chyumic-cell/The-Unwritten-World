@@ -14,7 +14,7 @@ import {resetStanding,crossBorder,citShare} from './citizens.js';
 import {dealRefusal,openDeal} from './trade.js';
 import {balance} from './evbalance.js';import {markFor,troubleOf,leaveMark,endTrouble,markWords,keepMemory,looksAway,         } from './marks.js';import {stir} from './throne.js';import {BUDGET_EVENTS} from './budgets.js';import {officialOf} from './governance.js';
                                                                                                                                                                                                                                                                                                                          
-                                                                            
+                                                                                             
 const TENETS                      ={Harvest:'blesses the fields: more grain each month',Charity:'feeds the poor: steadier stability',Trade:'honours honest dealing: a trickle of coin',Warrior:'prizes courage: armies fight harder',Scholar:'prizes learning: better administration'};
 const SYL=['ka','el','or','ta','shi','ven','du','ma','ri','os','an','ul','be','th','ia','no','sa','ze'];
 export const ensureFaith=(g    ,n       )=>{if(!g.faiths){g.faiths=[];g.faith=new Array(n).fill(-1);g.devout=new Array(n).fill(0);g.opin??={};g.bonds??=[];g.cool2??={};}return g;};
