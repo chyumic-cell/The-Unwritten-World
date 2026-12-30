@@ -210,7 +210,7 @@ export function warDay(s    ){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
    const A=list.filter(a=>a.owner===owners[x]),B=list.filter(a=>a.owner===owners[y]);if(!A.length||!B.length)continue;fought=true;battle(s,prov,A,B,r);}}
  // sieges and occupation
  for(const a of W.armies){const own=sovereign(w,a.at);if(own===a.owner||!atWar(g,a.owner,own)||a.path.length)continue;if(W.armies.some((b     )=>b.at===a.at&&atWar(g,b.owner,a.owner)))continue;
-  const pr=w.provinces[a.at];if(W.occ[a.at]===a.owner)continue;if(!a.siege&&g.player&&!g.player.over&&own===playerRoot(w,g)){notify(g,sim,'siege',a.at,`${a.name}, about ${(Math.round(a.str/50)*50).toLocaleString('en-US')} soldiers, has laid siege to your town of ${pr.name}.`);bigNotice(g);}a.siege+=Math.min(.12,a.str/Math.max(1,pr.population*2+2500))*armyWay(a).siege*wallsK(s,a.at)/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);
+  const pr=w.provinces[a.at];if(W.occ[a.at]===a.owner)continue;if(!a.siege&&g.player&&!g.player.over&&own===playerRoot(w,g)){notify(g,sim,'siege',a.at,`${a.name}, about ${(Math.round(a.str/50)*50).toLocaleString('en-US')} soldiers, has laid siege to your town of ${pr.name}.`);bigNotice(g);}a.siege+=siegePace(s,a,a.at);
   if(a.siege>=8){W.occ[a.at]=a.owner;(W.annex??=[]).push({p:a.at,o:a.owner});a.siege=0;wear(g,a.at,10);const wr=warOf(g,a.owner,own);if(wr){wr.gain=sim.day;wr.score+=(wr.a===a.owner?1:-1)*(capitalOf(w,g,own)===a.at?40:18);}
    shift(g,a.at,-(15));addEvent(sim,sim.day,'siege',a.at,a.cmd>0?[a.cmd]:[],`${a.name} took ${pr.name} after a siege.`);
    for(const rr of [a.owner,own])if(g.player&&!g.player.over&&rr===playerRoot(w,g)){notify(g,sim,'siege',a.at,rr===own?`${a.name} took your town of ${pr.name} after a siege.`:`${a.name} took ${pr.name} after a siege.`);if(rr===own)bigNotice(g);}}}
@@ -433,11 +433,15 @@ export function musterHost(s    ,to       ,share       ){const w=s.world,g=s.sim
  if(!k)throw Error(why||'No town can raise 20 more soldiers right now.');return {soldiers:n,armies:k,short:why};}
 export function sendHome(s    ){const g=s.sim.game,w=s.world,rt=playerRoot(w,g) ;if(atWarAny(g,rt))throw Error('You are still at war.');let n=0;for(const a of [...ensureWar(g).armies])if(a.owner===rt){n+=a.str;disband(s,a.id,true);}if(!n)throw Error('You have no armies.');return n;}
 // Where an army stands in taking the town it is in: how far on (0 to 1), how many days are left, or why nothing is happening.
+/** How much of a siege (it takes 8) this army gets done in a day at a town: numbers, skill, the town's defences. */
+export function siegePace(s    ,a     ,at       )       {const w=s.world,g=s.sim.game;return Math.min(.12,a.str/Math.max(1,w.provinces[at].population*2+2500))*armyWay(a).siege*wallsK(s,at)/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);}
+/** Days a fresh siege of this town would take the army, or null where there is nothing to besiege. */
+export function siegeDays(s    ,id       ,at       )            {const g=s.sim.game,W=ensureWar(g),a=W.armies.find((x     )=>x.id===id);if(!a||W.occ[at]===a.owner||!atWar(g,a.owner,sovereign(s.world,at)))return null;return Math.max(1,Math.ceil(8/Math.max(siegePace(s,a,at),1e-6)));}
 export function siegeView(s    ,a     )                                                                                   {const w=s.world,g=s.sim.game,W=ensureWar(g),own=sovereign(w,a.at),none=(why       ,state                 ='none')=>({state,why,pct:0,days:0,perDay:0});
  if(a.path.length)return none('It is marching. A siege starts when it stops in an enemy town.');
  if(own===a.owner)return none('It stands in your own land.');
  if(!atWar(g,a.owner,own))return none(`You are not at war with ${realmName(w,g,own)}'s country, so there is nothing to besiege.`);
  if(W.occ[a.at]===a.owner)return none('You already hold this town.');
  if(W.armies.some((b     )=>b.at===a.at&&atWar(g,b.owner,a.owner)))return none('An enemy army is here. The siege waits until one side wins the battle.','blocked');
- const pr=w.provinces[a.at],perDay=Math.min(.12,a.str/Math.max(1,pr.population*2+2500))*armyWay(a).siege/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);
+ const perDay=siegePace(s,a,a.at);
  return {state:'running',why:'',pct:Math.min(1,a.siege/8),days:Math.max(1,Math.ceil((8-a.siege)/Math.max(perDay,1e-6))),perDay};}
