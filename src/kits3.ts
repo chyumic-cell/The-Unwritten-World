@@ -34,7 +34,7 @@ export const KITS3:Kit[]=[
  B:['He has a ring that looks genuine','Many people believe him','He knows things only a few know','He drinks a good deal','He is very charming','He seems frightened','He has a scar that matches','His story keeps changing'],
  C:['an old servant','a government doctor','an aged aunt','a captain who knew the original','a clerk with the records'],
  D:['An old woman wept when she saw him.','The government laid a trap for him.','He passed every test but one.','The ring was valued by a jeweller.'],
- o:[['Test him with questions','Fair and slow.','c-.01 s1','cautious','The examiners asked {a} three questions, and {c} added a fourth.'],['Welcome him to the capital','A risk.','s2 c-.02','bold','The visitor was welcomed as {a} and {c} stood beside him.',[.3,'s-5 c-.03','He turned out to be a swindler.']],['Throw him out','Quick.','s-1','harsh','He was thrown out of {p}, and {c} followed him.']],
+ o:[['Test him with questions','Fair and slow.','c-.01 s1','cautious','The examiners asked {a} three questions, and {c} added a fourth.'],['Welcome him to your house','A risk.','s2 c-.02','bold','The visitor was welcomed as {a} and {c} stood beside him.',[.3,'s-5 c-.03','He turned out to be a swindler.']],['Throw him out','Quick.','s-1','harsh','He was thrown out of {p}, and {c} followed him.']],
  f:['Find him a post','Expose him','Ignore it']},
 {id:'ferryaccident',cat:'Land',w:.12,t:'A ferry carrying {a} capsized near {p}. {b}.',
  A:['market women','pilgrims','a wedding party','soldiers on leave','children going to school','wool merchants','a troupe of players','harvest workers'],

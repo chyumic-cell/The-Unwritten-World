@@ -5,7 +5,7 @@ import {eventRate,hush,tickPlay,mayNew,mayGoOn,eventCame,RANDOM_GAP,STORY_GAP,ST
 // Plays at so many days a second and notes, in seconds of play, when each random event came.
 function play(seed,perSecond,minutes,young=true){const w=generate({seed,count:100}),s={world:w};s.sim=initSim(w,15);const g=s.sim.game=initGame(w,s.sim);startCampaign(s,5,{lead:'dynasty',succ:'eldest',defense:'levy'});
  const at=[],seen=new Set(),random=d=>d.kind==='event'&&!['warOnYou','pactCall','newSubjects','coupleHome'].includes(d.evId);
- for(let t=0;t<minutes*60&&!g.player.over;t+=5){g.thrones=[];/* this measures pace: a claimant nobody answers would end the campaign first */tickPlay(g,5,young);const due=(g.chains||[]).map(q=>q.id);advanceGame(s,perSecond*5);
+ for(let t=0;t<minutes*60&&!g.player.over;t+=5){g.stab[g.player.prov]=Math.max(40,g.stab[g.player.prov]);/* and so would a revolt */g.thrones=[];/* this measures pace: a claimant nobody answers would end the campaign first */tickPlay(g,5,young);const due=(g.chains||[]).map(q=>q.id);advanceGame(s,perSecond*5);
   for(const d of g.decisions.filter(d=>random(d)&&!seen.has(d.id))){seen.add(d.id);at.push({t:t+5,saga:!!d.saga||due.includes(d.evId)/* what an earlier answer set in motion goes on sooner */});}
   for(const d of openDecisions(g))try{resolve(s,d.id,d.options.at(-1).key);}catch{}}
  return {s,at};}

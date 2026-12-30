@@ -160,6 +160,10 @@ export function reclaim(s:any,p:number){if(!lostConquests(s).includes(p))throw E
  shift(g,p,-(20));delete ensureWar(g).occ[p];const t=`${s.world.provinces[p].name} is yours: you took it by siege.`;addEvent(s.sim,s.sim.day,'siege',p,[],t);return t;}
 /* a siege is real only while the army stands in a town of a realm it is at war with: a counter left over from a war that has
    ended, or a town that has since become the army's own, besieges nothing */
+/** Every town with an enemy army round it. */
+export function besieged(s:any):Set<number>{const S=new Set<number>();for(const a of s.sim.game.war?.armies||[])if(besieging(s,a))S.add(a.at);return S;}
+/** A town with less than a week of food left does not hold out for long. */
+export const starvingK=(s:any,at:number)=>s.sim.game.food[at]<s.world.provinces[at].population*.25?1.5:1;
 export function besieging(s:any,a:any){if(!(a.siege>0))return false;const o=sovereign(s.world,a.at);return o!==a.owner&&atWar(s.sim.game,a.owner,o);}
 export function makePeace(s:any,warId:number,why='peace'){const W=ensureWar(s.sim.game),wr=W.wars.find((x:any)=>x.id===warId);if(!wr||!wr.open)throw Error('No such war');for(const x of W.armies)if((x.owner===wr.a||x.owner===wr.b)&&x.siege>0)x.siege=0;note('peace',{a:wr.a,b:wr.b,why,score:wr.score,months:Math.round((s.sim.day-wr.start)/30),great:!!wr.great});
  /* the war a campaign begins with cannot end it: whoever loses that one pays, and lives to try again */if(wr.first&&wr.score>0&&g0(s)&&wr.b===playerRoot(s.world,s.sim.game)&&realm(s.world,wr.b).length===1){const G=s.sim.game,home=G.player.prov;wr.open=false;wr.end=s.sim.day;for(const p of Object.keys(W.occ))if(Number(p)===home)delete W.occ[p];const due=Math.max(60,Math.round(s.world.provinces[home].population*.03/10)*10);kneel(s,wr.a,due);for(const a of [...W.armies])if(!atWarAny(G,a.owner)&&(a.owner===wr.a&&sovereign(s.world,a.at)!==wr.a||a.owner===wr.b&&a.at!==home))disband(s,a.id,true);const t=`You lost the war. ${realmName(s.world,G,wr.a)} lets you stay in charge, under them: ${due.toLocaleString('en-US')} coin a year for twenty years. Declare war on them when you are ready to be free.`;addEvent(s.sim,s.sim.day,'peace',home,[],t);notify(G,s.sim,'war',home,t);G.notices[G.notices.length-1].urgent=true;return t;}
@@ -227,7 +231,7 @@ export function warDay(s:any){const W=s.sim.game.war;if(!W||(!W.armies.length&&!
   seatNews(s); // whoever holds the town a country is named after has a claim on all of it
   if(won)g.player.infamy=(g.player.infamy||0)+Math.round(6*(wr.joint?.5:1));
   const t=`${s.world.provinces[q.p].name} now belongs to ${realmName(s.world,g,sovereign(s.world,q.p))}: the siege is won and the town is held.`;addEvent(sim,sim.day,'siege',q.p,[],t);
-  for(const rr of [q.o,own])if(rr===you&&!g.player.over){notify(g,sim,'siege',q.p,rr===own?`You have lost ${s.world.provinces[q.p].name}: ${t}`:spoils(s,q.p));if(rr===own)bigNotice(g);}}
+  for(const rr of [q.o,own])if(rr===you&&!g.player.over){notify(g,sim,'siege',q.p,rr===own?`You have lost ${s.world.provinces[q.p].name}. It now belongs to ${realmName(s.world,g,sovereign(s.world,q.p))}.`:spoils(s,q.p));if(rr===own)bigNotice(g);}}
  W.annex=[];
  if(sim.day%MONTH===0){tally(s,'other');upkeep(s);tally(s,'army');}}
 const menIn=(L:Army[])=>L.reduce((t,a)=>t+a.str,0);
@@ -265,7 +269,7 @@ function battle(s:any,prov:number,A:Army[],B:Army[],r:()=>number){const w=s.worl
  const wr=warOf(g,A[0].owner,B[0].owner);if(wr){if(wr.a===A[0].owner)wr.battlesA=(wr.battlesA||0)+1;else wr.battlesB=(wr.battlesB||0)+1;wr.score+=(aWins===(wr.a===A[0].owner)?1:-1)*(8+Math.round(10*ratio));}
  const WN=W2[0].name,LN=L2[0].name;W.battles.push({day:sim.day,prov,winner:W2[0].owner,loser:L2[0].owner,dead});cheered(s,W2[0].owner,L2[0].owner,2,false);
  const text=`${WN} defeated ${LN} at ${pr.name}; ${dead} soldiers fell. ${vW.win} ${vL.lose}`;addEvent(sim,sim.day,'battle',prov,[],text);
- for(const rr of new Set([A[0].owner,B[0].owner]))if(g.player&&!g.player.over&&rr===playerRoot(w,g)){const mineA=rr===A[0].owner,lost=(mineA?ft.da:ft.db)||0,won=aWins===mineA,E=reason(aWins);notify(g,sim,'battle',prov,`${won?'You won':'You lost'} at ${pr.name}. ${lost} of your soldiers fell, and ${(mineA?ft.db:ft.da)||0} of theirs. ${E.replace('The winner had',won?'You had':'They had').replace('its own ground',won?'your own ground':'their own ground').replace('suits it',won?'suits you':'suits them')}`);}}
+ for(const rr of new Set([A[0].owner,B[0].owner]))if(g.player&&!g.player.over&&rr===playerRoot(w,g)){const mineA=rr===A[0].owner,lost=(mineA?ft.da:ft.db)||0,won=aWins===mineA,E=reason(aWins);notify(g,sim,'battle',prov,`${won?'You won':'You lost'} at ${pr.name}. ${lost} of your soldiers fell, and ${(mineA?ft.db:ft.da)||0} of theirs. ${E.replace('The winner had',won?'You had':'They had').replace('its own ground',won?'your own ground':'their own ground').replace('suits it',won?'suits you':'suits them')}`);if(broken.some(a=>a.owner===rr))bigNotice(g);/* losing a whole army is not a line in the corner */}}
 function upkeep(s:any){for(const a of ensureWar(s.sim.game).armies as any[])if(a.lift&&s.sim.day-a.rallyAt>=MONTH){a.morale=clamp(a.morale-a.lift-8,0,100);delete a.lift;}
  /* Desertion. Below 65 morale soldiers start slipping away, a few at first and more as spirit sinks: about 1 in 100 a month
     at 50, 8 at 30, 30 at 10, half at 0. An army that has stood at 0 for two months is gone: the last of them walk home. */
@@ -434,7 +438,7 @@ export function musterHost(s:any,to:number,share:number){const w=s.world,g=s.sim
 export function sendHome(s:any){const g=s.sim.game,w=s.world,rt=playerRoot(w,g)!;if(atWarAny(g,rt))throw Error('You are still at war.');let n=0;for(const a of [...ensureWar(g).armies])if(a.owner===rt){n+=a.str;disband(s,a.id,true);}if(!n)throw Error('You have no armies.');return n;}
 // Where an army stands in taking the town it is in: how far on (0 to 1), how many days are left, or why nothing is happening.
 /** How much of a siege (it takes 8) this army gets done in a day at a town: numbers, skill, the town's defences. */
-export function siegePace(s:any,a:Army,at:number):number{const w=s.world,g=s.sim.game;return Math.min(.12,a.str/Math.max(1,w.provinces[at].population*2+2500))*armyWay(a).siege*wallsK(s,at)/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);}
+export function siegePace(s:any,a:Army,at:number):number{const w=s.world,g=s.sim.game;return Math.min(.12,a.str/Math.max(1,w.provinces[at].population*2+2500))*armyWay(a).siege*wallsK(s,at)*starvingK(s,at)/(g.player&&!g.player.over&&a.owner===playerRoot(w,g)?defiance(s).all:1);}
 /** Days a fresh siege of this town would take the army, or null where there is nothing to besiege. */
 export function siegeDays(s:any,id:number,at:number):number|null{const g=s.sim.game,W=ensureWar(g),a=W.armies.find((x:Army)=>x.id===id);if(!a||W.occ[at]===a.owner||!atWar(g,a.owner,sovereign(s.world,at)))return null;return Math.max(1,Math.ceil(8/Math.max(siegePace(s,a,at),1e-6)));}
 export function siegeView(s:any,a:Army):{state:'none'|'blocked'|'running';why:string;pct:number;days:number;perDay:number}{const w=s.world,g=s.sim.game,W=ensureWar(g),own=sovereign(w,a.at),none=(why:string,state:'none'|'blocked'='none')=>({state,why,pct:0,days:0,perDay:0});
