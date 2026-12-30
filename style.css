@@ -106,7 +106,7 @@ aside#realm{top:150px;right:300px;bottom:auto;width:330px;max-height:calc(100vh 
 .warbar{height:8px;background:#7a2d35;border-radius:4px;margin:6px 0;overflow:hidden}
 .warbar i{display:block;height:100%;background:#4fa88a}
 
-#realmBody button.gold{display:block;margin:10px 0}#realmBody .row button.gold{margin:0}:where(#realmBody,#inspector,#decisionPop,.askbox) :where(a){color:#e6c98f}.official .row{display:flex;flex-wrap:wrap;gap:6px}
+#realmBody button.gold{display:block;margin:10px 0}#realmBody .row button.gold{margin:0}:where(#realmBody,#inspector,#decisionPop,#bigNews,#guide,#armyCard,#me,#chronicle,.askbox) :where(a){color:#e6c98f}.official .row{display:flex;flex-wrap:wrap;gap:6px}
 #realmBody select{max-width:100%}
 .askveil{position:fixed;inset:0;background:rgba(5,12,16,.55);z-index:9000;display:flex;align-items:center;justify-content:center}
 .askbox{width:min(420px,90vw);background:rgba(16,30,38,.97);border:1px solid rgba(214,182,110,.5);border-radius:10px;padding:16px 18px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
@@ -145,7 +145,7 @@ button.opt{display:block;width:100%;text-align:left;margin:5px 0;padding:8px 10p
 .borderKey .region{background:radial-gradient(circle,#e9dcc0 1.6px,transparent 1.9px) 0 0/7px 4px}.borderKey .local{background:radial-gradient(circle,#b9ad95 .8px,transparent 1.2px) 0 0/5px 4px}.borderKey .yours,.borderKey .atwar{height:6px;background:linear-gradient(#468ceb 0 33%,#100e0c 33% 67%,#468ceb 67%)}.borderKey .atwar{background:linear-gradient(#d63a30 0 33%,#100e0c 33% 67%,#d63a30 67%)}
 .compass{top:150px;right:20px}@media(max-width:700px){.compass{display:none}}
 
-.good{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;border:1px solid #0008;vertical-align:-1px}
+i.good{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;border:1px solid #0008;vertical-align:-1px}
 #mapText{font-size:13px;opacity:.85;min-height:3em}
 .preview{display:flex;gap:14px;align-items:flex-start;margin:8px 0 14px}.preview canvas{width:300px;max-width:60%;border-radius:6px;border:1px solid var(--line)}.preview div{display:grid;gap:10px}
 
@@ -531,3 +531,5 @@ body:not(.phone):has(#realm:not([hidden])) #guide{width:min(430px,calc(100vw - 3
 /* A question waits beside the open panel, not on top of it, so that you can look things up before you answer. */
 @media(min-width:1200px){body:not(.phone):has(#realm:not([hidden])) #decisionPop{left:16px;transform:none;top:146px;width:min(430px,calc(100vw - 334px - min(596px,100vw - 660px)))}}
 body.askOpen:not(.phone) #guide{display:none}
+/* news on a computer stands in the right-hand column: beside an open menu, above the small map */
+body:not(.phone) #floaters:not(#_){width:272px;right:16px;bottom:136px}

@@ -14,11 +14,11 @@ import {knows} from './sight.ts';
 import {blocked,yearlyIncome} from './trade.ts';
 import {neighboursOfRealm,ensureWar,atWar} from './war.ts';
 import {opinion,addOpinion} from './events.ts';
-export type Luxury='Salt'|'Coffee'|'Spices'|'Furs'|'Wine'|'Gems'|'Dyes'|'Silk'|'Amber'|'Incense';
+export type Luxury='Salt'|'Coffee'|'Spices'|'Leather'|'Wine'|'Gems'|'Dyes'|'Silk'|'Amber'|'Incense';
 // biome numbers: 0 grass 1 forest 2 desert 3 highland 4 ice 5 tundra 6 taiga 7 steppe 8 badlands 9 jungle 10 savanna 11 marsh
-const HOME:Record<Luxury,number[]>={Salt:[2,7,8,11],Coffee:[9,10,3],Spices:[9,11,10],Furs:[5,6,4],Wine:[0,7,10],Gems:[3,8,4],Dyes:[1,11,0],Silk:[0,1],Amber:[6,1,5],Incense:[2,8,10]};
+const HOME:Record<Luxury,number[]>={Salt:[2,7,8,11],Coffee:[9,10,3],Spices:[9,11,10],Leather:[5,6,4],Wine:[0,7,10],Gems:[3,8,4],Dyes:[1,11,0],Silk:[0,1],Amber:[6,1,5],Incense:[2,8,10]};
 export const LUXURIES=Object.keys(HOME) as Luxury[];
-export const COLOURS:Record<string,string>={Iron:'#9fb0bd',Fuel:'#e08a2e',Salt:'#f0ede4',Coffee:'#8a5a34',Spices:'#d8542f',Furs:'#a9835c',Wine:'#9c3a5c',Gems:'#5fc6d8',Dyes:'#6f6ad0',Silk:'#e6b7cf',Amber:'#f0b43a',Incense:'#b7a07a'};
+export const COLOURS:Record<string,string>={Iron:'#9fb0bd',Fuel:'#e08a2e',Salt:'#f0ede4',Coffee:'#8a5a34',Spices:'#d8542f',Leather:'#a9835c',Wine:'#9c3a5c',Gems:'#5fc6d8',Dyes:'#6f6ad0',Silk:'#e6b7cf',Amber:'#f0b43a',Incense:'#b7a07a'};
 const FUEL_ODDS:Record<number,number>={2:.3,11:.28,5:.24,7:.2,8:.18,10:.12,6:.12,4:.12,0:.07,1:.05,9:.08,3:.02};
 export type Deposit={iron:number;fuel:number;lux:Luxury|null;units:number};
 const memo=new WeakMap<object,Deposit[]>();
