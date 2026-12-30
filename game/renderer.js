@@ -1,4 +1,4 @@
-import {openOf} from './desk.js';
+import {groupHosts} from './symbols.js';import {openOf} from './desk.js';
 import {drawSiege} from './siegefx.js';
 import {faithPaint} from './faith.js';
 import {activeRoutes,shipment} from './commerce.js';import {SECTOR_COLOURS} from './citytrade.js';
@@ -411,7 +411,7 @@ export class Renderer{
   {c.save();c.strokeStyle='rgba(226,238,240,.42)';c.lineWidth=1.6;c.setLineDash([3,7]);c.lineCap='round';for(const l of seaLanes(w)){if(this.sight&&(!this.sight.lv[l.a]||!this.sight.lv[l.b]))continue;const A=w.provinces[l.a],B=w.provinces[l.b];for(const kc of copies){const o=kc*W*3*this.scale,[x0,y0]=this.screen(A.x,A.y),[x1,y1]=this.screen(A.x+wdx(B.x-A.x),A.y+wdy(B.y-A.y)),bend=Math.hypot(x1-x0,y1-y0)*.12;if(Math.max(x0,x1)+o<0||Math.min(x0,x1)+o>width||Math.max(y0,y1)<0||Math.min(y0,y1)-bend>height)continue;c.beginPath();c.moveTo(x0+o,y0);c.quadraticCurveTo((x0+x1)/2+o,(y0+y1)/2-bend,x1+o,y1);c.stroke();}}c.restore();}
   if(this.route){c.save();for(const kc of copies){let lx=NaN,ly=NaN;const pts=[this.route.from,...this.route.path].map((i       )=>{const p=siteOf(w,w.provinces[i]);lx=isNaN(lx)?p.x:lx+wdx(p.x-lx);ly=isNaN(ly)?p.y:ly+wdy(p.y-ly);const [x0,y0]=this.screen(lx,ly);return [x0+kc*W*3*this.scale,y0];});c.strokeStyle='rgba(8,20,26,.8)';c.lineWidth=6;c.lineCap='round';c.lineJoin='round';c.beginPath();pts.forEach((q         ,k       )=>k?c.lineTo(q[0],q[1]):c.moveTo(q[0],q[1]));c.stroke();c.strokeStyle='#f2c14e';c.lineWidth=3;c.setLineDash([9,6]);c.stroke();c.setLineDash([]);const e=pts[pts.length-1];c.fillStyle='#f2c14e';c.beginPath();c.arc(e[0],e[1],6,0,7);c.fill();}c.restore();}
   const ORDER=['seat','army','battle','siege','raid','decision','unrest','hunger','envoy','marshal','steward','spymaster','scholar','spy'],MIN=new Set(Object.keys(SEATS)),wide=this.state.view.mode==='Ministries',words=cell>=6.5||wide;
-  const by=new Map              ();for(const m of this.markers){if(m.kind==='army')continue;if(wide&&!MIN.has(m.kind)&&m.kind!=='seat'&&m.kind!=='spy')continue;if(sparse&&!m.sign&&!['seat','army','battle'].includes(m.kind))continue;if(!by.has(m.prov))by.set(m.prov,[]);by.get(m.prov) .push(m);}
+  const by=new Map              ();for(const m of this.markers){if(m.kind==='army')continue;if(wide&&!MIN.has(m.kind)&&m.kind!=='seat'&&m.kind!=='spy')continue;if(sparse&&(!m.sign||MIN.has(m.kind)&&!wide)&&!['seat','army','battle'].includes(m.kind))continue;/* from far away everyday work is not drawn */if(!by.has(m.prov))by.set(m.prov,[]);by.get(m.prov) .push(m);}
   const disc=(m    ,x       ,y       ,r       ,on    =c)=>{const c=on;c.save();c.fillStyle='#14202a';c.strokeStyle=m.color;c.lineWidth=2;c.beginPath();c.arc(x,y,r,0,7);c.fill();c.stroke();c.translate(x,y);c.scale(r/11,r/11);this.glyph(c,m.kind,m.color);c.restore();};
   for(const [i,all] of by)for(const kc of copies){const p=siteOf(w,w.provinces[i]),[x0,y0]=this.screen(p.x,p.y),x=x0+kc*W*3*this.scale;if(x<-40||y0<-60||x>width+40||y0>height+40)continue;
    all.sort((a    ,b    )=>ORDER.indexOf(a.kind)-ORDER.indexOf(b.kind));
@@ -437,7 +437,7 @@ export class Renderer{
  // Armies as soldiers on the ground beside their town, or walking the road to the next one. A few figures stand for the
  // host, drawn in its people's way of war, with the true number under them. Positions ease, so a march is a walk.
  drawHosts(c                         ,width       ,height       ,copies         ,sizeK       ,R       ,sparse        ,boxes      ){const w=this.state.world,now=performance.now()/1000,per=new Map               (),u=clamp(28*sizeK,22,36)*(sparse?.7:1),k3=3*this.scale,seen=new Set        ();let moving=false;
-  const clash=new Map                                                 ();const hosts=this.markers.filter((m    )=>m.kind==='army').sort((a    ,b    )=>(a.to!==undefined?1:0)-(b.to!==undefined?1:0));
+  const clash=new Map                                                 ();const all0=this.markers.filter((m    )=>m.kind==='army'),hosts=(sparse?groupHosts(all0,(m    )=>{const p=siteOf(w,w.provinces[m.prov]);return this.screen(p.x,p.y)                   ;},46,this.selArmy):all0).sort((a    ,b    )=>(a.to!==undefined?1:0)-(b.to!==undefined?1:0));
   for(const m of hosts){const k=m.to===undefined?(per.get(m.prov)||0):0;if(m.to===undefined)per.set(m.prov,k+1);seen.add(m.armyId);
    const A=siteOf(w,w.provinces[m.prov]);let wx=A.x,wy=A.y,dir=m.dir??1;if(m.fighting&&m.to===undefined)dir=k%2?-1:1; // in a battle the hosts stand facing each other
    if(m.to!==undefined){const B=siteOf(w,w.provinces[m.to]),bx=wdx(B.x-A.x),by=wdy(B.y-A.y);wx=A.x+bx*m.prog;wy=A.y+by*m.prog;dir=bx>=0?1:-1; // across a joined edge, the short way

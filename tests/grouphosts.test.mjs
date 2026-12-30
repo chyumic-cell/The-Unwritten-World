@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {groupHosts} from '../src/symbols.ts';
+test('from far away your armies side by side are one piece with every soldier counted; the rest stay themselves',()=>{const A=(id,x,o={})=>({armyId:id,x,str:60,count:60,mine:true,...o}),L=[A(1,0),A(2,10),A(3,300),A(4,5,{fighting:true}),A(5,5,{to:3}),A(6,5,{mine:false}),A(7,5)],before=JSON.stringify(L),r=groupHosts(L,m=>[m.x,0],46,7);
+ assert.equal(r.length,6);const g=r.find(m=>m.group);assert.equal(g.str,120);assert.equal(g.count,120);assert.equal(r.reduce((t,m)=>t+m.str,0),420);for(const k of [3,4,5,6,7])assert(r.some(m=>m.armyId===k&&!m.group));assert.equal(JSON.stringify(L),before);});
