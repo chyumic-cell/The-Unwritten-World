@@ -2,7 +2,7 @@
 // Nothing here is free. Rule everyone yourself and work piles up: coin goes uncollected and people grow restless.
 // Add a level and that ends, but its officials keep a cut and their governors gather power of their own.
 // Hold them loosely and the land is content but governors grow; hold them tightly and coin comes in but people resent it.
-import {setCalm,shift} from './calm.ts';import {openOf} from './desk.ts';
+import {controlOf,gripFor,mayorsTax,reachOf} from './control.ts';import {setCalm,shift} from './calm.ts';import {openOf} from './desk.ts';
 import {subjectHope,townLaw,aiCitLaw,citShare,carryStanding,resetStanding,citizensYear,citLaw,setCitLaw,citDraft,setCitDraft,citPrune} from './citizens.ts';import {loyaltyWhy} from './council.ts';import {farness,minority} from './capital.ts';
 import {clamp,rng} from './core.ts';
 import {YEAR,MONTH,addEvent,elect,age,TRAITS,adjacency} from './sim.ts';
@@ -198,4 +198,13 @@ export function toWatch(s:any,most=5):Watch[]{const w=s.world,g=s.sim.game,rt=pl
  for(const v of governors(w,g,rt))if(!v.crown&&v.sway>=40)add(v.seat,leaderView(s,v.seat),v.sway>=80?`about to leave with ${v.provs.length} towns (power ${Math.round(v.sway)} of 100)`:`keeps back taxes (power ${Math.round(v.sway)} of 100)`,v.sway);
  for(const i of realm(w,rt)){if(i===cap)continue;const x:any=leaderView(s,i);if(!x.id||by.get(x.id)?.i!==undefined&&by.get(x.id)!.i!==i)continue;if(x.thinks&&x.thinks.v<30)add(i,x,`hostile to you (${Math.round(x.thinks.v)} of 100)`,60-x.thinks.v);if(x.corrupt>=7)add(i,x,`steals (corruption ${x.corrupt} of 10)`,x.corrupt*4);}
  return [...by.values()].sort((a,b)=>b.bad-a.bad||a.i-b.i).slice(0,most);}
+// What a new notch of control would change, before the ruler commits to it. The figures are the ones the rules use.
+export function controlPreview(s:any,rt:string,n:number):{t:string;good:boolean|null}[]{const w=s.world,g=s.sim.game,now=controlOf(g,rt),out:{t:string;good:boolean|null}[]=[],d=n-now;if(!d)return out;const a=GRIP[gripOf(g,rt)],b=GRIP[gripFor(n) as Grip],dec=isDecree(g,rt);
+ const once=-(d>0?d*1.2:d*.5),stays=b.calm-a.calm-(n===10?5:0)+(dec?5:0),coin=Math.round((b.coin/a.coin-1)*100),sg=(x:number)=>(x>0?'+':'−')+Math.abs(Math.round(x*10)/10);
+ if(coin)out.push({t:`${sg(coin)}% coin from every town`,good:coin>0});if(stays)out.push({t:`${sg(stays)} stability in every town for as long as you rule this way`,good:stays>0});out.push({t:`${sg(once)} stability in every town from the change itself`,good:once>0});
+ if(d>0)out.push({t:`Every mayor and governor likes you less (−${d*2} loyalty)`,good:false});if(b.sway!==a.sway)out.push(b.sway<a.sway?{t:b.sway<0?'Governors lose power over time':'Governors gain power more slowly',good:true}:{t:b.sway>.2?'Governors gain power quickly':'Governors slowly gain power',good:false});
+ if(b.desk!==a.desk)out.push({t:`You can handle ${b.desk} people directly instead of ${a.desk}`,good:b.desk>a.desk});
+ if(mayorsTax(n)!==mayorsTax(now))out.push(mayorsTax(n)?{t:'Mayors set their own towns\' taxes and services',good:null}:{t:'You set taxes and services, and mayors only tweak them',good:null});
+ if(n===10)out.push({t:'You name every governor and mayor',good:null});else if(dec)out.push({t:'You no longer name governors and mayors',good:null});
+ const L=levelsNow(w,rt),r0=reachOf(now,L),r1=reachOf(n,L);if(L&&r0!==r1&&n<10&&now<10)out.push({t:r1>r0?'Your word reaches further down: '+(r1>=L?'to every division':'one level more'):'Your word reaches less far down: '+(r1?'not to the smaller divisions':'only the country as a whole'),good:null});return out;}
 export function validateOffices(w:any,g:any){const e:string[]=[];if(g.sway&&(g.sway.length!==w.provinces.length||g.sway.some((x:number)=>!(x>=0&&x<=100))))e.push('governor power out of range');for(const k in g.grip||{})if(!GRIP[g.grip[k] as Grip])e.push('unknown grip '+g.grip[k]);return e;}

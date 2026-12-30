@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {generate} from '../src/world.ts';import {initSim,validateSim} from '../src/sim.ts';
 import {initGame,startCampaign,playerRoot,capitalOf,realm,joinRealms,advanceGame,validateGame,sovereign} from '../src/game.ts';
 import {neighboursOfRealm} from '../src/war.ts';import {divide} from '../src/offices.ts';
-import {controlOf,setControl,reachOf,bossesOf,aiControl} from '../src/control.ts';
+import {controlPreview,officeEffects} from '../src/offices.ts';import {controlOf,setControl,reachOf,bossesOf,aiControl} from '../src/control.ts';
 import {ensureBudgets,setBudget,clearPlace,flowOf,placesFor,aiBudget,leanOf,budgetsMonth,SKEYS} from '../src/budgets.ts';
 function big(seed='ctl'){const s={world:generate({seed,count:100})};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});
  const rt=()=>playerRoot(s.world,g);let k=0;while(realm(s.world,rt()).length<16&&k++<60)joinRealms(s,capitalOf(s.world,g,neighboursOfRealm(s.world,rt())[0]),g.player.prov,'t');for(let i=0;i<100;i++)g.treasury[i]=50000;divide(s,rt(),1);ensureBudgets(s);return {s,g,rt};}
@@ -36,3 +36,9 @@ test('other courts set their own spending and their own grip, and nothing breaks
  const roots=[...new Set(s.world.provinces.map((_,i)=>sovereign(s.world,i)))].filter(r=>r!==me);const rt=roots.sort((a,b)=>realm(s.world,b).length-realm(s.world,a).length)[0];
  const b=aiBudget(s,rt);assert.ok(sum(b)>0,'a court with coin spends');for(const r of roots)aiControl(s,r);
  advanceGame(s,360);assert.ok(Object.keys(g.budgets.ai).length>0);for(const r of Object.keys(g.budgets.ai))assert.ok(sum(g.budgets.ai[r])>=0);clean(s);});
+test('before a change of control the ruler is told what it will do, and it does that',()=>{const {s,g,rt}=big('ctl9');const me=rt(),cap=g.player.prov,town=realm(s.world,me).find(i=>i!==cap),pct=t=>Number(t.replace('−','-').match(/^[+-][\d.]+/)[0]);
+ assert.deepEqual(controlPreview(s,me,controlOf(g,me)),[]);
+ for(const n of [7,10,9,4,2,5]){const was=controlOf(g,me),L=controlPreview(s,me,n),find=r=>L.find(x=>r.test(x.t)),b=officeEffects(s.world,g,s.sim)[town];
+  const l=s.sim.leaders[s.world.provinces[town].id],o=g.officials?.[l?.id],loyal=o?.loyal;setControl(s,me,n,true);const a=officeEffects(s.world,g,s.sim)[town];
+  assert.ok(Math.abs((a.coin/b.coin-1)*100-(find(/coin from/)?pct(find(/coin from/).t):0))<=.6,was+'>'+n+' coin');assert.ok(Math.abs(a.calm-b.calm-(find(/as long as/)?pct(find(/as long as/).t):0))<.06,was+'>'+n+' calm');
+  if(o&&loyal>50&&n>was)assert.ok(Math.abs(loyal-o.loyal-(n-was)*2)<.01,'loyalty');assert.equal(!!find(/^You name every/),n===10);assert.equal(!!find(/no longer name/),was===10);}});
