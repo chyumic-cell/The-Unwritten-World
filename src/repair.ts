@@ -17,7 +17,11 @@ function scrub(o:any,fix:(k:string)=>number,seen:Set<any>,depth=0):number{if(!o|
 function mendShares(m:any):boolean{if(!Array.isArray(m)||!numList(m))return false;if(m.every(ok))return false;
  for(let k=0;k<m.length;k++)if(!ok(m[k])||m[k]<0)m[k]=0;const t=m.reduce((a:number,b:number)=>a+b,0);if(t>0)for(let k=0;k<m.length;k++)m[k]/=t;else m[0]=1;return true;}
 
-export function repairNumbers(s:any){const w=s.world,sim=s.sim,g=sim?.game;if(!w||!sim)return 0;const P=w.provinces;let n=0;
+// Names that changed after a save was made: the good once called Furs is Leather.
+const RENAMED:Record<string,string>={Furs:'Leather'};
+export function renameOld(o:any,seen=new Set<any>(),depth=0):number{if(!o||typeof o!=='object'||seen.has(o)||depth>12||ArrayBuffer.isView(o))return 0;seen.add(o);let n=0;
+ for(const k of Object.keys(o)){const v=o[k];if(typeof v==='string'){if(RENAMED[v]){o[k]=RENAMED[v];n++;}}else if(v&&typeof v==='object')n+=renameOld(v,seen,depth+1);if(!Array.isArray(o)&&RENAMED[k]){o[RENAMED[k]]=o[k];delete o[k];n++;}}return n;}
+export function repairNumbers(s:any){if(s.sim?.game)renameOld(s.sim.game);const w=s.world,sim=s.sim,g=sim?.game;if(!w||!sim)return 0;const P=w.provinces;let n=0;
  // 1. towns whose people are not a number: a fair guess from how full the other towns are
  const fills=P.filter((p:any)=>ok(p.population)&&p.population>0).map((p:any)=>p.population/Math.max(1,capacity(p))).sort((a:number,b:number)=>a-b),fill=fills.length?fills[Math.floor(fills.length/2)]:.5;
  const lost:number[]=[];P.forEach((p:any,i:number)=>{if(!ok(p.population)||p.population<0){p.population=Math.max(50,Math.round(capacity(p)*fill));lost.push(i);n++;}else if(p.population!==Math.round(p.population)){p.population=Math.round(p.population);}});
