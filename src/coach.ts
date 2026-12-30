@@ -2,18 +2,21 @@
 // Everything here uses what the player's own court would know, and only the ordinary rules of the game.
 import {realm,playerRoot,capitalOf,realmName,sovereign} from './game.ts';
 import {wornOf} from './worn.ts';import {ensureWar,neighboursOfRealm,atWar,pathTo,closedTo,mayPass} from './war.ts';
-import {warPower} from './rivals.ts';
+import {warPower,guardsOf} from './rivals.ts';import {leaguesOf} from './leagues.ts';
 import {judged,blur} from './sight.ts';
 import {lordOf} from './deals.ts';
 import {SEATS,officers,candidates,appoint} from './council.ts';
 import {YEAR} from './sim.ts';import {aiBudget,ensureBudgets,SKEYS} from './budgets.ts';
 export type Target={root:string;name:string;prov:number;people:number;ratio:number;word:string;tone:'good'|'even'|'bad';note:string};
+/** Who has promised to fight beside a country if you attack it: sworn protectors and fellow members of a defence league. */
+export function helpersOf(s:any,me:string,f:string):string[]{const g=s.sim.game,day=s.sim.day,out=new Set<string>(guardsOf(g,f,day));for(const L of leaguesOf(g,f))if(L.kind==='defence')for(const m of L.members)out.add(m);
+ return [...out].filter(m=>m!==me&&m!==f&&realm(s.world,m).length&&lordOf(g,m)!==me&&(g.treaties?.[m]||0)<=day);}
 /** The countries next to you, weakest first, as your court judges them. */
 export function targets(s:any):Target[]{const w=s.world,g=s.sim.game,me=playerRoot(w,g);if(!me||g.player?.over)return [];const mine=Math.max(1,warPower(s,me));
- return neighboursOfRealm(w,me).filter(f=>!atWar(g,me,f)&&realm(w,f).length).map(f=>{const ratio=mine/Math.max(1,judged(s,me,f)),friend=(g.treaties?.[f]||0)>s.sim.day,lord=lordOf(g,f),R=realm(w,f);
+ return neighboursOfRealm(w,me).filter(f=>!atWar(g,me,f)&&realm(w,f).length).map(f=>{const alone=mine/Math.max(1,judged(s,me,f)),H=helpersOf(s,me,f),ratio=H.length?mine/Math.max(1,judged(s,me,f)+H.reduce((t,m)=>t+judged(s,me,m),0)):alone,friend=(g.treaties?.[f]||0)>s.sim.day,lord=lordOf(g,f),R=realm(w,f);
   const tone=ratio>=1.4?'good':ratio>=.8?'even':'bad';
-  return {root:f,name:realmName(w,g,f),prov:capitalOf(w,g,f),people:R.reduce((t:number,i:number)=>t+w.provinces[i].population,0),ratio,tone,word:tone==='good'?'Weaker than you':tone==='even'?'About as strong as you':'Stronger than you',
-   note:friend?'You have a treaty with them. Attacking breaks your word.':lord===me?'You protect them.':lord?`Protected by ${realmName(w,g,lord)}, who will fight too.`:'',skip:friend||!!lord} as Target&{skip:boolean};}).sort((a:any,b:any)=>Number(a.skip)-Number(b.skip)||b.ratio-a.ratio);}
+  return {root:f,name:realmName(w,g,f),prov:capitalOf(w,g,f),people:R.reduce((t:number,i:number)=>t+w.provinces[i].population,0),ratio,tone,word:H.length&&tone!=='good'&&alone>=1.4?'Weaker than you alone, but not with friends':tone==='good'?'Weaker than you':tone==='even'?'About as strong as you':'Stronger than you',
+   note:friend?'You have a treaty with them. Attacking breaks your word.':lord===me?'You protect them.':lord?`Protected by ${realmName(w,g,lord)}, who will fight too.`:H.length?`${H.slice(0,2).map(m=>realmName(w,g,m)).join(' and ')}${H.length>2?` and ${H.length-2} more`:''} promised to fight beside them.`:'',skip:friend||!!lord} as Target&{skip:boolean};}).sort((a:any,b:any)=>Number(a.skip)-Number(b.skip)||b.ratio-a.ratio);}
 /** How hard it would be to begin here: against the neighbours this town would have. */
 export type Tone='good'|'even'|'bad';export const TONE_NAME:Record<Tone,string>={good:'Easy',even:'Medium',bad:'Hard'},TONE_COLOUR:Record<Tone,number[]>={good:[96,140,88],even:[201,146,66],bad:[176,48,40]};
 export function startAt(s:any,i:number):{word:string;tone:Tone;easy:number}{const w=s.world,rt=sovereign(w,i),N=neighboursOfRealm(w,rt);if(!N.length)return {word:'No neighbours by land: a quiet but slow start.',tone:'even',easy:0};

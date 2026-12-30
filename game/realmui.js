@@ -1,7 +1,7 @@
 import {pic} from './icons.js';import {toWatch,controlPreview} from './offices.js';import {leagues,LEAGUE,LEAGUE_KINDS,                votes,passed,unfit,feeOf,willing,askJoin,leave,buyVote,startLeague,condemnedNow} from './leagues.js';import {dueCalm,heading,orderPct} from './calm.js';import {met} from './sight.js';import {mainOf} from './guardians.js';import {choicesNow,ruleOf,turnRule,passes,ruleWords,RULE_NAMES} from './refugees.js';import {nextSteps} from './guide.js';import {findAction} from './find.js';import {ask} from './askbox.js';import {initTreasury} from './treasuryui.js';import {forecast} from './books.js';import {epilogue} from './epilogue.js';import {saveKeepsake} from './keepsake.js';import {claimantsTo,answerNow,returnView,demandReturn} from './throne.js';
 import {CIT_LAWS,citLaw,setCitLaw,lawFear,ownLaw,townLaw,setTownLaw,townFear,citShare,resetStanding} from './citizens.js';
 import {initFaithUi} from './faithui.js';
-import {routeText,shipment} from './commerce.js';
+import {routeText,shipment,noWay} from './commerce.js';
 import {dealValue,partnersOf,hasDeal,blocked} from './trade.js';
 import {worth} from './goods.js';
 import {qolOf} from './growth.js';
@@ -189,7 +189,7 @@ let allOffers=false,tab='home',seen=new Set        (),overShown=false,noticeId=0
  function freight(from       ,to       ,good       ,qty       ,price       ){
   const s=S(),value=Math.max(price,Math.round(worth(s,to,good,isStrategic(good)?Math.max(5,qty):1)));
   const r=shipment(s,from,to,value);
-  const way=`<div style="white-space:pre-line;overflow-wrap:anywhere"><small>${esc(routeText(s,r))}</small></div>`;if(!r.path.length)return way;/* the price first; how the goods travel is there for whoever asks */
+  const way=`<div style="white-space:pre-line;overflow-wrap:anywhere"><small>${esc(routeText(s,r,r.path.length?'':noWay(s,from,to)))}</small></div>`;if(!r.path.length)return way;/* the price first; how the goods travel is there for whoever asks */
   return `<div><small>Delivered: <b>${n0(price+r.total)} coin a month</b> · goods ${n0(price)} + customs ${r.customs} + shipping ${r.shipping}</small></div><details class="more"><summary>Route ▸</summary>${way}</details>`;
  }
  function commercePanel(rt       ){

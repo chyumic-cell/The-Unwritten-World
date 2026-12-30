@@ -1,0 +1,7 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';import {initGame,startCampaign,playerRoot,sovereign,realmName} from '../src/game.ts';import {targets,helpersOf,bestTarget} from '../src/coach.ts';import {warPower} from '../src/rivals.ts';
+test('the war advice counts the friends a target would bring',()=>{let s,g,T;for(let i=0;i<40;i++){s={world:generate({seed:'coach1'})};s.sim=initSim(s.world,15);g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,i,{lead:'dynasty',succ:'eldest',defense:'levy'});T=targets(s);if(T.length&&T[0].tone==='good'&&!T[0].note)break;}
+ const me=playerRoot(s.world,g),t=T[0],day=s.sim.day;assert.equal(t.tone,'good');assert.deepEqual(helpersOf(s,me,t.root),[]);
+ const roots=[...new Set(s.world.provinces.map((_,i)=>sovereign(s.world,i)))].filter(r=>r!==me&&r!==t.root).sort((a,b)=>warPower(s,b)-warPower(s,a)).slice(0,6);
+ g.guards=roots.map(b=>({a:b,b:t.root,until:day+3600}));const u=targets(s).find(x=>x.root===t.root);assert.deepEqual(new Set(helpersOf(s,me,t.root)),new Set(roots));assert(u.ratio<t.ratio);assert.match(u.note,/promised to fight beside them/);assert(roots.some(r=>u.note.includes(realmName(s.world,g,r))));
+ if(u.tone!=='good'){assert.match(u.word,/not with friends/);assert.notEqual(bestTarget(s)?.root,t.root);}
+ (g.treaties??={});for(const r of roots)g.treaties[r]=day+100;assert.deepEqual(helpersOf(s,me,t.root),[],'whoever has a treaty with you stays out');});

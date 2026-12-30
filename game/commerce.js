@@ -3,7 +3,7 @@ import {Heap} from './core.js';
 import {openOf} from './desk.js';
 import {routes} from './sea.js';
 import {legDays} from './war.js';
-import {capitalOf,sovereign,realm,playerRoot} from './game.js';
+import {capitalOf,sovereign,realm,playerRoot,realmName} from './game.js';import {atWar} from './war.js';import {knows} from './sight.js';
 import {blocked} from './trade.js';
 import {opinion} from './events.js';
 
@@ -77,6 +77,13 @@ export function shipment(s    ,from       ,to       ,value       ,extra       ={
  }
  const out={path,legs,customs,shipping,total:customs+shipping,days};if(reusable)cache.flags.set(rk,out);return out;
 }
+/** Why goods cannot get through, and who to talk to about it. Only for the player's own trade: a court that is not yours never reads it. */
+export function noWay(s    ,from       ,to       )       {const w=s.world,g=s.sim.game,pr=g.player&&!g.player.over?playerRoot(w,g):null,plain='No safe trade route.';if(!pr||pr!==from&&pr!==to)return plain;
+ const adj=routes(w),A=shutTo(g,from),B=shutTo(g,to),start=capitalOf(w,g,from),end=capitalOf(w,g,to),shut=(h       )=>h!==from&&h!==to&&(A.has(h)||B.has(h)),n=adj.length,cost=new Int32Array(n).fill(1e9),prev=new Int32Array(n).fill(-1),q=new Heap();
+ cost[start]=0;q.push([0,start]);while(q.length){const [d,i]=q.pop();if(d!==cost[i])continue;if(i===end)break;for(const j of adj[i]){const v=d+1+(shut(sovereign(w,j))?1000:0);if(v<cost[j]){cost[j]=v;prev[j]=i;q.push([v,j]);}}}
+ if(prev[end]<0)return 'No road or ship reaches them yet.';
+ const H         =[];for(let i=end;i!==-1;i=prev[i]){const h=sovereign(w,i);if(shut(h)&&!H.includes(h))H.unshift(h);}if(!H.length)return plain;const h=H[0],mine=(pr===from?A:B).has(h),nm=(x       )=>knows(s,pr,x)?realmName(w,g,x):'A country you have not met',war=atWar(g,h,mine?pr:pr===from?to:from);
+ return `${nm(h)} blocks the way: ${war?'it is at war with':'sanctions stand between it and'} ${mine?'you':'them'}. ${mine?(war?'Make peace with them':'Settle the sanctions with them'):'Wait until that ends'} or trade with someone nearer.`;}
 export function book(s    ,rt       ){
  const g=s.sim.game;
  return (g.business??={})[rt]??={firms:1,balance:40,turnover:0,customs:0,tax:0,fees:0,loads:0,lux:0,imports:0};
@@ -117,8 +124,8 @@ export function closeCommerce(s    ){
   a.balance=Math.min(5000,a.balance+a.revenue-a.tax);
  }
 }
-export function routeText(s    ,r                            ){
- if(!r.path.length)return 'No route available. Check wars and sanctions.';
+export function routeText(s    ,r                            ,why=''){
+ if(!r.path.length)return why||'No safe trade route.';
  const w=s.world,g=s.sim.game,pr=playerRoot(w,g),K=g.knowledge?.[pr]||{};
  const count=r.legs.length-1;
  const list=r.legs.map((q,k)=>{

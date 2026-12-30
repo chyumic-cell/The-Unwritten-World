@@ -1,5 +1,5 @@
 import {openOf} from './desk.ts';import {roadOpen} from './sight.ts';
-import {shipment,creditShipment,book,canContract} from './commerce.ts';
+import {shipment,creditShipment,book,canContract,noWay} from './commerce.ts';
 // Goods that come out of the ground, and what people and armies do with them.
 //   Iron arms soldiers. Raise men without it and they march with clubs and farm tools.
 //   Fuel moves vehicles. Out of the old wells and tanks; a column with none stands still while its crews walk.
@@ -79,7 +79,7 @@ export function spare(s:any,rt:string,good:string){const G=ensureGoods(s.sim.gam
 export const priceOf=(s:any,to:string,good:string,qty:number)=>{const k=key(good);return k?Math.max(1,Math.round(PRICE[k]*qty)):Math.max(3,Math.round(yearlyIncome(s,to)/12*.035));};
 export function contractRefusal(s:any,from:string,to:string,good:string):string|null{const g=s.sim.game,w=s.world,G=ensureGoods(g,w);if(from===to)return 'That is your own country.';if(importClosed(s,to,good))return `You have closed your ports to ${isStrategic(good)?'strategic goods':'luxuries'}. Open them in the trade window first.`;if(!knows(s,from,to)||!knows(s,to,from))return 'Your two countries have never met.';if(atWar(g,from,to))return 'You are at war with them.';if(blocked(g,from,to))return 'Sanctions stand between you.';
  if(G.deals.some(d=>d.from===from&&d.to===to&&d.good===good))return 'There is already a contract for that.';if(key(good)?spare(s,from,good)<5:spare(s,from,good)<1)return `There is no ${good.toLowerCase()} to spare.`;
- if(!key(good)&&kindsOf(s,to).has(good))return `There is already ${good.toLowerCase()} enough.`;if(!shipment(s,from,to,1).path.length)return "No safe commercial route.";return null;}
+ if(!key(good)&&kindsOf(s,to).has(good))return `There is already ${good.toLowerCase()} enough.`;if(!shipment(s,from,to,1).path.length)return noWay(s,from,to);return null;}
 const nm=(s:any,rt:string)=>realmName(s.world,s.sim.game,rt);
 // Would this other realm agree? Fuel and iron arm whoever gets them, so those are not sold to people one fears.
 function willing(s:any,ai:string,other:string,good:string,selling:boolean){const op=opinion(s.sim.game,ai,other),need=selling&&key(good)?0:-25;return op<need?`They do not trust you enough (opinion ${Math.round(op)}, needs ${need}).`:null;}

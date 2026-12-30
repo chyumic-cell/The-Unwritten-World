@@ -1,0 +1,6 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {generate} from '../src/world.ts';import {initSim} from '../src/sim.ts';import {initGame,startCampaign,playerRoot,sovereign,realmName} from '../src/game.ts';import {shipment,noWay} from '../src/commerce.ts';import {neighboursOfRealm,ensureWar} from '../src/war.ts';
+test('a trade route that cannot be used says who stands in the way',()=>{const s={world:generate({seed:'way1'})};s.sim=initSim(s.world,15);const g=s.sim.game=initGame(s.world,s.sim);startCampaign(s,3,{lead:'dynasty',succ:'eldest',defense:'levy'});const w=s.world,me=playerRoot(w,g),N=neighboursOfRealm(w,me);
+ const roots=[...new Set(w.provinces.map((_,i)=>sovereign(w,i)))].filter(r=>r!==me&&!N.includes(r)),to=roots.find(r=>shipment(s,me,r,1).legs.length>2);assert(to);
+ ensureWar(g);for(const r of roots.concat(N))if(r!==to)g.war.wars.push({id:9000+g.war.wars.length,a:me,b:r,open:true,start:s.sim.day,why:'land'});g.marketRevision=(g.marketRevision||0)+1;
+ assert.equal(shipment(s,me,to,1).path.length,0);const t=noWay(s,me,to);assert.match(t,/blocks the way: it is at war with you\. Make peace with them/);const who=t.split(' blocks')[0];assert(N.some(r=>realmName(w,g,r)===who),t);
+ assert.match(noWay(s,to,me),/blocks the way/);assert.equal(noWay(s,to,N[0]),'No safe trade route.','only the player asks why');});
