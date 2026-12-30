@@ -20,9 +20,9 @@ export const markWords=(m     )=>[m.food?`${sg(m.food)}${Math.round(Math.abs(m.f
 const GOOD                                  ={Land:{food:.1},Trade:{coin:.1},Court:{calm:4},People:{calm:4},Faith:{calm:4},War:{calm:3,coin:.03},Diplomacy:{coin:.06}};
 const AWAY=/^(refuse|leave|ignore|wait|do nothing|forget|let (it|them|the|this)\b|send (him|them|it) away|decline|accept the loss|boil and wait|say little|keep digging|tell them|bury|dismiss it|stay out)/i;
 const scale=(m                   ,k       )=>{const o    ={};for(const x of ['coin','food','calm']         )if(m[x])o[x]=x==='calm'?Math.round((m[x]          )*k):Math.round((m[x]          )*k*100)/100;return o;};
-export const looksAway=(o                            )=>o.tone==='neutral'||AWAY.test(o.label);
+export const looksAway=(o                                             )=>!o.settles&&(o.tone==='neutral'||AWAY.test(o.label));/* a calm town settles its own affairs: see makeStory */
 /** Money spent mends the thing itself; force and quick coin bring income and bad blood; looking away leaves the trouble there. */
-export function markFor(o                                   ,cat       ,trouble           )     {const good=GOOD[cat]||GOOD.People,c=o.fx.coin||0;
+export function markFor(o                                                    ,cat       ,trouble           )     {const good=GOOD[cat]||GOOD.People,c=o.fx.coin||0;
  if(looksAway(o))return trouble?{...scale(trouble,.6),years:3}:{calm:-1,years:3};
  if(c<0&&o.tone!=='harsh')return {...good,years:5};
  if(o.tone==='harsh')return {coin:.08,calm:-4,years:4};if(c>0)return {coin:.06,calm:-2,years:4};

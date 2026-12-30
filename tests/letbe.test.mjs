@@ -1,0 +1,4 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {KITS} from '../src/events.ts';import {makeStory} from '../src/stories.ts';import {looksAway,markFor} from '../src/marks.ts';
+test('leaving a story alone is right in a calm town and wrong in an angry one',()=>{for(const k of KITS){const at=stab=>makeStory(k,{pop:1000,stab,p:{name:'Testville'},nb:'Otherland'},{data:{k:k.id,v:3,o:0}},()=>0).options,l=s=>at(s)[2];
+ const calm=l(70),mid=l(50),bad=l(20);assert(calm.fx.stab>0&&!calm.fx.coin&&!looksAway(calm),k.id);assert(mid.fx.stab<0&&bad.fx.stab<mid.fx.stab);assert.match(calm.detail,/Testville is calm/);assert.match(bad.detail,/angry already/);
+ const m=markFor(calm,k.cat,null);assert(Object.values(m).every(v=>v>0),k.id);assert(at(70)[0].fx.stab>calm.fx.stab,'helping still does more');}});

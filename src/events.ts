@@ -14,7 +14,7 @@ import {resetStanding,crossBorder,citShare} from './citizens.ts';
 import {dealRefusal,openDeal} from './trade.ts';
 import {balance} from './evbalance.ts';import {markFor,troubleOf,leaveMark,endTrouble,markWords,keepMemory,looksAway,type Mark} from './marks.ts';import {stir} from './throne.ts';import {BUDGET_EVENTS} from './budgets.ts';import {officialOf} from './governance.ts';
 export type Fx={morale?:number;nat?:number;loyal?:number;graft?:number;mood?:any;next?:{id:string;months:number;data?:any};coin?:number;food?:number;stab?:number;pop?:number;op?:number;works?:number;act?:string;pair?:number[];skill?:{k:number;v:number};risk?:{p:number;fx:Fx;text:string};text?:string;mark?:Mark};
-export type EOpt={key:string;label:string;detail:string;fx:Fx;tone?:string};
+export type EOpt={settles?:boolean;key:string;label:string;detail:string;fx:Fx;tone?:string};
 const TENETS:Record<string,string>={Harvest:'blesses the fields: more grain each month',Charity:'feeds the poor: steadier stability',Trade:'honours honest dealing: a trickle of coin',Warrior:'prizes courage: armies fight harder',Scholar:'prizes learning: better administration'};
 const SYL=['ka','el','or','ta','shi','ven','du','ma','ri','os','an','ul','be','th','ia','no','sa','ze'];
 export const ensureFaith=(g:any,n:number)=>{if(!g.faiths){g.faiths=[];g.faith=new Array(n).fill(-1);g.devout=new Array(n).fill(0);g.opin??={};g.bonds??=[];g.cool2??={};}return g;};
