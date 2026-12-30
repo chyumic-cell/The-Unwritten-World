@@ -4,7 +4,7 @@ import {initGame,advanceGame,validateGame,startCampaign,sovereign,realm,capitalO
 import {neighboursOfRealm} from '../src/war.ts';
 import {met} from '../src/sight.ts';
 import {addOpinion,opinion} from '../src/events.ts';
-import {coalitionMonth,coalitionView,fearOf,signTreaty,bribeOut,sowDiscord,demandSubmission,dominion} from '../src/factions.ts';
+import {coalitionMonth,coalitionView,fearOf,signTreaty,bribeOut,sowDiscord,demandSubmission,submitOdds,dominion} from '../src/factions.ts';
 const make=(seed='sc1',count=100)=>{const s={world:generate({seed,count})};s.sim=initSim(s.world,15);s.sim.game=initGame(s.world,s.sim);return s;};
 const clean=s=>[...validateSim(s.world,s.sim),...validateGame(s.world,s.sim)];
 const roots=s=>[...new Set(s.world.provinces.map((_,i)=>sovereign(s.world,i)))];
@@ -33,7 +33,7 @@ test('sowing discord turns two neighbours against each other; once a year',()=>{
  sowDiscord(s,a,b);assert(opinion(g,a,b)<=before-35+1);assert.throws(()=>sowDiscord(s,a,b),/once a year/);});
 
 test('demanding submission needs overwhelming strength; a yes joins the realm, a no angers its neighbours',()=>{const s=make('sc3');startCampaign(s,0,{lead:'dynasty',succ:'eldest',defense:'levy'});const g=s.sim.game;
- const pr=()=>playerRoot(s.world,g);const t0=neighboursOfRealm(s.world,pr())[0];assert.throws(()=>demandSubmission(s,t0),/six times/);
+ const pr=()=>playerRoot(s.world,g);const t0=neighboursOfRealm(s.world,pr())[0];assert.throws(()=>demandSubmission(s,t0),/six times/);assert.throws(()=>submitOdds(s,t0),/six times/);
  grow(s,20);let outcomes=new Set();for(let k=0;k<12;k++){const t=neighboursOfRealm(s.world,pr()).find(o=>realm(s.world,o).length<=3&&!(g.submitAsk?.[o]!==undefined));if(!t)break;
-  const n0=realm(s.world,pr()).length;try{const r=demandSubmission(s,t);outcomes.add(/submitted/.test(r)?'yes':'no');if(/submitted/.test(r))assert(realm(s.world,pr()).length>n0);}catch(e){assert.match(e.message,/six times|at war|last three years/);}}
+  const n0=realm(s.world,pr()).length;try{const p=submitOdds(s,t);assert(p>=0&&p<=.6);assert.equal(submitOdds(s,t),p,'asking for the odds changes nothing');const r=demandSubmission(s,t);outcomes.add(/submitted/.test(r)?'yes':'no');if(/submitted/.test(r))assert(realm(s.world,pr()).length>n0);}catch(e){assert.match(e.message,/six times|at war|last three years/);}}
  assert(outcomes.size>0,'at least one demand was answered');assert((g.player.infamy||0)>0,'demands raise infamy');assert.deepEqual(clean(s),[]);});

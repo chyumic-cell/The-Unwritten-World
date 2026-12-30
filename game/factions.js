@@ -282,12 +282,15 @@ export function sowDiscord(s    ,a       ,b       ){const pr=live(s),g=s.sim.gam
  if(R()<.3-intel*.025){addOpinion(g,a,pr,-30);addOpinion(g,b,pr,-30);g.player.infamy=(g.player.infamy||0)+10;out.push('Your agents were caught: both countries know you were behind it.');}
  notify(g,sim,'discord',g.player.prov,out.join(' '));return out.join(' ');}
 // Demand that a small, much weaker neighbour submit and join your realm without a war.
-export function demandSubmission(s    ,rt       ){const pr=live(s),g=s.sim.game,sim=s.sim,w=s.world;if(!neighboursOfRealm(w,pr).includes(rt))throw Error('Only a neighbour can be made to submit.');
+/** The chance they bow, or an error that says why you cannot ask now. */
+export function submitOdds(s    ,rt       )       {const pr=live(s),g=s.sim.game,sim=s.sim,w=s.world;if(!neighboursOfRealm(w,pr).includes(rt))throw Error('Only a neighbour can be made to submit.');
  const n=realm(w,rt).length;if(n>3)throw Error(nm(s,rt)+' is too large to submit without a war (more than three towns).');
- g.submitAsk??={};if(sim.day-(g.submitLast??-1e9)<YEAR*3)throw Error('You have made such a demand in the last three years. Pressing another country so soon would unite everyone against you.');if(sim.day-(g.submitAsk[rt]??-1e9)<YEAR*3)throw Error(nm(s,rt)+' refused you less than three years ago.');
+ if(sim.day-(g.submitLast??-1e9)<YEAR*3)throw Error('You have made such a demand in the last three years. Pressing another country so soon would unite everyone against you.');if(sim.day-(g.submitAsk?.[rt]??-1e9)<YEAR*3)throw Error(nm(s,rt)+' refused you less than three years ago.');
  if(openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt||x.b===rt)))throw Error(nm(s,rt)+' is at war; it will not answer now.');
  const ratio=realmPower(s,pr)/Math.max(1,realmPower(s,rt));if(ratio<6)throw Error(`You are only ${ratio.toFixed(1)} times as strong as ${nm(s,rt)}; it takes at least six times to frighten a country into submission.`);
- g.submitAsk[rt]=sim.day;g.submitLast=sim.day;const kin=kinship(w,g,capitalOf(w,g,rt),g.player.prov);const l=ruler(s),dip=l?.sk?.[0]??5,coal=g.coalition?.members?.length||0,r=rng(w.settings.seed+'/submit/'+sim.day+rt)();
- const p=clamp((ratio-6)/30+opinion(g,rt,pr)/200+dip*.02+(kin-.5)*.6-coal*.06,0,.6);g.player.infamy=(g.player.infamy||0)+5*n;
+ const kin=kinship(w,g,capitalOf(w,g,rt),g.player.prov);const l=ruler(s),dip=l?.sk?.[0]??5,coal=g.coalition?.members?.length||0;
+ return clamp((ratio-6)/30+opinion(g,rt,pr)/200+dip*.02+(kin-.5)*.6-coal*.06,0,.6);}
+export function demandSubmission(s    ,rt       ){const p=submitOdds(s,rt),pr=live(s),g=s.sim.game,sim=s.sim,w=s.world,n=realm(w,rt).length,r=rng(w.settings.seed+'/submit/'+sim.day+rt)();(g.submitAsk??={})[rt]=sim.day;g.submitLast=sim.day;
+ g.player.infamy=(g.player.infamy||0)+5*n;
  if(r<p){const name=nm(s,rt);joinRealms(s,capitalOf(w,g,rt),g.player.prov,name+' submitted to '+w.provinces[g.player.prov].name+' without a war');notify(g,sim,'union',g.player.prov,`${name} bowed to your demand and joined your country.`);return `${name} submitted and joined your country.`;}
  for(const o of neighboursOfRealm(w,rt))if(o!==pr)addOpinion(g,o,pr,-5);addOpinion(g,rt,pr,-20);notify(g,sim,'union',g.player.prov,`${nm(s,rt)} refused to submit. Its neighbours took note.`);return `${nm(s,rt)} refused to submit.`;}
