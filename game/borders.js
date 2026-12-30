@@ -1,6 +1,6 @@
                                                                                                 
 // From the finest line to the boldest, with the name each has in the key. Ten in all.
-export const LADDER                      =[['province','District'],['internal','Region'],['major','Province'],['state','State'],['l4','Territory'],['l5','Dominion'],['l6','Viceroyalty'],['l7','Federation'],['l8','Commonwealth'],['country','Country']];
+export const LADDER                      =[['province','Town'],['internal','Region'],['major','Province'],['state','State'],['l4','Territory'],['l5','Dominion'],['l6','Viceroyalty'],['l7','Federation'],['l8','Commonwealth'],['country','Country']];
 export const isHigh=(k           )=>/^l\d$/.test(k);
 // The five levels above a state: longer and longer dashes, each with its own rhythm of dots.
 const HIGH                                 ={l4:[1.12,[13,5,.1,5]],l5:[1.22,[13,5,.1,5,.1,5]],l6:[1.32,[20,5,5,5]],l7:[1.42,[28,5,.1,5,.1,5,.1,5]],l8:[1.52,[36,5]]};

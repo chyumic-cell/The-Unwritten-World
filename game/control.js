@@ -15,7 +15,7 @@ export const NOTCHES=10;
 export function controlOf(g    ,rt       )       {const c=g.control?.[rt];if(c!==undefined)return c;if(g.decree?.[rt])return 10;const gr=g.grip?.[rt];return gr==='tight'?7:gr==='loose'?2:5;}
 export const gripFor=(n       )=>n<=3?'loose':n>=7?'tight':'shared';
 // what a notch means, in words
-export function controlWords(n       ){return n===10?'Dictator: you decide for every town and name every governor and mayor. People resent it.':n>=7?'Rule from the centre: you decide for every town, and mayors only tweak it; more coin, less theft, more resentment.':n>=4?'Share power: you set the country and its provinces; mayors and governors run their towns, taxes included. Set a town yourself and they follow you in part.':'Let them run themselves: mayors and governors set their own taxes and services, and take what you ask of a town as advice. Calmer, and less coin.';}
+export function controlWords(n       ){return n===10?'Dictator: you decide for every town and name every governor and mayor. People resent it.':n>=7?'Rule from the centre: you decide for every town, and mayors only tweak it; more coin, less theft, more resentment.':n>=4?'Share power: you set the country and its divisions; mayors and governors run their towns, taxes included. Set a town yourself and they follow you in part.':'Let them run themselves: mayors and governors set their own taxes and services, and take what you ask of a town as advice. Calmer, and less coin.';}
 // how many levels of the ladder below the crown the ruler's own word reaches, for a realm with `levels` division levels;
 // levels+1 means every town
 export function reachOf(n       ,levels       ){if(n>=10)return levels+1;return Math.min(levels,Math.floor(n/10*(levels+1)));}

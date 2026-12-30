@@ -3,7 +3,7 @@ import {PLANETS,AGES} from './maps.js';import {sketchSteps} from './land.js';imp
 const $=(id       )=>document.getElementById(id)       ;
                                                        
 export const freshSeed=()=>'world-'+Math.floor(Math.random()*0xffffffff).toString(36);
-const labels    ={variety:'Province size variety · even to extreme',ocean:'Ocean coverage',fragmentation:'Continental fragmentation',isolation:'Isolation',mountains:'Mountain frequency',climate:'Rainfall · dry to wet',warmth:'Warmth · cold to hot',resources:'Resource abundance',islands:'Island frequency',variation:'Starting development variation'};
+const labels    ={variety:'Land size variety · even to extreme',ocean:'Ocean coverage',fragmentation:'Continental fragmentation',isolation:'Isolation',mountains:'Mountain frequency',climate:'Rainfall · dry to wet',warmth:'Warmth · cold to hot',resources:'Resource abundance',islands:'Island frequency',variation:'Starting development variation'};
 let hurry=false;/** The player asked to start at once; asking clears it. */
 export const inHurry=()=>{const h=hurry;hurry=false;return h;};
 // The same world for everybody, a new one every Monday.

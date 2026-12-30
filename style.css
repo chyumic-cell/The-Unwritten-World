@@ -521,3 +521,13 @@ body:not(.phone) #realm .pickRow{display:none}
 .personpage .face.big{width:132px;height:132px;border-radius:12px;margin:0 4px 6px 0;float:none}#me .portrait{width:92px;height:92px;border-radius:12px}
 .personpage .armyHead{display:flex;flex-wrap:nowrap;gap:12px;align-items:flex-start;padding-right:36px}.personpage .armyHead>div{min-width:0;flex:1}.personpage .armyHead h3{margin-top:0;overflow-wrap:anywhere}@media(max-width:480px){.personpage .face.big{width:112px;height:112px}}
 .peaceTable .askbtns{position:sticky;bottom:-16px;margin:8px -18px 0;padding:10px 18px 14px;background:#14100dfa;border-top:1px solid #c9a35f55;z-index:2}.peaceTable .after{margin:4px 0}.phone .peaceTable input[type=range]{margin:2px 0}
+/* On a computer the advice box never lies under the open panel: it gives way when there is room beside it, and waits when there is not. */
+body:not(.phone):has(#realm:not([hidden])) #guide{width:min(430px,calc(100vw - 342px - 300px - min(596px,100vw - 660px) - 24px));min-width:0}
+@media(max-width:1540px){body:not(.phone):has(#realm:not([hidden])) #guide{display:none}}
+/* Messages always appear in the same free strip along the bottom, never over a panel. */
+@media(min-width:1200px){body:not(.phone) footer{transform:none}body:not(.phone) .statusline{left:712px;right:206px;bottom:22px;transform:none;width:max-content;max-width:calc(100vw - 926px);text-align:left}body:not(.phone) #guide{left:352px}body:not(.phone) #mapOptions{translate:0 -36px}}
+
+.pic{width:1.25em;height:1.25em;vertical-align:-.25em;flex:none}.home .hi .pic{width:30px;height:30px;vertical-align:middle}#realmNav .pic{width:19px;height:19px;vertical-align:middle}.want .pic{width:20px;height:20px}
+/* A question waits beside the open panel, not on top of it, so that you can look things up before you answer. */
+@media(min-width:1200px){body:not(.phone):has(#realm:not([hidden])) #decisionPop{left:16px;transform:none;top:146px;width:min(430px,calc(100vw - 334px - min(596px,100vw - 660px)))}}
+@media(min-width:1200px){body:not(.phone):has(#realm:not([hidden])):has(#decisionPop:not([hidden])) #guide{display:none}}

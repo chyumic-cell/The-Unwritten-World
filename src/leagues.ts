@@ -2,7 +2,7 @@
 // voted in by those already there, pays a share of its taxes into a common chest, gets something back, and gives up some
 // freedom. Whoever attacks a fellow member is out at once. Leagues, and countries that watch over their people abroad,
 // can also condemn a country: for three months its own people of that kind hold it against their ruler.
-import {rng,clamp} from './core.ts';
+import {pic} from './icons.ts';import {rng,clamp} from './core.ts';
 import {realm,sovereign,capitalOf,playerRoot,notify,realmName} from './game.ts';
 import {neighboursOfRealm,ensureWar,atWar,declareWar} from './war.ts';
 import {opinion,addOpinion} from './events.ts';
@@ -19,10 +19,10 @@ export type LeagueKind='trade'|'defence'|'tongue'|'faith';
 export type League={id:number;kind:LeagueKind;k:number;name:string;members:string[];since:number;chest:number;bought:Record<string,number>};
 export const LEAGUE_KINDS:LeagueKind[]=['trade','defence','tongue','faith'];
 export const LEAGUE:Record<LeagueKind,{label:string;icon:string;fee:number;gives:string;asks:string}>={
- trade:{label:'Market league',icon:'📦',fee:.03,gives:'Up to 9% more taxes in every town: 3% for each other member, at most three.',asks:'A member that sanctions another member is out.'},
- defence:{label:'Defence league',icon:'🛡️',fee:.04,gives:'When a member is attacked, the others are called to fight for it.',asks:'You are called too. Refuse, and the others vote on throwing you out.'},
- tongue:{label:'League of one language',icon:'🗣️',fee:.015,gives:'Up to 4 more stability where that language is spoken. Members never claim each other’s towns.',asks:'A law against that language puts you out.'},
- faith:{label:'League of one faith',icon:'🕯️',fee:.015,gives:'Up to 4 more stability where that faith is held. Members never claim each other’s towns.',asks:'A law against that faith puts you out.'}};
+ trade:{label:'Market league',icon:pic('trade'),fee:.03,gives:'Up to 9% more taxes in every town: 3% for each other member, at most three.',asks:'A member that sanctions another member is out.'},
+ defence:{label:'Defence league',icon:pic('safety'),fee:.04,gives:'When a member is attacked, the others are called to fight for it.',asks:'You are called too. Refuse, and the others vote on throwing you out.'},
+ tongue:{label:'League of one language',icon:pic('tongue'),fee:.015,gives:'Up to 4 more stability where that language is spoken. Members never claim each other’s towns.',asks:'A law against that language puts you out.'},
+ faith:{label:'League of one faith',icon:pic('faith'),fee:.015,gives:'Up to 4 more stability where that faith is held. Members never claim each other’s towns.',asks:'A law against that faith puts you out.'}};
 const DIMOF:Partial<Record<LeagueKind,number>>={tongue:1,faith:3};
 export const leagues=(g:any)=>(g.leagues??=[]) as League[];
 export const leaguesOf=(g:any,rt:string)=>((g.leagues||[]) as League[]).filter(L=>L.members.includes(rt));

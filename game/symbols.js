@@ -18,7 +18,7 @@ export function markersFor(s    )         {
  const sight=playerSight(s),sees=(i       )=>!sight||sight.lv[i]===2,knows=(i       )=>!sight||sight.lv[i]>0&&!sight.stale[i];void known;
  const seen=new Set        ();
  for(let i=0;i<n;i++){const p=w.provinces[i],root=sovereign(w,i);
-  if(capitalOf(w,g,root)===i&&(realm(w,root).length>1||mine.has(i))&&knows(i)&&!seen.has(i)){seen.add(i);out.push({prov:i,kind:'seat',title:'Seat of '+w.nodes[root].name,detail:`${realm(w,root).length} provinces. ${mine.has(i)?'Your capital.':'Capital of a foreign country.'}`,color:'#e2c28a'});}
+  if(capitalOf(w,g,root)===i&&(realm(w,root).length>1||mine.has(i))&&knows(i)&&!seen.has(i)){seen.add(i);out.push({prov:i,kind:'seat',title:'Seat of '+w.nodes[root].name,detail:`${realm(w,root).length} towns. ${mine.has(i)?'Your capital.':'Capital of a foreign country.'}`,color:'#e2c28a'});}
   if(!sees(i))continue;
   const months=g.food[i]/Math.max(1,p.population),exact=!g.player||mine.has(i);
   if(months<1.5)out.push({prov:i,kind:'hunger',title:'Food shortage',sign:mine.has(i)?'Food is short':undefined,detail:exact?`Grain for ${months.toFixed(1)} months in ${p.name}.`:`${p.name} looks short of food (estimate).`,color:'#e0a040'});

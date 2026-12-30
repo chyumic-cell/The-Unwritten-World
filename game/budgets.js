@@ -9,7 +9,7 @@
 // spot also makes some events likely (see BUDGET_EVENTS), and those can cost more than the money.
 import {leagueCoin,leagueCalm} from './leagues.js';import {openOf} from './desk.js';
 import {clamp} from './core.js';
-import {realm,sovereign,capitalOf,playerRoot} from './game.js';
+import {realm,sovereign,capitalOf,playerRoot,followRealm,ownRules} from './game.js';
 import {pupilLean} from './learn.js';import {FEE,FULL,offerOf} from './settlers.js';import {capacity,SKILLS} from './sim.js';import {corruption} from './offices.js';
 import {mayorFree,mayorsTax,controlOf,reachOf,bossesOf,freedomOf,aiControl} from './control.js';import {rng} from './core.js';
                                                                                                          
@@ -179,8 +179,13 @@ export function mayorTaxes(s    ){const w=s.world,g=s.sim.game,me=g.player&&!g.p
  for(const i of mine){if(i===cap)continue;const was=M[i];if(!mayorsTax(n)){if(was){if(g.tax[i]===was.now)g.tax[i]=was.set;delete M[i];}continue;}
   const q=leaderAt(s,i);if(!q)continue;const set=was&&g.tax[i]===was.now?was.set:g.tax[i],want=clamp(set-.02+corruption(q)*.01+(tr(q,0)?.02:0)-(tr(q,9)?.03:0)-(tr(q,1)?.03:0)-(g.stab[i]<45?.05:0),.01,.35);
   const now=Math.round((set+(want-set)*mayorFree(n,!!g.localPolicy?.[i]))*100)/100;g.tax[i]=now;M[i]={set,now,who:q.id};}}
+// A town that has just become yours takes on the rules of your country: the tax and spending of its old ruler end. One that is
+// lost forgets the rules you gave it alone.
+export function adoptNew(s    ){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;if(!me)return;const now=realm(w,me),had=g.ownTowns?new Set        (g.ownTowns):null,cap=capitalOf(w,g,me),mine=new Set        (now);
+ for(const k of Object.keys(g.localPolicy||{}))if(!mine.has(Number(k)))delete g.localPolicy[k];
+ if(had)for(const i of now)if(!had.has(i)&&i!==cap&&!ownRules(g,i))followRealm(s,i);g.ownTowns=now.slice();}
 const A_=(B    ,k       ,i       )=>B.stock[k]?.[i]||0;
-export function budgetsMonth(s    ){mayorTaxes(s);const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;const B=ensureBudgets(s),n=w.provinces.length;
+export function budgetsMonth(s    ){adoptNew(s);mayorTaxes(s);const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;const B=ensureBudgets(s),n=w.provinces.length;
  const roots=new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)));
  if(s.sim.day%360===0||!Object.keys(B.ai).length)for(const rt of roots)if(rt!==me)B.ai[rt]=aiBudget(s,rt);
  if(s.sim.day%1800<30)for(const rt of roots)if(rt!==me)aiControl(s,rt);

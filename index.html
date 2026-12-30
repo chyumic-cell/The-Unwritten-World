@@ -56,9 +56,9 @@
               <option value="Terrain" title="Land, woods and mountains">Terrain</option>
               <option value="Sides" title="Your land, your friends and your enemies">Friend or foe</option>
               <option value="Political" title="Who rules what">Countries</option>
-              <option value="Provinces" title="Every province in its own colour">Provinces</option>
+              <option value="Provinces" title="Every town in its own colour">Towns</option>
               <option value="Administration" title="How realms divide their land">Divisions</option>
-              <option value="Regard" title="What the people of the chosen region think of every other region: green is friendly, red hostile">Views</option>
+              <option value="Regard" title="What the people of the chosen town think of every other town: green is friendly, red hostile">Views</option>
               </optgroup>
               <optgroup label="People">
               <option value="Population" title="Where the people live">Population</option>
@@ -71,7 +71,7 @@
               </optgroup>
               <optgroup label="Land and work">
               <option value="Resources" title="Iron, fuel and luxuries">Resources</option>
-              <option value="Trade" title="Each district in the colour of its business; lines show which towns trade, thicker for more coin, with an arrow toward the buyer">Trade</option>
+              <option value="Trade" title="Each town in the colour of its business; lines show which towns trade, thicker for more coin, with an arrow toward the buyer">Trade</option>
               <option value="Ministries" title="Where your ministries are working">Ministries</option>
               </optgroup>
             </select></label></div>
@@ -138,7 +138,7 @@
             <option>Countries</option>
             <option>Major divisions</option>
             <option>Selected depth</option>
-            <option selected>Every province</option>
+            <option selected value="Every province">Every town</option>
           </select></label><label>Border detail <input id="depth" type="number" min="0" value="1"></label><label>Colour strength <input id="opacity" type="range" min="0" max="100" value="70"></label><label class="check"><input id="names" type="checkbox" checked>Names</label><label class="check"><input id="settlements" type="checkbox" checked>Towns</label><label class="check"><input id="woods" type="checkbox" checked>Woods & wild land</label><label class="check"><input id="infrastructure" type="checkbox" checked>Sites & tracks</label><label class="check" title="Symbols over places show what is happening there: your ministries, spies, armies, hunger, unrest, raiders, decisions. Rest the pointer on one to read it."><input id="symbols" type="checkbox" checked>Symbols</label>
       </div>
       <div id="cameraReadout"></div>
@@ -175,7 +175,7 @@
               <option value="true">Developer Demonstration</option>
             </select></label></div>
         </details>
-        <p class="muted">From 100 to 1,000 provinces. The more there are, the larger the planet, so everybody has room. Province size follows the land: fertile lowlands pack many small provinces, deserts and highlands hold a few huge ones.</p>
+        <p class="muted">From 100 to 1,000 towns. The more there are, the larger the planet, so everybody has room. Fertile lowlands hold many towns close together; deserts and highlands hold a few with huge lands.</p>
         <div class="actions"><button class="gold" type="submit">Start in this world</button><button type="button" id="quick" title="A good town is picked for you and the game begins at once">Quick start</button><button type="button" id="generatorClose">Back</button></div>
       </form>
     </dialog>

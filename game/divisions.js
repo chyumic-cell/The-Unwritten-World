@@ -3,7 +3,7 @@
 // Divisions are compact and follow the land; an island joins the nearest part.
 import {gap} from './core.js';
                                                                              
-export const LEVEL_NAMES=['District','Region','Province','State','Territory','Dominion','Viceroyalty','Federation','Commonwealth'];
+export const LEVEL_NAMES=['Town','Region','Province','State','Territory','Dominion','Viceroyalty','Federation','Commonwealth'];
 export const MAX_DIVISIONS=8;
 // Every extra level needs about twice the districts, or it would have nobody under it.
 export const mostLevels=(n       )=>n<4?0:Math.min(MAX_DIVISIONS,Math.max(1,Math.ceil(Math.log2(n)-1e-9)-1));

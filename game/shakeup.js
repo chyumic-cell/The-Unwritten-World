@@ -43,7 +43,7 @@ function tell(s    ,i       ,kind       ,text       ,rt       ){const g=s.sim.ga
 // carve some districts off a realm as a new country; true if it happened
 function* carve(s    ,group         ,name       )                                 {let w=s.world;const g=s.sim.game,seed=group[0];try{s.world=command(w,{type:'split',id:w.provinces[seed].id,name});w=s.world;g.capital[sovereign(w,seed)]=seed;
  for(const j of group.slice(1)){yield;try{s.world=command(s.world,{type:'split',id:s.world.provinces[j].id,name:s.world.provinces[j].name});g.capital[sovereign(s.world,j)]=j;joinRealms(s,j,seed,`${s.world.provinces[j].name} and ${s.world.provinces[seed].name} broke away together`);}catch{}}
- for(const i of group){setCalm(g,i,55);if(g.low)g.low[i]=0;}const P=s.world.provinces[seed];if(s.sim.leaders[P.id]?.placed)elect(s.world,s.sim,seed,false,'when the province broke away');return sovereign(s.world,seed);}catch{return null;}}
+ for(const i of group){setCalm(g,i,55);if(g.low)g.low[i]=0;}const P=s.world.provinces[seed];if(s.sim.leaders[P.id]?.placed)elect(s.world,s.sim,seed,false,'when the town broke away');return sovereign(s.world,seed);}catch{return null;}}
 // ---- peoples ---------------------------------------------------------------------------------------------------
 // what most of a town's people are: 0 customs, 1 tongue, 2 descent, 3 faith
 const mostly=(s    ,d       )=>s.world.provinces.map((p    ,i       )=>d===3?topFaith(s.sim.game,i).d:top(p.populationShares?.[d]));
@@ -106,7 +106,7 @@ function* strike(s    ,kind       ,roots         ,r           ,stage       )    
  if(kind==='civilwar'){const G=governors(w,g,rt).filter((v    )=>v.seat!==cap&&!v.provs.includes(me)).sort((a    ,b    )=>b.provs.length-a.provs.length)[0];
   const group=G?[G.seat,...G.provs.filter((i       )=>i!==G.seat&&i!==cap)]:grow(R.filter((i       )=>i!==cap&&i!==me).sort((a       ,b       )=>loose(b)-loose(a))[0],Math.max(3,Math.ceil(R.length/4)),()=>true);
   if(!group.length||group[0]===undefined)return '';const nr=yield* carve(s,group,P[group[0]].name+' Rebel Warlords');if(!nr)return '';try{declareWar(s,nr,rt,'freedom');}catch{}
-  return tell(s,group[0],'secession',`Civil war in ${name}: ${P[group[0]].name} and ${group.length-1} districts with it rose against the government.`,rt);}
+  return tell(s,group[0],'secession',`Civil war in ${name}: ${P[group[0]].name} and ${group.length-1} towns with it rose against the government.`,rt);}
  if(kind==='uprising'){const mine=top(C.populationShares?.[0]),fc=topFaith(g,cap),other=R.filter((i       )=>i!==cap&&i!==me&&(top(P[i].populationShares?.[0])!==mine||topFaith(g,i)!==fc));if(!other.length)return '';
   const seed=other.sort((a       ,b       )=>loose(b)-loose(a))[0],group=grow(seed,Math.max(2,Math.ceil(R.length/6)),(j       )=>other.includes(j)),nr=yield* carve(s,group,P[seed].name+' Free League');if(!nr)return '';revenge(nr);
   return tell(s,seed,'secession',`The people of ${group.map(i=>P[i].name).join(', ')}, who never felt ${name} was theirs, rose together and left it.`,rt);}

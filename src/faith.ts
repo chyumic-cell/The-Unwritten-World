@@ -432,11 +432,11 @@ export function proceedClaim(s:any,d:number,aim:'split'|'authority'|'national'){
  if(aim==='authority'&&!V.short){const host=f.seat>=0?sovereign(w,f.seat):null;f.seat=cap;f.leader={...makeLeader(s,me,'claim/'+s.sim.day,f),n:rulerName(s,me)+'\'s chosen'};f.legit=Math.max(25,V.legit);if(host&&host!==me)addOpinion(g,host,me,-30);
   text=`You are recognised as the authority of ${f.name}. Its seat is now ${w.provinces[cap].name}.`;log(s,d,`${realmName(w,g,me)} took the leadership of ${f.name}; its seat moved to ${w.provinces[cap].name}.`);}
  else{const cause=aim==='national'?'national':aim==='authority'?'claim':'claim';const nf=splitDenomination(s,d,cap,cause,rulerName(s,me),{legit:Math.max(5,V.legit),struct:aim==='national'?'national':undefined});
-  shareOut(s,d,nf.id,cap,sides,'claim'+nf.id);const law=lawOf(g,me);if(isOfficial(g,law,d)||law.off<0){law.mode=law.mode==='none'?'official':law.mode;law.off=nf.id;law.fam=false;if(law.st[d]!=='illegal')law.st[d]='recognized';}R.pers[me]={id:rulerOf(s,me)?.id??0,d:nf.id};
+  const were=census(s).tot[d]||0,went=shareOut(s,d,nf.id,cap,sides,'claim'+nf.id);const law=lawOf(g,me);if(isOfficial(g,law,d)||law.off<0){law.mode=law.mode==='none'?'official':law.mode;law.off=nf.id;law.fam=false;if(law.st[d]!=='illegal')law.st[d]='recognized';}R.pers[me]={id:rulerOf(s,me)?.id??0,d:nf.id};
   if(V.heretic){R.heretic[nf.id]=true;R.ver++;for(const r of V.rows)if(r.side==='old'){addOpinion(g,r.rt,me,-15);}for(const i of realm(w,me))shift(g,i,-(8*(R.f[i][d]||0)+3));}
   else if(V.short){for(const r of V.rows)if(r.side==='old')addOpinion(g,r.rt,me,-6);for(const i of realm(w,me))shift(g,i,-(4*(R.f[i][d]||0)));}
   for(const r of V.rows)if(r.side==='new'&&r.rt!==me){const l2=lawOf(g,r.rt);if(isOfficial(g,l2,d)&&!l2.fam)l2.off=nf.id;}
-  text=`You founded ${nf.name}.${V.heretic?' Most of the faithful call you a heretic.':V.short?' Many countries refuse to recognise it.':' It is widely recognised.'}`;}
+  text=`You founded ${nf.name}.${V.heretic?' Most of the faithful call you a heretic.':V.short?' Many countries refuse to recognise it.':' It is widely recognised.'} ${Math.round(went).toLocaleString()} people follow it now, and ${Math.max(0,Math.round(were-went)).toLocaleString()} stay with ${f.name}.`;}
  const open=R.disp.find((x:any)=>x.status==='open'&&x.d===d&&x.claim?.rt===me);if(open){open.status='split';open.closed=s.sim.day;}
  R.cool[d]=s.sim.day;R.ver++;return text;}
 

@@ -149,12 +149,12 @@ export function ultimatumMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player|
   const cede=border!==undefined&&r()<.45;g.ultAt[b]=sim.day;
   const text=cede?`${bn}, ${Math.round(them/Math.max(1,me))} times your strength, demands that you hand over ${w.provinces[border].name}. You have seven days. Refuse, or say nothing, and it is war.`:`${bn}, ${Math.round(them/Math.max(1,me))} times your strength, demands tribute: ${fmt(amount)} coin a year for ten years. You have seven days. Refuse, or say nothing, and it is war.`;
   g.decisions.push({id:g.nextDecision++,kind:'ultimatum',prov:cap,day:sim.day,deadline:sim.day+7,text,from:b,cede:cede?border:undefined,amount,status:'open',
-   options:[{key:'yield',label:cede?`Hand over ${w.provinces[border].name}`:`Pay ${fmt(amount)} coin a year`,detail:cede?'You lose the province but keep the peace. Your people think less of you (−8 stability in the capital).':'Paid each year from the country treasury. Miss a payment and it is war.'},
+   options:[{key:'yield',label:cede?`Hand over ${w.provinces[border].name}`:`Pay ${fmt(amount)} coin a year`,detail:cede?'You lose the town but keep the peace. Your people think less of you (−8 stability in the capital).':'Paid each year from the country treasury. Miss a payment and it is war.'},
     {key:'refuse',label:'Refuse',detail:`${bn} declares war on you.`}]});
   notify(g,sim,'ultimatum',cap,text);g.notices[g.notices.length-1].urgent=true;return;}}
 export function resolveUltimatum(s    ,d    ,key       ){const w=s.world,sim=s.sim,g=sim.game,rt=playerRoot(w,g) ,cap=capitalOf(w,g,rt),bn=w.provinces[capitalOf(w,g,d.from)]?.name||'They';
  const alive=w.provinces.some((_    ,i       )=>sovereign(w,i)===d.from);if(!alive)return 'The power that made the demand is gone.';
- if(key==='yield'){if(d.cede!==undefined){if(sovereign(w,d.cede)!==rt)return 'The province is no longer yours to give.';try{s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[d.cede].id,target:d.from});shift(g,cap,-(8));addOpinion(g,d.from,rt,10);return `${w.provinces[d.cede].name} was handed over to ${bn}.`;}catch(e    ){return `The handover failed: ${e.message}`;}}
+ if(key==='yield'){if(d.cede!==undefined){if(sovereign(w,d.cede)!==rt)return 'The town is no longer yours to give.';try{s.world=command(w,{tidy:true,type:'transfer',id:w.provinces[d.cede].id,target:d.from});shift(g,cap,-(8));addOpinion(g,d.from,rt,10);return `${w.provinces[d.cede].name} was handed over to ${bn}.`;}catch(e    ){return `The handover failed: ${e.message}`;}}
   g.tribute??=[];g.tribute.push({to:d.from,amount:d.amount,since:sim.day,until:sim.day+YEAR*10});addOpinion(g,d.from,rt,10);shift(g,cap,-(4));return `You agreed to pay ${bn} ${fmt(d.amount)} coin a year for ten years.`;}
  try{declareWar(s,d.from,rt,'a refused ultimatum');}catch(e    ){return `You refused; ${bn} could not march (${e.message}).`;}shift(g,cap,(3));return `You refused the demands of ${bn}. They have declared war.`;}
 
@@ -231,7 +231,7 @@ export function coalitionMonth(s    ){const g=s.sim.game,sim=s.sim;if(!g.player|
  const left         =[];c.members=c.members.filter((m       )=>{const keep=alive(m)&&m!==pr&&near.has(m)&&!((g.treaties[m]||0)>sim.day)&&(opinion(g,m,pr)<fear+10||(c.sworn?.[m]||0)>sim.day)&&!c.members.some((o       )=>o!==m&&fighting(o,m));if(!keep&&alive(m))left.push(m);return keep;});
  if(left.length)notify(g,sim,'coalition',capitalOf(w,g,pr),`${left.map(o=>realmName(w,g,o)).join(', ')} left the coalition against you.`);
  // milestones
- for(const [k,t] of [[.25,'a quarter'],[.5,'half'],[.75,'three quarters']]                     )if(d.share>=k&&c.warned<k){c.warned=k;notify(g,sim,'dominion',capitalOf(w,g,pr),`You now rule ${t} of the world (${d.held} of ${d.total} provinces). Every country that has heard of you is watching.`);}
+ for(const [k,t] of [[.25,'a quarter'],[.5,'half'],[.75,'three quarters']]                     )if(d.share>=k&&c.warned<k){c.warned=k;notify(g,sim,'dominion',capitalOf(w,g,pr),`You now rule ${t} of the world (${d.held} of ${d.total} towns). Every country that has heard of you is watching.`);}
  const past=neutralsAttacked(s);if(d.share<.1&&!c.members.length||sim.day%MONTH!==0)return;
  // fear: realms within two borders of the player that trust them less than the fear threshold join
  const joined         =[];
@@ -280,7 +280,7 @@ export function sowDiscord(s    ,a       ,b       ){const pr=live(s),g=s.sim.gam
  notify(g,sim,'discord',g.player.prov,out.join(' '));return out.join(' ');}
 // Demand that a small, much weaker neighbour submit and join your realm without a war.
 export function demandSubmission(s    ,rt       ){const pr=live(s),g=s.sim.game,sim=s.sim,w=s.world;if(!neighboursOfRealm(w,pr).includes(rt))throw Error('Only a neighbour can be made to submit.');
- const n=realm(w,rt).length;if(n>3)throw Error(nm(s,rt)+' is too large to submit without a war (more than three provinces).');
+ const n=realm(w,rt).length;if(n>3)throw Error(nm(s,rt)+' is too large to submit without a war (more than three towns).');
  g.submitAsk??={};if(sim.day-(g.submitLast??-1e9)<YEAR*3)throw Error('You have made such a demand in the last three years. Pressing another country so soon would unite everyone against you.');if(sim.day-(g.submitAsk[rt]??-1e9)<YEAR*3)throw Error(nm(s,rt)+' refused you less than three years ago.');
  if(openOf(ensureWar(g).wars).some((x    )=>x.open&&(x.a===rt||x.b===rt)))throw Error(nm(s,rt)+' is at war; it will not answer now.');
  const ratio=realmPower(s,pr)/Math.max(1,realmPower(s,rt));if(ratio<6)throw Error(`You are only ${ratio.toFixed(1)} times as strong as ${nm(s,rt)}; it takes at least six times to frighten a country into submission.`);

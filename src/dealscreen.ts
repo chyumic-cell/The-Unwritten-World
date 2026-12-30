@@ -55,7 +55,7 @@ export function judgeDeal(s:any,rt:string,d:Deal):Verdict{const g=s.sim.game,pr=
   if(cargo&& !cargo.path.length)return no('No safe route for this shipment.');
   if(cargo&&cargo.total+(guest===pr?d.mine.coin:d.theirs.coin)>purse(s,guest))return no('The buyer cannot cover transport and customs.');
  }
- for(const [who,x,mine] of [[pr,d.mine,true],[rt,d.theirs,false]] as const){const ok=new Set(giveableLand(s,who));for(const i of x.land||[])if(!ok.has(i))return no(`${s.world.provinces[i]?.name||'That district'} is not ${mine?'yours':'theirs'} to give, or it is ${mine?'your':'their'} capital.`);if((x.land||[]).length>=realm(s.world,who).length)return no('A country must keep at least one district.');}
+ for(const [who,x,mine] of [[pr,d.mine,true],[rt,d.theirs,false]] as const){const ok=new Set(giveableLand(s,who));for(const i of x.land||[])if(!ok.has(i))return no(`${s.world.provinces[i]?.name||'That town'} is not ${mine?'yours':'theirs'} to give, or it is ${mine?'your':'their'} capital.`);if((x.land||[]).length>=realm(s.world,who).length)return no('A country must keep at least one town.');}
  if(d.theirs.land?.length&&op<0)return no(`They will not part with land to a country they distrust (they think of you at ${Math.round(op)}).`);
  if(d.theirs.maps&&op<0)return no(`They do not trust you enough to show their maps (${Math.round(op)}, needs 0).`);
  if(d.joint){const j=jointView(s,pr,rt,d.joint);if(!j.ok)return no('Joint war: '+j.why);}
