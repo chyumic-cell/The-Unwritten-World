@@ -116,7 +116,14 @@ The Fracture's look comes from **pre-rendered sprites in 8 directions on an isom
 - **Camera:** orbit, pan and zoom around a focus point. Pan moves along the focus plane, with keys to raise and lower it. Snap buttons for top-down and side views.
 - **Seeing depth:** a faint reference plane with a **drop-line** from each selected unit, depth fog, and a **layer slider** that fades everything outside a height range.
 - **Selection:** drag a box on screen. Double-click selects visible units of the same type. A *same layer only* toggle stops you grabbing ships behind the target.
-- **Orders:** right-click on an **object** (rock, ship, station) gives the usual gather / attack / repair / dock order. Right-click on empty space moves to a point on the selected group's plane. **Hold a key and drag to set height** (like Homeworld). The destination marker shows a vertical stem.
+- **Orders on an object:** right-click a rock, ship or station and you get the usual gather / attack / repair / dock order. One click, because the target already has a height.
+- **Move orders: two clicks, and the map flips.**
+  1. **Click 1, on the top-down map (width and length):** you pick where to go on the flat map.
+  2. **The map flips** (a quick 90° turn) to a **side view (length and height).** It shows only a slice of space at the width you just picked, so you see the rocks and ships that are really there and nothing behind or in front.
+  3. **Click 2, on the side view:** you pick the height. The order is given and the map flips back.
+  - The slice is a band a few units wide, with things near its edge faded. The planned route is drawn on it.
+  - **Shortcuts so it isn't slow in a fight:** Shift-click means "same height as the group" (one click). Queued orders and patrols can reuse the last height. Pressing Escape during the flip cancels the order.
+  - **Open questions to test in Phase 1:** whether the side view should always face the same way or turn toward the group's direction of travel, and what ships at different heights do (keep their spread, or all go to the clicked height).
 - **Building placement:** a ghost that snaps to a rock's surface, or floats at the chosen height.
 - **Minimap:** top-down with height shading, plus a **side strip** for altitude. Clicking sets the focus.
 - **Control groups, hotkeys, help tooltips:** unchanged.
