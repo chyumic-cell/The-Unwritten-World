@@ -210,7 +210,7 @@ export function noFreeLunch(opts       )       {return opts.map(o=>{const f=o.fx
 // Every choice also says something about the ruler: its tone and the kind of event move public opinion of the ruler, shown with the choice.
 const withMood=(o     ,cat       )     =>{const m    =toneMood(o.tone||'',cat);for(const k of Object.keys(o.fx.mood||{}))m[k]=(m[k]||0)+o.fx.mood[k];return {...o,fx:{...o.fx,mood:m}};};
 export function effectLine(fx   ,pop=1000){const bits         =[],sg=(v       )=>v>0?'+':'';
- if(fx.coin)bits.push(`${sg(fx.coin)}${fmt(fx.coin)} coin`);if(fx.food)bits.push(`${sg(fx.food)}${fmt(fx.food)} grain`);if(Math.round((fx.works||0)*100))bits.push(`${Math.abs(Math.round(fx.works *100))}% ${fx.works >0?'better':'worse'} harvests`);
+ if(Math.round(fx.coin||0))bits.push(`${sg(fx.coin)}${fmt(fx.coin)} coin`);if(Math.round(fx.food||0))bits.push(`${sg(fx.food)}${fmt(fx.food)} grain`);if(Math.round((fx.works||0)*100))bits.push(`${Math.abs(Math.round(fx.works *100))}% ${fx.works >0?'better':'worse'} harvests`);
  if(fx.pop)bits.push(fx.pop<0?`about ${fmt(Math.min(-fx.pop,pop*.2))} die`:`up to ${fmt(fx.pop)} settlers come`);
  if(fx.skill)bits.push(`${sg(fx.skill.v)}${Math.round(fx.skill.v*10)} to your ${SKILLS[fx.skill.k]}, for life`);if(fx.stab)bits.push(`${sg(fx.stab)}${fx.stab} stability here`);if(fx.nat)bits.push(`${sg(fx.nat)}${fx.nat} stability in every town`);
  if(fx.morale)bits.push(`${sg(fx.morale)}${fx.morale} army morale`);if(fx.loyal)bits.push(`the mayor ${fx.loyal>0?'more':'less'} loyal`);if(fx.graft)bits.push(`the mayor ${fx.graft>0?'more':'less'} corrupt`);
