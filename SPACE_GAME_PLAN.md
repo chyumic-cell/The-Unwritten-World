@@ -117,15 +117,18 @@ The Fracture's look comes from **pre-rendered sprites in 8 directions on an isom
 - **Seeing depth:** a faint reference plane with a **drop-line** from each selected unit, depth fog, and a **layer slider** that fades everything outside a height range.
 - **Selection:** drag a box on screen. Double-click selects visible units of the same type. A *same layer only* toggle stops you grabbing ships behind the target.
 - **Orders on an object:** right-click a rock, ship or station and you get the usual gather / attack / repair / dock order. One click, because the target already has a height.
-- **Move orders: two clicks, and the map flips.**
-  1. **Click 1, on the top-down map (width and length):** you pick where to go on the flat map.
-  2. **The map flips** (a quick 90° turn) to a **side view (length and height).** It shows only a slice of space at the width you just picked, so you see the rocks and ships that are really there and nothing behind or in front.
-  3. **Click 2, on the side view:** you pick the height. The order is given and the map flips back.
+- **Two places to give orders, each for a different job.**
+  - **The main screen: close orders.** Attack, follow, mine, repair, dock, guard and build are all given here by right-clicking an object (one click, the target already has a height). A right-click on empty space does a short move to a point at the group's own height.
+  - **The tactical map: far orders and height changes.** A panel that is always on screen, built for sending units a long way and for choosing where in 3D they go. It has two views, **top-down (width and length)** and **side (length and height)**.
+- **How a far move works on the tactical map:**
+  1. **Click 1 on the top-down view:** pick where on the flat map to go.
+  2. **The panel flips** to the side view. It shows a slice of space at the width you picked, so you see the rocks and ships really there. **Click 2** picks the height, the order is given, and the panel flips back. Only the small panel turns, not the main screen.
   - The slice is a band a few units wide, with things near its edge faded. The planned route is drawn on it.
-  - **Shortcuts so it isn't slow in a fight:** Shift-click means "same height as the group" (one click). Queued orders and patrols can reuse the last height. Pressing Escape during the flip cancels the order.
-  - **Open questions to test in Phase 1:** whether the side view should always face the same way or turn toward the group's direction of travel, and what ships at different heights do (keep their spread, or all go to the clicked height).
+- **Zoom on the tactical map:** a **far** level (the whole map, for crossing the level) and a **close** level (the area around your selected group, for precise placement and height). The mouse wheel or buttons switch between them, and a middle level can be added if the two feel too far apart.
+- **Shortcuts so it isn't slow in a fight:** Shift-click on the tactical map means "same height as the group" (one click). The last height is remembered. Escape cancels during the flip.
+- **Open questions to test in Phase 1:** whether the side view should always face the same way or turn toward the group's direction of travel, what ships at different heights do (keep their spread or all go to the clicked height), and whether the panel should be dockable and resizable.
 - **Building placement:** a ghost that snaps to a rock's surface, or floats at the chosen height.
-- **Minimap:** top-down with height shading, plus a **side strip** for altitude. Clicking sets the focus.
+- **Minimap:** the tactical map above doubles as the minimap. Clicking sets the camera focus when you're not giving an order.
 - **Control groups, hotkeys, help tooltips:** unchanged.
 - **Phone support:** not a goal of The Fracture today. I'd leave it out of scope unless you say otherwise.
 
