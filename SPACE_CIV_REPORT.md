@@ -2,6 +2,12 @@
 
 Companion to [SPACE_GAME_PLAN.md](SPACE_GAME_PLAN.md). It replaces the earlier `SPACE_CIV_TREES.md`. This is a design draft: it says what each thing is, how it works and why it exists. It has no balance numbers yet, except a few that come straight from The Fracture's rules, which are marked. Nothing here is built.
 
+> **STATUS: being rewritten.** Two things in this draft are out of date:
+> 1. It uses **20 types**. The math in [SPACE_TYPE_MATH.md](SPACE_TYPE_MATH.md) shows that **16 types with 14 units per civilization** is better: every civilization gets every type and two counters for every type.
+> 2. It still has **shared structure** between the civilizations (every civilization has an HQ, an extractor, a research building, a trade building and a worker, and they share the same four resource names). The rule is now that **nothing is shared except the types.** The rewrite will give each civilization its own economy, production, research, trade and expansion systems.
+>
+> Until then, treat the unit lists below as a draft of *flavour*, not of the final roster.
+
 **Contents:** 1. Premise · 2. The type system · 3. Meridian Compact · 4. The Lattice · 5. The Seedfold · 6. The Tidewrights · 7. The Cometborn · 8. Does everyone answer everything? · 9. Notes for building it
 
 ---
