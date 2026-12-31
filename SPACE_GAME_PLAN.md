@@ -68,7 +68,7 @@ Today the world is a square grid of tiles (`game.tile(x,y)`) with a height level
 
 - **Positions become `x,y,z`.** Distance, range checks, projectiles and collisions become 3D.
 - **The tile map becomes a coarse voxel grid** (nav cells about 4 units across). Each cell stores whether it's blocked by rock, how dense the dust is, and who has seen it.
-- **Map volume replaces map size.** The current sizes (100 to 700 square) become volumes: for example Small 200 × 200 × 80 and Colossal 700 × 700 × 200. A **thickness setting** (Flat, Layered, Deep) makes the game gentler or more 3D. A Flat map is close to the old game, which is a useful way to start.
+- **Map volume replaces map size.** The current sizes (100 to 700 square) become volumes: for example Small 200 × 200 × 80 and Colossal 700 × 700 × 200. **The default is Deep: true 3D, with enemies able to come from every direction.** The thickness setting (Flat, Layered, Deep) stays, but Flat is only a training mode and a debugging aid for the engine. It is not how the game is meant to be played.
 - **Domains go away.** There is no ground, air or naval. Everything is in space. The Fracture treats air as special in about 190 places, and I'd turn those into size classes.
 - **Pathfinding.** The ground version uses a tile path. In 3D I'd use **A\* on the nav grid** for long routes plus **local steering** around rock and other ships, with paths cached and invalidated when an asteroid is mined or destroyed. Big groups get a shared route (the Fracture's `march.js` and group-movement doc already do this in 2D).
 - **Scale of change:** from a quick count, `.tile(` is used in 8 files, `rebuildNav` in 4, the distance helper in 16. It is a **contained** change in the engine files, but it touches the AI files too.
@@ -130,6 +130,30 @@ The current fog is a per-player array of tiles. In 3D it becomes a per-player ar
 
 The Fracture already supports "colossal" maps. The target is a few hundred units and several thousand visible rocks at 60 frames/s on a desktop. Instancing, frustum culling and distance LOD make that plausible; sim cost is dominated by pathfinding and vision, so those get tests early.
 
+### 4.8 The space feeling
+
+The map being 3D is not enough. It has to *feel* like space. This is a design goal for every phase, not a polish pass.
+
+**What you see**
+- **A real sky:** a starfield and a nebula backdrop that stay put as you move, so turning the camera feels like turning in space. Distant planets, a sun or two, and a gas giant as scenery.
+- **Light from a star:** one dominant light source with hard shadows. Rock casts shadows on stations and ships. A fleet in shadow is harder to see, so *which side of the rock the sun is on* matters.
+- **Parallax and scale:** near rocks slide past quickly while far ones barely move. Capital ships and stations are huge next to fighters, and zooming in on a station should be impressive.
+- **Alive rocks:** asteroids tumble slowly (visual only, the sim treats them as fixed). Dust drifts. Mining throws debris.
+- **Depth haze:** distance fog is tinted by dust and nebula colour, so far rock fades into the dark. This is also the main depth cue.
+- **Ships look like they are in space:** engine glow and trails, thruster flares when turning, running lights, glowing windows on stations, shield flickers, beams and tracers, and explosions that expand in all directions.
+
+**How it moves**
+- **Banking and turning:** ships pitch, yaw and roll toward their target, and big ships turn slowly. No unit slides sideways into place like a ground sprite.
+- **Fights in three dimensions:** ships attack from above, below and behind rock. There is no "front line". Fleets hold **3D formations** (sphere, wedge, wall, screen above and below) in place of the ground formations in `tactics.js`.
+- **Cover is rock and shadow,** not high ground.
+
+**How it sounds**
+- A hull-muffled soundscape: engines, metal and distant impacts rather than open-air battle noise, with low music. Sounds get quieter and duller as the camera zooms out.
+
+**How it feels to look around**
+- The camera orbits freely, including over the top and underneath. Zoom runs from a whole-map overview down to a single ship, with the view changing smoothly (cluster, sector, station) as you go.
+- The selection and order tools in 4.5 are designed so that flying around the battle is a pleasure and not a chore.
+
 ---
 
 ## 5. Stations and ships
@@ -163,7 +187,7 @@ Effort: **S** = one session, **M** = a few, **L** = many.
 | Phase | Goal | Done when | Effort |
 |---|---|---|---|
 | **0. Fork and audit** | New repo from `the-fracture` without audio, campaign, `legacy/`, `dist/`. Get the game running as it is. Run the full test suite for a baseline. List every module as keep / adapt / replace / drop. Count the 2D assumptions. | The ground game still runs in the new repo. Written audit and a short list of tests that matter. | S |
-| **1. The 3D map spike** | A WebGL2 view of a generated asteroid field with one placeholder station and a few ships. Orbit camera, reference plane, drop-lines, picking, **both** rendering options (A and B) on the same scene. Confirms `SpriteMesh` can be recorded. | You can fly around and look at both looks side by side. We choose. | **L** |
+| **1. The 3D map spike** | A WebGL2 view of a generated asteroid field with a starfield and nebula backdrop, a sun with shadows, one placeholder station and a few ships with engine glow. Orbit camera, reference plane, drop-lines, picking, **both** rendering options (A and B) on the same scene. Confirms `SpriteMesh` can be recorded. | You can fly around and look at both looks side by side. We choose. | **L** |
 | **2. 3D simulation** | Positions, movement, pathfinding around rock, projectiles, voxel fog, 3D formations, in the engine. Headless tests. | A group of ships flies a route around an asteroid and a fight plays out in 3D, in tests, before any art exists. | **L** |
 | **3. One playable economy (Compact)** | Mining, stations, production, research, the build menu and placement in 3D, with placeholder-quality stations and ships. | You can play a base-building opening against nothing. | L |
 | **4. AI in 3D** | Adapt scouting, expansion, defense and attack to 3D. | The AI plays a full match against you and against itself. | L |
@@ -189,7 +213,7 @@ Effort: **S** = one session, **M** = a few, **L** = many.
 
 | Risk | Handling |
 |---|---|
-| **3D controls feel clumsy** | The tools in 4.5, tested early. A *Flat* map thickness keeps a familiar mode. |
+| **3D controls feel clumsy** | The tools in 4.5, tested early and tuned on Deep maps. A *Flat* thickness exists only for learning and debugging, not as the way out. |
 | **Rendering B doesn't feel like The Fracture** | Decide with a side-by-side in Phase 1, and keep A as a fallback. |
 | **Pathfinding cost in 3D** | Coarse nav grid, cached routes, shared routes for groups, tested at colossal scale early. |
 | **Five civilizations is a lot** | Staged: the game is playable after each. The Cometborn are the first to cut. |
