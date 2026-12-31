@@ -15,6 +15,8 @@ export const age=(sim    ,p    )=>((p.d??sim.day)-p.b)/YEAR;
 const dominantCulture=(p    )=>{const s=p.shares[0]||[];let k=0;for(let i=1;i<s.length;i++)if(s[i]>s[k])k=i;return k;};
 /* the homes a district has: what its land first held, how much its place draws, and every home built since (p.homes,
    1 at the start, no upper limit: crowded, prosperous towns keep building, out and then up; war tears homes down, towns.ts) */
+/** Births and deaths a year in one town, at its size, its room, and with its homes and healers. */
+export function vitalsOf(p    )                         {const x=p.population/capacity(p);return {born:p.population*(.038+.016*clamp((.7-x)/.7,0,1))*(p.birthK??1),die:p.population*(.024+.02*Math.max(0,x-.7))*(p.mortK??1)};}
 export function capacity(p    ){return Math.round(p.initialPopulation*1.8*(p.pull??1)*(p.homes??1));}
 export function initSim(w    ,notables=15){
  const seed=w.settings.seed,r=rng(seed+'/sim/init'),sim    ={version:1,day:0,nextId:1,people:[],events:[],leaders:{},notables,
@@ -90,7 +92,7 @@ export function stepMonth(w    ,sim    ){
   if(!cands.length)continue;const q=cands[Math.floor(r()*cands.length)];p.sp=q.id;q.sp=p.id;const rules=(x    )=>rulesElsewhere(sim,x),wife0=p.s===0?p:q,husband0=p.s===0?q:p,swap=rules(wife0)&&!rules(husband0),wife=swap?husband0:wife0,husband=swap?wife0:husband0;const from=wife.p;wife.p=husband.p;if(from!==husband.p&&sim.leaders[w.provinces[from].id]?.id===wife.id)elect(w,sim,from,false,'leader moved away');
   addEvent(sim,day,'marriage',husband.p,[husband.id,wife.id],`${husband.n} ${husband.f} married ${wife.n} ${wife.f}${husband.c[0]!==wife.c[0]?', joining two traditions':''} in ${w.provinces[husband.p].name}.`);}}
  // 3. General population: births and deaths from rates, with larger families where there is land to spare; named events are counted inside these totals, never added on top.
- for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p),be=p.population*(.038+.016*clamp((.7-x)/.7,0,1))/12*(p.birthK??1),de=p.population*(.024+.02*Math.max(0,x-.7))/12*(p.mortK??1);/* healers and clean water (budgets.ts) */
+ for(let i=0;i<w.provinces.length;i++){const p=w.provinces[i],x=p.population/capacity(p),V=vitalsOf(p),be=V.born/12,de=V.die/12;/* healers and clean water (budgets.ts) */
   let B=Math.max(named[i].births,Math.round(be+gauss(r)*Math.sqrt(be))),D=Math.max(named[i].deaths,Math.round(de+gauss(r)*Math.sqrt(de))+Math.round(p.population*shock[i]));
   D=Math.max(0,Math.min(D,p.population+B-living[i]));
   p.population+=B-D;L.births[i]+=B;L.deaths[i]+=D;}

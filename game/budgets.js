@@ -7,10 +7,10 @@
 // What a town has moves its stability, its quality of life (and so who moves in), its tax receipts, how long its people
 // live, how learned they are, how corrupt its officials are, and how long its walls hold. Pushing a service past its sweet
 // spot also makes some events likely (see BUDGET_EVENTS), and those can cost more than the money.
-import {leagueCoin,leagueCalm} from './leagues.js';import {openOf} from './desk.js';
+import {linkOf,tieOf,ripplesMonth,helpsOf,turnedOut,guess} from './ripples.js';import {leagueCoin,leagueCalm} from './leagues.js';import {openOf} from './desk.js';
 import {clamp} from './core.js';
 import {realm,sovereign,capitalOf,playerRoot,followRealm,ownRules} from './game.js';
-import {pupilLean} from './learn.js';import {FEE,FULL,offerOf} from './settlers.js';import {capacity,SKILLS} from './sim.js';import {corruption} from './offices.js';
+import {pupilLean} from './learn.js';import {FEE,FULL,offerOf} from './settlers.js';import {capacity,vitalsOf,SKILLS} from './sim.js';import {corruption} from './offices.js';
 import {mayorFree,mayorsTax,controlOf,reachOf,bossesOf,freedomOf,aiControl} from './control.js';import {rng} from './core.js';
                                                                                                          
 // max: coin a month for every 100 people at the top of the bar; lag: months for what a town has to get most of the way to
@@ -44,7 +44,7 @@ export function ensureBudgets(s    ){const g=s.sim.game,n=s.world.provinces.leng
   for(const k of SKEYS)B.realm[k]=Math.min(S_.get(k) .max,B.realm[k]);
   // what the old programmes had already built is there from the first day
   const me=g.player&&!g.player.over?playerRoot(s.world,g):null;if(me)for(const i of realm(s.world,me))for(const k of SKEYS)B.stock[k][i]=B.realm[k]/S_.get(k) .max;
-  if(g.growth?.policy)for(const o of Object.keys(map).concat('grand'))g.growth.policy[o]=0;}
+ if(g.growth?.policy)for(const o of Object.keys(map).concat('grand'))g.growth.policy[o]=0;}/* a game saved before the years were counted: what stands has stood for a while */if(!B.deep){B.deep={};for(const k of SKEYS)B.deep[k]=B.stock[k].map((x       )=>x*.5);B.turn=0;}
  return B;}
 // --- who decides what a town gets ----------------------------------------------------------------------------------------
 // The crown sets the realm's spending, and, as far down the ladder as its control reaches, the spending of provinces,
@@ -121,13 +121,15 @@ export const overOf=(s    ,k       ,i       )=>{if(!HARMS.has(k))return 0;const 
 // crime: a big town with too small a watch. Grows with the town and with how short the watch falls
 export const crimeOf=(s    ,i       )=>{if(!s.sim.game.budgets)return 0;const r=have(s,'police',i)/needOf(s,'police',i)+.5/* the guards every charter already pays keep half the order a town needs */;return Math.min(1,sizeOf(s.world.provinces[i])*Math.max(0,1-r)*.9+fledCrime(s,i)*(1.3-.6*Math.min(1,r)));};
 const have=(s    ,k       ,i       )=>s.sim.game.budgets?.stock?.[k]?.[i]??0;
-const b=(s    ,k       ,i       )=>benefitOf(s,k,i);
+/* what it really does here: with what stands behind it and how it turned out over the years (ripples.ts); harm is harm */
+const tied=(s    ,k       ,i       ,x       )=>x>0?x*tieOf(s,k,i):x;
+const b=(s    ,k       ,i       )=>tied(s,k,i,benefitOf(s,k,i)),b1=(s    ,k       ,i       )=>tied(s,k,i,Math.min(1,benefitOf(s,k,i)));
 // How strongly each service is felt when a town has enough of it. One table for the month's work and for what the bars promise.
 export const CALM                      ={police:14,courts:7,relief:9,culture:10,temples:8,heralds:5};export const CRIME=20;
 export const LIFE                      ={housing:14,markets:8,health:9,water:7,schools:4,scholars:3,culture:7,relief:7,police:9};
 // what a town pays with nothing done for it: everything above is earned by schools, markets, courts, farms and workshops
 const PLAIN=.72;
-export const GAIN={markets:.35,courts:.15};export const SAVES={health:.36,water:.24};export const BIRTHS={housing:.3,relief:.1};
+export const GAIN={markets:.65,courts:.15,learning:.55,farms:.2,industry:.5};export const SAVES={health:.36,water:.24};export const BIRTHS={housing:.3,relief:.1};
 // --- levels of a town ---------------------------------------------------------------------------------------------------
 // learning, 0..100: grows slowly toward what the schools and scholars can give
 export const learningOf=(s    ,i       )=>s.sim.game.budgets?.learning?.[i]??10;
@@ -138,17 +140,17 @@ export const industryOf=(s    ,i       )=>Math.round((s.sim.game.growth?.industr
 export function econOf(s    ,i       ){const g=s.sim.game,G=g.growth;return Math.round(clamp(18+28*(G?.industry?.[i]||0)+14*(G?.farmland?.[i]||0)+.3*learningOf(s,i)+.15*(g.budgets?techOf(s,i):0)+8*have(s,'markets',i)+Math.min(10,(g.tradeSum?.[i]||0)*2)-(g.food[i]/Math.max(1,s.world.provinces[i].population)<2?12:0)-(g.war?.occ?.[i]!==undefined?25:0),0,100));}
 // --- what the services do, read by the rest of the game --------------------------------------------------------------
 // tax receipts: learned people and busy markets earn more; courts keep officials honest; too much relief, less work; crime steals
-export function incomeK(s    ,i       ){if(!s.sim.game.budgets)return 1;return Math.max(.35,coinMark(s,i)-fledCost(s,i)+leagueCoin(s,i)+PLAIN+.55*(learningOf(s,i)-10)/90+GAIN.markets*b(s,'markets',i)+GAIN.courts*Math.max(0,b(s,'courts',i))+.15*(s.sim.game.growth?.farmland?.[i]||0)-.3*overOf(s,'relief',i)-.35*crimeOf(s,i));}
+export function incomeK(s    ,i       ){if(!s.sim.game.budgets)return 1;return Math.max(.35,coinMark(s,i)-fledCost(s,i)+leagueCoin(s,i)+PLAIN+GAIN.learning*(learningOf(s,i)-10)/90+GAIN.markets*b(s,'markets',i)+GAIN.courts*Math.max(0,b(s,'courts',i))+GAIN.farms*(s.sim.game.growth?.farmland?.[i]||0)*tieOf(s,'farms',i)-.3*overOf(s,'relief',i)-.35*crimeOf(s,i));}
 // deaths: healers and clean water save lives
-export function mortalityK(s    ,i       ){if(!s.sim.game.budgets)return 1;return clamp(1.04-SAVES.health*Math.min(1,b(s,'health',i))-SAVES.water*Math.min(1,b(s,'water',i))-.05*learningOf(s,i)/100,.4,1.2);}
+export function mortalityK(s    ,i       ){if(!s.sim.game.budgets)return 1;return clamp(1.04-SAVES.health*b1(s,'health',i)-SAVES.water*b1(s,'water',i)-.05*learningOf(s,i)/100,.4,1.2);}
 export const lifeExpectancy=(s    ,i       )=>Math.round(1/(.024*mortalityK(s,i)));
 // sieges: walls and militia make them slower
 // families: a home of their own, and bread in a bad year, and people have more children
-export function birthK(s    ,i       ){if(!s.sim.game.budgets)return 1;return .97+BIRTHS.housing*Math.min(1,b(s,'housing',i))+BIRTHS.relief*clamp(b(s,'relief',i),0,1);}
+export function birthK(s    ,i       ){if(!s.sim.game.budgets)return 1;return .97+BIRTHS.housing*b1(s,'housing',i)+BIRTHS.relief*Math.max(0,b1(s,'relief',i));}
 export const wallsK=(s    ,i       )=>1/(1+2*Math.max(0,b(s,'walls',i)));
 // quality of life (who moves in): lines for the town's list
 export function qolParts(s    ,i       ){if(!s.sim.game.budgets)return [];const L                  =[['Housing',LIFE.housing*b(s,'housing',i)],['Markets and fairs',LIFE.markets*b(s,'markets',i)],['Healers and hospitals',LIFE.health*b(s,'health',i)],['Clean water',LIFE.water*b(s,'water',i)],
- ['Schools',LIFE.schools*b(s,'schools',i)+LIFE.scholars*b(s,'scholars',i)],['Festivals and arts',LIFE.culture*b(s,'culture',i)],['Poor relief',LIFE.relief*Math.min(1,b(s,'relief',i))],['Safe streets',LIFE.police*(b(s,'police',i)-.5)-14*crimeOf(s,i)]];
+ ['Schools',LIFE.schools*b(s,'schools',i)+LIFE.scholars*b(s,'scholars',i)],['Festivals and arts',LIFE.culture*b(s,'culture',i)],['Poor relief',LIFE.relief*b1(s,'relief',i)],['Safe streets',LIFE.police*(b(s,'police',i)-.5)-14*crimeOf(s,i)]];
  return L.filter(x=>Math.abs(x[1])>=.5).map(x=>({label:x[0],v:Math.round(x[1])}));}
 // Services are felt more, so people also take a decent government for granted: without this, any spending at all would make
 // a town content. Set so that the world as a whole is about as calm as before.
@@ -157,7 +159,7 @@ export const EXPECT=6;
 import {coinMark,calmMark} from './marks.js';import {fledCrime,fledCalm,fledCost} from './newcomers.js';
 export function calmParts(s    ,i       )                  {if(!s.sim.game.budgets)return [];return [['What people expect of a government',-EXPECT],['Town watch',CALM.police*(b(s,'police',i)-.5)],['Crime',-CRIME*crimeOf(s,i)],['Courts',CALM.courts*b(s,'courts',i)],['Poor relief',CALM.relief*b(s,'relief',i)],['Festivals and arts',CALM.culture*b(s,'culture',i)],['Temples and clergy',CALM.temples*b(s,'temples',i)],['Radio and news',CALM.heralds*b(s,'heralds',i)],['What your decisions left here',calmMark(s,i)],['Refugees without homes or work',fledCalm(s,i)],['Your leagues',leagueCalm(s,i)]];}
 // a rough reading of whether a town has enough of something, as the court hears it: never exact
-export function readingOf(s    ,k       ,i       ,aim=false){const sv=S_.get(k) ,h=aim?(budgetOf(s,i)[k]||0)/sv.max:have(s,k,i),r=(h/needOf(s,k,i)+(k==='police'?.5:0))*(1+.18*Math.sin(i*12.9898+k.length*78.233+Math.floor(s.sim.day/360)*3.7));
+export function readingOf(s    ,k       ,i       ,aim               =false){const sv=S_.get(k) ,h=typeof aim==='number'?aim/sv.max:aim?(budgetOf(s,i)[k]||0)/sv.max:have(s,k,i),r=(h/needOf(s,k,i)+(k==='police'?.5:0))*(1+.18*Math.sin(i*12.9898+k.length*78.233+Math.floor(s.sim.day/360)*3.7));
  return r<.45?'far too little':r<.85?'too little':r<=1.25?'about right':HARMS.has(k)?(r<1.7?'probably too much':'far too much'):'more than they need';}
 // --- once a month: pay, let what towns have follow the money, grow learning --------------------------------------------
 // Other courts spend the same way. Each year a court decides how much it can afford (what it would have put into the old
@@ -184,6 +186,8 @@ export function mayorTaxes(s    ){const w=s.world,g=s.sim.game,me=g.player&&!g.p
 export function adoptNew(s    ){const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;if(!me)return;const now=realm(w,me),had=g.ownTowns?new Set        (g.ownTowns):null,cap=capitalOf(w,g,me),mine=new Set        (now);
  for(const k of Object.keys(g.localPolicy||{}))if(!mine.has(Number(k)))delete g.localPolicy[k];
  if(had)for(const i of now)if(!had.has(i)&&i!==cap&&!ownRules(g,i))followRealm(s,i);g.ownTowns=now.slice();}
+/* what the schools and the scholars of a town can bring its learning to */
+const taught=(s    ,i       )=>({schools:55*Math.min(1.15,benefitOf(s,'schools',i))*tieOf(s,'schools',i),scholars:25*Math.min(1.15,benefitOf(s,'scholars',i))*tieOf(s,'scholars',i)*Math.min(1,have(s,'schools',i)*2)});
 const A_=(B    ,k       ,i       )=>B.stock[k]?.[i]||0;
 export function budgetsMonth(s    ){adoptNew(s);mayorTaxes(s);const w=s.world,g=s.sim.game,me=g.player&&!g.player.over?playerRoot(w,g):null;const B=ensureBudgets(s),n=w.provinces.length;
  const roots=new Set        (w.provinces.map((_    ,i       )=>sovereign(w,i)));
@@ -198,11 +202,11 @@ export function budgetsMonth(s    ){adoptNew(s);mayorTaxes(s);const w=s.world,g=
   if(cost>0&&payer>=0){g.treasury[payer]-=cost;if(g.last?.[payer]){g.last[payer].works=(g.last[payer].works||0)+cost;g.last[payer].close-=cost;}got=f.got;if(f.kept>0)kept[rt]=(kept[rt]||0)+f.kept*p.population/100;}
   else if(cost>0){if(rt===me)short=true;}else got=f.got;
   for(const sv of SERVICES){const A=B.stock[sv.key],target=got?(got[sv.key]||0)/sv.max:0;A[i]=clamp(A[i]+(target-A[i])/sv.lag*(target<A[i]?1.5:1),0,1);}
-  const L=B.learning;let aim=10+55*Math.min(1.15,benefitOf(s,'schools',i))+25*Math.min(1.15,benefitOf(s,'scholars',i))*Math.min(1,B.stock.schools[i]*2);{/* suburbs: people who came out of a learned city bring their schooling, and the city's schools are a walk away */const sb=s.world.provinces[i].suburbs;if(sb){const pop=Math.max(1,s.world.provinces[i].population);let lift=0;for(const [c,n] of Object.entries        (sb)){const share=Math.min(1,n/pop),Lc=L[Number(c)]??10;if(Lc>aim)lift+=(Lc-aim)*share*.6;}aim=Math.min(100,aim+lift);}}L[i]=clamp(L[i]+(aim-L[i])/45,0,100);
+  const L=B.learning;const T=taught(s,i);let aim=Math.min(100,10+T.schools+T.scholars);{/* suburbs: people who came out of a learned city bring their schooling, and the city's schools are a walk away */const sb=s.world.provinces[i].suburbs;if(sb){const pop=Math.max(1,s.world.provinces[i].population);let lift=0;for(const [c,n] of Object.entries        (sb)){const share=Math.min(1,n/pop),Lc=L[Number(c)]??10;if(Lc>aim)lift+=(Lc-aim)*share*.6;}aim=Math.min(100,aim+lift);}}L[i]=clamp(L[i]+(aim-L[i])/45,0,100);
   p.mortK=mortalityK(s,i);p.birthK=birthK(s,i);
   // the radio wins over whoever runs the town; a clergy that is paid for keeps the faith alive
   {const l=s.sim.leaders[p.id],o=l?g.officials?.[l.id]:null,h=b(s,'heralds',i);if(o&&Math.abs(h)>.1)o.loyal=clamp(o.loyal+h*.6,0,100);if(g.devout&&g.faith?.[i]>=0&&A_(B,'temples',i)>.05)g.devout[i]=clamp(g.devout[i]+Math.max(0,Math.min(1,b(s,'temples',i)))*.01,0,1);}}
- B.short=short;B.kept=kept;}
+ B.short=short;B.kept=kept;ripplesMonth(s);}
 // How far a service has come on the money it gets: what it has built is `have`, what the money can keep up is `aim`.
 export function progressOf(have       ,aim       ,lag       )                                                         {if(aim<.005&&have<.02)return {done:0,years:0,way:'none'};
  if(have>aim+.03)return {done:Math.round(have*100),years:lag/1.5*Math.log((have-aim)/.03)/12,way:'down'};if(have>=aim*.9)return {done:100,years:0,way:'full'};return {done:Math.round(have/aim*100),years:lag*Math.log((aim-have)/(aim*.1))/12,way:'up'};}
@@ -253,27 +257,61 @@ export const BUDGET_EVENTS      =[
 // --- what a bar will do ---------------------------------------------------------------------------------------------------
 // What paying for one service at a given level does to these towns once it is built up, against paying nothing: the same sums
 // the month uses, so the screen can promise only what will happen. Rounded, because the court hears it from officials.
-export function effectOf(s    ,where                      ,key       ,v       )                                         {const w=s.world,g=s.sim.game,me=playerRoot(w,g) ,sv=S_.get(key) ,R=realm(w,me),at=where==='realm'?R:typeof where==='string'?R.filter((i       )=>bossesOf(w,i).includes(where)):[where];
- const h=v/sv.max,P=w.provinces,pop=at.reduce((t       ,i       )=>t+P[i].population,0)||1,T={calm:0,life:0,coin:0,live:0,born:0,come:0,learn:0};
- for(const i of at){const n=P[i].population,up=benefitAt(s,key,i,h),lo=benefitAt(s,key,i,0),d=up-lo,capd=Math.min(1,up)-Math.min(1,lo),base=(g.last?.[i]?.income||0)/Math.max(.35,incomeK(s,i));let life=(LIFE[key]||0)*(key==='relief'?capd:d),calm=(CALM[key]||0)*d,coin=0;
-  if(key==='police'){const c0=sizeOf(P[i])*.45,c1=sizeOf(P[i])*Math.max(0,.5-h/needOf(s,key,i))*.9;calm+=CRIME*(c0-c1);life+=14*(c0-c1);coin+=.35*(c0-c1)*base;}
-  if(key==='markets')coin+=GAIN.markets*d*base;if(key==='courts')coin+=GAIN.courts*(Math.max(0,up)-Math.max(0,lo))*base;if(key==='relief'){const r=h/needOf(s,key,i);coin-=.3*(r>1.2?Math.min(1,(r-1.2)/.8):0)*base;}
-  if(key==='farms')coin+=.15*h*base;if(key==='industry'){const tr=Math.min(.5,(g.tradeSum?.[i]||0)*.06),now=g.growth?.industry?.[i]||0;coin+=.5*Math.max(0,h-tr)*base/(1+.5*now);life+=16*Math.max(0,h-tr);}if(key==='farms')life+=4*h;
-  if(key==='schools'||key==='scholars'){const l=key==='schools'?55*Math.min(1.15,up):25*Math.min(1.15,up)*Math.min(1,have(s,'schools',i)*2);T.learn+=l*n;coin+=.55*l/90*base;}
-  if(key==='health'||key==='water')T.live+=n*.024*SAVES[key]*capd;if(key==='housing')T.born+=n*.038*BIRTHS.housing*capd;if(key==='relief')T.born+=n*.038*BIRTHS.relief*clamp(up,0,1);
-  if(key==='settlers')T.come+=n*offerOf(s,i,h).paid;if(key==='housing')T.come+=n*.02*h;
-  T.calm+=(calm+life*.3)*n;T.life+=life*n;T.coin+=coin;}
- const good         =[],bad         =[],put=(x       ,min       ,t                   )=>{if(Math.abs(x)<min)return;(x>0?good:bad).push(t((x>0?'+':'−')+Math.round(Math.abs(x)).toLocaleString('en-US')));},r2=(x       )=>Math.abs(x)>=1000?Math.round(x/100)*100:Math.abs(x)>=100?Math.round(x/10)*10:Math.round(x);
- put(r2(T.come),1,a=>`${a} settlers a year`);put(r2(T.live),1,a=>`${a} lives saved a year`);put(r2(T.born),1,a=>`${a} babies a year`);put(T.calm/pop,1,a=>`${a} calm`);put(r2(T.coin),1,a=>`${a} coin a month`);put(T.life/pop,2,a=>`${a} quality of life`);put(T.learn/pop,1,a=>`${a} learning`);
- if(h>0){if(key==='farms')good.unshift(`+${Math.round(60*h)}% harvest`);if(key==='walls'){const x=at.reduce((t       ,i       )=>t+1+2*Math.max(0,benefitAt(s,key,i,h)),0)/Math.max(1,at.length);good.push(`sieges take ${x.toFixed(1)} times as long`);}if(key==='heralds'&&!bad.length)good.push('mayors grow loyal');if(key==='temples'&&!bad.length)good.push('faith grows');if(key==='courts'&&!bad.length)good.push('officials steal less');}
+/** What a town pays at the basic rate, with none of the services counted: last month's receipts over what lifted them then. */
+const plainPay=(s    ,i       )=>{const g=s.sim.game,L=g.last?.[i];return L?.rate>.005?L.income/Math.max(.35,L.k||incomeK(s,i)):taxCoin(s,i,g.tax[i])/Math.max(.35,incomeK(s,i));/* the first month: nothing has been paid yet */};
+/** Of every new coin of tax, what stays in the chest after the share for extra food and better fields. */
+const keepOf=(s    ,i       )=>{const g=s.sim.game,a=g.alloc?.[i];return a?1-(g.food[i]>s.world.provinces[i].population*12?0:a.granary)-(g.works[i]>=.5?0:a.works):1;};
+const softCrime=(s    ,i       ,h       )=>sizeOf(s.world.provinces[i])*Math.max(0,.5-h/needOf(s,'police',i))*.9;
+/** The tax one service brings from one town: as planned at level `h` once it is built, or, without a level, what it brings now. */
+function coinFrom(s    ,i       ,key       ,h        )       {const g=s.sim.game,now=h===undefined,at=now?have(s,key,i):h ,k=now?tieOf(s,key,i):linkOf(s,key,i),base=plainPay(s,i),lift=(x       )=>x>0?x*k:x,up=benefitAt(s,key,i,at);
+ switch(key){
+  case 'police':return .35*(softCrime(s,i,0)-softCrime(s,i,at))*base;
+  case 'markets':return GAIN.markets*lift(up)*base;
+  case 'courts':return GAIN.courts*lift(Math.max(0,up))*base;
+  case 'relief':{const r=at/needOf(s,key,i);return -.3*(r>1.2?Math.min(1,(r-1.2)/.8):0)*base;}
+  case 'farms':return GAIN.farms*(now?g.growth?.farmland?.[i]||0:at)*k*base;
+  case 'industry':{const own=Math.min(.5,(g.tradeSum?.[i]||0)*.06),is=g.growth?.industry?.[i]||0;return GAIN.industry*Math.max(0,(now?is:at)-own)*k*base;}
+  case 'schools':case 'scholars':{if(now){const T=taught(s,i),all=T.schools+T.scholars,L=learningOf(s,i)-10;return all>0&&L>0?GAIN.learning*L*(T       )[key]/all/90*base:0;}return GAIN.learning*learnAt(s,i,key,up)*k/90*base;}}
+ return 0;}
+const learnAt=(s    ,i       ,key       ,up       )=>key==='schools'?55*Math.min(1.15,up):25*Math.min(1.15,up)*Math.min(1,have(s,'schools',i)*2);
+const placesAt=(s    ,where                      )=>{const w=s.world,R=realm(w,playerRoot(w,s.sim.game) );return where==='realm'?R:typeof where==='string'?R.filter((i       )=>bossesOf(w,i).includes(where)):[where];};
+/* months that pass after a service is built before it shows: children grow up, workshops and fields are laid out */
+const AFTER                      ={schools:45,scholars:45,farms:14,industry:14};
+/** What a service does to the monthly balance: what it costs, what it brings in today, and what it should bring once built. */
+export function moneyOf(s    ,where                      ,key       ,v       )                                                   {const sv=S_.get(key) ,h=v/sv.max,at=placesAt(s,where);let now=0,later=0,hv=0,n=0;
+ for(const i of at){const k=keepOf(s,i),p=s.world.provinces[i].population;now+=coinFrom(s,i,key)*k;later+=coinFrom(s,i,key,h)*k;hv+=have(s,key,i)*p;n+=p;}
+ return {cost:effectOf(s,where,key,v).cost,now,later,years:h>0?Math.max(progressOf(hv/Math.max(1,n),h,sv.lag+(AFTER[key]||0)*.6).years,AFTER[key]&&Math.abs(later-now)>.2*Math.abs(later)?2:0):0};}
+/** That, in one line a player can read at a glance. */
+export function moneyText(s    ,where                      ,key       ,v       )                                                               {const m=moneyOf(s,where,key,v),sg=(x       )=>(x>0?'+':x<0?'−':'')+Math.abs(Math.round(x)).toLocaleString('en-US'),a=Math.round(m.now-m.cost)||0,z=Math.round(m.later-m.cost)||0,y=Math.max(1,Math.round(m.years));
+ const today=`${sg(a)} coin a month now`,then=Math.abs(z-a)<Math.max(1,Math.abs(a)*.08)?'':`about ${sg(z)} in ${y} year${y===1?'':'s'}`;return {now:a,later:z,today,then,text:today+(then?', '+then:'')};}
+/** What it leads to over the years, in words. */
+export function yearsText(s    ,where                      ,key       )                             {const t=turnedOut(s,key,placesAt(s,where)),H=helpsOf(key),nm=(k       )=>S_.get(k) .label.toLowerCase(),list=(L         )=>L.map(nm).join(', ');
+ return {turned:t==='better'?'It turned out better than planned.':t==='worse'?'It turned out worse than planned.':'',helps:`Over the years it also helps: ${list(H.up)}.${H.down.length?` It makes this harder: ${list(H.down)}.`:''} How much, nobody can tell: plans can turn out up to 40% better or worse.`};}
+export function effectOf(s    ,where                      ,key       ,v       )                                                     {const w=s.world,g=s.sim.game,sv=S_.get(key) ,at=placesAt(s,where);
+ const h=v/sv.max,P=w.provinces,pop=at.reduce((t       ,i       )=>t+P[i].population,0)||1,T={calm:0,life:0,coin:0,live:0,born:0,come:0,learn:0,crop:0,hold:0};
+ for(const i of at){const n=P[i].population,k=linkOf(s,key,i),lift=(x       )=>x>0?x*k:x,up=lift(benefitAt(s,key,i,h)),lo=lift(benefitAt(s,key,i,0)),d=up-lo,capd=lift(Math.min(1,benefitAt(s,key,i,h)))-lift(Math.min(1,benefitAt(s,key,i,0)));let life=(LIFE[key]||0)*(key==='relief'?capd:d),calm=(CALM[key]||0)*d;
+  if(key==='police'){const c=softCrime(s,i,0)-softCrime(s,i,h);calm+=CRIME*c;life+=14*c;}
+  if(key==='industry')life+=16*Math.max(0,h-Math.min(.5,(g.tradeSum?.[i]||0)*.06));if(key==='farms'){life+=4*h;T.crop+=60*h*k*n;}
+  if(key==='schools'||key==='scholars')T.learn+=learnAt(s,i,key,benefitAt(s,key,i,h))*k*n;if(key==='walls')T.hold+=1+2*Math.max(0,up);
+  if(key==='health'||key==='water')T.live+=n*.024*SAVES[key]*capd;if(key==='housing')T.born+=n*.038*BIRTHS.housing*capd;if(key==='relief')T.born+=n*.038*BIRTHS.relief*Math.max(0,capd);
+  if(key==='settlers')T.come+=n*offerOf(s,i,h).paid;if(key==='housing')T.come+=n*.02*h*k;
+  T.calm+=(calm+life*.3)*n;T.life+=life*n;T.coin+=coinFrom(s,i,key,h);}
+ /* people are counted by officials, who are never quite right: every figure here may be a tenth off (guess) */
+ const good         =[],bad         =[],put=(x       ,min       ,word       )=>{const a=Math.abs(guess(s,x,where+'/'+key+'/'+word));if(Math.abs(x)<min||a<1)return;(x>0?good:bad).push(`${a>=10?'about ':''}${x>0?'+':'−'}${a.toLocaleString('en-US')} ${word}`);};
+ put(T.come,1,'settlers a year');put(T.live,1,'lives saved a year');put(T.born,1,'babies a year');put(T.calm/pop,1,'calm');put(T.life/pop,2,'quality of life');put(T.learn/pop,1,'learning');
+ if(h>0){if(key==='farms')good.unshift(`about +${Math.abs(guess(s,T.crop/pop,where+'/crop'))}% harvest`);if(key==='walls')good.push(`sieges take about ${(T.hold/Math.max(1,at.length)).toFixed(1)} times as long`);if(key==='heralds'&&!bad.length)good.push('mayors grow loyal');if(key==='temples'&&!bad.length)good.push('faith grows');if(key==='courts'&&!bad.length)good.push('officials steal less');}
  if(key==='settlers'&&v>0&&T.come<1){const i=at[0];bad.push('nobody comes: '+(g.war?.occ?.[i]!==undefined?'the enemy holds the town':(g.stab[i]??50)<30?'the town is too unhappy (it needs 30 calm)':P[i].population>=capacity(P[i])?'there is no room left':'the town has nothing to offer'));}
- return {cost:Math.round(pop/100*v+(key==='settlers'?Math.max(0,T.come)/12*FEE:0)),good,bad};}
+ return {cost:Math.round(pop/100*v+(key==='settlers'?Math.max(0,T.come)/12*FEE:0)),coin:T.coin,good,bad};}
 /** What a town would pay at a rate, from what it paid last month. */
-export function taxCoin(s    ,i       ,rate       )       {const g=s.sim.game,L=g.last?.[i];return L?.rate>.005?L.income/L.rate*rate:s.world.provinces[i].population*.2*rate*incomeK(s,i)*(1+.5*(g.growth?.industry?.[i]||0))*.85;}
+export function taxCoin(s    ,i       ,rate       )       {const g=s.sim.game,L=g.last?.[i];return L?.rate>.005?L.income/L.rate*rate*(L.k?incomeK(s,i)/L.k:1)/* what it earns now, not what it earned then */:s.world.provinces[i].population*.2*rate*incomeK(s,i)*(1+GAIN.industry*(g.growth?.industry?.[i]||0))*.85;}
 // What a tax rate does to these towns, against the ordinary 15%.
 export function effectOfTax(s    ,where               ,tax       )                             {const w=s.world,g=s.sim.game,R=where==='realm'?realm(w,playerRoot(w,g) ):[where],P=w.provinces,pop=R.reduce((t       ,i       )=>t+P[i].population,0)||1;
  const life=-(tax-.15)*220*.35,calm=-(tax-.15)*(tax>.15?170:140)+life*.3-(tax-.15)*(90+40)*.2;let coin=0,come=0;for(const i of R){coin+=taxCoin(s,i,tax);come+=P[i].population*(offerOf(s,i,0,tax).free-offerOf(s,i,0,.15).free);}
- const good=[`${Math.round(coin).toLocaleString('en-US')} coin a month`],bad         =[],sg=(x       )=>(x>0?'+':'−')+Math.abs(Math.round(x)).toLocaleString('en-US');void pop;
- if(Math.abs(calm)>=1)(calm>0?good:bad).push(`${sg(calm)} calm`);if(Math.abs(life)>=2)(life>0?good:bad).push(`${sg(life)} quality of life`);if(come>=5)good.push(`${sg(Math.round(come/10)*10)} settlers a year`);if(life<=-4)bad.push('people move away');return {good,bad};}
+ const good=[`${Math.round(coin).toLocaleString('en-US')} coin of tax a month`],bad         =[],sg=(x       )=>(x>0?'+':'−')+Math.abs(Math.round(x)).toLocaleString('en-US');void pop;
+ if(Math.abs(calm)>=1)(calm>0?good:bad).push(`${sg(calm)} calm`);if(Math.abs(life)>=2)(life>0?good:bad).push(`${sg(life)} quality of life`);if(come>=5)good.push(`about ${sg(guess(s,come,where+'/tax'))} settlers a year`);if(life<=-4)bad.push('people move away');return {good,bad};}
 // How many a year a citizenship rule brings from other countries, against citizenship by grant only.
 export const settlersByLaw=(s    ,R         ,law       )=>Math.round(R.reduce((t,i)=>t+s.world.provinces[i].population*(offerOf(s,i,0,undefined,law).free-offerOf(s,i,0,undefined,'grant').free),0)/10)*10;
+/** What the court hears about paying `v` for a service: enough, too little or too much, for most of the people there. */
+export function readingAt(s    ,where                      ,key       ,v       )       {const c                      ={};for(const i of placesAt(s,where)){const x=readingOf(s,key,i,v);c[x]=(c[x]||0)+s.world.provinces[i].population;}return Object.entries(c).sort((x,y)=>y[1]-x[1])[0]?.[0]||'about right';}
+/** The coming year for the people of the country, as officials expect it. */
+export function peopleAhead(s    )                                     {const w=s.world,P=w.provinces;let born=0,die=0,come=0;for(const i of realm(w,playerRoot(w,s.sim.game) )){const v=vitalsOf(P[i]),o=offerOf(s,i);born+=v.born;die+=v.die;come+=P[i].population*(o.paid+o.free);}return {born:guess(s,born,'born'),die:guess(s,die,'die'),come:guess(s,come,'come')};}

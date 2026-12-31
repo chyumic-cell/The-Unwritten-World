@@ -7,7 +7,7 @@ import {resolveSailor,resolveHomeSailor} from './charts.js';
 // Phase 2/3 playable layer. Headless and deterministic. Every polity (player or AI) runs through the same
 // economy, the same decisions and the same legal actions; only the choosing differs. See SIMULATION_RULES.md.
 import {ensureRoads,roadsMonth,validateRoads} from './roads.js';
-import {troubleMonth,troubleIn,troublePaid} from './trouble.js';import {learnYear} from './learn.js';import {settlersMonth} from './settlers.js';import {capitalMonth,resolveFlight} from './capital.js';import {theatreMonth,resolveTheatre} from './theatre.js';import {ownersMonth} from './handover.js';import {budgetsMonth,incomeK,calmParts} from './budgets.js';
+import {troubleMonth,troubleIn,troublePaid} from './trouble.js';import {learnYear} from './learn.js';import {tieOf} from './ripples.js';import {settlersMonth} from './settlers.js';import {capitalMonth,resolveFlight} from './capital.js';import {theatreMonth,resolveTheatre} from './theatre.js';import {ownersMonth} from './handover.js';import {budgetsMonth,incomeK,calmParts,GAIN} from './budgets.js';
 import {kinWord} from './kin.js';import {betrothalsMonth,betrothalOf} from './betrothal.js';import {growthMonth,qolOf} from './growth.js';
 import {refugeesMonth,newcomersMonth,resolveRefugees} from './refugees.js';
 import {townsMonth} from './towns.js';import {guardiansMonth,resolveGuardian} from './guardians.js';import {townsYear,updateBuildings,buildingSteps} from './cities.js';
@@ -89,16 +89,16 @@ function* economy(w    ,sim    ,g    ,month       )                          {
  yield;for(let i=0;i<n;i++){if(i%80===79)yield;const p=w.provinces[i],L=g.last[i],ld=lead(sim,w,i),ch=sim.charters[p.id];
   const open=g.treasury[i];let coin=open;
   // Food: harvest, then consumption, then rot. Shortage is the fraction of residents left unfed.
-  const harvest=Math.round(p.initialPopulation*1.6*season*clamp(.9+.12*(r()+r()+r()-1.5)*2,.6,1.2)*(1+Math.min(.5,g.works[i]))*(1+.6*(g.growth?.farmland?.[i]||0))*(1+(skill(ld,4)-5)*.01)*Math.max(.8,p.pull??1)*(1+foodMark({world:w,sim},i))*(1+(orderK(g.stab[i])-1)*.6)*(shut.has(i)?.25:1)/* the enemy camps in the fields, and no truck gets in: a siege eats the stores */),need=p.population;
+  const harvest=Math.round(p.initialPopulation*1.6*season*clamp(.9+.12*(r()+r()+r()-1.5)*2,.6,1.2)*(1+Math.min(.5,g.works[i]))*(1+.6*(g.growth?.farmland?.[i]||0)*tieOf({world:w,sim},'farms',i))*(1+(skill(ld,4)-5)*.01)*Math.max(.8,p.pull??1)*(1+foodMark({world:w,sim},i))*(1+(orderK(g.stab[i])-1)*.6)*(shut.has(i)?.25:1)/* the enemy camps in the fields, and no truck gets in: a siege eats the stores */),need=p.population;
   const foodOpen=g.food[i];let food=foodOpen+harvest;const eaten=Math.min(food,need);food-=eaten;
   const unfed=need-eaten,cap=need*12,rotted=Math.floor(Math.min(food,cap)*.01+Math.max(0,food-cap)*.08);food-=rotted; // grain beyond a year of need spoils quickly
   // Tax receipts, guard upkeep (paid only from money actually held), granary and public-works spending.
-  const occupied=g.war&&g.war.occ[i]!==undefined,receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+.5*(g.growth?.industry?.[i]||0))*incomeK({world:w,sim},i)*orderK(g.stab[i]));
+  const occupied=g.war&&g.war.occ[i]!==undefined,lift=incomeK({world:w,sim},i),ind=(g.growth?.industry?.[i]||0)*tieOf({world:w,sim},'industry',i),receipts=Math.round(p.population*g.tax[i]*TAX_YIELD*(.8+.04*skill(ld,1))*(occupied?.2:1)*office[i].coin*(1+GAIN.industry*ind)*lift*orderK(g.stab[i]));
   coin+=receipts;
   const guards=Math.min(coin,Math.round(p.population*GUARD_COST[ch.defense]));coin-=guards;
   const a=g.alloc[i],gSpend=food>need*12||shut.has(i)?0:Math.min(coin,Math.round(receipts*a.granary)),bought=gSpend*GRAIN_PER_COIN;coin-=gSpend;food+=bought;
   const wSpend=g.works[i]>=.5?0/* the fields are as good as they can get: keep the coin */:Math.min(coin,Math.round(receipts*a.works));coin-=wSpend;g.works[i]+=wSpend/(p.initialPopulation*4);
-  Object.assign(L,{open,rate:g.tax[i],income:receipts,remitOut:0,remitIn:0,guards,granary:gSpend,works:wSpend,close:0,foodOpen,harvest,eaten,bought,rotted,foodClose:0,unfed});
+  Object.assign(L,{open,rate:g.tax[i],k:lift,ind,income:receipts,remitOut:0,remitIn:0,guards,granary:gSpend,works:wSpend,close:0,foodOpen,harvest,eaten,bought,rotted,foodClose:0,unfed});
   g.food[i]=food;g.treasury[i]=coin;income[i]=receipts;
   sim.hunger[i]=need?unfed/need*.05:0;
   g.paid=g.paid||[];g.paid[i]=guards>=Math.round(p.population*GUARD_COST[ch.defense])*.999;

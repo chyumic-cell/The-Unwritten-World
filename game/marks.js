@@ -1,7 +1,7 @@
 // What a decision leaves behind. An answer is not over when it is given: for years afterwards the town earns, harvests or
 // trusts its government more or less because of it. While a trouble waits for an answer it is really there, too. Everything
 // is kept in g.marks, counted in the monthly books, and listed on the town's own page.
-import {clamp} from './core.js';
+import {clamp,rng} from './core.js';
 const YEAR=360;
 /** coin and food are parts of the town's income and harvest (.1 = a tenth more); calm is points of the calm it settles at. */
                                                                        
@@ -11,7 +11,8 @@ const sum=(s    ,i       ,k                     )=>{const L=s.sim.game.marks;if(
  /* the strongest counts in full, the next of its kind half, the next a quarter: a town does not grow angrier without end */let t=0;for(const side of [1,-1]){let w=1;for(const v of V.filter(v=>v*side>0).sort((a,b)=>(b-a)*side)){t+=v*w;w/=2;}}return t;};
 export const coinMark=(s    ,i       )=>clamp(sum(s,i,'coin'),-.4,.4),foodMark=(s    ,i       )=>clamp(sum(s,i,'food'),-.4,.4),calmMark=(s    ,i       )=>clamp(sum(s,i,'calm'),-10,10);
 export const marksAt=(s    ,i       )=>((s.sim.game.marks||[])          ).filter(m=>m.at===i&&m.until>s.sim.day);
-export function leaveMark(s    ,at       ,name       ,m     ,dec        ){const day=s.sim.day;list(s.sim.game).push({at,name,coin:m.coin,food:m.food,calm:m.calm,years:m.years,from:day,until:day+Math.round(m.years*YEAR),...(dec?{dec}:{})});}
+/** What an answer leaves is planned, but turns out up to 40% stronger or weaker, and lasts longer or shorter. A trouble that waits (dec) is as it was told. */
+export function leaveMark(s    ,at       ,name       ,m     ,dec        ){const day=s.sim.day;if(!dec){const r=rng(`${s.world?.settings?.seed}/mark/${day}/${at}/${name}`),k=.6+.8*r(),y=.6+.8*r(),c=(v        )=>v?Math.round(v*k*100)/100:v;m={coin:c(m.coin),food:c(m.food),calm:m.calm?Math.sign(m.calm)*Math.max(1,Math.round(Math.abs(m.calm)*k)):m.calm,years:Math.max(1,Math.round(m.years*y*2)/2)};}list(s.sim.game).push({at,name,coin:m.coin,food:m.food,calm:m.calm,years:m.years,from:day,until:day+Math.round(m.years*YEAR),...(dec?{dec}:{})});}
 export function endTrouble(g    ,dec       ){if(g.marks)g.marks=g.marks.filter((m     )=>m.dec!==dec);}
 export function marksMonth(s    ){const g=s.sim.game;if(g.marks?.length)g.marks=g.marks.filter((m     )=>m.until>s.sim.day);}
 const sg=(v       )=>v>0?'+':'−';
