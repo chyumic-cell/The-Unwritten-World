@@ -533,3 +533,4 @@ body:not(.phone) #floaters:not(#_){width:272px;right:16px;bottom:136px}
 @media(orientation:portrait){.phone .stats .chip{padding-left:9px;padding-right:9px}}
 /* an answer shows its main effects; Explain shows them all */
 .opt .fx{display:flex!important;margin:4px 0 0!important}.opt .fx span{display:inline-block!important;margin:0!important;font-size:12.5px!important}.opt .fx .fxg{color:#a4dc9c!important}.opt .fx .fxb{color:#f2a08f!important}.opt .fx .fxc{color:#e6cf9a!important}.opt .fx .extra{display:none!important}body.explain .opt .fx .extra{display:inline-block!important}.opt .fx .moreFx{border-color:transparent;padding:3px 0;background:none;color:var(--muted)!important}body.explain .opt .fx .moreFx{display:none!important}.dec .explainBtn,#decisionPop .explainBtn{min-height:44px}
+.svcoin{margin:4px 0 2px;line-height:1.3}

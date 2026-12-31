@@ -2,7 +2,7 @@
 // Every coin is counted as it moves: the month's work is done step by step, and after each step the difference in the
 // country's chests is written down under that step's name. What the book says is therefore what happened, never a guess.
 import {playerRoot,realm,capitalOf,ownRules,setRealmTax,setRealmAlloc,setLocalPolicy,hoardLeak,GUARD_COST} from './game.js';
-import {flowOf,setBudget,ensureBudgets,taxCoin} from './budgets.js';import {offerOf,FEE} from './settlers.js';import {setCustoms,customsOf} from './citytrade.js';import {tradeIncome} from './trade.js';import {colonyView} from './colonies.js';
+import {flowOf,setBudget,ensureBudgets,taxCoin} from './budgets.js';import {linkOf,tieOf} from './ripples.js';import {offerOf,FEE} from './settlers.js';import {setCustoms,customsOf} from './citytrade.js';import {tradeIncome} from './trade.js';import {colonyView} from './colonies.js';
                                                                                                                                      
 /** In the order they are read. What can be foretold comes first; the last two cannot. */
 export const LINES                =[['tax','Taxes'],['trade','Trade'],['colonies','Colonies'],['services','Services'],['army','Armies'],['guards','Guards'],['food','Extra food'],['fields','Better fields'],['settlers','Settlers'],['ministries','Ministries'],['idle','Idle coin lost'],['events','Events and answers'],['other','Everything else']];
@@ -45,6 +45,6 @@ function withServices   (s    ,d           ,f      )  {const g=s.sim.game,B=ensu
 /** The coming month, line by line, if nothing unforeseen happens. */
 export function forecast(s    ,d           =null)                                                {const w=s.world,g=s.sim.game,rt=playerRoot(w,g) ,R=realm(w,rt),was=lastMonth(s),out                             ={};const add=(k     ,n       )=>{out[k]=(out[k]||0)+n;};
  for(const i of R){const q=rulesOf(s,d,i),M=g.mayorTax?.[i],P=w.provinces[i],coin=taxCoin(s,i,Math.max(0,q.tax+(M?M.now-M.set:0)));add('tax',coin);add('food',g.food[i]>P.population*12?0:-coin*q.food);add('fields',g.works[i]>=.5?0:-coin*q.fields);add('guards',-P.population*GUARD_COST[s.sim.charters[P.id].defense]);}
- withServices(s,d,()=>{for(const i of R){const set=flowOf(s,i).set,n=w.provinces[i].population;add('services',-n/100*Object.values(set).reduce((t       ,v    )=>t+(v||0),0));if(set.settlers>0)add('settlers',-n/12*offerOf(s,i,set.settlers/.75).paid*FEE);}});
+ withServices(s,d,()=>{for(const i of R){const set=flowOf(s,i).set,n=w.provinces[i].population;add('services',-n/100*Object.values(set).reduce((t       ,v    )=>t+(v||0),0));if(set.settlers>0)add('settlers',-n/12*offerOf(s,i,set.settlers/.75).paid*tieOf(s,'settlers',i)/linkOf(s,'settlers',i)*FEE);}});
  out.army=was?was.army||0:-(g.war?.armies||[]).filter((a    )=>a.owner===rt).reduce((t       ,a    )=>t+a.str*.12,0);out.trade=was?was.trade||0:tradeIncome(s,rt);out.colonies=was?was.colonies||0:colonyView(s).reduce((t       ,q    )=>t+q.goods,0);out.ministries=was?.ministries||0;out.idle=-hoardLeak(s,rt).leak;
  let net=0;for(const k of Object.keys(out)          ){out[k]=Math.round(out[k] );net+=out[k] ;}return {lines:out,net};}
