@@ -28,7 +28,7 @@ You start with a command station, a handful of miner drones and a patch of rock.
 | `help.js`, `main-menu.js`, `roster-ui.js`, `audio.js`, `save-codec.js` | UI, help text, audio, saves | **Keep and re-skin.** Bump the save version. |
 | `terrain.js`, `map-layouts.js`, `environments.js`, all unit/building art (about 20 `*-art.js` files) | Ground, water, cliffs, trees; humanoid and vehicle art | **Replace.** Space has none of it. |
 | Naval, air-versus-ground, cliffs, water (around 190 lines mention water, 140 naval, 190 air) | Domain rules | **Simplify.** In space every unit flies. The counters become fighter versus capital ship. |
-| Campaign (`campaign-*.js`, 35 missions), `voice-bank.js` and `voice-packs.js` (about 1.5 MB of code plus about 400 MB of audio), `legacy/`, `dist/`, the 12 reference sheets | The story and its recordings | **Leave behind in the first version.** The story is tied to the ground world. The voice packs would also break itch.io's file limits and the repo's size. |
+| Campaign (`campaign-*.js`, 35 missions), `voice-bank.js` and `voice-packs.js` (about 1.5 MB of code plus about 400 MB of audio), `legacy/`, `dist/`, the 12 reference sheets | The story and its recordings | **Keep the machinery, write new content.** The scene director, scene UI, cast system, objective rules, choice tracking and journal are reusable. The 35 missions and their dialogue are about the ground war, so the space game gets its own campaign (Phase 8). The voice system carries over, but the recordings are redone for new units (Phase 9). Voices ship as a separate download so the repo and itch.io file limits stay manageable. |
 | 239 test files and about 100 calibration reports in `docs/` | Regression suites and AI ladder results | **Triage in Phase 0.** Keep the engine tests, port the ones that still make sense, drop the ladder results. |
 
 **Where to put it:** a **new repo** (a copy with fresh history, without the audio, campaign and reports). That keeps The Fracture shippable. `AGENTS.md` says the project must stay dependency-free and offline-capable, and I'd keep that rule.
@@ -170,10 +170,12 @@ Effort: **S** = one session, **M** = a few, **L** = many.
 | **5. Art pass for the Compact** | Real station and ship models, effects, sounds, UI. | One civilization looks and sounds finished. | L |
 | **6. The other four civilizations**, one at a time | Mechanics module, models, AI tuning. Order: Lattice, Seedfold, Tidewrights, Cometborn. | After each, it's playable and feels different from the others. | L each |
 | **7. Maps, balance, polish** | Layouts, difficulty ladder, tutorial, menu, win conditions. | A stranger can play a full match. | L |
+| **8. Story campaign** | A new campaign for the space setting, built on the scene and choice system from The Fracture. You write the screenplay and I don't reword it. Missions use the 3D map (ambushes inside rock fields, escorts through belts, stations that must be held). | Every mission plays to the end, and choices carry forward. | **L** |
+| **9. Voices and music** | Unit voice lines and scene music for the five civilizations, with the existing pack system. | Every unit speaks, packed so the game stays within file limits. | L |
 
 **Why the spike comes first:** the 3D map is the one part of this plan that could fail outright, and everything else depends on it. Your ideas for how to build it are best brought in before phase 1.
 
-**Campaign and voices:** deliberately left out of this plan. If you want a story later, it would be a new one built on the finished game.
+**Full depth is the goal.** The campaign and the voices are not cut. They come after the skirmish game because they need finished units, stations and maps to build on. The old campaign's *engine* (scenes, choices that carry forward, a journal, skip and pause) is reused.
 
 ---
 
@@ -193,7 +195,7 @@ Effort: **S** = one session, **M** = a few, **L** = many.
 | **Five civilizations is a lot** | Staged: the game is playable after each. The Cometborn are the first to cut. |
 | **AI re-calibration is expensive** (the original needed dozens of reports) | Start with fewer difficulty levels, and calibrate by simple win-rate matches. |
 | **Art volume** (about 20 art files today) | A shape grammar and shared module kit, with per-civilization silhouettes and palettes. |
-| **File and repo size** | No voice packs. Itch.io's 1,000-file limit stays in mind. |
+| **File and repo size** | The voices are bundled into packs, as The Fracture does, and shipped as a separate download if needed. Itch.io's 1,000-file limit stays in mind. |
 
 ## 9. Questions
 
@@ -202,4 +204,4 @@ Effort: **S** = one session, **M** = a few, **L** = many.
 3. **New repo, or a folder here?** I recommend a new repo (I can offer you the create-repo form when you're ready).
 4. **Do you want to keep the Fracture's four resources and names?** I kept them, re-themed.
 5. **Phone or tablet support:** not planned, since the original doesn't have it. Yes or no?
-6. **Story and voices:** leave out for now?
+6. **Campaign story:** do you have the space story in mind, or should I propose one? Will the voice lines be recorded the same way as in The Fracture?
