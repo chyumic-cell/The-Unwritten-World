@@ -129,7 +129,7 @@ export const CALM:Record<string,number>={police:14,courts:7,relief:9,culture:10,
 export const LIFE:Record<string,number>={housing:14,markets:8,health:9,water:7,schools:4,scholars:3,culture:7,relief:7,police:9};
 // what a town pays with nothing done for it: everything above is earned by schools, markets, courts, farms and workshops
 const PLAIN=.72;
-export const GAIN={markets:.5,courts:.15,learning:.55,farms:.2,industry:.5};export const SAVES={health:.36,water:.24};export const BIRTHS={housing:.3,relief:.1};
+export const GAIN={markets:.65,courts:.15,learning:.55,farms:.2,industry:.5};export const SAVES={health:.36,water:.24};export const BIRTHS={housing:.3,relief:.1};
 // --- levels of a town ---------------------------------------------------------------------------------------------------
 // learning, 0..100: grows slowly toward what the schools and scholars can give
 export const learningOf=(s:any,i:number)=>s.sim.game.budgets?.learning?.[i]??10;
