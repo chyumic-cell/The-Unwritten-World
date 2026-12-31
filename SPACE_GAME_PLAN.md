@@ -50,6 +50,8 @@ Each civilization is built from the existing mechanics engine, starting from the
 | **Weakness** | Slow to react, needs add-ons | Break the beams and nodes go dormant | Wide voids stop it. Slow growth | Needs heavy rock to anchor. Fixed stations | Moving bases are vulnerable during transit |
 | **Look** | Angular, cream and orange, spinning rings | Crystalline, silver, cyan glow | Curved, translucent, amber and green | Floating arcs and rings, no hull, violet and gold | Rough ice and stone, lamp-lit, patched |
 
+**The full unit, station, satellite and technology trees for each civilization are in [SPACE_CIV_TREES.md](SPACE_CIV_TREES.md).** They share nothing a player touches, and a hidden counter web guarantees every unit has an answer.
+
 **Why these five work together:** one asteroid field is a wall to the Lattice's beams, a hiding place for the Seedfold, an anchor and a weapon for the Tidewrights, a hunting ground for the Cometborn, and cover that the Compact has to fly around. Every map plays differently depending on who is in it.
 
 **Build order:** Compact, then Lattice, then Seedfold, then Tidewrights, then Cometborn. The game is playable and testable after each one. The Cometborn come last because lifting off a whole base touches production, supply and AI.
